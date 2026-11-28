@@ -1,0 +1,50 @@
+name: Import prepared source bundle
+
+on:
+  push:
+    paths:
+      - "source-archive/repo-staging-payload.zip.b64"
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Expand prepared repository files
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE="source-archive/repo-staging-payload.zip.b64"
+          if [ ! -f "$BUNDLE" ]; then
+            echo "No source bundle found; nothing to import."
+            exit 0
+          fi
+          base64 --decode "$BUNDLE" > /tmp/repo-staging-payload.zip
+          unzip -t /tmp/repo-staging-payload.zip
+          unzip -o /tmp/repo-staging-payload.zip -d .
+          rm -f "$BUNDLE"
+          rmdir source-archive 2>/dev/null || true
+
+      - name: Commit imported source and documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: import invoice studio source and project documentation"
+          git push
