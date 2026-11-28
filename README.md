@@ -44,7 +44,10 @@
 SQLite مرجع اصلی است. Excel صرفاً آرشیو و خروجی قابل بازسازی است. فایل پایگاه داده، فایل‌های آرشیو، خروجی‌های build و داده‌های واقعی مشتری نباید وارد Git شوند.
 
 ## وضعیت آزمون
-کامپایل WPF/.NET Framework و چاپ فیزیکی باید در Windows CI و دستگاه واقعی تأیید شوند. وضعیت build یا چاپی که واقعاً اجرا نشده باشد، نباید موفق اعلام شود.
+- Build Release x64 روی Windows Server 2025 در GitHub Actions موفق است.
+- Artifact اجرایی `MazandashtInvoiceStudio-build` تولید شده است.
+- اجرای برنامه، نصب‌کننده، Windows 8.1/10/11 و چاپ فیزیکی هنوز آزموده نشده‌اند.
+- Build موفق را نباید معادل تأیید عملیاتی دانست.
 
 
 ## طراحی، انتشار و وضعیت توسعه
@@ -53,5 +56,6 @@ SQLite مرجع اصلی است. Excel صرفاً آرشیو و خروجی قا�
 - [تصمیم‌های معماری](docs/DECISIONS_FA.md)
 - [راهنمای نصب و انتشار](docs/INSTALLATION_AND_RELEASE_FA.md)
 - [تحویل به Codex](docs/CODEX_HANDOFF_FA.md)
+- [مرز یکپارچه‌سازی با سامانه موجود مازندشت](docs/EXISTING_MAZANDASHT_SYSTEM_REFERENCE_FA.md)
 
-آخرین Build موفق: [GitHub Actions Run #46182180076](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/46182180076).
+آخرین Build موفق: [GitHub Actions Run #46182394904](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/46182394904).
