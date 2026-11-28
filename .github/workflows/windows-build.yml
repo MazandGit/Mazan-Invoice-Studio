@@ -1,0 +1,45 @@
+name: Windows build
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - '.github/workflows/windows-build.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore and build
+        shell: pwsh
+        run: |
+          msbuild src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln `
+            /t:Restore,Build `
+            /p:Configuration=Release `
+            /p:Platform="Any CPU" `
+            /m `
+            /v:minimal
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: MazandashtInvoiceStudio-build
+          path: |
+            src/MazandashtInvoiceStudio/bin/Release/**
+          if-no-files-found: error
