@@ -3,7 +3,7 @@ name: Import prepared source bundle
 on:
   push:
     paths:
-      - "source-archive/repo-staging-payload.zip.b64"
+      - "source-archive/*.zip.b64"
     branches: [ main ]
   workflow_dispatch:
 
@@ -12,7 +12,6 @@ permissions:
 
 jobs:
   import:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,15 +23,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BUNDLE="source-archive/repo-staging-payload.zip.b64"
+          BUNDLE="source-archive/repo-staging-payload-v2.zip.b64"
           if [ ! -f "$BUNDLE" ]; then
-            echo "No source bundle found; nothing to import."
-            exit 0
+            echo "Expected source bundle is missing."
+            exit 1
           fi
           base64 --decode "$BUNDLE" > /tmp/repo-staging-payload.zip
           unzip -t /tmp/repo-staging-payload.zip
           unzip -o /tmp/repo-staging-payload.zip -d .
-          rm -f "$BUNDLE"
+          rm -f source-archive/*.zip.b64
           rmdir source-archive 2>/dev/null || true
 
       - name: Commit imported source and documentation
