@@ -11,21 +11,14 @@ on:
     paths:
       - 'src/**'
       - '.github/workflows/windows-build.yml'
-  workflow_run:
-    workflows: [ "Import prepared source bundle" ]
-    types: [ completed ]
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref }}
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
