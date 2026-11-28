@@ -39,3 +39,13 @@
 - Artifact با نام `MazandashtInvoiceStudio-build` و حجم 4,837,538 bytes تولید و بارگذاری شد.
 - در اولین Build، خطای تداخل نام متغیر `ph` در `InvoiceDocument.cs` کشف و با تغییر نام متغیر ارتفاع صفحه به `pageHeight` رفع شد.
 - این نتیجه فقط Build موفق را اثبات می‌کند؛ اجرای برنامه، نصب، سازگاری Windows 8.1، صحت گردش مالی و چاپ فیزیکی هنوز آزموده نشده‌اند.
+
+
+## آخرین Build و artifact — 2026-11-28
+- آخرین CI موفق: Run ID `46182394904`
+- Commit: `1f15aca196db0f9ffd4d761ea47b41cd6b485482`
+- Artifact: `MazandashtInvoiceStudio-build`
+- حجم: 4,837,534 bytes
+- SHA-256: `ae515ded0bdb47c1f654f5869e3c74a063e291faeb514ee241b6e5f747c1759f`
+- محتویات بررسی‌شده: `MazandashtInvoiceStudio.exe`، وابستگی‌های managed و `SQLite.Interop.dll` برای x64/x86.
+- این بسته خروجی Build است، نه Setup/Installer؛ اجرای برنامه و چاپ واقعی هنوز باید روی دستگاه هدف آزموده شوند.
