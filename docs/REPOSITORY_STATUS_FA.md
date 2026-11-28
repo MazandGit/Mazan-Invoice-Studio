@@ -28,3 +28,6 @@
 - Artifact اجرایی build با نام `MazandashtInvoiceStudio-build` تولید شد.
 - نصب‌کننده نهایی، اجرای عملی روی Windows 8.1/10/11 و چاپ فیزیکی هنوز تکمیل/تأیید نشده‌اند.
 - workflow یک‌باره انتقال سورس پس از اتمام کار حذف شد؛ فقط workflow ساخت ویندوزی باقی است.
+
+
+آخرین Build موفق در Run ID `46182394904` با Commit `1f15aca196db0f9ffd4d761ea47b41cd6b485482` انجام شد. Artifact معتبر ZIP با حجم 4,837,534 bytes تولید شد. این فایل خروجی build است و installer نیست.
