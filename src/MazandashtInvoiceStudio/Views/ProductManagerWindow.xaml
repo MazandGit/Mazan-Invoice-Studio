@@ -1,0 +1,6 @@
+<Window x:Class="MazandashtInvoiceStudio.ProductManagerWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="مدیریت محصولات و سبدها" Height="560" Width="900" FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner">
+<Grid Margin="16"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<WrapPanel><TextBox x:Name="NameBox" Width="180" ToolTip="نام محصول"/><TextBox x:Name="BasketBox" Width="140" ToolTip="نوع سبد"/><TextBox x:Name="TareBox" Width="110" Text="0" ToolTip="وزن هر سبد (کیلوگرم)"/><TextBox x:Name="LossBox" Width="100" Text="0" ToolTip="درصد افت پیش‌فرض"/><TextBox x:Name="PriceBox" Width="120" Text="0" ToolTip="فی پیش‌فرض"/><Button Content="ثبت محصول" Click="Save_Click"/></WrapPanel>
+<DataGrid x:Name="GridProducts" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" Margin="0,12"/>
+<Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Click="Close_Click"/>
+</Grid></Window>

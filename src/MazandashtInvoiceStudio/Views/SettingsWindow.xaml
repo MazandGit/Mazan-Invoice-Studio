@@ -1,0 +1,13 @@
+<Window x:Class="MazandashtInvoiceStudio.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="تنظیمات سربرگ و چاپ" Height="650" Width="760" FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner" Background="#F3F6F8">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="22">
+  <TextBlock Text="مشخصات صادرکننده" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
+  <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/><TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
+  <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/><TextBlock Text="متن پایین فاکتور"/><TextBox x:Name="FooterBox" Height="55" AcceptsReturn="True" TextWrapping="Wrap"/>
+  <Separator Margin="0,14"/><TextBlock Text="تنظیمات چاپ" FontSize="19" FontWeight="Bold" Margin="0,0,0,10"/>
+  <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/></ComboBox>
+  <TextBlock Text="اندازه قلم (pt)"/><TextBox x:Name="FontBox"/><TextBlock Text="فاصله داخلی ردیف‌ها (واحد WPF)"/><TextBox x:Name="PaddingBox"/><TextBlock Text="حاشیه صفحه (میلی‌متر)"/><TextBox x:Name="MarginBox"/>
+  <TextBlock Text="واحد پول"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox>
+  <Separator Margin="0,14"/><TextBlock Text="آرشیو Excel" FontSize="19" FontWeight="Bold"/><TextBlock Text="مسیر کامل فایل (خالی = مسیر پیش‌فرض برنامه)"/><TextBox x:Name="ArchiveBox"/>
+  <Button Content="ذخیره تنظیمات" HorizontalAlignment="Left" Background="#167D68" Foreground="White" Padding="22,10" Click="Save_Click"/>
+ </StackPanel></ScrollViewer>
+</Window>

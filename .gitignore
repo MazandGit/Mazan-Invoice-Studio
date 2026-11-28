@@ -1,0 +1,57 @@
+# Visual Studio / MSBuild
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.cache
+*.log
+*.tmp
+
+# Local application data and real business data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+
+# Packages / installers / generated artifacts
+*.msi
+*.exe
+*.pdb
+*.nupkg
+artifacts/
+publish/
+TestResults/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local operational data (never commit real customer/financial records)
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.xlsx
+*.xlsm
+*.csv
+*.bak
+*.backup
+*.log
+/backups/
+/data/
+/exports/
+/archive/
+
+# Local IDE and build output
+.vs/
+.idea/
+**/bin/
+**/obj/
