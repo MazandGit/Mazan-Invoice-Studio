@@ -94,7 +94,18 @@ namespace MazandashtInvoiceStudio
                     else { DiscountBox.Focus();return; }
                 }
                 var item=grid.Items[row];grid.SelectedItem=item;grid.CurrentCell=new DataGridCellInfo(item,columns[next]);grid.ScrollIntoView(item,columns[next]);
-                grid.Dispatcher.BeginInvoke(new Action(()=>{grid.Focus();grid.BeginEdit();}),System.Windows.Threading.DispatcherPriority.Input);
+                grid.Dispatcher.BeginInvoke(new Action(()=>{grid.Focus();grid.BeginEdit();FocusEditor(grid);}),System.Windows.Threading.DispatcherPriority.Input);
+        }
+        private static T FindChild<T>(DependencyObject node) where T:DependencyObject
+        {
+            if(node==null)return null;if(node is T match)return match;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++) {var result=FindChild<T>(VisualTreeHelper.GetChild(node,i));if(result!=null)return result;}return null;
+        }
+        private static void FocusEditor(DataGrid grid)
+        {
+            var content=grid.CurrentColumn?.GetCellContent(grid.CurrentItem);
+            var combo=FindChild<ComboBox>(content);if(combo!=null){combo.Focus();return;}
+            var text=FindChild<TextBox>(content);if(text!=null){text.Focus();text.SelectAll();}
         }
         private static bool CommitGrid(DataGrid grid)
         {
@@ -104,7 +115,7 @@ namespace MazandashtInvoiceStudio
         {
             if(row<0 || row>=LinesGrid.Items.Count)return;
             var item=LinesGrid.Items[row];LinesGrid.SelectedItem=item;LinesGrid.CurrentCell=new DataGridCellInfo(item,LinesGrid.Columns[column]);LinesGrid.ScrollIntoView(item);
-            Dispatcher.BeginInvoke(new Action(()=>{LinesGrid.Focus();LinesGrid.BeginEdit();}),System.Windows.Threading.DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(()=>{LinesGrid.Focus();LinesGrid.BeginEdit();FocusEditor(LinesGrid);}),System.Windows.Threading.DispatcherPriority.Input);
         }
         private void QuickCustomer_Click(object sender,RoutedEventArgs e)=>OpenQuick("customer");
         private void QuickCargo_Click(object sender,RoutedEventArgs e)=>OpenQuick("cargo");
