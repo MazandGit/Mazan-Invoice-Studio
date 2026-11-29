@@ -329,8 +329,9 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                 {
                     command.Transaction = transaction;
                     command.CommandText = @"UPDATE Invoices SET InvoiceNumber=@number,IssueDate=@date,CustomerId=@customerId,
-CustomerName=@customerName,CustomerCode=@customerCode,CustomerPhone=@customerPhone,DiscountAmount=@discount,
-ExtraCost=@extra,RoundingUnit=@roundingUnit,RoundingDirection=@roundingDirection,Notes=@notes,Status=@status,UpdatedAt=@now
+CustomerName=@customerName,CustomerCode=@customerCode,CustomerPhone=@customerPhone,DiscountAmount=@discount,DiscountAmountExact=@discountExact,
+ExtraCost=@extra,ExtraCostExact=@extraExact,RoundingUnit=@roundingUnit,RoundingUnitExact=@roundingUnitExact,
+RoundingDirection=@roundingDirection,Notes=@notes,Status=@status,UpdatedAt=@now
 WHERE Uid=@uid";
                     AddInvoiceParameters(command, invoice, now);
                     updated = command.ExecuteNonQuery();
@@ -342,8 +343,8 @@ WHERE Uid=@uid";
                     {
                         command.Transaction = transaction;
                         command.CommandText = @"INSERT INTO Invoices
-(Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status,CreatedAt,UpdatedAt)
-VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone,@discount,@extra,@roundingUnit,@roundingDirection,@notes,@status,@now,@now)";
+(Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status,CreatedAt,UpdatedAt,DiscountAmountExact,ExtraCostExact,RoundingUnitExact)
+VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone,@discount,@extra,@roundingUnit,@roundingDirection,@notes,@status,@now,@now,@discountExact,@extraExact,@roundingUnitExact)";
                         AddInvoiceParameters(command, invoice, now);
                         command.ExecuteNonQuery();
                     }
@@ -358,24 +359,29 @@ VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone
                         throw new InvalidOperationException(line.CalculationError);
 
                     Execute(connection, transaction,
-                        @"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount)
-VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount)",
+                        @"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact)
+VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact)",
                         ("@uid", invoice.Uid), ("@order", order++), ("@product", line.ProductName),
                         ("@basket", line.BasketName), ("@count", line.BasketCount), ("@gross", line.GrossWeight),
                         ("@tare", line.TarePerBasket), ("@loss", line.LossPercent), ("@net", line.NetWeight),
-                        ("@billable", line.BillableNetWeight), ("@price", line.Price), ("@amount", line.Amount));
+                        ("@billable", line.BillableNetWeight), ("@price", line.Price), ("@amount", line.Amount),
+                        ("@grossExact", Exact(line.GrossWeight)), ("@tareExact", Exact(line.TarePerBasket)),
+                        ("@lossExact", Exact(line.LossPercent)), ("@netExact", Exact(line.NetWeight)),
+                        ("@billableExact", Exact(line.BillableNetWeight)), ("@priceExact", Exact(line.Price)),
+                        ("@amountExact", Exact(line.Amount)));
                 }
 
                 Execute(connection, transaction, "DELETE FROM Payments WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
                 foreach (var payment in invoice.Payments)
                 {
                     Execute(connection, transaction,
-                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes)
-VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes)",
+                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,AmountExact)
+VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExact)",
                         ("@uid", invoice.Uid), ("@method", payment.Method), ("@amount", payment.Amount),
                         ("@date", payment.PaymentDate.ToString("s", CultureInfo.InvariantCulture)), ("@bank", payment.Bank),
                         ("@tracking", payment.TrackingCode), ("@cheque", payment.ChequeNumber),
-                        ("@due", payment.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@notes", payment.Notes));
+                        ("@due", payment.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@notes", payment.Notes),
+                        ("@amountExact", Exact(payment.Amount)));
                 }
 
                 Execute(connection, transaction,
@@ -383,6 +389,17 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes)",
                     ("@uid", invoice.Uid), ("@details", invoice.Status), ("@now", now));
                 transaction.Commit();
             }
+        }
+
+        private static string Exact(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+
+        private static decimal ReadDecimal(IDataRecord reader, int index)
+        {
+            if (reader.IsDBNull(index)) return 0m;
+            object value = reader.GetValue(index);
+            if (value is string)
+                return decimal.Parse((string)value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
         }
 
         private static void AddInvoiceParameters(SQLiteCommand command, Invoice invoice, string now)
@@ -395,8 +412,11 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes)",
             command.Parameters.AddWithValue("@customerCode", invoice.CustomerCode ?? "");
             command.Parameters.AddWithValue("@customerPhone", invoice.CustomerPhone ?? "");
             command.Parameters.AddWithValue("@discount", invoice.DiscountAmount);
+            command.Parameters.AddWithValue("@discountExact", Exact(invoice.DiscountAmount));
             command.Parameters.AddWithValue("@extra", invoice.ExtraCost);
+            command.Parameters.AddWithValue("@extraExact", Exact(invoice.ExtraCost));
             command.Parameters.AddWithValue("@roundingUnit", invoice.RoundingUnit);
+            command.Parameters.AddWithValue("@roundingUnitExact", Exact(invoice.RoundingUnit));
             command.Parameters.AddWithValue("@roundingDirection", invoice.RoundingDirection ?? "nearest");
             command.Parameters.AddWithValue("@notes", invoice.Notes ?? "");
             command.Parameters.AddWithValue("@status", invoice.Status ?? "پیش‌نویس");
