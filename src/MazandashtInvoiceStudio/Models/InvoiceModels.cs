@@ -64,6 +64,13 @@ namespace MazandashtInvoiceStudio.Models
             Recalculate();
         }
 
+        public void RestoreCalculatedValues(decimal rawNetWeight, decimal billableNetWeight, decimal amount)
+        {
+            NetWeight = rawNetWeight;
+            BillableNetWeight = billableNetWeight;
+            Amount = amount;
+        }
+
         public void Recalculate()
         {
             var input = new InvoiceLineCalculationInput
