@@ -1,0 +1,155 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using MazandashtInvoiceStudio.Core;
+using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Services;
+
+namespace MazandashtInvoiceStudio
+{
+    public partial class MainWindow
+    {
+        public ObservableCollection<CargoType> CargoItems { get; } = new ObservableCollection<CargoType>();
+        private string quickMode;
+        private int? editingCatalogId;
+
+        private void ReloadCatalog()
+        {
+            CargoItems.Clear();
+            foreach(var c in Catalog.Loads()) CargoItems.Add(c);
+            ProductCombo.ItemsSource=CargoItems;
+            QuickBasketChoice.ItemsSource=Catalog.Baskets();
+        }
+        private void CargoChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var box=(ComboBox)sender;
+            if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is CargoType cargo))return;
+            line.CargoId=cargo.Id; line.ProductName=cargo.Name; line.LossPercent=cargo.LossPercent;line.Price=cargo.Price;
+            line.BasketId=null;line.BasketName="";line.TarePerBasket=0;
+            line.NotifyCatalogChanged();
+            RefreshTotals();
+        }
+        private void BasketChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var box=(ComboBox)sender;
+            if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is Basket basket))return;
+            if(!line.CargoId.HasValue || !Catalog.IsAllowed(line.CargoId.Value,basket.Id))return;
+            line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;RefreshTotals();
+        }
+
+        private static T Ancestor<T>(DependencyObject node) where T:DependencyObject
+        {
+            while(node!=null) { if(node is T found)return found;node=VisualTreeHelper.GetParent(node); } return null;
+        }
+        private void ProfessionalKeyDown(object sender,KeyEventArgs e)
+        {
+            if(invoice==null)return;
+            var mods=Keyboard.Modifiers;
+            if(mods==ModifierKeys.Control)
+            {
+                if(e.Key==Key.S) { e.Handled=true;SaveDraft_Click(this,new RoutedEventArgs());return; }
+                if(e.Key==Key.P) { e.Handled=true;Preview_Click(this,new RoutedEventArgs());return; }
+                if(e.Key==Key.N) { e.Handled=true;NewInvoice_Click(this,new RoutedEventArgs());return; }
+            }
+            if(e.Key==Key.Escape && QuickPanel.Visibility==Visibility.Visible) { QuickPanel.Visibility=Visibility.Collapsed;e.Handled=true;return; }
+            var focused=Keyboard.FocusedElement as DependencyObject;
+            var grid=Ancestor<DataGrid>(focused);
+            if(grid==LinesGrid && e.Key==Key.Insert && mods==ModifierKeys.None)
+            { e.Handled=true;if(CommitGrid(LinesGrid)){AddLine_Click(this,new RoutedEventArgs());FocusLine(invoice.Lines.Count-1,2);}return; }
+            if(grid==LinesGrid && e.Key==Key.Delete && mods==ModifierKeys.None && Ancestor<TextBox>(focused)==null && Ancestor<ComboBox>(focused)==null)
+            { e.Handled=true;RemoveLine_Click(this,new RoutedEventArgs());return; }
+            if(e.Key!=Key.Enter || (mods!=ModifierKeys.None && mods!=ModifierKeys.Shift))return;
+            var combo=Ancestor<ComboBox>(focused);
+            if(combo!=null && combo.IsDropDownOpen) { combo.IsDropDownOpen=false;e.Handled=true;return; }
+            var text=Ancestor<TextBox>(focused);
+            if(text!=null && text.AcceptsReturn)return;
+            e.Handled=true; // No button, including issue/save, is activated by Enter.
+            if(grid==LinesGrid || grid==PaymentsGrid)
+            {
+                if(!CommitGrid(grid))return;
+                var columns=grid.Columns.Where(x=>!x.IsReadOnly && x.Visibility==Visibility.Visible).OrderBy(x=>x.DisplayIndex).ToList();
+                if(columns.Count==0)return;
+                int row=grid.Items.IndexOf(grid.CurrentItem), col=columns.IndexOf(grid.CurrentColumn);
+                int next=col+(mods==ModifierKeys.Shift?-1:1);
+                if(next>=columns.Count) { next=0;row++; }
+                if(next<0) { next=columns.Count-1;row--; }
+                if(row<0)return;
+                if(row>=grid.Items.Count)
+                {
+                    if(grid==LinesGrid)
+                    {
+                        var last=invoice.Lines.LastOrDefault();
+                        if(last==null || string.IsNullOrWhiteSpace(last.ProductName) || last.GrossWeight<=0 || last.BasketTareTotal>last.GrossWeight || !string.IsNullOrWhiteSpace(last.CalculationError))
+                        { ArchiveStatus.Text="ردیف را کامل کنید؛ نوع بار، سبد مجاز و وزن معتبر لازم است.";return; }
+                        AddLine_Click(this,new RoutedEventArgs());
+                        next=columns.FindIndex(x=>x.SortMemberPath=="BasketCount");if(next<0)next=0;
+                    }
+                    else { DiscountBox.Focus();return; }
+                }
+                var item=grid.Items[row];grid.SelectedItem=item;grid.CurrentCell=new DataGridCellInfo(item,columns[next]);grid.ScrollIntoView(item,columns[next]);
+                grid.Dispatcher.BeginInvoke(new Action(()=>{grid.Focus();grid.BeginEdit();}),System.Windows.Threading.DispatcherPriority.Input);
+            }
+            else (Keyboard.FocusedElement as UIElement)?.MoveFocus(new TraversalRequest(mods==ModifierKeys.Shift?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));
+        }
+        private static bool CommitGrid(DataGrid grid)
+        {
+            return grid.CommitEdit(DataGridEditingUnit.Cell,true) && grid.CommitEdit(DataGridEditingUnit.Row,true);
+        }
+        private void FocusLine(int row,int column)
+        {
+            if(row<0 || row>=LinesGrid.Items.Count)return;
+            var item=LinesGrid.Items[row];LinesGrid.SelectedItem=item;LinesGrid.CurrentCell=new DataGridCellInfo(item,LinesGrid.Columns[column]);LinesGrid.ScrollIntoView(item);
+            Dispatcher.BeginInvoke(new Action(()=>{LinesGrid.Focus();LinesGrid.BeginEdit();}),System.Windows.Threading.DispatcherPriority.Input);
+        }
+        private void QuickCustomer_Click(object sender,RoutedEventArgs e)=>OpenQuick("customer");
+        private void QuickCargo_Click(object sender,RoutedEventArgs e)=>OpenQuick("cargo");
+        private void QuickBasket_Click(object sender,RoutedEventArgs e)=>OpenQuick("basket");
+        private void OpenQuick(string mode)
+        {
+            quickMode=mode;editingCatalogId=null;
+            QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف نوع بار و سبد مجاز":"تعریف مستقل سبد";
+            QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
+            CustomerFields.Visibility=mode=="customer"?Visibility.Visible:Visibility.Collapsed;
+            CargoFields.Visibility=mode=="cargo"?Visibility.Visible:Visibility.Collapsed;
+            BasketFields.Visibility=mode=="basket"?Visibility.Visible:Visibility.Collapsed;
+            CatalogEditChoice.Visibility=mode=="customer"?Visibility.Collapsed:Visibility.Visible;
+            CatalogEditChoice.ItemsSource=mode=="cargo"?(System.Collections.IEnumerable)Catalog.Loads():Catalog.Baskets();
+            CatalogEditChoice.SelectedIndex=-1;QuickError.Text="";QuickPanel.Visibility=Visibility.Visible;QuickName.Focus();
+        }
+        private void EditCatalog_Changed(object sender,SelectionChangedEventArgs e)
+        {
+            if(CatalogEditChoice.SelectedItem is CargoType c) {editingCatalogId=c.Id;QuickName.Text=c.Name;QuickLoss.Text=c.LossPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);QuickPrice.Text=c.Price.ToString(System.Globalization.CultureInfo.InvariantCulture);}
+            if(CatalogEditChoice.SelectedItem is Basket b) {editingCatalogId=b.Id;QuickName.Text=b.Name;QuickTare.Text=b.TareKg.ToString(System.Globalization.CultureInfo.InvariantCulture);}
+        }
+        private decimal QuickNumber(TextBox box)
+        {
+            if(!LocalizedNumberParser.TryParseDecimal(box.Text,out decimal x))throw new ArgumentException("عدد معتبر با ارقام فارسی یا لاتین وارد کنید.");return x;
+        }
+        private void QuickSave_Click(object sender,RoutedEventArgs e)
+        {
+            try
+            {
+                if(string.IsNullOrWhiteSpace(QuickName.Text))throw new ArgumentException("نام الزامی است.");
+                if(quickMode=="customer")
+                {
+                    if(string.IsNullOrWhiteSpace(QuickCode.Text))throw new ArgumentException("کد حساب الزامی است.");
+                    using(var c=Database.Open())using(var q=c.CreateCommand()) {q.CommandText="INSERT INTO Customers(Code,Name,Phone) VALUES(@c,@n,@p)";q.Parameters.AddWithValue("@c",QuickCode.Text.Trim());q.Parameters.AddWithValue("@n",QuickName.Text.Trim());q.Parameters.AddWithValue("@p",QuickPhone.Text.Trim());q.ExecuteNonQuery();}
+                    LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==QuickCode.Text.Trim());
+                }
+                else if(quickMode=="basket")Catalog.SaveBasket(QuickName.Text,QuickNumber(QuickTare),editingCatalogId);
+                else
+                {
+                    if(!(QuickBasketChoice.SelectedItem is Basket basket))throw new ArgumentException("سبد مجاز را انتخاب کنید؛ ابتدا سبد را مستقل تعریف کنید.");
+                    int id=Catalog.SaveCargo(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),editingCatalogId);Catalog.AllowBasket(id,basket.Id);
+                }
+                ReloadCatalog();QuickPanel.Visibility=Visibility.Collapsed;ArchiveStatus.Text="اطلاعات پایه ذخیره شد؛ snapshot ردیف‌های قبلی تغییر نکرد.";
+            }
+            catch(Exception ex){QuickError.Text="ذخیره انجام نشد: "+ex.Message;}
+        }
+        private void QuickClose_Click(object sender,RoutedEventArgs e)=>QuickPanel.Visibility=Visibility.Collapsed;
+    }
+}

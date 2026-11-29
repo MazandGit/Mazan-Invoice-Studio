@@ -17,6 +17,7 @@
                     <StackPanel>
                         <TextBlock Text="مشخصات صادرکننده" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
                         <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/>
+                        <TextBlock Text="شعار کوتاه سربرگ"/><TextBox x:Name="SloganBox"/>
                         <TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
                         <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/>
                         <TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/>
@@ -31,21 +32,21 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectionChanged="PaperCombo_SelectionChanged"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/></ComboBox>
-                                <TextBlock Text="اندازه قلم متن (pt)"/><TextBox x:Name="FontBox"/>
+                                <TextBlock Text="اندازه قلم متن (۱۰ تا ۱۶)"/><TextBox x:Name="FontBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="اندازه عنوان (pt)"/><TextBox x:Name="TitleFontBox"/>
-                                <TextBlock Text="فاصله داخلی ردیف (DIP)"/><TextBox x:Name="PaddingBox"/>
+                                <TextBlock Text="اندازه عنوان (۱۴ تا ۲۸)"/><TextBox x:Name="TitleFontBox"/>
+                                <TextBlock Text="فاصله داخلی ردیف (۲ تا ۸)"/><TextBox x:Name="PaddingBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>
                                 <TextBlock Text="واحد پول"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="عرض ستون‌ها (DIP) — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
+                        <TextBlock Text="نسبت عرض ستون‌ها — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
                                    Margin="0,10,0,0" Foreground="#415365"/>
                         <TextBox x:Name="ColumnWidthsBox"/>
-                        <TextBlock Text="DIP واحد مستقل WPF است؛ در مقیاس ۹۶ DPI تقریباً معادل پیکسل است. عرض‌ها برای A4 و A5 جداگانه ذخیره می‌شوند."
+                        <TextBlock Text="عرض‌ها متناسب با پهنای کاغذ تنظیم می‌شوند و برای A4 و A5 جداگانه ذخیره می‌شوند. پیش از صدور، پیش‌نمایش تک‌صفحه‌ای را بررسی کنید."
                                    FontSize="11" Foreground="#6B7788" TextWrapping="Wrap" Margin="2,3,0,8"/>
                         <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
                         <WrapPanel>
@@ -92,3 +93,4 @@
         </StackPanel>
     </Grid>
 </Window>
+

@@ -15,6 +15,7 @@ namespace MazandashtInvoiceStudio
         {
             InitializeComponent();
             IssuerBox.Text = Database.GetSetting("IssuerName", "مازندشت");
+            SloganBox.Text=Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب");
             SubtitleBox.Text = Database.GetSetting("IssuerSubtitle", "فاکتور فروش / خرید");
             AddressBox.Text = Database.GetSetting("IssuerAddress", "");
             PhoneBox.Text = Database.GetSetting("IssuerPhone", "");
@@ -96,7 +97,7 @@ namespace MazandashtInvoiceStudio
             {
                 if (!LocalizedNumberParser.TryParseDecimal(parts[i], out values[i]) || values[i] < 12m || values[i] > 400m)
                 {
-                    MessageBox.Show("هر عرض ستون باید بین ۱۲ تا ۴۰۰ واحد DIP باشد.");
+                    MessageBox.Show("هر عرض ستون باید بین ۱۲ تا ۴۰۰ واحد نسبی باشد.");
                     ColumnWidthsBox.Focus();
                     ColumnWidthsBox.SelectAll();
                     return false;
@@ -113,10 +114,10 @@ namespace MazandashtInvoiceStudio
             decimal padding;
             decimal margin;
             string columnWidths;
-            if (!TryNumber(FontBox, "اندازه قلم", out font) || font < 7m || font > 24m ||
-                !TryNumber(TitleFontBox, "اندازه عنوان", out titleFont) || titleFont < 10m || titleFont > 32m ||
-                !TryNumber(PaddingBox, "فاصله ردیف", out padding) || padding < 0m || padding > 20m ||
-                !TryNumber(MarginBox, "حاشیه صفحه", out margin) || margin < 3m || margin > 35m ||
+            if (!TryNumber(FontBox, "اندازه قلم", out font) || font < 10m || font > 16m ||
+                !TryNumber(TitleFontBox, "اندازه عنوان", out titleFont) || titleFont < 14m || titleFont > 28m ||
+                !TryNumber(PaddingBox, "فاصله ردیف", out padding) || padding < 2m || padding > 8m ||
+                !TryNumber(MarginBox, "حاشیه صفحه", out margin) || margin < 8m || margin > 22m ||
                 !TryColumnWidths(out columnWidths))
             {
                 MessageBox.Show("مقادیر قالب چاپ خارج از محدوده مجاز هستند.",
@@ -131,6 +132,7 @@ namespace MazandashtInvoiceStudio
             }
 
             bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
+            Database.SetSetting("IssuerSlogan",SloganBox.Text.Trim());
             Database.SetSetting("IssuerName", IssuerBox.Text.Trim());
             Database.SetSetting("IssuerSubtitle", SubtitleBox.Text.Trim());
             Database.SetSetting("IssuerAddress", AddressBox.Text.Trim());
@@ -203,3 +205,4 @@ namespace MazandashtInvoiceStudio
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+

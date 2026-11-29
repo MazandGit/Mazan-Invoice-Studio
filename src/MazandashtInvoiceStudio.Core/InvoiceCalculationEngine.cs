@@ -94,6 +94,7 @@ namespace MazandashtInvoiceStudio.Core
 
         public static decimal ApplyRounding(decimal value, decimal step, WeightRoundingDirection direction)
         {
+            if (!Enum.IsDefined(typeof(WeightRoundingDirection),direction)) throw new ArgumentOutOfRangeException(nameof(direction));
             if (value < 0m) throw new ArgumentOutOfRangeException(nameof(value));
             if (step < 0m) throw new ArgumentOutOfRangeException(nameof(step));
             if (step == 0m || value == 0m) return value;
@@ -183,3 +184,4 @@ namespace MazandashtInvoiceStudio.Core
         }
     }
 }
+

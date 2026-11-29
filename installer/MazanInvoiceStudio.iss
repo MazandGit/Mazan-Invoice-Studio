@@ -1,5 +1,5 @@
 #define MyAppName "Mazan Invoice Studio"
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.4.0"
 #define MyAppPublisher "Mazandasht"
 #define MyAppExeName "MazandashtInvoiceStudio.exe"
 
@@ -14,6 +14,7 @@ DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
+MinVersion=6.3.9600
 OutputDir=..\artifacts\installer
 OutputBaseFilename=MazanInvoiceStudio-Setup-x64-{#MyAppVersion}
 Compression=lzma2
@@ -21,7 +22,7 @@ SolidCompression=yes
 WizardStyle=modern
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=0.3.0.0
+VersionInfoVersion=0.4.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 
@@ -63,3 +64,4 @@ begin
       mbError, MB_OK);
   end;
 end;
+

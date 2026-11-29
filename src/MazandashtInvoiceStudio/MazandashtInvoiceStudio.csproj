@@ -8,14 +8,16 @@
     <Prefer32Bit>false</Prefer32Bit>
     <Nullable>disable</Nullable>
     <AssemblyName>MazandashtInvoiceStudio</AssemblyName>
-    <Version>0.3.0</Version>
-    <AssemblyVersion>0.3.0.0</AssemblyVersion>
-    <FileVersion>0.3.0.0</FileVersion>
+    <Version>0.4.0</Version>
+    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+    <FileVersion>0.4.0.0</FileVersion>
     <RootNamespace>MazandashtInvoiceStudio</RootNamespace>
     <ApplicationIcon />
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="ReachFramework" />
+    <Reference Include="System.Printing" />
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
     <PackageReference Include="ClosedXML" Version="0.102.3" />
   </ItemGroup>
@@ -23,3 +25,4 @@
     <ProjectReference Include="..\MazandashtInvoiceStudio.Core\MazandashtInvoiceStudio.Core.csproj" />
   </ItemGroup>
 </Project>
+

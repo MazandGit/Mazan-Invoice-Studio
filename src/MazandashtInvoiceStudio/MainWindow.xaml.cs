@@ -22,7 +22,7 @@ namespace MazandashtInvoiceStudio
         {
             InitializeComponent();
             LoadCustomers();
-            LoadProducts();
+            ReloadCatalog();
             NewInvoice();
         }
 
@@ -90,7 +90,12 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();
         }
 
-        private void NewInvoice_Click(object sender, RoutedEventArgs e) => NewInvoice();
+        private void NewInvoice_Click(object sender, RoutedEventArgs e)
+        {
+            if(invoice!=null && (invoice.Lines.Any(x=>!string.IsNullOrWhiteSpace(x.ProductName)) || invoice.Payments.Count>0) && invoice.Status=="پیش‌نویس" &&
+                MessageBox.Show("فاکتور جدید باز شود؟ تغییرات ذخیره‌نشده کنار گذاشته می‌شود.","فاکتور جدید",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            NewInvoice();CustomerCombo.Focus();
+        }
 
         private decimal Parse(TextBox box)
         {
@@ -132,14 +137,17 @@ namespace MazandashtInvoiceStudio
         private void RefreshTotals()
         {
             if (invoice == null) return;
+            try
+            {
             ApplyCalc();
             invoice.DiscountAmount = Parse(DiscountBox);
             invoice.ExtraCost = Parse(ExtraCostBox);
-            WeightSummary.Text = "وزن خالص: " + invoice.NetWeight.ToString("N2");
-            SubtotalSummary.Text = "جمع اقلام: " + invoice.Subtotal.ToString("N0");
-            TotalSummary.Text = "مبلغ نهایی: " + invoice.Total.ToString("N0");
-            PaidSummary.Text = "پرداخت: " + invoice.Paid.ToString("N0");
-            BalanceSummary.Text = "مانده: " + invoice.Balance.ToString("N0");
+            WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2"));
+            SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("N0"));
+            TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("N0"));
+            PaidSummary.Text = PersianText.Digits("پرداخت: " + invoice.Paid.ToString("N0"));
+            BalanceSummary.Text = PersianText.Balance(invoice.Balance) + " " + Database.GetSetting("CurrencyUnit", "تومان");
+            } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }
 
         private void PullForm()
@@ -182,10 +190,17 @@ namespace MazandashtInvoiceStudio
                 return false;
             }
 
+            if (!CommitGrid(LinesGrid) || !CommitGrid(PaymentsGrid)) { ArchiveStatus.Text="ورودی نامعتبر را اصلاح کنید."; return false; }
             PullForm();
+            if (!string.Equals(invoice.Status,"پیش‌نویس",StringComparison.Ordinal)) { MessageBox.Show("فاکتور صادرشده قابل ویرایش یا صدور مجدد از این فرم نیست؛ فاکتور جدید ایجاد کنید.");return false; }
+            foreach(var line in invoice.Lines.Where(x=>!string.IsNullOrWhiteSpace(x.ProductName)))
+            {
+                if(line.GrossWeight<=0 || line.BasketTareTotal>line.GrossWeight) { MessageBox.Show("وزن باسکول باید مثبت و حداقل برابر وزن سبدها باشد.");return false; }
+                if(line.CargoId.HasValue && (!line.BasketId.HasValue || !Catalog.IsAllowed(line.CargoId.Value,line.BasketId.Value))) { MessageBox.Show("سبد مجاز برای نوع بار انتخاب کنید.");return false; }
+            }
 
-            foreach (var empty in invoice.Lines.Where(x => string.IsNullOrWhiteSpace(x.ProductName)).ToList())
-                invoice.Lines.Remove(empty);
+            if(invoice.Lines.Any(x=>string.IsNullOrWhiteSpace(x.ProductName) && (x.GrossWeight!=0 || x.BasketCount!=0 || x.Price!=0))) { MessageBox.Show("نوع بار ردیف ناقص را انتخاب کنید.");return false; }
+            foreach(var empty in invoice.Lines.Where(x=>string.IsNullOrWhiteSpace(x.ProductName)).ToList())invoice.Lines.Remove(empty);
 
             if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber))
             {
@@ -249,12 +264,15 @@ namespace MazandashtInvoiceStudio
 
         private void AddLine_Click(object sender, RoutedEventArgs e)
         {
+            if (!CommitGrid(LinesGrid)) return;
             var previous = invoice.Lines.LastOrDefault(x => !string.IsNullOrWhiteSpace(x.ProductName));
             var empty = invoice.Lines.FirstOrDefault(x => string.IsNullOrWhiteSpace(x.ProductName));
             var line = empty ?? new InvoiceLine();
             if (empty == null) invoice.Lines.Add(line);
             if (previous != null)
             {
+                line.CargoId = previous.CargoId;
+                line.BasketId = previous.BasketId;
                 line.ProductName = previous.ProductName;
                 line.BasketName = previous.BasketName;
                 line.TarePerBasket = previous.TarePerBasket;
@@ -269,37 +287,26 @@ namespace MazandashtInvoiceStudio
 
         private void AddSelectedProduct_Click(object sender, RoutedEventArgs e)
         {
-            if (!(ProductCombo.SelectedItem is Product product))
-            {
-                MessageBox.Show("یک محصول از فهرست انتخاب کنید یا ابتدا آن را در بخش محصولات تعریف کنید.");
-                ProductCombo.Focus();
-                return;
-            }
-
-            var line = invoice.Lines.FirstOrDefault(x => string.IsNullOrWhiteSpace(x.ProductName));
-            if (line == null)
-            {
-                line = new InvoiceLine();
-                invoice.Lines.Add(line);
-            }
-
-            line.ProductName = product.Name;
-            line.BasketName = product.BasketName;
-            line.TarePerBasket = product.BasketTareKg;
-            line.LossPercent = product.DefaultLossPercent;
-            line.Price = product.DefaultPrice;
-            line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection);
-            LinesGrid.SelectedItem = line;
-            LinesGrid.ScrollIntoView(line);
-            RefreshTotals();
+            if (!(ProductCombo.SelectedItem is CargoType cargo)) { ProductCombo.Focus(); return; }
+            var baskets = Catalog.Baskets(cargo.Id);
+            if (baskets.Count==0) { ArchiveStatus.Text="برای این بار سبد مجاز تعریف کنید."; OpenQuick("cargo"); return; }
+            var line=invoice.Lines.FirstOrDefault(x=>string.IsNullOrWhiteSpace(x.ProductName));
+            if(line==null) { line=new InvoiceLine();invoice.Lines.Add(line); }
+            line.CargoId=cargo.Id;line.ProductName=cargo.Name;line.LossPercent=cargo.LossPercent;line.Price=cargo.Price;
+            line.BasketId=baskets[0].Id;line.BasketName=baskets[0].Name;line.TarePerBasket=baskets[0].TareKg;
+            line.SetRounding(invoice.RoundingUnit,invoice.RoundingDirection);line.NotifyCatalogChanged();
+            FocusLine(invoice.Lines.IndexOf(line),2);RefreshTotals();
         }
 
         private void RemoveLine_Click(object sender, RoutedEventArgs e)
         {
             if (LinesGrid.SelectedItem is InvoiceLine line)
             {
+                if (MessageBox.Show("ردیف انتخاب‌شده حذف شود؟", "حذف ردیف", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                if (!CommitGrid(LinesGrid)) return;
                 if (invoice.Lines.Count == 1)
                 {
+                    line.CargoId = null; line.BasketId = null;
                     line.ProductName = "";
                     line.BasketName = "";
                     line.BasketCount = 0;
@@ -354,7 +361,7 @@ namespace MazandashtInvoiceStudio
         private FlowDocument Document()
         {
             PullForm();
-            return InvoiceDocument.Build(invoice);
+            return InvoiceDocument.SinglePage(invoice);
         }
 
         private void Preview_Click(object sender, RoutedEventArgs e)
@@ -368,18 +375,26 @@ namespace MazandashtInvoiceStudio
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
-            window.Content = new DocumentViewer { Document = Document() };
+            try { window.Content = new DocumentViewer { Document = Document() }; }
+            catch(Exception ex) { MessageBox.Show(ex.Message,"پیش‌نمایش چاپ");return; }
             window.ShowDialog();
         }
 
         private void IssuePrint_Click(object sender, RoutedEventArgs e)
         {
             if (!ValidateInvoice()) return;
+            FlowDocument printDocument;
+            try { printDocument=Document(); } catch(Exception ex) { MessageBox.Show(ex.Message,"کنترل چاپ تک‌صفحه‌ای");return; }
             var dialog = new PrintDialog();
             if (dialog.ShowDialog() != true) return;
 
             try
             {
+                dialog.PrintTicket.PageMediaSize=new System.Printing.PageMediaSize(Database.GetSetting("PrintPaper","A4")=="A5"?System.Printing.PageMediaSizeName.ISOA5:System.Printing.PageMediaSizeName.ISOA4);
+                dialog.PrintTicket.PageOrientation=System.Printing.PageOrientation.Portrait;
+                if(dialog.PrintableAreaWidth < printDocument.PageWidth-printDocument.PagePadding.Left-printDocument.PagePadding.Right ||
+                   dialog.PrintableAreaHeight < printDocument.PageHeight-printDocument.PagePadding.Top-printDocument.PagePadding.Bottom)
+                    throw new InvalidOperationException("فضای قابل چاپ چاپگر با قالب انتخابی سازگار نیست. کاغذ و حاشیه چاپگر را تنظیم کنید.");
                 invoice.Status = "صادرشده";
                 Database.SaveInvoice(invoice);
 
@@ -394,7 +409,7 @@ namespace MazandashtInvoiceStudio
                     archiveWarning = "\nهشدار: آرشیو Excel به‌روزرسانی نشد؛ اطلاعات اصلی در SQLite محفوظ است. " + archiveError.Message;
                 }
 
-                dialog.PrintDocument(((IDocumentPaginatorSource)Document()).DocumentPaginator, "Invoice " + invoice.InvoiceNumber);
+                dialog.PrintDocument(((IDocumentPaginatorSource)printDocument).DocumentPaginator, "Invoice " + invoice.InvoiceNumber);
                 invoice.Status = "ارسال‌شده برای چاپ";
                 Database.SaveInvoice(invoice);
                 try { ExcelArchive.Upsert(invoice); }
@@ -517,8 +532,7 @@ namespace MazandashtInvoiceStudio
 
         private void Products_Click(object sender, RoutedEventArgs e)
         {
-            new ProductManagerWindow { Owner = this }.ShowDialog();
-            LoadProducts();
+            OpenQuick("cargo");
         }
 
         private void PaymentsSetup_Click(object sender, RoutedEventArgs e)
@@ -534,3 +548,4 @@ namespace MazandashtInvoiceStudio
         }
     }
 }
+
