@@ -143,9 +143,9 @@ namespace MazandashtInvoiceStudio
             invoice.DiscountAmount = Parse(DiscountBox);
             invoice.ExtraCost = Parse(ExtraCostBox);
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2"));
-            SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("N0"));
-            TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("N0"));
-            PaidSummary.Text = PersianText.Digits("پرداخت: " + invoice.Paid.ToString("N0"));
+            SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################"));
+            TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################"));
+            PaidSummary.Text = PersianText.Digits("پرداخت: " + invoice.Paid.ToString("#,0.############################"));
             BalanceSummary.Text = PersianText.Balance(invoice.Balance) + " " + Database.GetSetting("CurrencyUnit", "تومان");
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }

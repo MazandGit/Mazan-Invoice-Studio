@@ -7,7 +7,7 @@ namespace MazandashtInvoiceStudio
     public sealed class LocalizedNumberConverter : IValueConverter
     {
         public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
-            => PersianText.Digits(System.Convert.ToDecimal(value??0,CultureInfo.InvariantCulture).ToString("0.###",CultureInfo.InvariantCulture));
+            => PersianText.Digits(System.Convert.ToDecimal(value??0,CultureInfo.InvariantCulture).ToString("0.############################",CultureInfo.InvariantCulture));
         public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)
         {
             if(!LocalizedNumberParser.TryParseDecimal(System.Convert.ToString(value),out decimal result))throw new FormatException("عدد معتبر وارد کنید.");
