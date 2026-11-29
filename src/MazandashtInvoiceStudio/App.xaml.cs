@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Data.SQLite;
 using System.Linq;
 using System.Windows;
 using System.Windows.Documents;
@@ -142,6 +143,66 @@ namespace MazandashtInvoiceStudio
             paginator.ComputePageCount();
             if (paginator.PageCount < 1)
                 throw new InvalidOperationException("Invoice print document pagination smoke test failed.");
+
+            RunLegacyMigrationSmokeTest();
+        }
+
+        private static void RunLegacyMigrationSmokeTest()
+        {
+            string originalDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string migrationDirectory = Path.Combine(Database.DataDirectory, "legacy-migration-smoke");
+            Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", migrationDirectory);
+            try
+            {
+                Directory.CreateDirectory(migrationDirectory);
+                using (var connection = new SQLiteConnection("Data Source=" + Database.DbPath + ";Version=3;Pooling=False;"))
+                {
+                    connection.Open();
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = @"
+CREATE TABLE Invoices(
+ Uid TEXT PRIMARY KEY, InvoiceNumber TEXT NOT NULL, IssueDate TEXT NOT NULL, CustomerId INTEGER,
+ CustomerName TEXT NOT NULL, CustomerCode TEXT, CustomerPhone TEXT, DiscountAmount REAL NOT NULL,
+ ExtraCost REAL NOT NULL, RoundingUnit REAL NOT NULL DEFAULT 0, RoundingDirection TEXT NOT NULL DEFAULT 'nearest',
+ Notes TEXT, Status TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL);
+CREATE TABLE InvoiceLines(
+ Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL, SortOrder INTEGER NOT NULL,
+ ProductName TEXT, BasketName TEXT, BasketCount INTEGER, GrossWeight REAL, TarePerBasket REAL,
+ LossPercent REAL, NetWeight REAL, BillableNetWeight REAL, Price REAL, Amount REAL);
+CREATE TABLE Payments(
+ Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL, Method TEXT, Amount REAL,
+ PaymentDate TEXT, Bank TEXT, TrackingCode TEXT, ChequeNumber TEXT, DueDate TEXT, Notes TEXT);
+CREATE TABLE SchemaMigrations(Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL, Description TEXT NOT NULL);
+INSERT INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(1,'2026-01-01T00:00:00','legacy baseline');
+INSERT INTO Invoices(Uid,InvoiceNumber,IssueDate,CustomerName,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Status,CreatedAt,UpdatedAt)
+VALUES('legacy-smoke-uid','INV-LEGACY-00001','2026-01-01','Legacy smoke',0,0,0,'nearest','پیش‌نویس','2026-01-01T00:00:00','2026-01-01T00:00:00');
+INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount)
+VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2,0.1,0.02);";
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                Database.Initialize();
+                var migrated = Database.LoadInvoiceByUid("legacy-smoke-uid");
+                if (migrated == null || migrated.Lines.Count != 1 ||
+                    migrated.Lines[0].GrossWeight != 0.3m ||
+                    migrated.Lines[0].TarePerBasket != 0.1m ||
+                    migrated.Lines[0].Amount != 0.02m)
+                    throw new InvalidOperationException("Legacy schema decimal migration smoke test failed.");
+
+                var backups = Directory.Exists(DatabaseBackupService.BackupDirectory)
+                    ? Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeDecimalMigration-*.db")
+                    : new string[0];
+                if (backups.Length == 0)
+                    throw new InvalidOperationException("Legacy migration did not create its mandatory pre-migration backup.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", originalDirectory);
+                Database.Initialize();
+            }
+        }
         }
     }
 }
