@@ -22,7 +22,7 @@ namespace MazandashtInvoiceStudio
         {
             using (var connection = Services.Database.Open())
             using (var adapter = new SQLiteDataAdapter(
-                "SELECT Id,Name AS [محصول],BasketName AS [سبد],BasketTareKg AS [وزن سبد],DefaultLossPercent AS [افت ٪],DefaultPrice AS [فی] FROM Products ORDER BY Name,BasketName",
+                "SELECT Id,Name AS [محصول],BasketName AS [سبد],COALESCE(BasketTareKgExact,CAST(BasketTareKg AS TEXT)) AS [وزن سبد],COALESCE(DefaultLossPercentExact,CAST(DefaultLossPercent AS TEXT)) AS [افت ٪],COALESCE(DefaultPriceExact,CAST(DefaultPrice AS TEXT)) AS [فی] FROM Products ORDER BY Name,BasketName",
                 connection))
             {
                 var table = new DataTable();
@@ -73,20 +73,23 @@ namespace MazandashtInvoiceStudio
                     if (selectedProductId > 0)
                     {
                         command.CommandText = @"UPDATE Products SET Name=@name,BasketName=@basket,
-BasketTareKg=@tare,DefaultLossPercent=@loss,DefaultPrice=@price WHERE Id=@id";
+BasketTareKg=@tare,BasketTareKgExact=@tareExact,DefaultLossPercent=@loss,DefaultLossPercentExact=@lossExact,DefaultPrice=@price,DefaultPriceExact=@priceExact WHERE Id=@id";
                         command.Parameters.AddWithValue("@id", selectedProductId);
                     }
                     else
                     {
-                        command.CommandText = @"INSERT INTO Products(Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice)
-VALUES(@name,@basket,@tare,@loss,@price)";
+                        command.CommandText = @"INSERT INTO Products(Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice,BasketTareKgExact,DefaultLossPercentExact,DefaultPriceExact)
+VALUES(@name,@basket,@tare,@loss,@price,@tareExact,@lossExact,@priceExact)";
                     }
 
                     command.Parameters.AddWithValue("@name", NameBox.Text.Trim());
                     command.Parameters.AddWithValue("@basket", BasketBox.Text.Trim());
                     command.Parameters.AddWithValue("@tare", tare);
+                    command.Parameters.AddWithValue("@tareExact", tare.ToString(CultureInfo.InvariantCulture));
                     command.Parameters.AddWithValue("@loss", loss);
+                    command.Parameters.AddWithValue("@lossExact", loss.ToString(CultureInfo.InvariantCulture));
                     command.Parameters.AddWithValue("@price", price);
+                    command.Parameters.AddWithValue("@priceExact", price.ToString(CultureInfo.InvariantCulture));
                     command.ExecuteNonQuery();
                 }
 
