@@ -4,6 +4,9 @@ on:
   push:
     branches: [ main, "feature/**" ]
     paths:
+      - 'global.json'
+      - 'build-release.bat'
+      - 'scripts/**'
       - 'README.md'
       - 'docs/**'
       - 'src/**'
@@ -13,6 +16,9 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - 'global.json'
+      - 'build-release.bat'
+      - 'scripts/**'
       - 'README.md'
       - 'docs/**'
       - 'src/**'
@@ -80,7 +86,7 @@ jobs:
 
       - name: Install Inno Setup 6
         shell: pwsh
-        run: choco install innosetup --version=6.4.3 --yes --no-progress
+        run: choco install innosetup --version=6.4.3 --allow-downgrade --yes --no-progress
 
       - name: Build x64 installer
         shell: pwsh
