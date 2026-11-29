@@ -1,37 +1,49 @@
-# نصب، اجرا و انتشار
+# نصب، اجرا و انتشار — Mazan Invoice Studio
 
-## وضعیت فعلی
-در این مرحله فقط سورس توسعه و دستور ساخت نگهداری می‌شود. نصب‌کننده نهایی هنوز تولید و آزمون نشده است.
+## وضعیت بسته‌بندی
+- پروژه WPF روی .NET Framework 4.8 x64 ساخته می‌شود.
+- CI ویندوزی، تست‌های Core و نصب‌کننده x64 با Inno Setup 6 را اجرا می‌کند.
+- نصب‌کننده در Artifact با نام `MazandashtInvoiceStudio-Setup-x64` قرار می‌گیرد.
+- نصب‌کننده در حال حاضر امضای دیجیتال ندارد و UI خود Setup انگلیسی است؛ محیط خود نرم‌افزار فارسی است.
 
-## محیط توسعه
-- Windows 10/11 x64 برای توسعه و CI
-- Visual Studio 2019/2022 یا Build Tools سازگار
-- .NET Framework 4.8 Developer Pack
-- NuGet restore
-- چاپگر ویندوزی برای آزمون انتها به انتهای چاپ
+## پیش‌نیاز سیستم مقصد
+- Windows 8.1 Pro x64 به‌همراه Windows 8.1 Update (KB2919355)
+- .NET Framework 4.8 Runtime یا نسخه بالاتر
+- چاپگر و درایور آن از قبل در Windows نصب شده باشد
+- دسترسی Administrator برای نصب در Program Files
+
+نصب‌کننده Runtime را همراه ندارد. در محیط بدون اینترنت باید .NET Framework 4.8 Offline Installer رسمی Microsoft پیش از نصب برنامه نصب شود.
 
 ## ساخت محلی
-1. مخزن را clone کنید.
-2. فایل `src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln` را باز کنید.
-3. NuGet packages را Restore کنید.
-4. پیکربندی Release را Build کنید.
-5. خروجی و log خطا را ثبت کنید.
+1. Windows 10/11 x64 و Visual Studio 2019/2022 یا Build Tools
+2. .NET Framework 4.8 Developer Pack و .NET 8 SDK
+3. باز کردن `src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln`
+4. Restore NuGet و Build Release
+5. اجرای تست‌ها:
+   `dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
+6. نصب Inno Setup 6 و اجرای:
+   `iscc installer/MazanInvoiceStudio.iss`
 
-اسکریپت پایه: `src/MazandashtInvoiceStudio/build-release.bat`
+## خروجی CI
+- `MazandashtInvoiceStudio-build`: خروجی کامپایل‌شده برنامه
+- `MazandashtInvoiceStudio-Setup-x64`: نصب‌کننده x64 و فایل checksum
+- `MazandashtInvoiceStudio-test-results`: گزارش تست Core
 
-## سیستم‌عامل هدف
-Windows 8.1 Pro x64 حداقل سیستم اعلام‌شده است؛ Windows 10 و Windows 11 نیز در ماتریس آزمون قرار دارند. سازگاری Windows 8.1 تا پیش از آزمون واقعی روی Windows 8.1 Update و بررسی پیش‌نیازهای .NET/SQLite تأییدشده محسوب نمی‌شود.
+## محل داده کاربر
+`%LOCALAPPDATA%\Mazandasht\InvoiceStudio\`
+- دیتابیس: `invoices.db`
+- آرشیو: `InvoiceArchive.xlsx`
+- پشتیبان‌ها: `Backups\`
 
-## دروازه‌های انتشار
-- Build موفق و تکرارپذیر در Windows CI
-- تست واحد فرمول وزن، افت، گردکردن، قیمت و مانده
-- تست ذخیره/بازیابی SQLite و migration
-- تست آرشیو Excel با مسیر نامعتبر و فایل قفل‌شده
-- نصب تمیز و ارتقای نسخه قبلی
-- پیش‌نمایش و چاپ فیزیکی روی چند چاپگر
-- آزمون grayscale و صفحه‌بندی A4/A5
-- Backup/Restore موفق
-- تکمیل راهنمای کاربر و گزارش محدودیت‌ها
+حذف برنامه نباید داده‌های کاربر را حذف کند. پیش از ارتقا، از طریق تنظیمات برنامه Backup تهیه شود.
 
-## اصل انتشار
-تا زمانی که تمام دروازه‌های مرتبط عبور نکرده‌اند، نسخه فقط «آزمایشی/توسعه» نامیده می‌شود و نباید به‌عنوان نرم‌افزار عملیاتی مالی معرفی شود.
+## ماتریس آزمون انتشار
+- Build روی Windows runner: خودکار
+- تست واحد Core: خودکار
+- ساخت Setup: خودکار
+- نصب تمیز و ارتقا روی Windows 8.1/10/11: هنوز نیازمند VM یا دستگاه واقعی
+- چاپ فیزیکی، scaling، grayscale و A4/A5: هنوز نیازمند چاپگر واقعی
+- Backup/Restore end-to-end: نیازمند آزمون عملی
+
+## معیار اعلام نسخه عملیاتی
+ساخته‌شدن Setup به‌تنهایی به معنی آماده‌بودن برای استفاده مالی نیست. نسخه عملیاتی فقط پس از نصب/ارتقا، صدور فاکتور، بازیابی پیش‌نویس، چاپ واقعی، بازسازی Excel و آزمون Backup/Restore روی سیستم مقصد تأیید می‌شود.
