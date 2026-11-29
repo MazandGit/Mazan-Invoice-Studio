@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
@@ -108,8 +109,9 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Excel archive rebuild smoke test failed.");
 
             var document = InvoiceDocument.Build(loaded);
-            document.DocumentPaginator.ComputePageCount();
-            if (document.DocumentPaginator.PageCount < 1)
+            var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 1)
                 throw new InvalidOperationException("Invoice print document pagination smoke test failed.");
         }
     }
