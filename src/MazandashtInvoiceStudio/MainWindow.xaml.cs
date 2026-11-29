@@ -52,7 +52,7 @@ namespace MazandashtInvoiceStudio
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = "SELECT Id,Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice FROM Products ORDER BY Name";
+                command.CommandText = "SELECT Id,Name,BasketName,COALESCE(BasketTareKgExact,CAST(BasketTareKg AS TEXT)),COALESCE(DefaultLossPercentExact,CAST(DefaultLossPercent AS TEXT)),COALESCE(DefaultPriceExact,CAST(DefaultPrice AS TEXT)) FROM Products ORDER BY Name";
                 using (var reader = command.ExecuteReader())
                     while (reader.Read())
                         products.Add(new Product
