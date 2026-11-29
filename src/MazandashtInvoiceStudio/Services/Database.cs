@@ -320,7 +320,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                 if(row.CargoId.HasValue && (!row.BasketId.HasValue || !Catalog.IsAllowed(row.CargoId.Value,row.BasketId.Value)))throw new InvalidOperationException("سبد برای نوع بار مجاز نیست.");
                 calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {IncludeDecimals=invoice.Options.CalculateDecimals,GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
             }
-            Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.ExtraCost,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
+            Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.Financial.Extra+invoice.Financial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
 
             using (var connection = Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))

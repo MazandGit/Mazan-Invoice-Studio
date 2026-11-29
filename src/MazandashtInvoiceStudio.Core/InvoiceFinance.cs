@@ -27,9 +27,9 @@ namespace MazandashtInvoiceStudio.Core
             if(x.RoundDirection!="nearest" && x.RoundDirection!="up" && x.RoundDirection!="down")throw new ArgumentException("جهت گردکردن نامعتبر است.");
             Func<decimal,decimal> n=v=>x.CalculateDecimals?v:decimal.Truncate(v);
             var r=new FinanceResult {Subtotal=n(x.Subtotal),Discount=n(x.Discount),Extra=x.ExtraTreatment=="buyer"?n(x.Extra):0,Paid=n(x.Paid)};
-            if(r.Discount>r.Subtotal)throw new ArgumentException("تخفیف از جمع اقلام بیشتر است.");
             r.FreightCharged=x.FreightTreatment=="buyer"?n(x.Freight):0;
-            r.TaxBase=checked(r.Subtotal-r.Discount+(x.TaxOnCharges?r.Extra+r.FreightCharged:0));
+            if(r.Discount>r.Subtotal+r.Extra+r.FreightCharged)throw new ArgumentException("تخفیف از جمع اقلام و هزینه‌های مؤثر بیشتر است.");
+            r.TaxBase=Math.Max(0m,checked(r.Subtotal-r.Discount+(x.TaxOnCharges?r.Extra+r.FreightCharged:0)));
             r.Tax=x.TaxEnabled?n(checked(r.TaxBase*x.TaxPercent/100m)):0;
             r.BeforeRounding=checked(r.Subtotal-r.Discount+r.Extra+r.FreightCharged+r.Tax);
             var direction=x.RoundDirection=="up"?WeightRoundingDirection.Up:x.RoundDirection=="down"?WeightRoundingDirection.Down:WeightRoundingDirection.Nearest;

@@ -22,6 +22,8 @@ namespace MazandashtInvoiceStudio.Core.Tests
         {var r=InvoiceFinance.Calculate(new FinanceInput {Subtotal=1000,Extra=100,ExtraTreatment="display"});Assert.AreEqual(1000m,r.Payable);}
         [TestMethod] public void RemovingDecimalsFromCalculationIsExplicit()
         {var exact=InvoiceCalculationEngine.Calculate(new InvoiceLineCalculationInput {GrossWeightKg=10.9m,UnitPrice=2.9m},0,WeightRoundingDirection.Nearest);var truncated=InvoiceCalculationEngine.Calculate(new InvoiceLineCalculationInput {GrossWeightKg=10.9m,UnitPrice=2.9m,IncludeDecimals=false},0,WeightRoundingDirection.Nearest);Assert.AreEqual(31.61m,exact.Amount);Assert.AreEqual(20m,truncated.Amount);var f=InvoiceFinance.Calculate(new FinanceInput {Subtotal=20,TaxEnabled=true,TaxPercent=9,CalculateDecimals=false});Assert.AreEqual(1m,f.Tax);Assert.AreEqual(21m,f.Payable);}
+        [TestMethod] public void LegacyDiscountAcrossExtraChargesKeepsOriginalPayable()
+        {var f=InvoiceFinance.Calculate(new FinanceInput {Subtotal=100,Discount=150,Extra=100,TaxPercent=9,TaxEnabled=true});Assert.AreEqual(50m,f.Payable);Assert.AreEqual(0m,f.TaxBase);Assert.AreEqual(0m,f.Tax);}
         [TestMethod] public void InvalidOwnerModeAndTaxCannotSilentlyAffectTotals()
         {Assert.ThrowsException<ArgumentException>(()=>InvoiceFinance.Calculate(new FinanceInput {Subtotal=100,FreightTreatment="owner"}));Assert.ThrowsException<ArgumentException>(()=>InvoiceFinance.Calculate(new FinanceInput {Subtotal=100,TaxPercent=101}));}
     }

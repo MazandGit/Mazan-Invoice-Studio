@@ -240,7 +240,7 @@ namespace MazandashtInvoiceStudio
                 LinesGrid.Focus();
                 return false;
             }
-            if (discount > invoice.Subtotal + extra)
+            if (discount > invoice.Subtotal + invoice.Financial.Extra + invoice.Financial.FreightCharged)
             {
                 UiNotice.Show("تخفیف از مبلغ قابل پرداخت بیشتر است.");
                 DiscountBox.Focus();
