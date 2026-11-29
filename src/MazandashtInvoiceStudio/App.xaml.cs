@@ -14,8 +14,6 @@ namespace MazandashtInvoiceStudio
         protected override void OnStartup(StartupEventArgs e)
         {
             bool selfTest = e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
-            if (selfTest) StartupUri = null;
-
             base.OnStartup(e);
             try
             {
@@ -26,6 +24,12 @@ namespace MazandashtInvoiceStudio
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
                     Shutdown(0);
+                }
+                else
+                {
+                    var mainWindow = new MainWindow();
+                    MainWindow = mainWindow;
+                    mainWindow.Show();
                 }
             }
             catch (Exception ex)
