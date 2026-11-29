@@ -115,6 +115,7 @@
     </Style>
 
     <Style TargetType="{x:Type DataGridColumnHeader}">
+      <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/></DataTemplate></Setter.Value></Setter>
       <Setter Property="Background" Value="#EEF2F4"/>
       <Setter Property="Foreground" Value="#415365"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
