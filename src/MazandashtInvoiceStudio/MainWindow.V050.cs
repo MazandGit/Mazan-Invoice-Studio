@@ -13,19 +13,20 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private bool loadingPolicy;
-        private Window inlineSourceWindow;
+        private WorkspaceView inlineSourceWindow;
         private void ShowInline(object content,string title)
         {
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
+            InvoiceWorkspace.Visibility=Visibility.Collapsed;
             InlineTitle.Text=title;InlineContent.Content=content;InlinePanel.Visibility=Visibility.Visible;
         }
-        private void ShowInlineWindow(Window window)
+        private void ShowInlineWindow(WorkspaceView window)
         {
-            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{InlinePanel.Visibility=Visibility.Collapsed;LoadCustomers();ReloadCatalog();ApplyAppearance();};
-            ShowInline(content,window.Title);inlineSourceWindow=window;
+            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();};
+            ShowInline(content,window.Caption);inlineSourceWindow=window;
         }
         private void InlineClose_Click(object sender,RoutedEventArgs e)
-        {InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;LoadCustomers();ReloadCatalog();ApplyAppearance();}
+        {InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();}
         private static TextBlock Label(string text)=>new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,9,4,3)};
         private static TextBox Edit(string value,double height=34)=>new TextBox {Text=value??"",MinHeight=height,AcceptsReturn=height>50,TextWrapping=height>50?TextWrapping.Wrap:TextWrapping.NoWrap};
         private static ComboBox Choice(string[] labels,int index=0)
@@ -66,17 +67,21 @@ namespace MazandashtInvoiceStudio
             string json=Database.GetSetting("DefaultInvoicePolicy","");var o=InvoiceOptions.FromJson(json);if(string.IsNullOrWhiteSpace(json))o.Currency=Database.GetSetting("CurrencyUnit","تومان");
             o.IssuerName=Database.GetSetting("IssuerName","مازندشت");o.IssuerDetails=string.Join("\n",new[]{Database.GetSetting("IssuerAddress",""),string.IsNullOrWhiteSpace(Database.GetSetting("IssuerPhone",""))?"":"تلفن: "+Database.GetSetting("IssuerPhone",""),Database.GetSetting("IssuerDetails","")}.Where(v=>!string.IsNullOrWhiteSpace(v)));return o;
         }
-        private void Finance_Click(object sender,RoutedEventArgs e)
+        private void Finance_Click(object sender,RoutedEventArgs e)=>ShowInline(FinanceEditor(false),"پارامترهای همین فاکتور");
+        private FrameworkElement FinanceEditor(bool defaultsMode)
         {
-            if(invoice==null)return;var o=invoice.Options;var panel=new StackPanel {Margin=new Thickness(8)};
+            var o=defaultsMode?NewPolicy():invoice.Options;var panel=new StackPanel {Margin=new Thickness(8)};
             panel.Children.Add(Label("خرید و فروش، مشخصات طرفین و پارامترهای همین فاکتور — تغییرات با دکمه اعمال ثبت می‌شود."));
             var kind=Choice(new[]{"فاکتور فروش","فاکتور خرید"},o.KindUnconfirmed?-1:o.Kind=="purchase"?1:0);panel.Children.Add(kind);
             var mode=Choice(new[]{"نقدی / عادی","امانی"},o.SaleMode=="consignment"?1:0);panel.Children.Add(Label("روش فروش"));panel.Children.Add(mode);
+            var discountMode=Choice(new[]{"تخفیف مبلغی","تخفیف درصدی"},o.DiscountMode=="percent"?1:0);var discountValue=Edit(defaultsMode?Number(o.DiscountValue):DiscountBox.Text);panel.Children.Add(Label("شیوه و مقدار تخفیف"));panel.Children.Add(discountMode);panel.Children.Add(discountValue);
+            var weightStep=Choice(new[]{"بدون گردکردن وزن","۱ کیلوگرم","۲ کیلوگرم","۵ کیلوگرم"},o.WeightStep==1?1:o.WeightStep==2?2:o.WeightStep==5?3:0);var weightDirection=Choice(new[]{"وزن: معمولی","وزن: بالا","وزن: پایین"},o.WeightDirection=="up"?1:o.WeightDirection=="down"?2:0);panel.Children.Add(Label("گردکردن وزن هر ردیف"));panel.Children.Add(weightStep);panel.Children.Add(weightDirection);
+            discountMode.Tag="DiscountMode";discountValue.Tag="DiscountValue";
             var issuer=Edit(o.IssuerName);panel.Children.Add(Label("نام مجموعه ما؛ در فروش=فروشنده، در خرید=خریدار"));panel.Children.Add(issuer);
             var ownDetails=Edit(o.IssuerDetails,75);panel.Children.Add(Label("مشخصات مجموعه: نشانی، کدپستی، شناسه ملی، اقتصادی، تلفن و هر شرح تکمیلی"));panel.Children.Add(ownDetails);
             var party=Edit(o.PartyDetails,75);panel.Children.Add(Label("مشخصات تکمیلی طرف حساب (روی همین فاکتور ذخیره می‌شود)"));panel.Children.Add(party);
             var owner=Edit(o.OwnerName);panel.Children.Add(Label("نام صاحب بار در فروش امانی"));panel.Children.Add(owner);
-            var tax=Check("محاسبه مالیات بر ارزش افزوده",o.TaxEnabled);var rate=Edit(Number(o.TaxPercent));rate.Width=75;rate.HorizontalAlignment=HorizontalAlignment.Right;
+            var tax=Check("محاسبه مالیات بر ارزش افزوده",o.TaxEnabled);var rate=Edit(Number(o.TaxPercent));tax.Tag="TaxEnabled";rate.Tag="TaxPercent";rate.Width=75;rate.HorizontalAlignment=HorizontalAlignment.Right;
             panel.Children.Add(tax);panel.Children.Add(Label("نرخ مالیات ٪ — نرخ را خودتان تعیین کنید"));panel.Children.Add(rate);
             var taxCharges=Check("هزینه‌های افزوده به خریدار هم در پایه مالیات باشند",o.TaxOnCharges);panel.Children.Add(taxCharges);
             var freight=Edit(Number(o.Freight));panel.Children.Add(Label("کرایه خودرو"));panel.Children.Add(freight);
@@ -84,7 +89,7 @@ namespace MazandashtInvoiceStudio
             Func<string,int> ti=v=>v=="buyer"?0:v=="owner"?1:2;Func<int,string> tv=i=>i==0?"buyer":i==1?"owner":"display";
             var freightTreatment=Choice(treatments,ti(o.FreightTreatment));panel.Children.Add(freightTreatment);
             var extraTitle=Edit(o.ExtraTitle);panel.Children.Add(Label("عنوان هزینه جانبی (تخلیه، بسته‌بندی، حق‌العمل و...)"));panel.Children.Add(extraTitle);
-            var extra=Edit(ExtraCostBox.Text);panel.Children.Add(extra);var extraTreatment=Choice(treatments,ti(o.ExtraTreatment));panel.Children.Add(extraTreatment);
+            var extra=Edit(defaultsMode?Number(o.DefaultExtra):ExtraCostBox.Text);panel.Children.Add(extra);var extraTreatment=Choice(treatments,ti(o.ExtraTreatment));panel.Children.Add(extraTreatment);
             var commission=Edit(Number(o.CommissionPercent));panel.Children.Add(Label("کارمزد فروش امانی ٪؛ فقط از حساب صاحب بار، روی مبلغ خریدار اثر ندارد"));panel.Children.Add(commission);
             var step=Edit(Number(o.MoneyRoundStep));panel.Children.Add(Label("گام گردکردن مبلغ قابل پرداخت در واحد همین فاکتور؛ صفر=بدون گردکردن"));panel.Children.Add(step);
             var direction=Choice(new[]{"نزدیک‌ترین (نیم به بالا)","رو به بالا","رو به پایین"},o.MoneyRoundDirection=="up"?1:o.MoneyRoundDirection=="down"?2:0);panel.Children.Add(direction);
@@ -93,23 +98,25 @@ namespace MazandashtInvoiceStudio
             var payments=Check("نمایش جدول و مبلغ پرداخت‌ها در چاپ",o.ShowPayments);panel.Children.Add(payments);
             var defaults=Check("این پارامترهای مالی، پیش‌فرض فاکتورهای جدید شوند",false);panel.Children.Add(defaults);
             var error=Label("");error.Foreground=Brushes.Firebrick;panel.Children.Add(error);
-            var apply=new Button {Content="اعمال به فاکتور",Margin=new Thickness(4,14,4,8)};panel.Children.Add(apply);
+            var apply=new Button {Content=defaultsMode?"ذخیره الگوی ثابت":"اعمال به فاکتور",Margin=new Thickness(4,14,4,8)};apply.Tag=defaultsMode?"SaveDefaultPolicy":"ApplyInvoicePolicy";panel.Children.Add(apply);
             apply.Click+=(s,a)=>
             {
                 try
                 {
                     if(kind.SelectedIndex<0)throw new ArgumentException("نوع خرید یا فروش را انتخاب کنید.");var candidate=InvoiceOptions.FromJson(o.ToJson());candidate.KindUnconfirmed=false;candidate.Kind=kind.SelectedIndex==1?"purchase":"sale";candidate.SaleMode=mode.SelectedIndex==1?"consignment":"cash";
                     candidate.IssuerName=issuer.Text.Trim();candidate.IssuerDetails=ownDetails.Text;candidate.PartyDetails=party.Text;candidate.OwnerName=owner.Text.Trim();candidate.TaxEnabled=tax.IsChecked==true;candidate.TaxPercent=Read(rate);candidate.TaxOnCharges=taxCharges.IsChecked==true;
-                    candidate.Freight=Read(freight);candidate.FreightTreatment=tv(freightTreatment.SelectedIndex);candidate.ExtraTreatment=tv(extraTreatment.SelectedIndex);candidate.ExtraTitle=extraTitle.Text.Trim();candidate.CommissionPercent=Read(commission);candidate.MoneyRoundStep=Read(step);candidate.MoneyRoundDirection=direction.SelectedIndex==1?"up":direction.SelectedIndex==2?"down":"nearest";candidate.ShowDecimals=show.IsChecked==true;candidate.CalculateDecimals=calculate.IsChecked==true;candidate.ShowPayments=payments.IsChecked==true;
-                    InvoiceFinance.Calculate(new FinanceInput {Subtotal=invoice.Subtotal,Discount=Parse(DiscountBox),Extra=Read(extra),Consignment=candidate.Kind=="sale" && candidate.SaleMode=="consignment",ExtraTreatment=candidate.ExtraTreatment,Freight=candidate.Freight,FreightTreatment=candidate.FreightTreatment,TaxPercent=candidate.TaxPercent,TaxEnabled=candidate.TaxEnabled,CommissionPercent=candidate.CommissionPercent,RoundStep=candidate.MoneyRoundStep});
-                    invoice.Options=candidate;ExtraCostBox.Text=Number(Read(extra));UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LinesGrid.Items.Refresh();
+                    candidate.Freight=Read(freight);candidate.FreightTreatment=tv(freightTreatment.SelectedIndex);candidate.ExtraTreatment=tv(extraTreatment.SelectedIndex);candidate.ExtraTitle=extraTitle.Text.Trim();candidate.CommissionPercent=Read(commission);candidate.MoneyRoundStep=Read(step);candidate.MoneyRoundDirection=direction.SelectedIndex==1?"up":direction.SelectedIndex==2?"down":"nearest";candidate.DiscountMode=discountMode.SelectedIndex==1?"percent":"amount";candidate.DiscountValue=Read(discountValue);candidate.DefaultExtra=Read(extra);candidate.WeightStep=weightStep.SelectedIndex==1?1:weightStep.SelectedIndex==2?2:weightStep.SelectedIndex==3?5:0;candidate.WeightDirection=weightDirection.SelectedIndex==1?"up":weightDirection.SelectedIndex==2?"down":"nearest";if(candidate.DiscountValue<0 || candidate.DiscountMode=="percent" && candidate.DiscountValue>100)throw new ArgumentException("مقدار تخفیف نامعتبر است.");candidate.ShowDecimals=show.IsChecked==true;candidate.CalculateDecimals=calculate.IsChecked==true;candidate.ShowPayments=payments.IsChecked==true;
+                    InvoiceFinance.Calculate(new FinanceInput {Subtotal=defaultsMode?0:invoice.Subtotal,Discount=defaultsMode?0:candidate.DiscountValue,DiscountMode=defaultsMode?"amount":candidate.DiscountMode,DiscountPercent=defaultsMode?0:candidate.DiscountValue,Extra=Read(extra),Consignment=candidate.Kind=="sale" && candidate.SaleMode=="consignment",ExtraTreatment=candidate.ExtraTreatment,Freight=candidate.Freight,FreightTreatment=candidate.FreightTreatment,TaxPercent=candidate.TaxPercent,TaxEnabled=candidate.TaxEnabled,CommissionPercent=candidate.CommissionPercent,RoundStep=candidate.MoneyRoundStep});
+                    if(defaultsMode){Database.SetSetting("DefaultInvoicePolicy",candidate.ToJson());error.Text="الگوی ثابت ذخیره شد؛ روی فاکتورهای جدید اعمال می‌شود. اسناد قبلی تغییر نمی‌کنند.";return;}
+                    invoice.Options=candidate;DiscountBox.Text=Number(candidate.DiscountValue);RoundingCombo.SelectedIndex=weightStep.SelectedIndex;RoundingDirectionCombo.SelectedIndex=weightDirection.SelectedIndex;ExtraCostBox.Text=Number(Read(extra));UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LinesGrid.Items.Refresh();
                     if(defaults.IsChecked==true){var d=InvoiceOptions.FromJson(candidate.ToJson());d.PartyDetails="";d.OwnerName="";Database.SetSetting("DefaultInvoicePolicy",d.ToJson());}
-                    InlinePanel.Visibility=Visibility.Collapsed;
+                    InlineClose_Click(this,new RoutedEventArgs());
                 }catch(Exception ex){error.Text=ex.Message;}
             };
-            ShowInline(panel,"مشخصات و محاسبات فاکتور");
+            return panel;
         }
-        private void Appearance_Click(object sender,RoutedEventArgs e)
+        private void Appearance_Click(object sender,RoutedEventArgs e)=>ShowInline(AppearanceEditor(),"ظاهر و اندازه نمایش");
+        private FrameworkElement AppearanceEditor()
         {
             var p=new StackPanel {Margin=new Thickness(8)};var scale=Edit(Database.GetSetting("UiScale","100"));p.Children.Add(Label("اندازه نمایش ٪ (۶۵ تا ۱۵۰)؛ با توجه به صفحه نمایش دستی وارد کنید"));p.Children.Add(scale);
             var row=Edit(Database.GetSetting("UiRowHeight","40"));p.Children.Add(Label("ارتفاع ردیف‌ها (۲۸ تا ۹۰)"));p.Children.Add(row);
@@ -122,7 +129,7 @@ namespace MazandashtInvoiceStudio
             Action load=()=>{string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";font.Text=Database.GetSetting(key+"font","Tahoma");size.Text=Database.GetSetting(key+"size","12");color.Text=Database.GetSetting(key+"color","#172536");width.Text=Database.GetSetting(key+"width",column.SelectedIndex==9?"40":column.SelectedIndex<2?"160":"100");};type.SelectionChanged+=(s,e)=>load();column.SelectionChanged+=(s,e)=>load();load();
             var err=Label("");err.Foreground=Brushes.Firebrick;p.Children.Add(err);var save=new Button {Content="ذخیره ظاهر و ستون انتخابی"};p.Children.Add(save);
             save.Click+=(s,e)=>{try{decimal z=Read(scale),h=Read(row),fs=Read(size),w=Read(width);if(z<65 || z>150 || h<28 || h>90 || fs<8 || fs>24 || w<40 || w>400)throw new ArgumentException("اندازه‌ها خارج از محدوده هستند.");if(string.IsNullOrWhiteSpace(font.Text) || !Fonts.SystemFontFamilies.Any(f=>string.Equals(f.Source,font.Text.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("نام یک فونت نصب‌شده را وارد کنید.");new BrushConverter().ConvertFromString(color.Text);string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";Database.SetSetting(key+"font",font.Text.Trim());Database.SetSetting(key+"size",Number(fs));Database.SetSetting(key+"color",color.Text.Trim());Database.SetSetting(key+"width",Number(w));Database.SetSetting("UiScale",Number(z));Database.SetSetting("UiRowHeight",Number(h));Database.SetSetting("GlassButtons",(glass.IsChecked==true).ToString());Database.SetSetting("ConvertCurrencyValues",(convert.IsChecked==true).ToString());Database.SetSetting("PrintMonochrome",(mono.IsChecked==true).ToString());ApplyAppearance();err.Text="تنظیمات ذخیره شد؛ برای ستون دیگر انتخاب و دوباره ذخیره کنید.";}catch(Exception ex){err.Text=ex.Message;}};
-            ShowInline(p,"ظاهر، اندازه نمایش و ستون‌ها");
+            return p;
         }
         private void ApplyAppearance()
         {

@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio.Services
             }
             doc.Blocks.Add(items);
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
-            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);};
+            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);amount.Blocks.Add(P(PersianMoneyWords.Format(value,i.Options.Currency,i.Options.ShowDecimals),fs-1,true,TextAlignment.Center));}};
             total("کل صورت‌حساب","",f.Subtotal,true);total("تخفیف","",f.Discount,false);
             total("مالیات بر ارزش افزوده",i.Options.TaxEnabled?Money(i,i.Options.TaxPercent)+"٪":"غیرفعال",f.Tax,false);
             if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);

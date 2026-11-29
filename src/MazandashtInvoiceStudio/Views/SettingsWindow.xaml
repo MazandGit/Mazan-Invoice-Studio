@@ -1,8 +1,8 @@
-<Window x:Class="MazandashtInvoiceStudio.SettingsWindow"
+<local:WorkspaceView x:Class="MazandashtInvoiceStudio.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="تنظیمات نرم‌افزار" Height="800" Width="900"
-        FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio"
+        Caption="تنظیمات نرم‌افزار"
+        FlowDirection="RightToLeft"
         Background="#F4F6F8" FontFamily="Segoe UI">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -93,5 +93,5 @@
             <Button Content="بستن" Padding="24,10" Click="Close_Click"/>
         </StackPanel>
     </Grid>
-</Window>
+</local:WorkspaceView>
 

@@ -9,7 +9,7 @@ using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio
 {
-    public partial class SettingsWindow : Window
+    public partial class SettingsWindow : WorkspaceView
     {
         public SettingsWindow()
         {

@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 namespace MazandashtInvoiceStudio
 {
-    public partial class CustomerManagerWindow : Window
+    public partial class CustomerManagerWindow : WorkspaceView
     {
         private int selectedCustomerId;
 
@@ -21,7 +21,7 @@ namespace MazandashtInvoiceStudio
         {
             using (var connection = Services.Database.Open())
             using (var adapter = new SQLiteDataAdapter(
-                "SELECT Id,Code AS [کد],Name AS [نام],Phone AS [تلفن],Details AS [مشخصات تکمیلی] FROM Customers ORDER BY Name",
+                "SELECT Id,Code AS [کد],PartyRole AS [نوع حساب],Name AS [نام],Phone AS [تلفن],Details AS [مشخصات تکمیلی] FROM Customers ORDER BY Name",
                 connection))
             {
                 var table = new DataTable();
@@ -45,14 +45,15 @@ namespace MazandashtInvoiceStudio
                 {
                     if (selectedCustomerId > 0)
                     {
-                        command.CommandText = "UPDATE Customers SET Code=@code,Name=@name,Phone=@phone,Details=@details WHERE Id=@id";
+                        command.CommandText = "UPDATE Customers SET Code=@code,PartyRole=@role,Name=@name,Phone=@phone,Details=@details WHERE Id=@id";
                         command.Parameters.AddWithValue("@id", selectedCustomerId);
                     }
                     else
                     {
-                        command.CommandText = "INSERT INTO Customers(Code,Name,Phone,Details) VALUES(@code,@name,@phone,@details)";
+                        command.CommandText = "INSERT INTO Customers(Code,PartyRole,Name,Phone,Details) VALUES(@code,@role,@name,@phone,@details)";
                     }
 
+                    command.Parameters.AddWithValue("@role",Convert.ToString((RoleCombo.SelectedItem as ComboBoxItem)?.Content??"خریدار"));
                     command.Parameters.AddWithValue("@code", CodeBox.Text.Trim());
                     command.Parameters.AddWithValue("@name", NameBox.Text.Trim());
                     command.Parameters.AddWithValue("@details",DetailsBox.Text.Trim());
@@ -83,6 +84,7 @@ namespace MazandashtInvoiceStudio
             CodeBox.Text = Convert.ToString(row["کد"]);
             NameBox.Text = Convert.ToString(row["نام"]);
             PhoneBox.Text = Convert.ToString(row["تلفن"]);
+            foreach(ComboBoxItem item in RoleCombo.Items)if(Convert.ToString(item.Content)==Convert.ToString(row["نوع حساب"]))RoleCombo.SelectedItem=item;
             DetailsBox.Text=Convert.ToString(row["مشخصات تکمیلی"]);
         }
 
@@ -90,6 +92,7 @@ namespace MazandashtInvoiceStudio
         {
             selectedCustomerId = 0;
             GridCustomers.SelectedItem = null;
+            RoleCombo.SelectedIndex=0;
             CodeBox.Clear();
             NameBox.Clear();
             PhoneBox.Clear();DetailsBox.Clear();

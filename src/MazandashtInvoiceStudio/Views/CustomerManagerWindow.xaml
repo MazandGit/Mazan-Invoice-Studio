@@ -1,8 +1,8 @@
-<Window x:Class="MazandashtInvoiceStudio.CustomerManagerWindow"
+<local:WorkspaceView x:Class="MazandashtInvoiceStudio.CustomerManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="مدیریت اشخاص" Height="620" Width="860"
-        FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio"
+        Caption="مدیریت اشخاص"
+        FlowDirection="RightToLeft"
         Background="#F4F6F8" FontFamily="Segoe UI">
     <Grid Margin="20">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -10,10 +10,10 @@
             <StackPanel>
                 <TextBlock Text="تعریف و ویرایش طرف حساب" FontSize="18" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,10"/>
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0"><TextBlock Text="کد شخص"/><TextBox x:Name="CodeBox"/></StackPanel>
-                    <StackPanel Grid.Column="1"><TextBlock Text="نام شخص / مجموعه"/><TextBox x:Name="NameBox"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="نوع حساب"/><ComboBox x:Name="RoleCombo" SelectedIndex="0"><ComboBoxItem Content="خریدار"/><ComboBoxItem Content="فروشنده"/><ComboBoxItem Content="هر دو"/><ComboBoxItem Content="نامشخص"/></ComboBox></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="نام شخص / مجموعه"/><TextBox x:Name="NameBox"/></StackPanel>
+                    <StackPanel Grid.Column="3"><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/></StackPanel>
                 </Grid>
                 <TextBlock Text="مشخصات تکمیلی: نشانی، کدپستی، شناسه ملی/اقتصادی و سایر موارد"/><TextBox x:Name="DetailsBox" Height="70" AcceptsReturn="True" TextWrapping="Wrap"/>
                 <WrapPanel HorizontalAlignment="Left" Margin="0,8,0,0">
@@ -28,5 +28,5 @@
         </Border>
         <Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Close_Click"/>
     </Grid>
-</Window>
+</local:WorkspaceView>
 

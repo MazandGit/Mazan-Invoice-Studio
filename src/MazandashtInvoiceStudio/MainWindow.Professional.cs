@@ -47,6 +47,7 @@ namespace MazandashtInvoiceStudio
         }
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
+            if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
             if(invoice==null)return;
             var mods=Keyboard.Modifiers;
@@ -118,11 +119,13 @@ namespace MazandashtInvoiceStudio
             var item=LinesGrid.Items[row];LinesGrid.SelectedItem=item;LinesGrid.CurrentCell=new DataGridCellInfo(item,LinesGrid.Columns[column]);LinesGrid.ScrollIntoView(item);
             Dispatcher.BeginInvoke(new Action(()=>{LinesGrid.Focus();LinesGrid.BeginEdit();FocusEditor(LinesGrid);}),System.Windows.Threading.DispatcherPriority.Input);
         }
-        private void QuickCustomer_Click(object sender,RoutedEventArgs e)=>OpenQuick("customer");
-        private void QuickCargo_Click(object sender,RoutedEventArgs e)=>OpenQuick("cargo");
-        private void QuickBasket_Click(object sender,RoutedEventArgs e)=>OpenQuick("basket");
+        private void QuickCustomer_Click(object sender,RoutedEventArgs e){if(CanEditInvoice())OpenQuick("customer");}
+        private void QuickCargo_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(0,2);
+        private void QuickBasket_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(0,1);
         private void OpenQuick(string mode)
         {
+            if(mode!="customer"){ShowSettingsHub(0,mode=="cargo"?2:1);return;}
+            QuickRole.SelectedIndex=invoice.Options.Kind=="purchase"?1:0;PhoneFields.Visibility=Visibility.Visible;
             quickMode=mode;editingCatalogId=null;
             QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف نوع بار و سبد مجاز":"تعریف مستقل سبد";
             QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
@@ -150,7 +153,7 @@ namespace MazandashtInvoiceStudio
                 if(quickMode=="customer")
                 {
                     if(string.IsNullOrWhiteSpace(QuickCode.Text))throw new ArgumentException("کد حساب الزامی است.");
-                    using(var c=Database.Open())using(var q=c.CreateCommand()) {q.CommandText="INSERT INTO Customers(Code,Name,Phone) VALUES(@c,@n,@p)";q.Parameters.AddWithValue("@c",QuickCode.Text.Trim());q.Parameters.AddWithValue("@n",QuickName.Text.Trim());q.Parameters.AddWithValue("@p",QuickPhone.Text.Trim());q.ExecuteNonQuery();}
+                    using(var c=Database.Open())using(var q=c.CreateCommand()) {q.CommandText="INSERT INTO Customers(Code,PartyRole,Name,Phone) VALUES(@c,@r,@n,@p)";q.Parameters.AddWithValue("@r",Convert.ToString((QuickRole.SelectedItem as ComboBoxItem)?.Content));q.Parameters.AddWithValue("@c",QuickCode.Text.Trim());q.Parameters.AddWithValue("@n",QuickName.Text.Trim());q.Parameters.AddWithValue("@p",QuickPhone.Text.Trim());q.ExecuteNonQuery();}
                     LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==QuickCode.Text.Trim());
                 }
                 else if(quickMode=="basket")Catalog.SaveBasket(QuickName.Text,QuickNumber(QuickTare),editingCatalogId);

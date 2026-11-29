@@ -7,7 +7,7 @@ using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio
 {
-    public partial class PaymentSetupWindow : Window
+    public partial class PaymentSetupWindow : WorkspaceView
     {
         private int selectedMethodId;
         private int selectedBankId;

@@ -8,7 +8,7 @@ using MazandashtInvoiceStudio.Core;
 
 namespace MazandashtInvoiceStudio
 {
-    public partial class ProductManagerWindow : Window
+    public partial class ProductManagerWindow : WorkspaceView
     {
         private int selectedProductId;
 
