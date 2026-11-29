@@ -52,6 +52,23 @@ jobs:
             --configuration Release `
             --logger "trx;LogFileName=domain-tests.trx"
 
+      - name: Run application end-to-end smoke test
+        shell: pwsh
+        run: |
+          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Smoke"
+          New-Item -ItemType Directory -Force $env:MAZAN_INVOICE_DATA_DIR | Out-Null
+          $exe = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
+          if (!(Test-Path $exe)) { throw "Application executable not found: $exe" }
+          $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 0) {
+            $failure = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test-failure.txt"
+            if (Test-Path $failure) { Get-Content $failure }
+            throw "Application end-to-end smoke test failed with exit code $($process.ExitCode)"
+          }
+          $pass = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test.log"
+          if (!(Test-Path $pass)) { throw "Smoke test did not write its PASS marker." }
+          Get-Content $pass
+
       - name: Install Inno Setup 6
         shell: pwsh
         run: choco install innosetup --yes --no-progress
@@ -68,6 +85,21 @@ jobs:
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
             "$($hash.Hash)  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
           }
+
+      - name: Smoke-test installer install and uninstall
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
+          if ($null -eq $setup) { throw "Setup executable was not produced." }
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent install failed with exit code $($install.ExitCode)." }
+          $installedExe = Join-Path $env:ProgramFiles "Mazan Invoice Studio\MazandashtInvoiceStudio.exe"
+          $uninstaller = Join-Path $env:ProgramFiles "Mazan Invoice Studio\unins000.exe"
+          if (!(Test-Path $installedExe)) { throw "Installed application executable was not found." }
+          if (!(Test-Path $uninstaller)) { throw "Uninstaller was not created." }
+          $remove = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
+          if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
 
       - name: Upload application build
         uses: actions/upload-artifact@v4
