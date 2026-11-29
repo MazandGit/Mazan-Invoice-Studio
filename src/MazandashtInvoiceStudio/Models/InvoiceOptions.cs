@@ -19,13 +19,16 @@ namespace MazandashtInvoiceStudio.Models
         [DataMember] public string FreightTreatment="display";
         [DataMember] public string ExtraTreatment="buyer";
         [DataMember] public string ExtraTitle="هزینه جانبی";
+        [DataMember] public string DiscountMode="amount";
+        [DataMember] public decimal DiscountValue,DefaultExtra,WeightStep;
+        [DataMember] public string WeightDirection="nearest";
         [DataMember] public decimal Freight,TaxPercent,CommissionPercent,MoneyRoundStep;
         [DataMember] public string MoneyRoundDirection="nearest";
         [DataMember] public bool TaxEnabled,TaxOnCharges;
         [DataMember] public bool CalculateDecimals=true,ShowDecimals=true,ShowPayments=true;
         [OnDeserializing] private void Defaults(StreamingContext context)
         {
-            Kind="sale";SaleMode="cash";Currency="تومان";PartyDetails="";IssuerName="مازندشت";IssuerDetails="";OwnerName="";FreightTreatment="display";ExtraTreatment="buyer";ExtraTitle="هزینه جانبی";MoneyRoundDirection="nearest";CalculateDecimals=true;ShowDecimals=true;ShowPayments=true;
+            WeightDirection="nearest";DiscountMode="amount";Kind="sale";SaleMode="cash";Currency="تومان";PartyDetails="";IssuerName="مازندشت";IssuerDetails="";OwnerName="";FreightTreatment="display";ExtraTreatment="buyer";ExtraTitle="هزینه جانبی";MoneyRoundDirection="nearest";CalculateDecimals=true;ShowDecimals=true;ShowPayments=true;
         }
         public string ToJson(){using(var s=new MemoryStream()){new DataContractJsonSerializer(typeof(InvoiceOptions)).WriteObject(s,this);return Encoding.UTF8.GetString(s.ToArray());}}
         public static InvoiceOptions FromJson(string json){if(string.IsNullOrWhiteSpace(json))return new InvoiceOptions();using(var s=new MemoryStream(Encoding.UTF8.GetBytes(json)))return (InvoiceOptions)new DataContractJsonSerializer(typeof(InvoiceOptions)).ReadObject(s);}

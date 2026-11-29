@@ -36,8 +36,8 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>4)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
-                if(existingVersion<4)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
+                if(existingVersion>5)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
             {
@@ -143,12 +143,13 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
 
             Catalog.Migrate();
             InvoiceUpgrade.Migrate();
+            WorkspaceUpgrade.Migrate();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
             Seed("IssuerSubtitle", "فاکتور فروش / خرید");
             Seed("IssuerAddress", "");
             Seed("IssuerPhone", "");
-            Seed("FooterText", "از اعتماد و همراهی شما سپاسگزاریم.");
+            Seed("FooterText", "مازندشت | ثبت دقیق، پیگیری روشن؛ سپاس از همراهی شما.");
             Seed("ArchivePath", "");
             Seed("PrintPaper", "A4");
             Seed("PrintFontSize", "12");

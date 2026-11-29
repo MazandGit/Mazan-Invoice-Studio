@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio.Services
 
             Directory.CreateDirectory(BackupDirectory);
             string target = string.IsNullOrWhiteSpace(destinationPath)
-                ? Path.Combine(BackupDirectory, "InvoiceStudio-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".db")
+                ? Path.Combine(BackupDirectory, "InvoiceStudio-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fffffff") + ".db")
                 : Path.GetFullPath(destinationPath);
 
             if (string.Equals(target, Database.DbPath, StringComparison.OrdinalIgnoreCase))
@@ -62,7 +62,7 @@ namespace MazandashtInvoiceStudio.Services
 
             // Create a safety copy of the current database before replacing it.
             string safetyCopy = CreateBackup(
-                Path.Combine(BackupDirectory, "BeforeRestore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".db"));
+                Path.Combine(BackupDirectory, "BeforeRestore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fffffff") + ".db"));
 
             string temporary = Database.DbPath + ".restore-" + Guid.NewGuid().ToString("N");
             try
@@ -117,3 +117,4 @@ namespace MazandashtInvoiceStudio.Services
         }
     }
 }
+

@@ -10,6 +10,7 @@ namespace MazandashtInvoiceStudio.Models
     {
         public int Id { get; set; }
         public string Code { get; set; }
+        public string PartyRole {get;set;}="نامشخص";
         public string Name { get; set; }
         public string Phone { get; set; }
         public string Details { get; set; }
@@ -171,7 +172,7 @@ namespace MazandashtInvoiceStudio.Models
         public ObservableCollection<Payment> Payments { get; set; } = new ObservableCollection<Payment>();
 
         public decimal Subtotal { get { decimal value = 0m; foreach (var line in Lines) value += line.Amount; return value; } }
-        public FinanceResult Financial => InvoiceFinance.Calculate(new FinanceInput { Subtotal=Subtotal,Discount=DiscountAmount,Extra=ExtraCost,ExtraTreatment=Options.ExtraTreatment,Freight=Options.Freight,TaxEnabled=Options.TaxEnabled,TaxPercent=Options.TaxPercent,TaxOnCharges=Options.TaxOnCharges,CommissionPercent=Options.CommissionPercent,Consignment=Options.Kind=="sale" && Options.SaleMode=="consignment",FreightTreatment=Options.FreightTreatment,RoundStep=Options.MoneyRoundStep,RoundDirection=Options.MoneyRoundDirection,CalculateDecimals=Options.CalculateDecimals,Paid=Paid });
+        public FinanceResult Financial => InvoiceFinance.Calculate(new FinanceInput { Subtotal=Subtotal,Discount=DiscountAmount,DiscountMode=Options.DiscountMode,DiscountPercent=Options.DiscountValue,Extra=ExtraCost,ExtraTreatment=Options.ExtraTreatment,Freight=Options.Freight,TaxEnabled=Options.TaxEnabled,TaxPercent=Options.TaxPercent,TaxOnCharges=Options.TaxOnCharges,CommissionPercent=Options.CommissionPercent,Consignment=Options.Kind=="sale" && Options.SaleMode=="consignment",FreightTreatment=Options.FreightTreatment,RoundStep=Options.MoneyRoundStep,RoundDirection=Options.MoneyRoundDirection,CalculateDecimals=Options.CalculateDecimals,Paid=Paid });
         public decimal Total => Financial.Payable;
         public decimal Paid { get { decimal value = 0m; foreach (var payment in Payments) value += Options.CalculateDecimals?payment.Amount:decimal.Truncate(payment.Amount); return value; } }
         public decimal Balance => Financial.Balance;

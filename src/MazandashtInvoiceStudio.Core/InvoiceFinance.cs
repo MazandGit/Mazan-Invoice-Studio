@@ -5,6 +5,7 @@ namespace MazandashtInvoiceStudio.Core
 {
     public sealed class FinanceInput
     {
+        public string DiscountMode="amount";public decimal DiscountPercent;
         public decimal Subtotal,Discount,Extra,Freight,TaxPercent,CommissionPercent,Paid,RoundStep;
         public bool TaxEnabled,TaxOnCharges,Consignment,CalculateDecimals=true;
         public string ExtraTreatment="buyer";
@@ -25,8 +26,9 @@ namespace MazandashtInvoiceStudio.Core
             if(!x.Consignment && (x.FreightTreatment=="owner" || x.ExtraTreatment=="owner"))throw new ArgumentException("کسر هزینه از صاحب بار فقط در فروش امانی قابل انتخاب است.");
             if(x.FreightTreatment!="display" && x.FreightTreatment!="buyer" && x.FreightTreatment!="owner")throw new ArgumentException("نحوه احتساب کرایه نامعتبر است.");
             if(x.RoundDirection!="nearest" && x.RoundDirection!="up" && x.RoundDirection!="down")throw new ArgumentException("جهت گردکردن نامعتبر است.");
+            if((x.DiscountMode!="amount" && x.DiscountMode!="percent") || (x.DiscountMode=="percent" && (x.DiscountPercent<0 || x.DiscountPercent>100)))throw new ArgumentException("شیوه یا درصد تخفیف نامعتبر است.");
             Func<decimal,decimal> n=v=>x.CalculateDecimals?v:decimal.Truncate(v);
-            var r=new FinanceResult {Subtotal=n(x.Subtotal),Discount=n(x.Discount),Extra=x.ExtraTreatment=="buyer"?n(x.Extra):0,Paid=n(x.Paid)};
+            var r=new FinanceResult {Subtotal=n(x.Subtotal),Discount=n(x.DiscountMode=="percent"?checked(x.Subtotal*x.DiscountPercent/100m):x.Discount),Extra=x.ExtraTreatment=="buyer"?n(x.Extra):0,Paid=n(x.Paid)};
             r.FreightCharged=x.FreightTreatment=="buyer"?n(x.Freight):0;
             if(r.Discount>r.Subtotal+r.Extra+r.FreightCharged)throw new ArgumentException("تخفیف از جمع اقلام و هزینه‌های مؤثر بیشتر است.");
             r.TaxBase=Math.Max(0m,checked(r.Subtotal-r.Discount+(x.TaxOnCharges?r.Extra+r.FreightCharged:0)));
