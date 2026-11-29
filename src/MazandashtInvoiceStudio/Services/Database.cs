@@ -464,7 +464,10 @@ COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExa
 COALESCE(GrossWeightExact,CAST(GrossWeight AS TEXT)),
 COALESCE(TarePerBasketExact,CAST(TarePerBasket AS TEXT)),
 COALESCE(LossPercentExact,CAST(LossPercent AS TEXT)),
-COALESCE(PriceExact,CAST(Price AS TEXT))
+COALESCE(PriceExact,CAST(Price AS TEXT)),
+COALESCE(NetWeightExact,CAST(NetWeight AS TEXT)),
+COALESCE(BillableNetWeightExact,CAST(BillableNetWeight AS TEXT)),
+COALESCE(AmountExact,CAST(Amount AS TEXT))
 FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                     lines.Parameters.AddWithValue("@uid", uid);
                     using (var reader = lines.ExecuteReader())
@@ -482,6 +485,7 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                                 Price = ReadDecimal(reader, 6)
                             };
                             line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection);
+                            line.RestoreCalculatedValues(ReadDecimal(reader, 7), ReadDecimal(reader, 8), ReadDecimal(reader, 9));
                             invoice.Lines.Add(line);
                         }
                     }
