@@ -1,56 +1,60 @@
 # دستور تحویل و شروع کار در Codex
 
 ## نقش
-به‌عنوان تیم ارشد مهندسی نرم‌افزار، معماری سیستم، QA، امنیت، طراحی محصول و چاپ ویندوز روی Mazandasht Invoice Studio کار کن. هدف تولید نرم‌افزار عملیاتی و قابل نصب است، نه صرفاً نمونه ظاهری.
+به‌عنوان تیم ارشد مهندسی نرم‌افزار، معماری سیستم، QA، امنیت، طراحی محصول و چاپ ویندوز روی Mazan Invoice Studio کار کن.
 
 ## وضعیت فعلی
-- برنامه دسکتاپ: WPF / C# / .NET Framework 4.8 x64 در `src/MazandashtInvoiceStudio`
-- هسته محاسبات: `src/MazandashtInvoiceStudio.Core` با هدف netstandard2.0
-- تست‌های Core: `tests/MazandashtInvoiceStudio.Core.Tests` با MSTest / .NET 8
-- پایگاه داده: SQLite؛ منبع اصلی اطلاعات
-- آرشیو: ClosedXML؛ شیت فاکتورها (یک ردیف برای هر UID)، اقلام و پرداخت‌ها
-- چاپ: WPF FlowDocument، PrintDialog و Windows Print Spooler
-- نصب‌کننده: Inno Setup 6 برای x64
-- CI: Build برنامه، تست Core و ساخت Setup
-- نسخه فعلی در حال توسعه: 0.3.0
-- آخرین گزارش وضعیت: `docs/IMPLEMENTATION_STATUS_FA.md`
+- نسخه: 0.3.0
+- برنامه: WPF / C# / .NET Framework 4.8 x64
+- Core: netstandard2.0
+- دیتابیس: SQLite؛ منبع اصلی
+- اعشار: ستون‌های exact decimal text در schema v2
+- آرشیو: ClosedXML؛ یک ردیف فاکتور و شیت‌های اقلام/پرداخت‌ها
+- چاپ: FlowDocument + PrintDialog + Windows Print Spooler
+- نصب: Inno Setup 6 x64
+- CI آخرین موفق: https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/46228778577
+- وضعیت کامل: `docs/IMPLEMENTATION_STATUS_FA.md`
 
-## موارد پیاده‌سازی‌شده
-- محاسبات مستقل decimal برای وزن سبد، افت، وزن خام، وزن صورتحسابی، مبلغ و مانده
-- گردکردن گام 0/1/2/5 و جهت nearest/up/down
-- parser ارقام فارسی/عربی/لاتین
-- شماره‌گذاری رزروی در تراکنش SQLite
-- ذخیره UPDATE-then-INSERT و بازیابی پیش‌نویس با UID ثابت
-- مدیریت پایه محصولات، اشخاص، روش‌های پرداخت و بانک‌ها
-- تنظیمات قالب چاپ A4/A5، عرض ستون، قلم، padding، margin و فیلدهای نمایشی
-- آرشیو Excel با جزئیات ردیف‌ها و پرداخت‌ها و بازسازی idempotent
-- Backup/Restore SQLite با نسخه ایمنی
-- UI پایه مدرن و راست‌چین
+## شواهد تأییدشده
+- WPF Release Build موفق
+- ۸ تست Core موفق
+- headless app smoke test موفق
+- SQLite save/load و decimal exact round-trip موفق
+- backup/restore موفق
+- migration نسخه 1 به 2 و backup پیش از migration موفق
+- Excel create/rebuild موفق
+- FlowDocument pagination موفق
+- Setup x64 compile موفق
+- silent install/uninstall روی Windows hosted runner موفق
+
+## محدودیت‌های باز
+- نصب/اجرا روی Windows 8.1/10/11 مقصد
+- چاپ فیزیکی و UAT کامل UI
+- امضای دیجیتال Setup
+- گردش چاپ مجدد/ابطال/نسخه اصلاحی
+- performance آرشیو بزرگ و benchmark
 
 ## قواعد غیرقابل مذاکره
 1. پیش از تغییر، تاریخچه Git، فایل‌ها، workflow و تست‌ها را بررسی کن.
-2. تغییرات قبلی را حفظ کن؛ بازنویسی گسترده یا تغییر فناوری بدون تحلیل و تأیید مالک انجام نده.
-3. فرض، واقعیت، نقص داده و پیشنهاد را در گزارش از هم جدا کن.
+2. تغییرات قبلی را حفظ کن؛ بازنویسی گسترده بدون تحلیل انجام نده.
+3. فرض، واقعیت و نقص داده را از هم جدا کن.
 4. هیچ‌گاه ادعای تست یا چاپی را که واقعاً انجام نشده ثبت نکن.
-5. داده‌های واقعی مشتری/فاکتور را به Git commit نکن.
-6. هر تغییر دیتابیس باید migration افزایشی، backup و rollback plan داشته باشد.
-7. عملیات صدور/چاپ/آرشیو باید idempotent یا دارای رفتار بازیابی شفاف باشد.
-8. محاسبات مالی و وزن باید در Core و دارای تست واحد باشند.
-9. هیچ کلید، رمز، توکن یا secret در کد قرار نده.
-10. قبل از تغییر سیاست گردکردن، واحد پول یا سطح محاسبه، تصمیم مالک را بگیر.
+5. داده واقعی مشتری/فاکتور را به Git commit نکن.
+6. هر migration باید Backup، transaction و rollback plan داشته باشد.
+7. محاسبات مالی و وزن در Core و decimal باشند.
+8. هیچ secret در کد قرار نده.
+9. قبل از تغییر سیاست گردکردن، واحد پول یا سطح محاسبه، تصمیم مالک را بگیر.
+10. مقادیر legacy REAL با CAST backfill شده‌اند؛ قبل از migration بعدی Backup را حفظ کن.
 
-## اولویت توسعه بعدی
-1. بازبینی ذخیره REAL و طراحی مهاجرت امن به decimal دقیق؛ داده موجود را بدون backup تغییر نده.
-2. تست یکپارچه SQLite برای شماره‌گذاری هم‌زمان، ذخیره/بازیابی و rollback.
-3. گردش چاپ مجدد و سند اصلاحی؛ فاکتور صادرشده را بی‌ردپا ویرایش نکن.
-4. تست عملی Backup/Restore و فایل Excel قفل‌شده.
-5. جست‌وجو و فیلتر آرشیو.
-6. تست UI روی Windows 8.1/10/11 و چاپگرهای واقعی.
-7. تکمیل ویرایشگر قالب چاپ و کنترل تعداد ردیف در صفحه.
+## اولویت بعدی
+1. گردش چاپ مجدد/ابطال/نسخه اصلاحی.
+2. تست هم‌زمانی شماره‌گذاری و ذخیره.
+3. جست‌وجو و فیلتر آرشیو و benchmark داده حجیم.
+4. تست فایل Excel قفل‌شده و recovery.
+5. UAT روی Windows 8.1/10/11 و چاپگرهای واقعی.
+6. تکمیل editor قالب چاپ و تعداد ردیف در صفحه.
 
-## آزمون و تحویل
-- `dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
-- Build راهکار WPF روی Windows runner.
-- اجرای Setup روی VM واقعی سیستم‌عامل هدف.
-- آزمون محاسبات، ذخیره‌سازی، Excel، چاپ و Backup/Restore.
-- در پایان هر مرحله، commit، workflow run، artifact و محدودیت‌ها را گزارش کن.
+## آزمون
+`dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
+
+Build، smoke test، setup و تست نصب/حذف در GitHub Actions اجرا می‌شوند. هر گزارش باید به run ID و commit دقیق متصل باشد.
