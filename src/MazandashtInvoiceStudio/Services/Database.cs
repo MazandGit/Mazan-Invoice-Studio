@@ -1,29 +1,436 @@
-using System;using System.Data;using System.Data.SQLite;using System.IO;using MazandashtInvoiceStudio.Models;
-namespace MazandashtInvoiceStudio.Services {
- public static class Database {
-  public static string DataDirectory=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Mazandasht","InvoiceStudio"); public static string DbPath=>Path.Combine(DataDirectory,"invoices.db"); static string CS=>"Data Source="+DbPath+";Version=3;";
-  public static void Initialize(){Directory.CreateDirectory(DataDirectory);using(var c=new SQLiteConnection(CS)){c.Open();using(var q=c.CreateCommand()){q.CommandText=@"
+using System;
+using System.Data;
+using System.Data.SQLite;
+using System.Globalization;
+using System.IO;
+using MazandashtInvoiceStudio.Models;
+
+namespace MazandashtInvoiceStudio.Services
+{
+    public static class Database
+    {
+        public static string DataDirectory => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Mazandasht", "InvoiceStudio");
+        public static string DbPath => Path.Combine(DataDirectory, "invoices.db");
+        private static string ConnectionString => "Data Source=" + DbPath + ";Version=3;Pooling=False;Default Timeout=5;";
+
+        public static void Initialize()
+        {
+            Directory.CreateDirectory(DataDirectory);
+            using (var connection = new SQLiteConnection(ConnectionString))
+            {
+                connection.Open();
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = @"
 PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS Customers(Id INTEGER PRIMARY KEY AUTOINCREMENT,Code TEXT NOT NULL UNIQUE,Name TEXT NOT NULL,Phone TEXT);
-CREATE TABLE IF NOT EXISTS Products(Id INTEGER PRIMARY KEY AUTOINCREMENT,Name TEXT NOT NULL,BasketName TEXT,BasketTareKg REAL NOT NULL DEFAULT 0,DefaultLossPercent REAL NOT NULL DEFAULT 0,DefaultPrice REAL NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS Invoices(Uid TEXT PRIMARY KEY,InvoiceNumber TEXT NOT NULL,IssueDate TEXT NOT NULL,CustomerId INTEGER,CustomerName TEXT NOT NULL,CustomerCode TEXT,CustomerPhone TEXT,DiscountAmount REAL NOT NULL,ExtraCost REAL NOT NULL,RoundingUnit REAL NOT NULL DEFAULT 0,RoundingDirection TEXT NOT NULL DEFAULT 'nearest',Notes TEXT,Status TEXT NOT NULL,CreatedAt TEXT NOT NULL,UpdatedAt TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS InvoiceLines(Id INTEGER PRIMARY KEY AUTOINCREMENT,InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE,SortOrder INTEGER NOT NULL,ProductName TEXT,BasketName TEXT,BasketCount INTEGER,GrossWeight REAL,TarePerBasket REAL,LossPercent REAL,NetWeight REAL,BillableNetWeight REAL,Price REAL,Amount REAL);
-CREATE TABLE IF NOT EXISTS Payments(Id INTEGER PRIMARY KEY AUTOINCREMENT,InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE,Method TEXT,Amount REAL,PaymentDate TEXT,Bank TEXT,TrackingCode TEXT,ChequeNumber TEXT,DueDate TEXT,Notes TEXT);
-CREATE TABLE IF NOT EXISTS InvoiceHistory(Id INTEGER PRIMARY KEY AUTOINCREMENT,InvoiceUid TEXT,Event TEXT,Details TEXT,CreatedAt TEXT);
-CREATE TABLE IF NOT EXISTS Settings(Key TEXT PRIMARY KEY,Value TEXT);
-CREATE INDEX IF NOT EXISTS IX_Invoices_CustomerDate ON Invoices(CustomerId,IssueDate);";q.ExecuteNonQuery();}EnsureColumn(c,"Invoices","RoundingUnit","REAL NOT NULL DEFAULT 0");EnsureColumn(c,"Invoices","RoundingDirection","TEXT NOT NULL DEFAULT 'nearest'");EnsureColumn(c,"InvoiceLines","BillableNetWeight","REAL NOT NULL DEFAULT 0");}
-   Seed("NextInvoiceNo","1");Seed("IssuerName","مازندشت");Seed("IssuerSubtitle","فاکتور فروش / خرید");Seed("IssuerAddress","");Seed("IssuerPhone","");Seed("FooterText","");Seed("ArchivePath","");Seed("PrintPaper","A4");Seed("PrintFontSize","10");Seed("PrintRowPadding","5");Seed("PrintMarginMm","12");Seed("CurrencyUnit","تومان"); }
-  static void EnsureColumn(SQLiteConnection c,string t,string col,string type){bool ok=false;using(var q=c.CreateCommand()){q.CommandText="PRAGMA table_info("+t+")";using(var r=q.ExecuteReader())while(r.Read())if(Convert.ToString(r["name"])==col)ok=true;}if(!ok)using(var q=c.CreateCommand()){q.CommandText="ALTER TABLE "+t+" ADD COLUMN "+col+" "+type;q.ExecuteNonQuery();}}
-  static void Seed(string k,string v){using(var c=Open())using(var q=c.CreateCommand()){q.CommandText="INSERT OR IGNORE INTO Settings(Key,Value) VALUES(@k,@v)";q.Parameters.AddWithValue("@k",k);q.Parameters.AddWithValue("@v",v);q.ExecuteNonQuery();}}
-  public static SQLiteConnection Open(){var c=new SQLiteConnection(CS);c.Open();return c;}
-  public static string GetSetting(string k,string d=""){using(var c=Open())using(var q=c.CreateCommand()){q.CommandText="SELECT Value FROM Settings WHERE Key=@k";q.Parameters.AddWithValue("@k",k);var v=q.ExecuteScalar();return v==null||v==DBNull.Value?d:Convert.ToString(v);}}
-  public static void SetSetting(string k,string v){using(var c=Open())using(var q=c.CreateCommand()){q.CommandText="INSERT OR REPLACE INTO Settings(Key,Value) VALUES(@k,@v)";q.Parameters.AddWithValue("@k",k);q.Parameters.AddWithValue("@v",v??"");q.ExecuteNonQuery();}}
-  public static void SaveInvoice(Invoice x){x.ApplyRounding();using(var c=Open())using(var tx=c.BeginTransaction()){
-   Exec(c,tx,"INSERT OR REPLACE INTO Invoices(Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status,CreatedAt,UpdatedAt) VALUES(@uid,@no,@date,@cid,@name,@code,@phone,@discount,@extra,@unit,@dir,@notes,@status,COALESCE((SELECT CreatedAt FROM Invoices WHERE Uid=@uid),@now),@now)",("@uid",x.Uid),("@no",x.InvoiceNumber),("@date",x.IssueDate.ToString("yyyy-MM-dd")),("@cid",x.CustomerId),("@name",x.CustomerName),("@code",x.CustomerCode),("@phone",x.CustomerPhone),("@discount",x.DiscountAmount),("@extra",x.ExtraCost),("@unit",x.RoundingUnit),("@dir",x.RoundingDirection),("@notes",x.Notes),("@status",x.Status),("@now",DateTime.Now.ToString("s")));
-   Exec(c,tx,"DELETE FROM InvoiceLines WHERE InvoiceUid=@uid",("@uid",x.Uid));int i=0;foreach(var l in x.Lines)Exec(c,tx,"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount) VALUES(@uid,@ord,@pn,@bn,@bc,@gw,@tare,@loss,@net,@bill,@price,@amount)",("@uid",x.Uid),("@ord",i++),("@pn",l.ProductName),("@bn",l.BasketName),("@bc",l.BasketCount),("@gw",l.GrossWeight),("@tare",l.TarePerBasket),("@loss",l.LossPercent),("@net",l.NetWeight),("@bill",l.BillableNetWeight),("@price",l.Price),("@amount",l.Amount));
-   Exec(c,tx,"DELETE FROM Payments WHERE InvoiceUid=@uid",("@uid",x.Uid));foreach(var p in x.Payments)Exec(c,tx,"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes) VALUES(@uid,@m,@a,@dt,@b,@tr,@ch,@due,@n)",("@uid",x.Uid),("@m",p.Method),("@a",p.Amount),("@dt",p.PaymentDate.ToString("s")),("@b",p.Bank),("@tr",p.TrackingCode),("@ch",p.ChequeNumber),("@due",p.DueDate?.ToString("yyyy-MM-dd")),("@n",p.Notes));
-   Exec(c,tx,"INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'SAVE',@details,@now)",("@uid",x.Uid),("@details",x.Status),("@now",DateTime.Now.ToString("s")));tx.Commit();}}
-  public static DataTable LoadInvoices(){using(var c=Open())using(var da=new SQLiteDataAdapter(@"SELECT InvoiceNumber AS [شماره],IssueDate AS [تاریخ],CustomerName AS [طرف حساب],NetWeight AS [وزن خالص],Total AS [مبلغ],Paid AS [پرداخت],Balance AS [مانده],Status AS [وضعیت],Uid AS [شناسه یکتا] FROM (SELECT i.*,(SELECT IFNULL(SUM(BillableNetWeight),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid) NetWeight,(SELECT IFNULL(SUM(Amount),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid)-i.DiscountAmount+i.ExtraCost Total,(SELECT IFNULL(SUM(Amount),0) FROM Payments p WHERE p.InvoiceUid=i.Uid) Paid,((SELECT IFNULL(SUM(Amount),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid)-i.DiscountAmount+i.ExtraCost)-(SELECT IFNULL(SUM(Amount),0) FROM Payments p WHERE p.InvoiceUid=i.Uid) Balance FROM Invoices i) ORDER BY IssueDate DESC,InvoiceNumber DESC",c)){var t=new DataTable();da.Fill(t);return t;}}
-  static void Exec(SQLiteConnection c,SQLiteTransaction tx,string sql,params (string,object)[] ps){using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText=sql;foreach(var p in ps)q.Parameters.AddWithValue(p.Item1,p.Item2??DBNull.Value);q.ExecuteNonQuery();}}
- }
+PRAGMA busy_timeout=5000;
+CREATE TABLE IF NOT EXISTS Customers(Id INTEGER PRIMARY KEY AUTOINCREMENT, Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Phone TEXT);
+CREATE TABLE IF NOT EXISTS Products(Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, BasketName TEXT, BasketTareKg REAL NOT NULL DEFAULT 0, DefaultLossPercent REAL NOT NULL DEFAULT 0, DefaultPrice REAL NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS Invoices(Uid TEXT PRIMARY KEY, InvoiceNumber TEXT NOT NULL, IssueDate TEXT NOT NULL, CustomerId INTEGER, CustomerName TEXT NOT NULL, CustomerCode TEXT, CustomerPhone TEXT, DiscountAmount REAL NOT NULL, ExtraCost REAL NOT NULL, RoundingUnit REAL NOT NULL DEFAULT 0, RoundingDirection TEXT NOT NULL DEFAULT 'nearest', Notes TEXT, Status TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS InvoiceLines(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE, SortOrder INTEGER NOT NULL, ProductName TEXT, BasketName TEXT, BasketCount INTEGER, GrossWeight REAL, TarePerBasket REAL, LossPercent REAL, NetWeight REAL, BillableNetWeight REAL, Price REAL, Amount REAL);
+CREATE TABLE IF NOT EXISTS Payments(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE, Method TEXT, Amount REAL, PaymentDate TEXT, Bank TEXT, TrackingCode TEXT, ChequeNumber TEXT, DueDate TEXT, Notes TEXT);
+CREATE TABLE IF NOT EXISTS InvoiceHistory(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT, Event TEXT, Details TEXT, CreatedAt TEXT);
+CREATE TABLE IF NOT EXISTS Settings(Key TEXT PRIMARY KEY, Value TEXT);
+CREATE TABLE IF NOT EXISTS SchemaMigrations(Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL, Description TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS PaymentMethodCatalog(Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL UNIQUE, IsActive INTEGER NOT NULL DEFAULT 1, SortOrder INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS Banks(Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL UNIQUE, AccountTitle TEXT, AccountNumber TEXT, IsActive INTEGER NOT NULL DEFAULT 1, SortOrder INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS IX_Invoices_CustomerDate ON Invoices(CustomerId, IssueDate);";
+                    command.ExecuteNonQuery();
+                }
+                EnsureColumn(connection, "Invoices", "RoundingUnit", "REAL NOT NULL DEFAULT 0");
+                EnsureColumn(connection, "Invoices", "RoundingDirection", "TEXT NOT NULL DEFAULT 'nearest'");
+                EnsureColumn(connection, "InvoiceLines", "BillableNetWeight", "REAL NOT NULL DEFAULT 0");
+                using (var migration = connection.CreateCommand())
+                {
+                    migration.CommandText = "INSERT OR IGNORE INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(1,@date,'Baseline schema for invoice studio')";
+                    migration.Parameters.AddWithValue("@date", DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture));
+                    migration.ExecuteNonQuery();
+                }
+            }
+
+            Seed("NextInvoiceNo", "1");
+            Seed("IssuerName", "مازندشت");
+            Seed("IssuerSubtitle", "فاکتور فروش / خرید");
+            Seed("IssuerAddress", "");
+            Seed("IssuerPhone", "");
+            Seed("FooterText", "");
+            Seed("ArchivePath", "");
+            Seed("PrintPaper", "A4");
+            Seed("PrintFontSize", "10");
+            Seed("PrintRowPadding", "5");
+            Seed("PrintMarginMm", "12");
+            Seed("CurrencyUnit", "تومان");
+            SeedPaymentMethod("نقدی", 0);
+            SeedPaymentMethod("انتقال بانکی", 1);
+            SeedPaymentMethod("چک", 2);
+            SeedPaymentMethod("کارتخوان", 3);
+            SeedPaymentMethod("تهاتر", 4);
+            SeedPaymentMethod("سایر", 5);
+            MazandashtInvoiceStudio.PaymentMethods.Reload();
+            MazandashtInvoiceStudio.BankMethods.Reload();
+        }
+
+        private static void SeedPaymentMethod(string name, int sortOrder)
+        {
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "INSERT OR IGNORE INTO PaymentMethodCatalog(Name,IsActive,SortOrder) VALUES(@name,1,@sortOrder)";
+                command.Parameters.AddWithValue("@name", name);
+                command.Parameters.AddWithValue("@sortOrder", sortOrder);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        private static void EnsureColumn(SQLiteConnection connection, string table, string column, string definition)
+        {
+            bool exists = false;
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info(" + table + ")";
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        if (string.Equals(Convert.ToString(reader["name"]), column, StringComparison.OrdinalIgnoreCase))
+                            exists = true;
+            }
+
+            if (!exists)
+            {
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition;
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static void Seed(string key, string value)
+        {
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "INSERT OR IGNORE INTO Settings(Key,Value) VALUES(@key,@value)";
+                command.Parameters.AddWithValue("@key", key);
+                command.Parameters.AddWithValue("@value", value);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        public static SQLiteConnection Open()
+        {
+            var connection = new SQLiteConnection(ConnectionString);
+            connection.Open();
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
+                command.ExecuteNonQuery();
+            }
+            return connection;
+        }
+
+        public static string GetSetting(string key, string fallback = "")
+        {
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT Value FROM Settings WHERE Key=@key";
+                command.Parameters.AddWithValue("@key", key);
+                var value = command.ExecuteScalar();
+                return value == null || value == DBNull.Value ? fallback : Convert.ToString(value, CultureInfo.InvariantCulture);
+            }
+        }
+
+        public static void SetSetting(string key, string value)
+        {
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "INSERT OR REPLACE INTO Settings(Key,Value) VALUES(@key,@value)";
+                command.Parameters.AddWithValue("@key", key);
+                command.Parameters.AddWithValue("@value", value ?? "");
+                command.ExecuteNonQuery();
+            }
+        }
+
+        public static string ReserveNextInvoiceNumber(DateTime issueDate)
+        {
+            string year = issueDate.ToString("yyyy", CultureInfo.InvariantCulture);
+            using (var connection = Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                int next = 1;
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandText = "SELECT Value FROM Settings WHERE Key='NextInvoiceNo'";
+                    var value = command.ExecuteScalar();
+                    if (value != null && value != DBNull.Value)
+                        int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out next);
+                }
+                if (next < 1) next = 1;
+
+                string number;
+                while (true)
+                {
+                    number = "INV-" + year + "-" + next.ToString("D5", CultureInfo.InvariantCulture);
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.Transaction = transaction;
+                        command.CommandText = "SELECT COUNT(1) FROM Invoices WHERE InvoiceNumber=@number";
+                        command.Parameters.AddWithValue("@number", number);
+                        if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+                            break;
+                    }
+                    next++;
+                    if (next == int.MaxValue)
+                        throw new InvalidOperationException("ظرفیت شماره‌گذاری فاکتور به پایان رسیده است.");
+                }
+
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandText = "INSERT OR REPLACE INTO Settings(Key,Value) VALUES('NextInvoiceNo',@next)";
+                    command.Parameters.AddWithValue("@next", (next + 1).ToString(CultureInfo.InvariantCulture));
+                    command.ExecuteNonQuery();
+                }
+
+                transaction.Commit();
+                return number;
+            }
+        }
+
+        public static void SaveInvoice(Invoice invoice)
+        {
+            if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
+            if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber)) throw new InvalidOperationException("شماره فاکتور الزامی است.");
+            invoice.ApplyRounding();
+
+            using (var connection = Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                string storedNumber = null;
+                using (var current = connection.CreateCommand())
+                {
+                    current.Transaction = transaction;
+                    current.CommandText = "SELECT InvoiceNumber FROM Invoices WHERE Uid=@uid";
+                    current.Parameters.AddWithValue("@uid", invoice.Uid);
+                    var value = current.ExecuteScalar();
+                    if (value != null && value != DBNull.Value) storedNumber = Convert.ToString(value);
+                }
+
+                if (!string.Equals(storedNumber, invoice.InvoiceNumber.Trim(), StringComparison.Ordinal))
+                {
+                    using (var duplicate = connection.CreateCommand())
+                    {
+                        duplicate.Transaction = transaction;
+                        duplicate.CommandText = "SELECT COUNT(1) FROM Invoices WHERE InvoiceNumber=@number AND Uid<>@uid";
+                        duplicate.Parameters.AddWithValue("@number", invoice.InvoiceNumber.Trim());
+                        duplicate.Parameters.AddWithValue("@uid", invoice.Uid);
+                        if (Convert.ToInt32(duplicate.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+                            throw new InvalidOperationException("شماره فاکتور تکراری است. شماره دیگری انتخاب کنید.");
+                    }
+                }
+
+                string now = DateTime.Now.ToString("s", CultureInfo.InvariantCulture);
+                int updated;
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandText = @"UPDATE Invoices SET InvoiceNumber=@number,IssueDate=@date,CustomerId=@customerId,
+CustomerName=@customerName,CustomerCode=@customerCode,CustomerPhone=@customerPhone,DiscountAmount=@discount,
+ExtraCost=@extra,RoundingUnit=@roundingUnit,RoundingDirection=@roundingDirection,Notes=@notes,Status=@status,UpdatedAt=@now
+WHERE Uid=@uid";
+                    AddInvoiceParameters(command, invoice, now);
+                    updated = command.ExecuteNonQuery();
+                }
+
+                if (updated == 0)
+                {
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.Transaction = transaction;
+                        command.CommandText = @"INSERT INTO Invoices
+(Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status,CreatedAt,UpdatedAt)
+VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone,@discount,@extra,@roundingUnit,@roundingDirection,@notes,@status,@now,@now)";
+                        AddInvoiceParameters(command, invoice, now);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                Execute(connection, transaction, "DELETE FROM InvoiceLines WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
+                int order = 0;
+                foreach (var line in invoice.Lines)
+                {
+                    if (string.IsNullOrWhiteSpace(line.ProductName)) continue;
+                    if (!string.IsNullOrWhiteSpace(line.CalculationError))
+                        throw new InvalidOperationException(line.CalculationError);
+
+                    Execute(connection, transaction,
+                        @"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount)
+VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount)",
+                        ("@uid", invoice.Uid), ("@order", order++), ("@product", line.ProductName),
+                        ("@basket", line.BasketName), ("@count", line.BasketCount), ("@gross", line.GrossWeight),
+                        ("@tare", line.TarePerBasket), ("@loss", line.LossPercent), ("@net", line.NetWeight),
+                        ("@billable", line.BillableNetWeight), ("@price", line.Price), ("@amount", line.Amount));
+                }
+
+                Execute(connection, transaction, "DELETE FROM Payments WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
+                foreach (var payment in invoice.Payments)
+                {
+                    Execute(connection, transaction,
+                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes)
+VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes)",
+                        ("@uid", invoice.Uid), ("@method", payment.Method), ("@amount", payment.Amount),
+                        ("@date", payment.PaymentDate.ToString("s", CultureInfo.InvariantCulture)), ("@bank", payment.Bank),
+                        ("@tracking", payment.TrackingCode), ("@cheque", payment.ChequeNumber),
+                        ("@due", payment.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@notes", payment.Notes));
+                }
+
+                Execute(connection, transaction,
+                    "INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'SAVE',@details,@now)",
+                    ("@uid", invoice.Uid), ("@details", invoice.Status), ("@now", now));
+                transaction.Commit();
+            }
+        }
+
+        private static void AddInvoiceParameters(SQLiteCommand command, Invoice invoice, string now)
+        {
+            command.Parameters.AddWithValue("@uid", invoice.Uid);
+            command.Parameters.AddWithValue("@number", invoice.InvoiceNumber.Trim());
+            command.Parameters.AddWithValue("@date", invoice.IssueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("@customerId", invoice.CustomerId);
+            command.Parameters.AddWithValue("@customerName", invoice.CustomerName ?? "");
+            command.Parameters.AddWithValue("@customerCode", invoice.CustomerCode ?? "");
+            command.Parameters.AddWithValue("@customerPhone", invoice.CustomerPhone ?? "");
+            command.Parameters.AddWithValue("@discount", invoice.DiscountAmount);
+            command.Parameters.AddWithValue("@extra", invoice.ExtraCost);
+            command.Parameters.AddWithValue("@roundingUnit", invoice.RoundingUnit);
+            command.Parameters.AddWithValue("@roundingDirection", invoice.RoundingDirection ?? "nearest");
+            command.Parameters.AddWithValue("@notes", invoice.Notes ?? "");
+            command.Parameters.AddWithValue("@status", invoice.Status ?? "پیش‌نویس");
+            command.Parameters.AddWithValue("@now", now);
+        }
+
+        public static Invoice LoadInvoiceByUid(string uid)
+        {
+            if (string.IsNullOrWhiteSpace(uid)) throw new ArgumentException("شناسه فاکتور الزامی است.", nameof(uid));
+            Invoice invoice = null;
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = @"SELECT Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,
+DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status FROM Invoices WHERE Uid=@uid";
+                command.Parameters.AddWithValue("@uid", uid);
+                using (var reader = command.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        invoice = new Invoice
+                        {
+                            Uid = reader.GetString(0),
+                            InvoiceNumber = reader.GetString(1),
+                            IssueDate = DateTime.ParseExact(reader.GetString(2), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            CustomerId = reader.IsDBNull(3) ? 0 : Convert.ToInt32(reader[3], CultureInfo.InvariantCulture),
+                            CustomerName = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                            CustomerCode = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                            CustomerPhone = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                            DiscountAmount = Convert.ToDecimal(reader[7], CultureInfo.InvariantCulture),
+                            ExtraCost = Convert.ToDecimal(reader[8], CultureInfo.InvariantCulture),
+                            RoundingUnit = Convert.ToDecimal(reader[9], CultureInfo.InvariantCulture),
+                            RoundingDirection = reader.IsDBNull(10) ? "nearest" : reader.GetString(10),
+                            Notes = reader.IsDBNull(11) ? "" : reader.GetString(11),
+                            Status = reader.IsDBNull(12) ? "پیش‌نویس" : reader.GetString(12)
+                        };
+                    }
+                }
+
+                if (invoice == null) return null;
+
+                using (var lines = connection.CreateCommand())
+                {
+                    lines.CommandText = @"SELECT ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,Price
+FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
+                    lines.Parameters.AddWithValue("@uid", uid);
+                    using (var reader = lines.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            var line = new InvoiceLine
+                            {
+                                ProductName = reader.IsDBNull(0) ? "" : reader.GetString(0),
+                                BasketName = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                                BasketCount = Convert.ToInt32(reader[2], CultureInfo.InvariantCulture),
+                                GrossWeight = Convert.ToDecimal(reader[3], CultureInfo.InvariantCulture),
+                                TarePerBasket = Convert.ToDecimal(reader[4], CultureInfo.InvariantCulture),
+                                LossPercent = Convert.ToDecimal(reader[5], CultureInfo.InvariantCulture),
+                                Price = Convert.ToDecimal(reader[6], CultureInfo.InvariantCulture)
+                            };
+                            line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection);
+                            invoice.Lines.Add(line);
+                        }
+                    }
+                }
+
+                using (var payments = connection.CreateCommand())
+                {
+                    payments.CommandText = @"SELECT Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes
+FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
+                    payments.Parameters.AddWithValue("@uid", uid);
+                    using (var reader = payments.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            invoice.Payments.Add(new Payment
+                            {
+                                Method = reader.IsDBNull(0) ? "" : reader.GetString(0),
+                                Amount = Convert.ToDecimal(reader[1], CultureInfo.InvariantCulture),
+                                PaymentDate = DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
+                                Bank = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                                TrackingCode = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                                ChequeNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                                DueDate = reader.IsDBNull(6) ? (DateTime?)null : DateTime.ParseExact(reader.GetString(6), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                                Notes = reader.IsDBNull(7) ? "" : reader.GetString(7)
+                            });
+                        }
+                    }
+                }
+            }
+            return invoice;
+        }
+
+        public static DataTable LoadInvoices()
+        {
+            using (var connection = Open())
+            using (var adapter = new SQLiteDataAdapter(@"
+SELECT InvoiceNumber AS [شماره],IssueDate AS [تاریخ],CustomerName AS [طرف حساب],NetWeight AS [وزن خالص],
+Total AS [مبلغ],Paid AS [پرداخت],Balance AS [مانده],Status AS [وضعیت],Uid AS [شناسه یکتا]
+FROM (SELECT i.*,
+(SELECT IFNULL(SUM(BillableNetWeight),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid) NetWeight,
+(SELECT IFNULL(SUM(Amount),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid)-i.DiscountAmount+i.ExtraCost Total,
+(SELECT IFNULL(SUM(Amount),0) FROM Payments p WHERE p.InvoiceUid=i.Uid) Paid,
+((SELECT IFNULL(SUM(Amount),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid)-i.DiscountAmount+i.ExtraCost)-
+(SELECT IFNULL(SUM(Amount),0) FROM Payments p WHERE p.InvoiceUid=i.Uid) Balance
+FROM Invoices i) ORDER BY IssueDate DESC,InvoiceNumber DESC", connection))
+            {
+                var table = new DataTable();
+                adapter.Fill(table);
+                return table;
+            }
+        }
+
+        private static void Execute(SQLiteConnection connection, SQLiteTransaction transaction, string sql, params (string, object)[] parameters)
+        {
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = sql;
+                foreach (var parameter in parameters)
+                    command.Parameters.AddWithValue(parameter.Item1, parameter.Item2 ?? DBNull.Value);
+                command.ExecuteNonQuery();
+            }
+        }
+    }
 }

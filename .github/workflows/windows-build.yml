@@ -1,17 +1,19 @@
-name: Windows build and tests
+name: Windows build, tests and installer
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "feature/**" ]
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'installer/**'
       - '.github/workflows/windows-build.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'installer/**'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
@@ -19,7 +21,7 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  build-test-package:
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -44,12 +46,28 @@ jobs:
             /v:minimal
 
       - name: Run domain unit tests
-        if: hashFiles('tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj') != ''
         shell: pwsh
         run: |
           dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj `
             --configuration Release `
             --logger "trx;LogFileName=domain-tests.trx"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build x64 installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/installer | Out-Null
+          $compiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
+          & $compiler installer/MazanInvoiceStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
+            $hash = Get-FileHash $_.FullName -Algorithm SHA256
+            "$($hash.Hash)  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
+          }
 
       - name: Upload application build
         uses: actions/upload-artifact@v4
@@ -58,8 +76,15 @@ jobs:
           path: src/MazandashtInvoiceStudio/bin/Release/**
           if-no-files-found: error
 
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MazandashtInvoiceStudio-Setup-x64
+          path: artifacts/installer/**
+          if-no-files-found: error
+
       - name: Upload test results
-        if: always() && hashFiles('tests/MazandashtInvoiceStudio.Core.Tests/TestResults/**') != ''
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: MazandashtInvoiceStudio-test-results

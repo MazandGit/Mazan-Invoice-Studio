@@ -1,61 +1,71 @@
-# Mazandasht Invoice Studio
+# Mazan Invoice Studio
 
-نرم‌افزار دسکتاپ آفلاین‌محور برای ثبت، صدور، پیش‌نمایش و چاپ فاکتور؛ با آرشیو یک‌ردیفی در Excel برای هر فاکتور و شناسه یکتای پایدار.
+نرم‌افزار دسکتاپ فارسی و آفلاین‌محور برای ثبت و صدور فاکتور، محاسبه وزن خالص، مدیریت پرداخت، پیش‌نمایش/چاپ ویندوز و آرشیو Excel.
 
-> وضعیت: سورس نسخه 0.2 منتقل شده و Build Release روی Windows Server 2025 موفق است. اجرای واقعی و نصب‌کننده نهایی هنوز تأیید نشده‌اند.
+> وضعیت: نسخه توسعه 0.3.0 در شاخه `feature/v0.3-calculation-core`. Build، تست Core و ساخت Setup در CI قبلاً موفق شده‌اند؛ آخرین تغییرات باید پیش از انتشار نهایی مجدداً CI را بگذرانند. اجرای واقعی روی سیستم مقصد و چاپ فیزیکی هنوز تأیید نشده‌اند.
 
-## معماری فعلی (خط مبنا)
-- WPF / C# / .NET Framework 4.8 (x64)
-- SQLite به‌عنوان منبع اصلی داده
+## معماری
+- WPF / C# / .NET Framework 4.8 x64
+- هسته محاسبات مستقل: .NET Standard 2.0
+- SQLite منبع اصلی اطلاعات
 - ClosedXML برای آرشیو Excel
-- چاپ از مسیر PrintDialog و Windows Print Spooler
-- رابط فارسی و راست‌چین
+- FlowDocument + PrintDialog + Windows Print Spooler
+- نصب‌کننده x64 با Inno Setup 6
 
-تغییر معماری فقط پس از Build خط مبنا، ثبت محدودیت‌های سازگاری Windows 8.1/10/11 و تصمیم مستند انجام می‌شود.
+تغییر فناوری یا بازنویسی معماری بدون بررسی سازگاری Windows 8.1/10/11 و تصمیم مستند انجام نمی‌شود.
 
-## قابلیت‌های محصول
-- ثبت فاکتور و ردیف‌های بار/محصول
-- انتخاب سریع محصول و تکرار مقادیر ردیف قبلی به‌عنوان پیش‌فرض قابل ویرایش
-- محاسبه وزن سبد، افت و وزن خالص با ثبت snapshot پارامترها در فاکتور
-- تنظیم گام و جهت گردکردن
-- محاسبه قیمت، تخفیف، مبلغ نهایی و مانده
-- ثبت چند پرداخت با روش، بانک، تاریخ/ساعت و شناسه پیگیری
-- چاپ با چاپگرهای نصب‌شده ویندوز و پیش‌نمایش
-- آرشیو Excel: یک ردیف در شیت فاکتورها برای هر فاکتور؛ شیت‌های جزئیات برای اقلام و پرداخت‌ها
-- تنظیمات قابل ویرایش برای محصولات، وزن سبد، افت، قیمت، روش پرداخت، بانک و قالب چاپ
+## قابلیت‌های پیاده‌سازی‌شده
+- ثبت فاکتور و چند ردیف محصول/بار
+- انتخاب محصول و به‌ارث‌بردن مشخصات ردیف قبلی
+- محاسبه وزن سبد، افت، وزن خام و وزن صورتحسابی
+- گردکردن 0/1/2/5 کیلو با جهت معمولی/بالا/پایین
+- ورود ارقام فارسی، عربی و لاتین در فیلدهای عددی فرم
+- محاسبه فی، تخفیف، هزینه اضافی، پرداخت و مانده
+- ثبت چند پرداخت، روش پرداخت، بانک، تاریخ، شماره چک و کد پیگیری
+- مدیریت اشخاص، محصولات/سبدها، بانک‌ها و روش‌های پرداخت
+- ذخیره فاکتور در SQLite با UID پایدار و رزرو تراکنشی شماره فاکتور
+- بازیابی پیش‌نویس و جلوگیری از ویرایش مستقیم فاکتور صادرشده
+- چاپ A4/A5 با تنظیم عرض ستون، قلم، اندازه عنوان، حاشیه، فاصله ردیف و نمایش فیلدها
+- آرشیو Excel: یک ردیف برای هر فاکتور در شیت «فاکتورها» و شیت‌های «اقلام» و «پرداخت‌ها»
+- بازسازی آرشیو Excel از SQLite
+- Backup/Restore SQLite با نسخه ایمنی قبل از بازیابی
+- CI برای Build، تست Core و ساخت نصب‌کننده
 
 ## شروع توسعه
-1. Windows 10/11 یا Windows 8.1 Update x64 برای آزمون سازگاری
+1. Windows 10/11 x64 یا Windows 8.1 Update x64 برای آزمون سازگاری
 2. Visual Studio 2019/2022 یا Build Tools دارای .NET desktop build tools
-3. .NET Framework 4.8 Developer Pack
+3. .NET Framework 4.8 Developer Pack و .NET 8 SDK
 4. باز کردن `src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln`
-5. Restore NuGet و Build با پیکربندی Release
+5. Restore NuGet و Build Release
+6. اجرای تست‌ها:
+   `dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
 
-اسکریپت اولیه در `src/MazandashtInvoiceStudio/build-release.bat` قرار دارد. CI ویندوزی در `.github/workflows/windows-build.yml` تعریف شده است.
+## نصب
+نصب‌کننده x64 در GitHub Actions با نام Artifact زیر منتشر می‌شود:
+`MazandashtInvoiceStudio-Setup-x64`
+
+پیش‌نیاز سیستم مقصد .NET Framework 4.8 Runtime است. برای Windows 8.1، Windows 8.1 Update (KB2919355) نیز لازم است. Runtime داخل Setup بسته‌بندی نشده است.
 
 ## مستندات
-- `docs/PROJECT_SPEC_FA.md` — نیازمندی‌ها و قواعد کسب‌وکار
-- `docs/CODEX_HANDOFF_FA.md` — دستور شروع کار برای Codex
-- `docs/TECHNICAL_REVIEW_FA.md` — بازبینی ایستا و ریسک‌های نسخه 0.2
-- `docs/RELEASE_ACCEPTANCE_FA.md` — معیارهای پذیرش انتشار
-- `docs/DATA_AND_SETTINGS_FA.md` — داده‌ها و تنظیمات قابل جایگزینی
+- `docs/PROJECT_SPEC_FA.md` — مشخصات محصول و قواعد کسب‌وکار
+- `docs/CODEX_HANDOFF_FA.md` — دستورالعمل Codex
+- `docs/TECHNICAL_REVIEW_FA.md` — بازبینی فنی
+- `docs/RELEASE_ACCEPTANCE_FA.md` — معیارهای پذیرش
+- `docs/IMPLEMENTATION_STATUS_FA.md` — وضعیت واقعی پیاده‌سازی و محدودیت‌ها
+- `docs/DATA_AND_SETTINGS_FA.md` — فرهنگ داده و تنظیمات
+- `docs/CALCULATION_ENGINE_FA.md` — فرمول‌ها و سیاست گردکردن
+- `docs/UX_UI_DESIGN_SYSTEM_FA.md` — نظام طراحی
+- `docs/ROADMAP_FA.md` — نقشه راه
+- `docs/INSTALLATION_AND_RELEASE_FA.md` — نصب و انتشار
 
 ## نگهداری داده
-SQLite مرجع اصلی است. Excel صرفاً آرشیو و خروجی قابل بازسازی است. فایل پایگاه داده، فایل‌های آرشیو، خروجی‌های build و داده‌های واقعی مشتری نباید وارد Git شوند.
+SQLite مرجع اصلی است. Excel صرفاً آرشیو و خروجی قابل بازسازی است. دیتابیس، آرشیو، فایل‌های پشتیبان و داده واقعی مشتری نباید وارد Git شوند.
 
-## وضعیت آزمون
-- Build Release x64 روی Windows Server 2025 در GitHub Actions موفق است.
-- Artifact اجرایی `MazandashtInvoiceStudio-build` تولید شده است.
-- اجرای برنامه، نصب‌کننده، Windows 8.1/10/11 و چاپ فیزیکی هنوز آزموده نشده‌اند.
-- Build موفق را نباید معادل تأیید عملیاتی دانست.
+## وضعیت آزمون و محدودیت
+- Build Release و تست‌های Core و ساخت Setup در GitHub Actions برای commitهای قبلی موفق بوده‌اند.
+- اجرای واقعی UI، نصب تمیز/ارتقا روی Windows 8.1/10/11، چاپ فیزیکی و Backup/Restore end-to-end هنوز نیازمند آزمون روی دستگاه واقعی هستند.
+- ذخیره وزن و مبالغ در طرح فعلی SQLite هنوز از ستون‌های REAL استفاده می‌کند؛ بازبینی دقت decimal و migration آن پیش از بهره‌برداری پرتراکنش ضروری است.
+- سیاست گردکردن فعلی روی هر ردیف اعمال می‌شود و باید با رویه مالی مالک تطبیق نهایی شود.
+- Setup هنوز امضای دیجیتال ناشر ندارد و پنجره نصب فعلی انگلیسی است؛ رابط برنامه فارسی است.
 
-
-## طراحی، انتشار و وضعیت توسعه
-- [نظام طراحی رابط و چاپ](docs/UX_UI_DESIGN_SYSTEM_FA.md)
-- [نقشه راه توسعه](docs/ROADMAP_FA.md)
-- [تصمیم‌های معماری](docs/DECISIONS_FA.md)
-- [راهنمای نصب و انتشار](docs/INSTALLATION_AND_RELEASE_FA.md)
-- [تحویل به Codex](docs/CODEX_HANDOFF_FA.md)
-- [مرز یکپارچه‌سازی با سامانه موجود مازندشت](docs/EXISTING_MAZANDASHT_SYSTEM_REFERENCE_FA.md)
-
-آخرین Build موفق: [GitHub Actions Run #46182394904](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/46182394904).
+**Build موفق معادل تأیید عملیاتی نیست.** وضعیت دقیق و موانع انتشار در `docs/IMPLEMENTATION_STATUS_FA.md` ثبت می‌شود.

@@ -1,20 +1,100 @@
 using System;
 using System.Data;
 using System.Data.SQLite;
+using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace MazandashtInvoiceStudio
 {
     public partial class CustomerManagerWindow : Window
     {
-        public CustomerManagerWindow(){InitializeComponent(); Refresh();}
-        private void Refresh(){using(var c=Services.Database.Open()) using(var da=new SQLiteDataAdapter("SELECT Id,Code AS [کد],Name AS [نام],Phone AS [تلفن] FROM Customers ORDER BY Name",c)){var t=new DataTable();da.Fill(t);GridCustomers.ItemsSource=t.DefaultView;}}
-        private void Save_Click(object s,RoutedEventArgs e)
+        private int selectedCustomerId;
+
+        public CustomerManagerWindow()
         {
-            if(string.IsNullOrWhiteSpace(CodeBox.Text)||string.IsNullOrWhiteSpace(NameBox.Text)){MessageBox.Show("کد و نام الزامی است.");return;}
-            using(var c=Services.Database.Open())using(var cmd=c.CreateCommand()){cmd.CommandText="INSERT OR REPLACE INTO Customers(Code,Name,Phone) VALUES(@c,@n,@p)";cmd.Parameters.AddWithValue("@c",CodeBox.Text.Trim());cmd.Parameters.AddWithValue("@n",NameBox.Text.Trim());cmd.Parameters.AddWithValue("@p",PhoneBox.Text.Trim());cmd.ExecuteNonQuery();}
-            CodeBox.Clear();NameBox.Clear();PhoneBox.Clear();Refresh();
+            InitializeComponent();
+            Refresh();
         }
-        private void Close_Click(object s,RoutedEventArgs e)=>Close();
+
+        private void Refresh()
+        {
+            using (var connection = Services.Database.Open())
+            using (var adapter = new SQLiteDataAdapter(
+                "SELECT Id,Code AS [کد],Name AS [نام],Phone AS [تلفن] FROM Customers ORDER BY Name",
+                connection))
+            {
+                var table = new DataTable();
+                adapter.Fill(table);
+                GridCustomers.ItemsSource = table.DefaultView;
+            }
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(CodeBox.Text) || string.IsNullOrWhiteSpace(NameBox.Text))
+            {
+                MessageBox.Show("کد و نام شخص الزامی است.");
+                return;
+            }
+
+            try
+            {
+                using (var connection = Services.Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    if (selectedCustomerId > 0)
+                    {
+                        command.CommandText = "UPDATE Customers SET Code=@code,Name=@name,Phone=@phone WHERE Id=@id";
+                        command.Parameters.AddWithValue("@id", selectedCustomerId);
+                    }
+                    else
+                    {
+                        command.CommandText = "INSERT INTO Customers(Code,Name,Phone) VALUES(@code,@name,@phone)";
+                    }
+
+                    command.Parameters.AddWithValue("@code", CodeBox.Text.Trim());
+                    command.Parameters.AddWithValue("@name", NameBox.Text.Trim());
+                    command.Parameters.AddWithValue("@phone", PhoneBox.Text.Trim());
+                    command.ExecuteNonQuery();
+                }
+
+                NewForm();
+                Refresh();
+            }
+            catch (SQLiteException ex)
+            {
+                MessageBox.Show("ذخیره شخص انجام نشد. ممکن است کد شخص تکراری باشد.\n" + ex.Message,
+                    "خطای اطلاعات", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("ذخیره شخص ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
+            }
+        }
+
+        private void GridCustomers_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var row = GridCustomers.SelectedItem as DataRowView;
+            if (row == null) return;
+
+            selectedCustomerId = Convert.ToInt32(row["Id"], CultureInfo.InvariantCulture);
+            CodeBox.Text = Convert.ToString(row["کد"]);
+            NameBox.Text = Convert.ToString(row["نام"]);
+            PhoneBox.Text = Convert.ToString(row["تلفن"]);
+        }
+
+        private void NewForm()
+        {
+            selectedCustomerId = 0;
+            GridCustomers.SelectedItem = null;
+            CodeBox.Clear();
+            NameBox.Clear();
+            PhoneBox.Clear();
+            CodeBox.Focus();
+        }
+
+        private void New_Click(object sender, RoutedEventArgs e) => NewForm();
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }

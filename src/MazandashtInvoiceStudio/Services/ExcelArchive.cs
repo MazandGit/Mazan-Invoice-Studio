@@ -1,29 +1,230 @@
-using System;using System.IO;using System.Text;using ClosedXML.Excel;using MazandashtInvoiceStudio.Models;
-namespace MazandashtInvoiceStudio.Services {
- public static class ExcelArchive {
-  public static string DefaultPath=>Path.Combine(Database.DataDirectory,"InvoiceArchive.xlsx");
-  public static string EffectivePath{get{var p=Database.GetSetting("ArchivePath","");return string.IsNullOrWhiteSpace(p)?DefaultPath:p;}}
-  public static void Upsert(Invoice x){var path=EffectivePath;var dir=Path.GetDirectoryName(path);if(string.IsNullOrWhiteSpace(dir))throw new InvalidOperationException("مسیر آرشیو معتبر نیست.");Directory.CreateDirectory(dir);
-   using(var wb=File.Exists(path)?new XLWorkbook(path):new XLWorkbook()){var ws=wb.Worksheets.Contains("فاکتورها")?wb.Worksheet("فاکتورها"):wb.Worksheets.Add("فاکتورها");string[] h={"شناسه یکتا","شماره فاکتور","تاریخ","کد شخص","نام شخص","تلفن","تعداد اقلام","شرح اقلام","مجموع تعداد سبد","وزن باسکول","وزن سبد","وزن افت","وزن خالص خام","وزن خالص صورتحسابی","جمع اقلام","تخفیف","هزینه اضافی","مبلغ نهایی","مجموع پرداخت","مانده","وضعیت","توضیحات"};for(int i=0;i<h.Length;i++)ws.Cell(1,i+1).Value=h[i];
-    int row=0;foreach(var r in ws.RowsUsed())if(r.RowNumber()>1&&r.Cell(1).GetString()==x.Uid){row=r.RowNumber();break;}if(row==0)row=Math.Max(2,(ws.LastRowUsed()?.RowNumber()??1)+1);
-    decimal baskets=0,gross=0,tare=0,loss=0;var d=new StringBuilder();foreach(var l in x.Lines){baskets+=l.BasketCount;gross+=l.GrossWeight;tare+=l.BasketTareTotal;loss+=l.LossWeight;if(d.Length>0)d.Append(" | ");d.Append(l.ProductName).Append(" / ").Append(l.BasketName).Append(" / ").Append(l.BillableNetWeight.ToString("0.##")).Append(" kg");}
-    object[] v={x.Uid,x.InvoiceNumber,x.IssueDate.ToString("yyyy/MM/dd"),x.CustomerCode,x.CustomerName,x.CustomerPhone,x.Lines.Count,d.ToString(),baskets,gross,tare,loss,x.RawNetWeight,x.NetWeight,x.Subtotal,x.DiscountAmount,x.ExtraCost,x.Total,x.Paid,x.Balance,x.Status,x.Notes};
-    for(int i=0;i<v.Length;i++){var c=ws.Cell(row,i+1);if(v[i] is int)c.Value=(int)v[i];else if(v[i] is decimal)c.Value=(decimal)v[i];else c.Value=Convert.ToString(v[i]??"");}
-    ws.Row(1).Style.Font.Bold=true;ws.Row(1).Style.Fill.BackgroundColor=XLColor.FromHtml("#E8EEF1");ws.SheetView.FreezeRows(1);ws.Column(1).Width=34;ws.Column(8).Width=60;ws.Column(22).Width=36;ws.Columns(2,22).AdjustToContents(1,Math.Max(1,row));ws.Style.Alignment.Vertical=XLAlignmentVerticalValues.Center;wb.SaveAs(path);}}
-  public static int RebuildAll()
-  {
-   var items=new System.Collections.Generic.List<Invoice>();
-   using(var c=Database.Open())using(var q=c.CreateCommand()){
-    q.CommandText="SELECT Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status FROM Invoices ORDER BY IssueDate,InvoiceNumber";
-    using(var z=q.ExecuteReader())while(z.Read())items.Add(new Invoice{Uid=z.GetString(0),InvoiceNumber=z.GetString(1),IssueDate=DateTime.Parse(z.GetString(2)),CustomerId=z.IsDBNull(3)?0:Convert.ToInt32(z[3]),CustomerName=z.GetString(4),CustomerCode=z.IsDBNull(5)?"":z.GetString(5),CustomerPhone=z.IsDBNull(6)?"":z.GetString(6),DiscountAmount=Convert.ToDecimal(z[7]),ExtraCost=Convert.ToDecimal(z[8]),RoundingUnit=Convert.ToDecimal(z[9]),RoundingDirection=z.GetString(10),Notes=z.IsDBNull(11)?"":z.GetString(11),Status=z.GetString(12)});
-   }
-   foreach(var x in items)using(var c=Database.Open()){
-    using(var q=c.CreateCommand()){q.CommandText="SELECT ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,Price FROM InvoiceLines WHERE InvoiceUid=@u ORDER BY SortOrder";q.Parameters.AddWithValue("@u",x.Uid);using(var z=q.ExecuteReader())while(z.Read()){var l=new InvoiceLine{ProductName=z.IsDBNull(0)?"":z.GetString(0),BasketName=z.IsDBNull(1)?"":z.GetString(1),BasketCount=Convert.ToInt32(z[2]),GrossWeight=Convert.ToDecimal(z[3]),TarePerBasket=Convert.ToDecimal(z[4]),LossPercent=Convert.ToDecimal(z[5]),Price=Convert.ToDecimal(z[6])};l.SetRounding(x.RoundingUnit,x.RoundingDirection);x.Lines.Add(l);}}
-    using(var q=c.CreateCommand()){q.CommandText="SELECT Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes FROM Payments WHERE InvoiceUid=@u";q.Parameters.AddWithValue("@u",x.Uid);using(var z=q.ExecuteReader())while(z.Read())x.Payments.Add(new Payment{Method=z.IsDBNull(0)?"":z.GetString(0),Amount=Convert.ToDecimal(z[1]),PaymentDate=DateTime.Parse(z.GetString(2)),Bank=z.IsDBNull(3)?"":z.GetString(3),TrackingCode=z.IsDBNull(4)?"":z.GetString(4),ChequeNumber=z.IsDBNull(5)?"":z.GetString(5),DueDate=z.IsDBNull(6)?(DateTime?)null:DateTime.Parse(z.GetString(6)),Notes=z.IsDBNull(7)?"":z.GetString(7)});}
-   }
-   xApply(items);return items.Count;
-  }
-  static void xApply(System.Collections.Generic.List<Invoice> items){foreach(var x in items){x.ApplyRounding();Upsert(x);}}
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using ClosedXML.Excel;
+using MazandashtInvoiceStudio.Models;
 
- }
+namespace MazandashtInvoiceStudio.Services
+{
+    public static class ExcelArchive
+    {
+        public static string DefaultPath => Path.Combine(Database.DataDirectory, "InvoiceArchive.xlsx");
+
+        public static string EffectivePath
+        {
+            get
+            {
+                var configured = Database.GetSetting("ArchivePath", "");
+                return string.IsNullOrWhiteSpace(configured) ? DefaultPath : configured;
+            }
+        }
+
+        public static void Upsert(Invoice invoice)
+        {
+            if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            string path = EffectivePath;
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (string.IsNullOrWhiteSpace(directory))
+                throw new InvalidOperationException("مسیر آرشیو معتبر نیست.");
+            Directory.CreateDirectory(directory);
+
+            using (var workbook = File.Exists(path) ? new XLWorkbook(path) : new XLWorkbook())
+            {
+                ApplyInvoice(workbook, invoice);
+                workbook.SaveAs(path);
+            }
+        }
+
+        public static int RebuildAll()
+        {
+            var uids = new List<string>();
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT Uid FROM Invoices ORDER BY IssueDate,InvoiceNumber";
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read()) uids.Add(reader.GetString(0));
+            }
+
+            string path = EffectivePath;
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (string.IsNullOrWhiteSpace(directory))
+                throw new InvalidOperationException("مسیر آرشیو معتبر نیست.");
+            Directory.CreateDirectory(directory);
+
+            string temporary = path + ".rebuild-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                using (var workbook = new XLWorkbook())
+                {
+                    foreach (var uid in uids)
+                    {
+                        var invoice = Database.LoadInvoiceByUid(uid);
+                        if (invoice != null) ApplyInvoice(workbook, invoice);
+                    }
+                    workbook.SaveAs(temporary);
+                }
+
+                if (File.Exists(path)) File.Replace(temporary, path, null);
+                else File.Move(temporary, path);
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+            return uids.Count;
+        }
+
+        private static void ApplyInvoice(XLWorkbook workbook, Invoice invoice)
+        {
+            var lines = invoice.Lines.Where(x => !string.IsNullOrWhiteSpace(x.ProductName)).ToList();
+            var main = GetSheet(workbook, "فاکتورها", new[]
+            {
+                "شناسه یکتا","شماره فاکتور","تاریخ","کد شخص","نام شخص","تلفن","تعداد اقلام","شرح اقلام",
+                "مجموع تعداد سبد","وزن باسکول","وزن سبد","وزن افت","وزن خالص خام","وزن خالص صورتحسابی",
+                "جمع اقلام","تخفیف","هزینه اضافی","مبلغ نهایی","مجموع پرداخت","مانده","وضعیت","توضیحات"
+            });
+
+            decimal basketCount = 0m;
+            decimal grossWeight = 0m;
+            decimal tareTotal = 0m;
+            decimal lossTotal = 0m;
+            var description = new List<string>();
+            foreach (var line in lines)
+            {
+                basketCount += line.BasketCount;
+                grossWeight += line.GrossWeight;
+                tareTotal += line.BasketTareTotal;
+                lossTotal += line.LossWeight;
+                description.Add(line.ProductName + " / " + line.BasketName + " / " +
+                    line.BillableNetWeight.ToString("0.##", CultureInfo.InvariantCulture) + " kg");
+            }
+
+            object[] mainValues =
+            {
+                invoice.Uid, invoice.InvoiceNumber, invoice.IssueDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture),
+                invoice.CustomerCode, invoice.CustomerName, invoice.CustomerPhone, lines.Count,
+                string.Join(" | ", description), basketCount, grossWeight, tareTotal, lossTotal,
+                invoice.RawNetWeight, invoice.NetWeight, invoice.Subtotal, invoice.DiscountAmount,
+                invoice.ExtraCost, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Notes
+            };
+            WriteRow(main, FindOrAppendUniqueRow(main, invoice.Uid, 1), mainValues);
+            FormatMainSheet(main);
+
+            var detailLines = GetSheet(workbook, "اقلام", new[]
+            {
+                "شناسه یکتا","شماره فاکتور","ردیف","نوع محصول / بار","نوع سبد","تعداد سبد",
+                "وزن باسکول","وزن هر سبد","درصد افت","وزن سبد کل","وزن افت","وزن خالص خام",
+                "وزن خالص صورتحسابی","فی","مبلغ"
+            });
+            RemoveRowsByUid(detailLines, invoice.Uid, 1);
+            int row = NextRow(detailLines);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                WriteRow(detailLines, row++, new object[]
+                {
+                    invoice.Uid, invoice.InvoiceNumber, i + 1, line.ProductName, line.BasketName,
+                    line.BasketCount, line.GrossWeight, line.TarePerBasket, line.LossPercent,
+                    line.BasketTareTotal, line.LossWeight, line.NetWeight, line.BillableNetWeight,
+                    line.Price, line.Amount
+                });
+            }
+            FormatDetailSheet(detailLines, 15);
+
+            var payments = GetSheet(workbook, "پرداخت‌ها", new[]
+            {
+                "شناسه یکتا","شماره فاکتور","ردیف","روش پرداخت","مبلغ","تاریخ و ساعت",
+                "بانک","کد پیگیری","شماره چک","سررسید","توضیحات"
+            });
+            RemoveRowsByUid(payments, invoice.Uid, 1);
+            row = NextRow(payments);
+            for (int i = 0; i < invoice.Payments.Count; i++)
+            {
+                var payment = invoice.Payments[i];
+                WriteRow(payments, row++, new object[]
+                {
+                    invoice.Uid, invoice.InvoiceNumber, i + 1, payment.Method, payment.Amount,
+                    payment.PaymentDate, payment.Bank, payment.TrackingCode, payment.ChequeNumber,
+                    payment.DueDate, payment.Notes
+                });
+            }
+            FormatDetailSheet(payments, 11);
+        }
+
+        private static IXLWorksheet GetSheet(XLWorkbook workbook, string name, string[] headers)
+        {
+            var sheet = workbook.Worksheets.Contains(name) ? workbook.Worksheet(name) : workbook.Worksheets.Add(name);
+            for (int i = 0; i < headers.Length; i++)
+                if (sheet.Cell(1, i + 1).IsEmpty()) sheet.Cell(1, i + 1).Value = headers[i];
+
+            sheet.SheetView.FreezeRows(1);
+            sheet.Row(1).Style.Font.Bold = true;
+            sheet.Row(1).Style.Font.FontColor = XLColor.FromHtml("#172536");
+            sheet.Row(1).Style.Fill.BackgroundColor = XLColor.FromHtml("#E8EEF1");
+            sheet.Row(1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            return sheet;
+        }
+
+        private static int FindOrAppendUniqueRow(IXLWorksheet sheet, string uid, int uidColumn)
+        {
+            var matches = sheet.RowsUsed()
+                .Where(x => x.RowNumber() > 1 && string.Equals(x.Cell(uidColumn).GetString(), uid, StringComparison.Ordinal))
+                .Select(x => x.RowNumber())
+                .ToList();
+
+            if (matches.Count == 0) return NextRow(sheet);
+            foreach (var duplicate in matches.Skip(1).OrderByDescending(x => x))
+                sheet.Row(duplicate).Delete();
+            return matches[0];
+        }
+
+        private static void RemoveRowsByUid(IXLWorksheet sheet, string uid, int uidColumn)
+        {
+            var matches = sheet.RowsUsed()
+                .Where(x => x.RowNumber() > 1 && string.Equals(x.Cell(uidColumn).GetString(), uid, StringComparison.Ordinal))
+                .Select(x => x.RowNumber())
+                .OrderByDescending(x => x)
+                .ToList();
+            foreach (var row in matches) sheet.Row(row).Delete();
+        }
+
+        private static int NextRow(IXLWorksheet sheet) => Math.Max(2, (sheet.LastRowUsed()?.RowNumber() ?? 1) + 1);
+
+        private static void WriteRow(IXLWorksheet sheet, int row, object[] values)
+        {
+            for (int i = 0; i < values.Length; i++)
+            {
+                var cell = sheet.Cell(row, i + 1);
+                object value = values[i];
+                if (value == null) cell.Clear();
+                else if (value is decimal) cell.Value = (decimal)value;
+                else if (value is int) cell.Value = (int)value;
+                else if (value is long) cell.Value = (long)value;
+                else if (value is DateTime) cell.Value = (DateTime)value;
+                else cell.Value = Convert.ToString(value, CultureInfo.InvariantCulture);
+            }
+            sheet.Row(row).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        }
+
+        private static void FormatMainSheet(IXLWorksheet sheet)
+        {
+            sheet.Column(1).Width = 34;
+            sheet.Column(8).Width = 60;
+            sheet.Column(22).Width = 36;
+            sheet.Columns(2, 22).AdjustToContents(1, Math.Max(1, sheet.LastRowUsed()?.RowNumber() ?? 1));
+            sheet.Column(10).Style.NumberFormat.Format = "#,##0.00";
+            sheet.Columns(11, 14).Style.NumberFormat.Format = "#,##0.00";
+            sheet.Columns(15, 20).Style.NumberFormat.Format = "#,##0";
+        }
+
+        private static void FormatDetailSheet(IXLWorksheet sheet, int columnCount)
+        {
+            sheet.Column(1).Width = 34;
+            sheet.Columns(2, columnCount).AdjustToContents(1, Math.Max(1, sheet.LastRowUsed()?.RowNumber() ?? 1));
+            sheet.Columns(6, columnCount).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        }
+    }
 }

@@ -1,6 +1,30 @@
-<Window x:Class="MazandashtInvoiceStudio.CustomerManagerWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="مدیریت اشخاص" Height="520" Width="760" FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner">
-<Grid Margin="16"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<StackPanel Orientation="Horizontal"><TextBox x:Name="CodeBox" Width="120" ToolTip="کد شخص"/><TextBox x:Name="NameBox" Width="220" ToolTip="نام شخص"/><TextBox x:Name="PhoneBox" Width="160" ToolTip="تلفن"/><Button Content="ثبت شخص" Click="Save_Click"/></StackPanel>
-<DataGrid x:Name="GridCustomers" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" Margin="0,12"/>
-<Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Click="Close_Click"/>
-</Grid></Window>
+<Window x:Class="MazandashtInvoiceStudio.CustomerManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="مدیریت اشخاص" Height="620" Width="860"
+        FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner"
+        Background="#F4F6F8" FontFamily="Segoe UI">
+    <Grid Margin="20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Border Background="White" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="تعریف و ویرایش طرف حساب" FontSize="18" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,10"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0"><TextBlock Text="کد شخص"/><TextBox x:Name="CodeBox"/></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="نام شخص / مجموعه"/><TextBox x:Name="NameBox"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/></StackPanel>
+                </Grid>
+                <WrapPanel HorizontalAlignment="Left" Margin="0,8,0,0">
+                    <Button Content="ثبت / ذخیره تغییرات" Background="#176B5B" Foreground="White" Click="Save_Click"/>
+                    <Button Content="شخص جدید" Click="New_Click"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="12">
+            <DataGrid x:Name="GridCustomers" AutoGenerateColumns="True" IsReadOnly="True"
+                      SelectionMode="Single" SelectionChanged="GridCustomers_SelectionChanged"/>
+        </Border>
+        <Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Close_Click"/>
+    </Grid>
+</Window>
