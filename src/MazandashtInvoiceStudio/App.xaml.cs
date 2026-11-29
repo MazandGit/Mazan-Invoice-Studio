@@ -97,11 +97,36 @@ namespace MazandashtInvoiceStudio
                 loaded.Lines[0].BillableNetWeight != 93m || loaded.Balance != 82500m)
                 throw new InvalidOperationException("SQLite save/load smoke test failed.");
 
+            var exactInvoice = new Invoice
+            {
+                InvoiceNumber = Database.ReserveNextInvoiceNumber(DateTime.Today),
+                CustomerName = "Decimal Precision Smoke Test",
+                CustomerCode = "CI-DECIMAL",
+                Status = "پیش‌نویس"
+            };
+            exactInvoice.Lines.Add(new InvoiceLine
+            {
+                ProductName = "Decimal Product",
+                BasketName = "Decimal Basket",
+                BasketCount = 1,
+                GrossWeight = 0.3m,
+                TarePerBasket = 0.1m,
+                LossPercent = 0m,
+                Price = 0.1m
+            });
+            Database.SaveInvoice(exactInvoice);
+            var exactLoaded = Database.LoadInvoiceByUid(exactInvoice.Uid);
+            if (exactLoaded == null || exactLoaded.Lines[0].GrossWeight != 0.3m ||
+                exactLoaded.Lines[0].TarePerBasket != 0.1m || exactLoaded.Lines[0].NetWeight != 0.2m ||
+                exactLoaded.Lines[0].Price != 0.1m || exactLoaded.Lines[0].Amount != 0.02m)
+                throw new InvalidOperationException("Exact decimal SQLite persistence smoke test failed.");
+
             string backup = DatabaseBackupService.CreateBackup(
                 Path.Combine(Database.DataDirectory, "ci-smoke-backup.db"));
             DatabaseBackupService.RestoreBackup(backup, true);
             loaded = Database.LoadInvoiceByUid(invoice.Uid);
-            if (loaded == null)
+            exactLoaded = Database.LoadInvoiceByUid(exactInvoice.Uid);
+            if (loaded == null || exactLoaded == null || exactLoaded.Lines[0].Amount != 0.02m)
                 throw new InvalidOperationException("SQLite backup/restore smoke test failed.");
 
             ExcelArchive.Upsert(loaded);
@@ -109,7 +134,7 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Excel archive creation smoke test failed.");
 
             int count = ExcelArchive.RebuildAll();
-            if (count != 1)
+            if (count != 2)
                 throw new InvalidOperationException("Excel archive rebuild smoke test failed.");
 
             var document = InvoiceDocument.Build(loaded);
