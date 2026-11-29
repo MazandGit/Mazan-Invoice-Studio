@@ -47,6 +47,7 @@ namespace MazandashtInvoiceStudio
         }
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
+            if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
             if(invoice==null)return;
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control)

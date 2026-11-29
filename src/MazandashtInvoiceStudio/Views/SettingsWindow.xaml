@@ -19,6 +19,7 @@
                         <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/>
                         <TextBlock Text="شعار کوتاه سربرگ"/><TextBox x:Name="SloganBox"/>
                         <TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
+                        <TextBlock Text="مشخصات تکمیلی مجموعه: شناسه‌ها، شماره ثبت، کدپستی و سایر اطلاعات"/><TextBox x:Name="IssuerDetailsBox" Height="85" AcceptsReturn="True" TextWrapping="Wrap"/>
                         <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/>
                         <TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/>
                         <TextBlock Text="متن پایین فاکتور"/><TextBox x:Name="FooterBox" Height="58" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>

@@ -52,7 +52,7 @@ namespace MazandashtInvoiceStudio
             string name = MethodNameBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(name))
             {
-                MessageBox.Show("نام روش پرداخت الزامی است.");
+                UiNotice.Show("نام روش پرداخت الزامی است.");
                 return;
             }
 
@@ -70,14 +70,14 @@ namespace MazandashtInvoiceStudio
             }
             catch (SQLiteException ex)
             {
-                MessageBox.Show("این روش پرداخت احتمالاً قبلاً تعریف شده است.\n" + ex.Message);
+                UiNotice.Show("این روش پرداخت احتمالاً قبلاً تعریف شده است.\n" + ex.Message);
             }
         }
 
         private void DeactivateMethod_Click(object sender, RoutedEventArgs e)
         {
             if (selectedMethodId <= 0) return;
-            if (MessageBox.Show("روش منتخب از فهرست انتخاب‌های جدید غیرفعال شود؟ سوابق پرداخت قبلی حفظ می‌شوند.",
+            if (UiNotice.Show("روش منتخب از فهرست انتخاب‌های جدید غیرفعال شود؟ سوابق پرداخت قبلی حفظ می‌شوند.",
                 "تأیید", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
             using (var connection = Database.Open())
@@ -102,7 +102,7 @@ namespace MazandashtInvoiceStudio
         {
             if (string.IsNullOrWhiteSpace(BankNameBox.Text))
             {
-                MessageBox.Show("نام بانک الزامی است.");
+                UiNotice.Show("نام بانک الزامی است.");
                 return;
             }
 
@@ -131,14 +131,14 @@ namespace MazandashtInvoiceStudio
             }
             catch (SQLiteException ex)
             {
-                MessageBox.Show("ذخیره بانک انجام نشد؛ نام بانک ممکن است تکراری باشد.\n" + ex.Message);
+                UiNotice.Show("ذخیره بانک انجام نشد؛ نام بانک ممکن است تکراری باشد.\n" + ex.Message);
             }
         }
 
         private void DeactivateBank_Click(object sender, RoutedEventArgs e)
         {
             if (selectedBankId <= 0) return;
-            if (MessageBox.Show("بانک منتخب از فهرست انتخاب‌های جدید غیرفعال شود؟ سوابق فاکتور تغییر نمی‌کنند.",
+            if (UiNotice.Show("بانک منتخب از فهرست انتخاب‌های جدید غیرفعال شود؟ سوابق فاکتور تغییر نمی‌کنند.",
                 "تأیید", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
             using (var connection = Database.Open())
@@ -175,3 +175,4 @@ namespace MazandashtInvoiceStudio
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+

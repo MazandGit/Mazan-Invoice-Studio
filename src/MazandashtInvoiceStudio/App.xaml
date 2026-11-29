@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
    >
   <Application.Resources>
+    <SolidColorBrush x:Key="GlassTop" Color="#88FFFFFF"/>
     <SolidColorBrush x:Key="Ink" Color="#172536"/>
     <SolidColorBrush x:Key="Muted" Color="#68788A"/>
     <SolidColorBrush x:Key="Accent" Color="#176B5B"/>
@@ -29,11 +30,13 @@
             <Border x:Name="Root" Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
-              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+
+              <Border Background="{DynamicResource GlassTop}" CornerRadius="8"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+                                Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/></Border>
             </Border>
             <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Root" Property="BorderBrush" Value="#176B5B"/><Setter TargetName="Root" Property="BorderThickness" Value="2"/></Trigger>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Root" Property="Opacity" Value="0.88"/>
               </Trigger>
@@ -138,3 +141,4 @@
     </Style>
   </Application.Resources>
 </Application>
+

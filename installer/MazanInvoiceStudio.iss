@@ -1,5 +1,5 @@
 #define MyAppName "Mazan Invoice Studio"
-#define MyAppVersion "0.4.0"
+#define MyAppVersion "0.5.0"
 #define MyAppPublisher "Mazandasht"
 #define MyAppExeName "MazandashtInvoiceStudio.exe"
 
@@ -22,7 +22,7 @@ SolidCompression=yes
 WizardStyle=modern
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=0.4.0.0
+VersionInfoVersion=0.5.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 

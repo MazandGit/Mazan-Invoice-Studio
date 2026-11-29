@@ -15,6 +15,7 @@
                     <StackPanel Grid.Column="1"><TextBlock Text="نام شخص / مجموعه"/><TextBox x:Name="NameBox"/></StackPanel>
                     <StackPanel Grid.Column="2"><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/></StackPanel>
                 </Grid>
+                <TextBlock Text="مشخصات تکمیلی: نشانی، کدپستی، شناسه ملی/اقتصادی و سایر موارد"/><TextBox x:Name="DetailsBox" Height="70" AcceptsReturn="True" TextWrapping="Wrap"/>
                 <WrapPanel HorizontalAlignment="Left" Margin="0,8,0,0">
                     <Button Content="ثبت / ذخیره تغییرات" Background="#176B5B" Foreground="White" Click="Save_Click"/>
                     <Button Content="شخص جدید" Click="New_Click"/>
@@ -28,3 +29,4 @@
         <Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Close_Click"/>
     </Grid>
 </Window>
+

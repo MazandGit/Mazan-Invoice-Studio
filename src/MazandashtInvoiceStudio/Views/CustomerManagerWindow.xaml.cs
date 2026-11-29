@@ -21,7 +21,7 @@ namespace MazandashtInvoiceStudio
         {
             using (var connection = Services.Database.Open())
             using (var adapter = new SQLiteDataAdapter(
-                "SELECT Id,Code AS [کد],Name AS [نام],Phone AS [تلفن] FROM Customers ORDER BY Name",
+                "SELECT Id,Code AS [کد],Name AS [نام],Phone AS [تلفن],Details AS [مشخصات تکمیلی] FROM Customers ORDER BY Name",
                 connection))
             {
                 var table = new DataTable();
@@ -34,7 +34,7 @@ namespace MazandashtInvoiceStudio
         {
             if (string.IsNullOrWhiteSpace(CodeBox.Text) || string.IsNullOrWhiteSpace(NameBox.Text))
             {
-                MessageBox.Show("کد و نام شخص الزامی است.");
+                UiNotice.Show("کد و نام شخص الزامی است.");
                 return;
             }
 
@@ -45,16 +45,17 @@ namespace MazandashtInvoiceStudio
                 {
                     if (selectedCustomerId > 0)
                     {
-                        command.CommandText = "UPDATE Customers SET Code=@code,Name=@name,Phone=@phone WHERE Id=@id";
+                        command.CommandText = "UPDATE Customers SET Code=@code,Name=@name,Phone=@phone,Details=@details WHERE Id=@id";
                         command.Parameters.AddWithValue("@id", selectedCustomerId);
                     }
                     else
                     {
-                        command.CommandText = "INSERT INTO Customers(Code,Name,Phone) VALUES(@code,@name,@phone)";
+                        command.CommandText = "INSERT INTO Customers(Code,Name,Phone,Details) VALUES(@code,@name,@phone,@details)";
                     }
 
                     command.Parameters.AddWithValue("@code", CodeBox.Text.Trim());
                     command.Parameters.AddWithValue("@name", NameBox.Text.Trim());
+                    command.Parameters.AddWithValue("@details",DetailsBox.Text.Trim());
                     command.Parameters.AddWithValue("@phone", PhoneBox.Text.Trim());
                     command.ExecuteNonQuery();
                 }
@@ -64,12 +65,12 @@ namespace MazandashtInvoiceStudio
             }
             catch (SQLiteException ex)
             {
-                MessageBox.Show("ذخیره شخص انجام نشد. ممکن است کد شخص تکراری باشد.\n" + ex.Message,
+                UiNotice.Show("ذخیره شخص انجام نشد. ممکن است کد شخص تکراری باشد.\n" + ex.Message,
                     "خطای اطلاعات", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("ذخیره شخص ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
+                UiNotice.Show("ذخیره شخص ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
             }
         }
 
@@ -82,6 +83,7 @@ namespace MazandashtInvoiceStudio
             CodeBox.Text = Convert.ToString(row["کد"]);
             NameBox.Text = Convert.ToString(row["نام"]);
             PhoneBox.Text = Convert.ToString(row["تلفن"]);
+            DetailsBox.Text=Convert.ToString(row["مشخصات تکمیلی"]);
         }
 
         private void NewForm()
@@ -90,7 +92,7 @@ namespace MazandashtInvoiceStudio
             GridCustomers.SelectedItem = null;
             CodeBox.Clear();
             NameBox.Clear();
-            PhoneBox.Clear();
+            PhoneBox.Clear();DetailsBox.Clear();
             CodeBox.Focus();
         }
 
@@ -98,3 +100,4 @@ namespace MazandashtInvoiceStudio
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+

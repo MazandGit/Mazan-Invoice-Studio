@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio
             IssuerBox.Text = Database.GetSetting("IssuerName", "مازندشت");
             SloganBox.Text=Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب");
             SubtitleBox.Text = Database.GetSetting("IssuerSubtitle", "فاکتور فروش / خرید");
+            IssuerDetailsBox.Text=Database.GetSetting("IssuerDetails","");
             AddressBox.Text = Database.GetSetting("IssuerAddress", "");
             PhoneBox.Text = Database.GetSetting("IssuerPhone", "");
             FooterBox.Text = Database.GetSetting("FooterText", "");
@@ -74,7 +75,7 @@ namespace MazandashtInvoiceStudio
         private bool TryNumber(TextBox box, string title, out decimal value)
         {
             if (LocalizedNumberParser.TryParseDecimal(box.Text, out value)) return true;
-            MessageBox.Show("مقدار «" + title + "» معتبر نیست.", "ورودی نامعتبر",
+            UiNotice.Show("مقدار «" + title + "» معتبر نیست.", "ورودی نامعتبر",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             box.Focus();
             box.SelectAll();
@@ -87,7 +88,7 @@ namespace MazandashtInvoiceStudio
             var parts = ColumnWidthsBox.Text.Split(',');
             if (parts.Length != 7)
             {
-                MessageBox.Show("باید دقیقاً ۷ عرض ستون وارد شود؛ مثال: 34,180,58,70,75,72,88");
+                UiNotice.Show("باید دقیقاً ۷ عرض ستون وارد شود؛ مثال: 34,180,58,70,75,72,88");
                 ColumnWidthsBox.Focus();
                 return false;
             }
@@ -97,7 +98,7 @@ namespace MazandashtInvoiceStudio
             {
                 if (!LocalizedNumberParser.TryParseDecimal(parts[i], out values[i]) || values[i] < 12m || values[i] > 400m)
                 {
-                    MessageBox.Show("هر عرض ستون باید بین ۱۲ تا ۴۰۰ واحد نسبی باشد.");
+                    UiNotice.Show("هر عرض ستون باید بین ۱۲ تا ۴۰۰ واحد نسبی باشد.");
                     ColumnWidthsBox.Focus();
                     ColumnWidthsBox.SelectAll();
                     return false;
@@ -120,14 +121,14 @@ namespace MazandashtInvoiceStudio
                 !TryNumber(MarginBox, "حاشیه صفحه", out margin) || margin < 8m || margin > 22m ||
                 !TryColumnWidths(out columnWidths))
             {
-                MessageBox.Show("مقادیر قالب چاپ خارج از محدوده مجاز هستند.",
+                UiNotice.Show("مقادیر قالب چاپ خارج از محدوده مجاز هستند.",
                     "تنظیمات نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             if (PaperCombo.SelectedItem == null || CurrencyCombo.SelectedItem == null)
             {
-                MessageBox.Show("اندازه کاغذ و واحد پول را انتخاب کنید.");
+                UiNotice.Show("اندازه کاغذ و واحد پول را انتخاب کنید.");
                 return;
             }
 
@@ -135,6 +136,7 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("IssuerSlogan",SloganBox.Text.Trim());
             Database.SetSetting("IssuerName", IssuerBox.Text.Trim());
             Database.SetSetting("IssuerSubtitle", SubtitleBox.Text.Trim());
+            Database.SetSetting("IssuerDetails",IssuerDetailsBox.Text.Trim());
             Database.SetSetting("IssuerAddress", AddressBox.Text.Trim());
             Database.SetSetting("IssuerPhone", PhoneBox.Text.Trim());
             Database.SetSetting("FooterText", FooterBox.Text.Trim());
@@ -155,7 +157,7 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PrintShowNotes", (ShowNotesCheck.IsChecked == true).ToString());
             Database.SetSetting("PrintShowSignatures", (ShowSignaturesCheck.IsChecked == true).ToString());
 
-            MessageBox.Show("تنظیمات ذخیره شد.", "موفق", MessageBoxButton.OK, MessageBoxImage.Information);
+            UiNotice.Show("تنظیمات ذخیره شد.", "موفق", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void Backup_Click(object sender, RoutedEventArgs e)
@@ -163,12 +165,12 @@ namespace MazandashtInvoiceStudio
             try
             {
                 string path = DatabaseBackupService.CreateBackup();
-                MessageBox.Show("نسخه پشتیبان با موفقیت ایجاد شد:\n" + path,
+                UiNotice.Show("نسخه پشتیبان با موفقیت ایجاد شد:\n" + path,
                     "پشتیبان‌گیری", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("ایجاد نسخه پشتیبان ناموفق بود:\n" + ex.Message,
+                UiNotice.Show("ایجاد نسخه پشتیبان ناموفق بود:\n" + ex.Message,
                     "خطای پشتیبان‌گیری", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -182,9 +184,9 @@ namespace MazandashtInvoiceStudio
                 CheckFileExists = true,
                 Multiselect = false
             };
-            if (dialog.ShowDialog(this) != true) return;
+            if (dialog.ShowDialog(Application.Current.MainWindow) != true) return;
 
-            var confirm = MessageBox.Show(
+            var confirm = UiNotice.Show(
                 "با بازیابی، اطلاعات فعلی با نسخه پشتیبان انتخاب‌شده جایگزین می‌شود. قبل از جایگزینی یک نسخه ایمنی از اطلاعات فعلی ساخته خواهد شد.\n\nآیا ادامه می‌دهید؟",
                 "تأیید بازیابی", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (confirm != MessageBoxResult.Yes) return;
@@ -192,12 +194,12 @@ namespace MazandashtInvoiceStudio
             try
             {
                 DatabaseBackupService.RestoreBackup(dialog.FileName, true);
-                MessageBox.Show("بازیابی انجام شد. برای بارگذاری کامل اطلاعات بازیابی‌شده، نرم‌افزار را ببندید و دوباره اجرا کنید.",
+                UiNotice.Show("بازیابی انجام شد. برای بارگذاری کامل اطلاعات بازیابی‌شده، نرم‌افزار را ببندید و دوباره اجرا کنید.",
                     "بازیابی موفق", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("بازیابی کامل نشد:\n" + ex.Message,
+                UiNotice.Show("بازیابی کامل نشد:\n" + ex.Message,
                     "خطای بازیابی", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

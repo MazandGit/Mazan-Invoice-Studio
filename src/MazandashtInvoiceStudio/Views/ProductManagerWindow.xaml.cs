@@ -35,7 +35,7 @@ namespace MazandashtInvoiceStudio
         {
             if (LocalizedNumberParser.TryParseDecimal(box.Text, out value))
                 return true;
-            MessageBox.Show("مقدار «" + title + "» معتبر نیست.", "ورودی نامعتبر",
+            UiNotice.Show("مقدار «" + title + "» معتبر نیست.", "ورودی نامعتبر",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             box.Focus();
             box.SelectAll();
@@ -46,7 +46,7 @@ namespace MazandashtInvoiceStudio
         {
             if (string.IsNullOrWhiteSpace(NameBox.Text))
             {
-                MessageBox.Show("نام محصول الزامی است.");
+                UiNotice.Show("نام محصول الزامی است.");
                 NameBox.Focus();
                 return;
             }
@@ -61,7 +61,7 @@ namespace MazandashtInvoiceStudio
 
             if (tare < 0m || loss < 0m || loss > 100m || price < 0m)
             {
-                MessageBox.Show("وزن سبد و فی باید نامنفی باشند و درصد افت باید بین صفر تا صد باشد.");
+                UiNotice.Show("وزن سبد و فی باید نامنفی باشند و درصد افت باید بین صفر تا صد باشد.");
                 return;
             }
 
@@ -98,7 +98,7 @@ VALUES(@name,@basket,@tare,@loss,@price,@tareExact,@lossExact,@priceExact)";
             }
             catch (Exception ex)
             {
-                MessageBox.Show("ذخیره محصول ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
+                UiNotice.Show("ذخیره محصول ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
             }
         }
 
@@ -131,3 +131,4 @@ VALUES(@name,@basket,@tare,@loss,@price,@tareExact,@lossExact,@priceExact)";
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+
