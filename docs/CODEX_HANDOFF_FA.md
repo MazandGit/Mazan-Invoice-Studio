@@ -1,3 +1,5 @@
+> سابقه نسخه قبلی: این سند به‌عنوان گزارش تاریخی حفظ شده است. راهنمای جاری نسخه ۰٫۴ در README ریشه و `docs/V040_USER_GUIDE_FA.md` و حدود تأیید در `docs/V040_ACCEPTANCE_FA.md` است. نتیجه CI هر commit فقط برای همان commit معتبر است.
+
 # دستور تحویل و شروع کار در Codex
 
 ## نقش
@@ -58,3 +60,4 @@
 `dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
 
 Build، smoke test، setup و تست نصب/حذف در GitHub Actions اجرا می‌شوند. هر گزارش باید به run ID و commit دقیق متصل باشد.
+

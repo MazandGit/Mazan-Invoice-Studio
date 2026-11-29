@@ -1,3 +1,5 @@
+> سابقه نسخه قبلی: این سند به‌عنوان گزارش تاریخی حفظ شده است. راهنمای جاری نسخه ۰٫۴ در README ریشه و `docs/V040_USER_GUIDE_FA.md` و حدود تأیید در `docs/V040_ACCEPTANCE_FA.md` است. نتیجه CI هر commit فقط برای همان commit معتبر است.
+
 # بسته نصب Windows — Mazan Invoice Studio 0.3.0
 
 ## وضعیت آخرین بسته
@@ -30,3 +32,4 @@ Runtime داخل Setup نیست. در سیستم آفلاین باید .NET Fram
 
 ## محدودیت آزمون
 نصب و حذف Setup روی GitHub Windows hosted runner تأیید شده است؛ نصب و اجرا روی Windows 8.1/10/11 مقصد و چاپ فیزیکی باید جداگانه انجام شود.
+

@@ -1,67 +1,34 @@
-# Mazan Invoice Studio
+# Mazan Invoice Studio — 0.4.0 Professional UX
 
-نرم‌افزار دسکتاپ فارسی و آفلاین‌محور برای ثبت و صدور فاکتور، محاسبه وزن خالص، مدیریت پرداخت، پیش‌نمایش/چاپ ویندوز و آرشیو Excel.
+برنامه دسکتاپ فارسی و آفلاین برای صدور فاکتور، محاسبه وزن و پرداخت، پیش‌نمایش و چاپ Windows.
 
-<badge color="success">v0.3.0 — CI Build و Installer Smoke Test موفق</badge>
+## دریافت و نصب
+در [GitHub Actions](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/workflows/windows-build.yml)، اجرای موفق مربوط به commit موردنظر را باز کنید و Artifact به نام **MazandashtInvoiceStudio-Setup-x64** را بگیرید. داخل آن `MazanInvoiceStudio-Setup-x64-0.4.0.exe`، checksum SHA256 و `build-provenance.json` قرار می‌گیرد. شناسه commit داخل provenance باید با همان اجرای Actions یکی باشد. Artifact ساخت ناموفق، تأیید انتشار نیست.
 
-## وضعیت آخرین Build
-- Commit: `bf9c971605723b2c3cd3384df4cd13a7f9b5069c`
-- GitHub Actions: https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/46228778577
-- WPF Release Build: موفق
-- Core unit tests: ۸/۸ موفق
-- برنامه headless smoke test: موفق
-- SQLite save/load، exact decimal، backup/restore، migration v1→v2، Excel rebuild و print paginator: موفق
-- Inno Setup x64: موفق
-- نصب و حذف بی‌صدای Setup روی Windows hosted runner: موفق
+Windows 8.1 Pro x64 با KB2919355 و .NET Framework 4.8، یا Windows 10/11 x64 با Runtime مناسب لازم است. SDK 8 فقط برای توسعه و تست است و روی سیستم مشتری لازم نیست. نصب‌کننده Runtime را همراه ندارد و امضای دیجیتال ناشر ندارد.
 
-## Artifactهای انتشار
-در صفحه GitHub Actions، بخش Artifacts:
-- `MazandashtInvoiceStudio-Setup-x64` — شامل `MazanInvoiceStudio-Setup-x64-0.3.0.exe` و checksum
-- `MazandashtInvoiceStudio-build` — خروجی کامپایل‌شده
-- `MazandashtInvoiceStudio-test-results` — گزارش تست‌ها
+## نسخه ۰٫۴
+- صفحه فارسی RTL، جدول اقلام و پرداخت‌های تمام‌عرض و خلاصه روشن بدهکاری/تسویه/بستانکاری.
+- تعریف سریع طرف حساب، نوع بار و سبد در پنل همان صفحه؛ ویرایش کاتالوگ مستقل از snapshot فاکتور قبلی.
+- Enter جلو، Shift+Enter عقب، Insert ردیف مشابه، Delete حذف ردیف با تأیید در خارج از ویرایش متن؛ Ctrl+S ذخیره، Ctrl+P پیش‌نمایش، Ctrl+N فاکتور جدید.
+- Enter روی دکمه صدور هم فاکتور صادر نمی‌کند. در کادر توضیحات چندخطی، Enter سطر جدید می‌سازد.
+- نوع بار، سبد و ارتباط مجاز در جداول مستقل؛ وزن خالی فقط از سبد منتخب خوانده می‌شود.
+- نگهداری وزن سبد، افت، فی، گام/جهت گردکردن و نتایج decimal روی ردیف. تغییر تعریف‌ها تاریخچه را بازنویسی نمی‌کند.
+- مهاجرت نسخه ۳ تراکنشی، پشتیبان پیش از تغییر، توقف در شکست backup/مهاجرت و رد دیتابیس متعلق به نسخه جدیدتر.
+- قالب سیاه‌وسفید A4/A5 با ابعاد واقعی، ارقام فارسی و عرض متناسب ستون‌ها. سند بزرگ‌تر از یک صفحه پیش از صدور متوقف می‌شود؛ اطلاعات بریده نمی‌شود.
+- تأیید دریافت کالا و وضعیت مالی دو متن جدا هستند؛ ثبت چک، وصول قطعی تلقی نمی‌شود.
 
 ## معماری
-- WPF / C# / .NET Framework 4.8 x64
-- هسته محاسبات مستقل: .NET Standard 2.0
-- SQLite منبع اصلی اطلاعات؛ ستون‌های exact decimal text برای ورودی‌ها و نتایج محاسباتی
-- ClosedXML برای آرشیو Excel
-- FlowDocument + PrintDialog + Windows Print Spooler
-- نصب‌کننده x64 با Inno Setup 6
+WPF / net48 / x64؛ Core روی netstandard2.0؛ SQLite مرجع اصلی، Excel آرشیو ثانویه؛ ClosedXML 0.102.3 و System.Data.SQLite.Core 1.0.119. وابستگی اجرایی جدیدی اضافه نشده است.
 
-## قابلیت‌های پیاده‌سازی‌شده
-- ثبت فاکتور و چند ردیف محصول/بار
-- انتخاب محصول و به‌ارث‌بردن مشخصات ردیف قبلی
-- محاسبه وزن سبد، افت، وزن خام و وزن صورتحسابی
-- گردکردن 0/1/2/5 کیلو با جهت معمولی/بالا/پایین
-- ورود ارقام فارسی، عربی و لاتین در فیلدهای عددی
-- محاسبه فی، تخفیف، هزینه اضافی، پرداخت و مانده
-- چند روش پرداخت، بانک، تاریخ، چک و کد پیگیری
-- مدیریت اشخاص، محصولات/سبدها، بانک‌ها و روش‌های پرداخت
-- ذخیره SQLite با UID پایدار و رزرو تراکنشی شماره فاکتور
-- بازیابی پیش‌نویس و جلوگیری از ویرایش مستقیم فاکتور صادرشده
-- چاپ A4/A5 با تنظیم عرض ستون، قلم، اندازه عنوان، حاشیه، فاصله ردیف و فیلدها
-- آرشیو Excel: یک ردیف برای هر فاکتور و شیت‌های «اقلام» و «پرداخت‌ها»
-- بازسازی آرشیو Excel از SQLite
-- Backup/Restore با نسخه ایمنی
-- مهاجرت schema نسخه 2 با پشتیبان‌گیری پیش از تبدیل ستون‌های REAL به exact decimal text
+## تست و ساخت
+`build-release.bat` در ریشه، مسیر ساخت و تست و بسته‌بندی محلی است. نیازمند SDK 8، ابزار توسعه net48 و Inno Setup 6 است. CI علاوه بر ۱۳ تست Core، اجرای واقعی WPF، مهاجرت، rollback، snapshot، صفحه‌بندی، نصب/حذف و ارتقا از نصب واقعی ۰٫۳ را اجرا می‌کند. گزارش و تصویرها در Artifact جداگانه قرار می‌گیرند.
 
-## پیش‌نیاز نصب
-- Windows x64
-- .NET Framework 4.8 Runtime یا بالاتر
-- Windows 8.1 Pro نیازمند Windows 8.1 Update (KB2919355) است.
-- چاپگر و درایور آن باید در Windows نصب شده باشد.
+نتیجه معتبر CI فقط برای **head_sha همان اجرا** است. بررسی محلی WPF و smoke روی Windows 11 انجام شده؛ تست Core محلی با هدف موقت net6 اجرا شد و هدف مخزن net8 حفظ شده است. Windows 8.1/10/11 به‌صورت سه سیستم مستقل و چاپگر فیزیکی مقصد هنوز آزموده نشده‌اند. smoke داخل فرایند WPF جای UAT کامل اپراتور را نمی‌گیرد.
 
-Runtime داخل Setup نیست. در محیط آفلاین باید .NET Framework 4.8 Offline Installer رسمی Microsoft پیش از نصب برنامه اجرا شود.
+## راهنما
+- [نصب و ارتقا و گردش کار ۰٫۴](docs/V040_USER_GUIDE_FA.md)
+- [معماری، شواهد و ریسک‌ها](docs/V040_ARCHITECTURE_FA.md)
+- [معیارهای پذیرش و حدود تأیید](docs/V040_ACCEPTANCE_FA.md)
 
-## شروع توسعه
-- Visual Studio 2019/2022 یا Build Tools
-- .NET Framework 4.8 Developer Pack
-- .NET 8 SDK
-- باز کردن `src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln`
-- تست Core:
-  `dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
-
-## محدودیت‌های تأیید
-CI روی Windows hosted runner نصب/حذف Setup را آزمایش کرده است؛ اما Windows 8.1/10/11 به‌صورت ماتریس جداگانه و چاپگر فیزیکی مقصد هنوز آزمایش نشده‌اند. smoke test رابط فعلی headless است، نه UAT کامل. Setup امضای دیجیتال ناشر ندارد و پیام‌های نصب انگلیسی‌اند؛ خود برنامه فارسی است.
-
-**Build و نصب آزمایشی موفق، به‌تنهایی تأیید استفاده مالی واقعی نیست.** جزئیات در `docs/IMPLEMENTATION_STATUS_FA.md`.
+اسناد قدیمی با عنوان نسخه‌های قبلی، سابقه پروژه‌اند؛ برای رفتار ۰٫۴ از راهنمای این نسخه استفاده کنید.
