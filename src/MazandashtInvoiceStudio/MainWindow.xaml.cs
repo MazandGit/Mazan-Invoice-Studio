@@ -302,7 +302,7 @@ namespace MazandashtInvoiceStudio
 
         private void RemoveLine_Click(object sender, RoutedEventArgs e)
         {
-            if (LinesGrid.SelectedItem is InvoiceLine line)
+            if ((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine line)
             {
                 if (MessageBox.Show("ردیف انتخاب‌شده حذف شود؟", "حذف ردیف", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 if (!CommitGrid(LinesGrid)) return;
@@ -378,7 +378,7 @@ namespace MazandashtInvoiceStudio
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
-            try { window.Content = new DocumentViewer { Document = Document() }; }
+            try { window.Content = new FlowDocumentPageViewer { Document = Document() }; }
             catch(Exception ex) { MessageBox.Show(ex.Message,"پیش‌نمایش چاپ");return; }
             window.ShowDialog();
         }

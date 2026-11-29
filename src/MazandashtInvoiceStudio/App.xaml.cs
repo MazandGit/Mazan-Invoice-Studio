@@ -150,6 +150,8 @@ namespace MazandashtInvoiceStudio
             {
                 Database.SetSetting("PrintPaper",paper);
                 var single=InvoiceDocument.SinglePage(loaded);
+                var viewer=new System.Windows.Controls.FlowDocumentPageViewer {Document=single};
+                viewer.Measure(new Size(1000,900));viewer.Arrange(new Rect(0,0,1000,900));viewer.UpdateLayout();
                 var text=new TextRange(single.ContentStart,single.ContentEnd).Text;
                 if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("به‌تنهایی به معنی تسویه مالی نیست"))throw new InvalidOperationException("Persian print / receipt separation failed.");
                 var pp=((IDocumentPaginatorSource)single).DocumentPaginator;pp.ComputePageCount();
