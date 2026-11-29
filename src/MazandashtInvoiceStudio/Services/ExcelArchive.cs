@@ -110,11 +110,12 @@ namespace MazandashtInvoiceStudio.Services
                 string.Join(" | ", description), basketCount, grossWeight, tareTotal, lossTotal,
                 invoice.RawNetWeight, invoice.NetWeight, invoice.Subtotal, invoice.DiscountAmount,
                 invoice.ExtraCost, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Notes,
-                invoice.Options.Kind=="purchase"?"خرید":"فروش",invoice.Options.SaleMode,invoice.Options.Currency,invoice.Options.TaxPercent,invoice.Financial.Tax,invoice.Options.Freight,invoice.Options.FreightTreatment,invoice.Options.ExtraTreatment,invoice.Financial.Commission,invoice.Financial.OwnerSettlement,invoice.Financial.RoundingDifference,invoice.Options.ToJson(),invoice.IssueDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)
+                invoice.Options.KindUnconfirmed?"تعیین نشده":invoice.Options.Kind=="purchase"?"خرید":"فروش",invoice.Options.SaleMode,invoice.Options.Currency,invoice.Options.TaxPercent,invoice.Financial.Tax,invoice.Options.Freight,invoice.Options.FreightTreatment,invoice.Options.ExtraTreatment,invoice.Financial.Commission,invoice.Financial.OwnerSettlement,invoice.Financial.RoundingDifference,invoice.Options.ToJson(),invoice.IssueDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)
             };
             WriteRow(main, FindOrAppendUniqueRow(main, invoice.Uid, 1), mainValues);
             FormatMainSheet(main);
-            string reportName=invoice.Options.Kind=="purchase"?"خرید":"فروش",otherName=invoice.Options.Kind=="purchase"?"فروش":"خرید";
+            string reportName=invoice.Options.KindUnconfirmed?"بررسی نوع":invoice.Options.Kind=="purchase"?"خرید":"فروش",otherName=invoice.Options.Kind=="purchase"?"فروش":"خرید";
+            if(reportName!="بررسی نوع" && workbook.Worksheets.Contains("بررسی نوع"))RemoveRowsByUid(workbook.Worksheet("بررسی نوع"),invoice.Uid,1);
             if(workbook.Worksheets.Contains(otherName))RemoveRowsByUid(workbook.Worksheet(otherName),invoice.Uid,1);
             var report=GetSheet(workbook,reportName,Enumerable.Range(1,mainValues.Length).Select(n=>main.Cell(1,n).GetString()).ToArray());
             WriteRow(report,FindOrAppendUniqueRow(report,invoice.Uid,1),mainValues);FormatMainSheet(report);

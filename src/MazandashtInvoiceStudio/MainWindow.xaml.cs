@@ -190,6 +190,7 @@ namespace MazandashtInvoiceStudio
 
         private bool ValidateInvoice()
         {
+            if(invoice.Options.KindUnconfirmed){ArchiveStatus.Text="برای سند قدیمی، نوع خرید یا فروش را صریحاً انتخاب کنید.";KindCombo.Focus();return false;}
             decimal discount;
             decimal extra;
             if (!TryParse(DiscountBox, "تخفیف", out discount)) return false;

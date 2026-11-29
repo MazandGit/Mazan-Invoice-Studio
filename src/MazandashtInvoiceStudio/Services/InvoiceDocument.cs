@@ -26,6 +26,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         public static FlowDocument Build(Invoice i)
         {
+            if(i.Options.KindUnconfirmed)throw new InvalidOperationException("نوع خرید یا فروش این سند قدیمی هنوز تعیین نشده است.");
             bool a5=Database.GetSetting("PrintPaper","A4")=="A5",mono=Flag("PrintMonochrome");
             double width=a5?559.37:793.7,height=a5?793.7:1122.5,margin=Math.Max(8,Math.Min(22,Setting("PrintMarginMm",12)))*96/25.4;
             double usable=width-2*margin-2,fs=Math.Max(9,Math.Min(18,Setting("PrintFontSize",12)))*(a5?.85:1),padding=a5?2:Math.Max(2,Math.Min(8,Setting("PrintRowPadding",4)));
@@ -87,7 +88,7 @@ namespace MazandashtInvoiceStudio.Services
                 doc.Blocks.Add(P("ریز پرداخت‌ها",fs,true));var payments=Table(usable*.18,usable*.22,usable*.24,usable*.36);var h=new TableRow();payments.RowGroups[0].Rows.Add(h);foreach(string t in new[]{"روش","مبلغ","تاریخ شمسی","بانک / چک / پیگیری"})Cell(h,t,true,padding);
                 foreach(var pay in i.Payments){var r=new TableRow();payments.RowGroups[0].Rows.Add(r);Cell(r,pay.Method,false,padding);Cell(r,Money(i,i.Options.CalculateDecimals?pay.Amount:decimal.Truncate(pay.Amount)),false,padding);Cell(r,JalaliDate.Format(pay.PaymentDate),false,padding);Cell(r,(pay.Bank??"")+" "+(pay.ChequeNumber??"")+" "+(pay.TrackingCode??""),false,padding);}doc.Blocks.Add(payments);
             }
-            if(!i.Options.ShowDecimals)doc.Blocks.Add(P(i.Options.CalculateDecimals?"اعشار فقط در نمایش پنهان است؛ محاسبات با دقت کامل انجام شده‌اند.":"اعشار در محاسبه وزن صورتحساب، فی و مبالغ حذف شده است؛ درصدها و وزن سبد دقیق هستند.",fs-2,false));
+            if(!i.Options.ShowDecimals || !i.Options.CalculateDecimals)doc.Blocks.Add(P(i.Options.CalculateDecimals?"اعشار فقط در نمایش پنهان است؛ محاسبات با دقت کامل انجام شده‌اند.":"اعشار در محاسبه وزن صورتحساب، فی و مبالغ حذف شده است؛ درصدها و وزن سبد دقیق هستند.",fs-2,false));
             if(!string.IsNullOrWhiteSpace(i.Notes) && Flag("PrintShowNotes"))doc.Blocks.Add(P("توضیحات: "+i.Notes,fs-1,false));
             doc.Blocks.Add(P("تأیید تحویل کالا: دریافت‌کننده، دریافت اقلام و مقادیر این صورتحساب را تأیید می‌کند. این امضا به‌تنهایی به معنی تسویه مالی نیست.",fs-2,false));
             if(i.Options.ShowPayments)doc.Blocks.Add(P("تأیید مالی: مبنای تسویه، پرداخت‌های ثبت‌شده و وصول قطعی اسناد است؛ ثبت چک به‌تنهایی گواه وصول نیست.",fs-2,false));

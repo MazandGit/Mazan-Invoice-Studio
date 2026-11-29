@@ -9,6 +9,7 @@ namespace MazandashtInvoiceStudio.Models
     public sealed class InvoiceOptions
     {
         [DataMember] public string Kind="sale";
+        [DataMember] public bool KindUnconfirmed;
         [DataMember] public string SaleMode="cash";
         [DataMember] public string Currency="تومان";
         [DataMember] public string PartyDetails="";

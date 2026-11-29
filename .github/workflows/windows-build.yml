@@ -116,11 +116,11 @@ jobs:
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
 
-      - name: Upgrade real v0.3 installation and preserve its database
+      - name: Upgrade real v0.4 installation and preserve its database
         shell: pwsh
         run: |
-          $previous = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-v03"
-          git worktree add --detach $previous bf9c971605723b2c3cd3384df4cd13a7f9b5069c
+          $previous = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-v04"
+          git worktree add --detach $previous 650ff21f9c2c8449308413994c7d3c4950ddfe55
           if ($LASTEXITCODE -ne 0) { throw "Previous source checkout failed." }
           & msbuild (Join-Path $previous "src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln") /t:Restore,Build /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
           if ($LASTEXITCODE -ne 0) { throw "Previous WPF build failed." }
@@ -143,7 +143,7 @@ jobs:
           Run-Checked $app @("--self-test")
           $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
           Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-          if ((Get-Item $app).VersionInfo.FileVersion -ne "0.4.0.0") { throw "Upgrade did not install v0.4 executable." }
+          if ((Get-Item $app).VersionInfo.FileVersion -ne "0.5.0.0") { throw "Upgrade did not install v0.4 executable." }
           Run-Checked $app @("--upgrade-check")
           Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
           $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
@@ -154,7 +154,7 @@ jobs:
       - name: Write provenance for this exact commit
         shell: pwsh
         run: |
-          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.4.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.5.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
 
       - name: Upload smoke evidence
         if: always()

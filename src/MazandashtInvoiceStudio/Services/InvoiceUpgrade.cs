@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Services
             {
                 q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())>=4)return;
                 DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeInvoicePolicy-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
-var o=new InvoiceOptions {Currency=Database.GetSetting("CurrencyUnit","تومان"),IssuerName=Database.GetSetting("IssuerName","مازندشت"),IssuerDetails=Database.GetSetting("IssuerAddress","")+"\nتلفن: "+Database.GetSetting("IssuerPhone","")};
+var o=new InvoiceOptions {KindUnconfirmed=true,Currency=Database.GetSetting("CurrencyUnit","تومان"),IssuerName=Database.GetSetting("IssuerName","مازندشت"),IssuerDetails=Database.GetSetting("IssuerAddress","")+"\nتلفن: "+Database.GetSetting("IssuerPhone","")};
                 using(var tx=c.BeginTransaction())
                 {
                     q.Transaction=tx;q.CommandText="ALTER TABLE Invoices ADD COLUMN OptionsJson TEXT; ALTER TABLE Customers ADD COLUMN Details TEXT NOT NULL DEFAULT '';";q.ExecuteNonQuery();

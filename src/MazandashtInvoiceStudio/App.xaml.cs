@@ -165,10 +165,27 @@ namespace MazandashtInvoiceStudio
             for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow",GrossWeight=1,Price=1});
             bool blocked=false;try {InvoiceDocument.SinglePage(oversized);}catch(InvalidOperationException){blocked=true;}
             if(!blocked)throw new InvalidOperationException("Oversized single-page document was not rejected.");
+            RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.Close();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.Close();
         }
 
+        private static void RunPolicyMigrationRollback()
+        {
+            string original=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");string backup=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeInvoicePolicy-*.db").First();string dir=Path.Combine(Database.DataDirectory,"v4-rollback");Directory.CreateDirectory(dir);File.Copy(backup,Path.Combine(dir,"invoices.db"));
+            try
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",dir);
+                using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="ALTER TABLE Customers ADD COLUMN Details TEXT";q.ExecuteNonQuery();}
+                bool failed=false;try{Database.Initialize();}catch(Exception){failed=true;}
+                if(!failed)throw new InvalidOperationException("v4 rollback fixture unexpectedly succeeded.");
+                using(var c=Database.Open())using(var q=c.CreateCommand())
+                {
+                    q.CommandText="PRAGMA table_info(Invoices)";using(var r=q.ExecuteReader())while(r.Read())if(Convert.ToString(r["name"])=="OptionsJson")throw new InvalidOperationException("Partial v4 DDL survived rollback.");
+                    q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())!=3)throw new InvalidOperationException("v4 rollback advanced version.");
+                }
+            }finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Database.Initialize();}
+        }
         private static void RunMigrationFailureTests(string backup,string parent)
         {
             foreach(var scenario in new[]{"bad-decimal","backup-failure","future-version"})
@@ -230,6 +247,7 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
                     migrated.Lines[0].Amount != 0.02m)
                     throw new InvalidOperationException("Legacy schema decimal migration smoke test failed.");
 
+                if(!migrated.Options.KindUnconfirmed)throw new InvalidOperationException("Legacy kind was guessed.");
                 if(Catalog.Loads().Count!=1 || Catalog.Baskets().Count!=2 || Catalog.Baskets(Catalog.Loads()[0].Id).Count!=2 || migrated.Lines[0].BasketId.HasValue)
                     throw new InvalidOperationException("Catalog migration merged differing tares or changed historical references.");
                 var catalogBackups=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeCatalogMigration-*.db");
