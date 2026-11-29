@@ -147,10 +147,10 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             Seed("IssuerSubtitle", "فاکتور فروش / خرید");
             Seed("IssuerAddress", "");
             Seed("IssuerPhone", "");
-            Seed("FooterText", "");
+            Seed("FooterText", "از اعتماد و همراهی شما سپاسگزاریم.");
             Seed("ArchivePath", "");
             Seed("PrintPaper", "A4");
-            Seed("PrintFontSize", "10");
+            Seed("PrintFontSize", "12");
             Seed("PrintRowPadding", "5");
             Seed("PrintMarginMm", "12");
             Seed("CurrencyUnit", "تومان");

@@ -86,14 +86,14 @@ namespace MazandashtInvoiceStudio.Services
                 new PrintColumn { Header = "نوع محصول / بار", WidthIndex = 1, Value = line => line.ProductName + (string.IsNullOrWhiteSpace(line.BasketName) ? "" : " - " + line.BasketName) }
             };
             if (showCount)
-                columns.Add(new PrintColumn { Header = "تعداد سبد", WidthIndex = 2, Value = line => line.BasketCount.ToString("#,0.############################") });
+                columns.Add(new PrintColumn { Header = "تعداد سبد", WidthIndex = 2, Value = line => line.BasketCount.ToString("#,0.############################", CultureInfo.InvariantCulture) });
             if (showGross)
-                columns.Add(new PrintColumn { Header = "وزن باسکول", WidthIndex = 3, Value = line => line.GrossWeight.ToString("N2") });
-            columns.Add(new PrintColumn { Header = "وزن خالص", WidthIndex = 4, Value = line => line.BillableNetWeight.ToString("N2") });
+                columns.Add(new PrintColumn { Header = "وزن باسکول", WidthIndex = 3, Value = line => line.GrossWeight.ToString("N2", CultureInfo.InvariantCulture) });
+            columns.Add(new PrintColumn { Header = "وزن خالص", WidthIndex = 4, Value = line => line.BillableNetWeight.ToString("N2", CultureInfo.InvariantCulture) });
             if (showPrice)
-                columns.Add(new PrintColumn { Header = "فی", WidthIndex = 5, Value = line => line.Price.ToString("#,0.############################") });
+                columns.Add(new PrintColumn { Header = "فی", WidthIndex = 5, Value = line => line.Price.ToString("#,0.############################", CultureInfo.InvariantCulture) });
             if (showAmount)
-                columns.Add(new PrintColumn { Header = "مبلغ", WidthIndex = 6, Value = line => line.Amount.ToString("#,0.############################") });
+                columns.Add(new PrintColumn { Header = "مبلغ", WidthIndex = 6, Value = line => line.Amount.ToString("#,0.############################", CultureInfo.InvariantCulture) });
 
             var table = new Table
             {
@@ -133,12 +133,12 @@ namespace MazandashtInvoiceStudio.Services
                 TextAlignment = TextAlignment.Left,
                 FontSize = fontSize
             };
-            totals.Inlines.Add(new Run("جمع وزن خالص: " + invoice.NetWeight.ToString("N2") + " کیلوگرم\n"));
-            totals.Inlines.Add(new Run("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################") + " " + currency + "\n"));
-            totals.Inlines.Add(new Run("تخفیف: " + invoice.DiscountAmount.ToString("#,0.############################") + " " + currency + "\n"));
-            totals.Inlines.Add(new Run("هزینه اضافی: " + invoice.ExtraCost.ToString("#,0.############################") + " " + currency + "\n"));
-            totals.Inlines.Add(new Run("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################") + " " + currency + "\n"));
-            totals.Inlines.Add(new Run("مجموع پرداخت: " + invoice.Paid.ToString("#,0.############################") + " " + currency + "\n"));
+            totals.Inlines.Add(new Run("جمع وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture) + " کیلوگرم\n"));
+            totals.Inlines.Add(new Run("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture) + " " + currency + "\n"));
+            totals.Inlines.Add(new Run("تخفیف: " + invoice.DiscountAmount.ToString("#,0.############################", CultureInfo.InvariantCulture) + " " + currency + "\n"));
+            totals.Inlines.Add(new Run("هزینه اضافی: " + invoice.ExtraCost.ToString("#,0.############################", CultureInfo.InvariantCulture) + " " + currency + "\n"));
+            totals.Inlines.Add(new Run("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture) + " " + currency + "\n"));
+            totals.Inlines.Add(new Run("مجموع پرداخت: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture) + " " + currency + "\n"));
             totals.Inlines.Add(new Run(PersianText.Balance(invoice.Balance) + " " + currency) { FontWeight=FontWeights.Bold });
             document.Blocks.Add(totals);
 
@@ -166,7 +166,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     var row = new TableRow();
                     AddCell(row, payment.Method, false, padding);
-                    AddCell(row, payment.Amount.ToString("#,0.############################"), false, padding);
+                    AddCell(row, payment.Amount.ToString("#,0.############################", CultureInfo.InvariantCulture), false, padding);
                     AddCell(row, payment.PaymentDate.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture), false, padding);
                     AddCell(row, (payment.Bank ?? "") + (string.IsNullOrWhiteSpace(payment.ChequeNumber) ? "" : " / " + payment.ChequeNumber), false, padding);
                     AddCell(row, payment.TrackingCode ?? "", false, padding);
