@@ -34,10 +34,10 @@ namespace MazandashtInvoiceStudio.Services
 PRAGMA foreign_keys=ON;
 PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS Customers(Id INTEGER PRIMARY KEY AUTOINCREMENT, Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Phone TEXT);
-CREATE TABLE IF NOT EXISTS Products(Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, BasketName TEXT, BasketTareKg REAL NOT NULL DEFAULT 0, DefaultLossPercent REAL NOT NULL DEFAULT 0, DefaultPrice REAL NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS Invoices(Uid TEXT PRIMARY KEY, InvoiceNumber TEXT NOT NULL, IssueDate TEXT NOT NULL, CustomerId INTEGER, CustomerName TEXT NOT NULL, CustomerCode TEXT, CustomerPhone TEXT, DiscountAmount REAL NOT NULL, ExtraCost REAL NOT NULL, RoundingUnit REAL NOT NULL DEFAULT 0, RoundingDirection TEXT NOT NULL DEFAULT 'nearest', Notes TEXT, Status TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS InvoiceLines(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE, SortOrder INTEGER NOT NULL, ProductName TEXT, BasketName TEXT, BasketCount INTEGER, GrossWeight REAL, TarePerBasket REAL, LossPercent REAL, NetWeight REAL, BillableNetWeight REAL, Price REAL, Amount REAL);
-CREATE TABLE IF NOT EXISTS Payments(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE, Method TEXT, Amount REAL, PaymentDate TEXT, Bank TEXT, TrackingCode TEXT, ChequeNumber TEXT, DueDate TEXT, Notes TEXT);
+CREATE TABLE IF NOT EXISTS Products(Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, BasketName TEXT, BasketTareKg REAL NOT NULL DEFAULT 0, DefaultLossPercent REAL NOT NULL DEFAULT 0, DefaultPrice REAL NOT NULL DEFAULT 0, BasketTareKgExact TEXT, DefaultLossPercentExact TEXT, DefaultPriceExact TEXT);
+CREATE TABLE IF NOT EXISTS Invoices(Uid TEXT PRIMARY KEY, InvoiceNumber TEXT NOT NULL, IssueDate TEXT NOT NULL, CustomerId INTEGER, CustomerName TEXT NOT NULL, CustomerCode TEXT, CustomerPhone TEXT, DiscountAmount REAL NOT NULL, ExtraCost REAL NOT NULL, RoundingUnit REAL NOT NULL DEFAULT 0, RoundingDirection TEXT NOT NULL DEFAULT 'nearest', Notes TEXT, Status TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL, DiscountAmountExact TEXT, ExtraCostExact TEXT, RoundingUnitExact TEXT);
+CREATE TABLE IF NOT EXISTS InvoiceLines(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE, SortOrder INTEGER NOT NULL, ProductName TEXT, BasketName TEXT, BasketCount INTEGER, GrossWeight REAL, TarePerBasket REAL, LossPercent REAL, NetWeight REAL, BillableNetWeight REAL, Price REAL, Amount REAL, GrossWeightExact TEXT, TarePerBasketExact TEXT, LossPercentExact TEXT, NetWeightExact TEXT, BillableNetWeightExact TEXT, PriceExact TEXT, AmountExact TEXT);
+CREATE TABLE IF NOT EXISTS Payments(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL REFERENCES Invoices(Uid) ON DELETE CASCADE, Method TEXT, Amount REAL, PaymentDate TEXT, Bank TEXT, TrackingCode TEXT, ChequeNumber TEXT, DueDate TEXT, Notes TEXT, AmountExact TEXT);
 CREATE TABLE IF NOT EXISTS InvoiceHistory(Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT, Event TEXT, Details TEXT, CreatedAt TEXT);
 CREATE TABLE IF NOT EXISTS Settings(Key TEXT PRIMARY KEY, Value TEXT);
 CREATE TABLE IF NOT EXISTS SchemaMigrations(Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL, Description TEXT NOT NULL);
@@ -49,11 +49,81 @@ CREATE INDEX IF NOT EXISTS IX_Invoices_CustomerDate ON Invoices(CustomerId, Issu
                 EnsureColumn(connection, "Invoices", "RoundingUnit", "REAL NOT NULL DEFAULT 0");
                 EnsureColumn(connection, "Invoices", "RoundingDirection", "TEXT NOT NULL DEFAULT 'nearest'");
                 EnsureColumn(connection, "InvoiceLines", "BillableNetWeight", "REAL NOT NULL DEFAULT 0");
-                using (var migration = connection.CreateCommand())
+
+                int schemaVersion = GetSchemaVersion(connection);
+                if (schemaVersion < 1)
                 {
-                    migration.CommandText = "INSERT OR IGNORE INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(1,@date,'Baseline schema for invoice studio')";
-                    migration.Parameters.AddWithValue("@date", DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture));
-                    migration.ExecuteNonQuery();
+                    using (var migration = connection.CreateCommand())
+                    {
+                        migration.CommandText = "INSERT OR IGNORE INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(1,@date,'Baseline schema for invoice studio')";
+                        migration.Parameters.AddWithValue("@date", DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture));
+                        migration.ExecuteNonQuery();
+                    }
+                    schemaVersion = 1;
+                }
+
+                if (schemaVersion < 2)
+                {
+                    bool hasExistingData;
+                    using (var count = connection.CreateCommand())
+                    {
+                        count.CommandText = "SELECT (SELECT COUNT(1) FROM Invoices)+(SELECT COUNT(1) FROM Products)+(SELECT COUNT(1) FROM Payments)";
+                        hasExistingData = Convert.ToInt64(count.ExecuteScalar(), CultureInfo.InvariantCulture) > 0;
+                    }
+
+                    if (hasExistingData)
+                    {
+                        string backupPath = Path.Combine(DatabaseBackupService.BackupDirectory,
+                            "BeforeDecimalMigration-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".db");
+                        try { DatabaseBackupService.CreateBackup(backupPath); }
+                        catch (Exception ex)
+                        {
+                            throw new InvalidOperationException("برای مهاجرت دقت اعشاری، تهیه نسخه پشتیبان الزامی است؛ مهاجرت متوقف شد.", ex);
+                        }
+                    }
+
+                    using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+                    {
+                        EnsureColumn(connection, "Products", "BasketTareKgExact", "TEXT", transaction);
+                        EnsureColumn(connection, "Products", "DefaultLossPercentExact", "TEXT", transaction);
+                        EnsureColumn(connection, "Products", "DefaultPriceExact", "TEXT", transaction);
+                        EnsureColumn(connection, "Invoices", "DiscountAmountExact", "TEXT", transaction);
+                        EnsureColumn(connection, "Invoices", "ExtraCostExact", "TEXT", transaction);
+                        EnsureColumn(connection, "Invoices", "RoundingUnitExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "GrossWeightExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "TarePerBasketExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "LossPercentExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "NetWeightExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "BillableNetWeightExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "PriceExact", "TEXT", transaction);
+                        EnsureColumn(connection, "InvoiceLines", "AmountExact", "TEXT", transaction);
+                        EnsureColumn(connection, "Payments", "AmountExact", "TEXT", transaction);
+
+                        using (var backfill = connection.CreateCommand())
+                        {
+                            backfill.Transaction = transaction;
+                            backfill.CommandText = @"
+UPDATE Products SET BasketTareKgExact=CAST(BasketTareKg AS TEXT) WHERE BasketTareKgExact IS NULL;
+UPDATE Products SET DefaultLossPercentExact=CAST(DefaultLossPercent AS TEXT) WHERE DefaultLossPercentExact IS NULL;
+UPDATE Products SET DefaultPriceExact=CAST(DefaultPrice AS TEXT) WHERE DefaultPriceExact IS NULL;
+UPDATE Invoices SET DiscountAmountExact=CAST(DiscountAmount AS TEXT) WHERE DiscountAmountExact IS NULL;
+UPDATE Invoices SET ExtraCostExact=CAST(ExtraCost AS TEXT) WHERE ExtraCostExact IS NULL;
+UPDATE Invoices SET RoundingUnitExact=CAST(RoundingUnit AS TEXT) WHERE RoundingUnitExact IS NULL;
+UPDATE InvoiceLines SET GrossWeightExact=CAST(GrossWeight AS TEXT) WHERE GrossWeightExact IS NULL;
+UPDATE InvoiceLines SET TarePerBasketExact=CAST(TarePerBasket AS TEXT) WHERE TarePerBasketExact IS NULL;
+UPDATE InvoiceLines SET LossPercentExact=CAST(LossPercent AS TEXT) WHERE LossPercentExact IS NULL;
+UPDATE InvoiceLines SET NetWeightExact=CAST(NetWeight AS TEXT) WHERE NetWeightExact IS NULL;
+UPDATE InvoiceLines SET BillableNetWeightExact=CAST(BillableNetWeight AS TEXT) WHERE BillableNetWeightExact IS NULL;
+UPDATE InvoiceLines SET PriceExact=CAST(Price AS TEXT) WHERE PriceExact IS NULL;
+UPDATE InvoiceLines SET AmountExact=CAST(Amount AS TEXT) WHERE AmountExact IS NULL;
+UPDATE Payments SET AmountExact=CAST(Amount AS TEXT) WHERE AmountExact IS NULL;
+INSERT OR IGNORE INTO SchemaMigrations(Version,AppliedAt,Description)
+VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfilled best-effort');";
+                            backfill.Parameters.AddWithValue("@date", DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture));
+                            backfill.ExecuteNonQuery();
+                        }
+                        transaction.Commit();
+                    }
                 }
             }
 
@@ -91,11 +161,22 @@ CREATE INDEX IF NOT EXISTS IX_Invoices_CustomerDate ON Invoices(CustomerId, Issu
             }
         }
 
-        private static void EnsureColumn(SQLiteConnection connection, string table, string column, string definition)
+        private static int GetSchemaVersion(SQLiteConnection connection)
+        {
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
+                return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static void EnsureColumn(SQLiteConnection connection, string table, string column,
+            string definition, SQLiteTransaction transaction = null)
         {
             bool exists = false;
             using (var command = connection.CreateCommand())
             {
+                command.Transaction = transaction;
                 command.CommandText = "PRAGMA table_info(" + table + ")";
                 using (var reader = command.ExecuteReader())
                     while (reader.Read())
@@ -107,6 +188,7 @@ CREATE INDEX IF NOT EXISTS IX_Invoices_CustomerDate ON Invoices(CustomerId, Issu
             {
                 using (var command = connection.CreateCommand())
                 {
+                    command.Transaction = transaction;
                     command.CommandText = "ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition;
                     command.ExecuteNonQuery();
                 }
