@@ -77,6 +77,7 @@ namespace MazandashtInvoiceStudio
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;
+            invoice.Payments.CollectionChanged += (sender,args)=>RefreshTotals();
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDatePicker.SelectedDate = DateTime.Today;
             CustomerCombo.SelectedItem = null;
@@ -325,6 +326,7 @@ namespace MazandashtInvoiceStudio
             invoice.Payments.Add(new Payment { Method = "نقدی", PaymentDate = DateTime.Now });
             PaymentsGrid.ItemsSource = null;
             PaymentsGrid.ItemsSource = invoice.Payments;
+            invoice.Payments.CollectionChanged += (sender,args)=>RefreshTotals();
             RefreshTotals();
         }
 
