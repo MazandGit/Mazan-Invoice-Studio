@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using ClosedXML.Excel;
 using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Core;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -84,7 +85,7 @@ namespace MazandashtInvoiceStudio.Services
             {
                 "شناسه یکتا","شماره فاکتور","تاریخ","کد شخص","نام شخص","تلفن","تعداد اقلام","شرح اقلام",
                 "مجموع تعداد سبد","وزن باسکول","وزن سبد","وزن افت","وزن خالص خام","وزن خالص صورتحسابی",
-                "جمع اقلام","تخفیف","هزینه اضافی","مبلغ نهایی","مجموع پرداخت","مانده","وضعیت","توضیحات"
+                "جمع اقلام","تخفیف","هزینه اضافی","مبلغ نهایی","مجموع پرداخت","مانده","وضعیت","توضیحات","نوع فاکتور","روش فروش","واحد پول","نرخ مالیات","مالیات","کرایه","نحوه کرایه","نحوه هزینه جانبی","کارمزد امانی","خالص صاحب بار","تعدیل گردکردن","پارامترهای دقیق","تاریخ میلادی"
             });
 
             decimal basketCount = 0m;
@@ -104,14 +105,19 @@ namespace MazandashtInvoiceStudio.Services
 
             object[] mainValues =
             {
-                invoice.Uid, invoice.InvoiceNumber, invoice.IssueDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture),
+                invoice.Uid, invoice.InvoiceNumber, JalaliDate.Format(invoice.IssueDate),
                 invoice.CustomerCode, invoice.CustomerName, invoice.CustomerPhone, lines.Count,
                 string.Join(" | ", description), basketCount, grossWeight, tareTotal, lossTotal,
                 invoice.RawNetWeight, invoice.NetWeight, invoice.Subtotal, invoice.DiscountAmount,
-                invoice.ExtraCost, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Notes
+                invoice.ExtraCost, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Notes,
+                invoice.Options.Kind=="purchase"?"خرید":"فروش",invoice.Options.SaleMode,invoice.Options.Currency,invoice.Options.TaxPercent,invoice.Financial.Tax,invoice.Options.Freight,invoice.Options.FreightTreatment,invoice.Options.ExtraTreatment,invoice.Financial.Commission,invoice.Financial.OwnerSettlement,invoice.Financial.RoundingDifference,invoice.Options.ToJson(),invoice.IssueDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)
             };
             WriteRow(main, FindOrAppendUniqueRow(main, invoice.Uid, 1), mainValues);
             FormatMainSheet(main);
+            string reportName=invoice.Options.Kind=="purchase"?"خرید":"فروش",otherName=invoice.Options.Kind=="purchase"?"فروش":"خرید";
+            if(workbook.Worksheets.Contains(otherName))RemoveRowsByUid(workbook.Worksheet(otherName),invoice.Uid,1);
+            var report=GetSheet(workbook,reportName,Enumerable.Range(1,mainValues.Length).Select(n=>main.Cell(1,n).GetString()).ToArray());
+            WriteRow(report,FindOrAppendUniqueRow(report,invoice.Uid,1),mainValues);FormatMainSheet(report);
 
             var detailLines = GetSheet(workbook, "اقلام", new[]
             {
@@ -147,8 +153,8 @@ namespace MazandashtInvoiceStudio.Services
                 WriteRow(payments, row++, new object[]
                 {
                     invoice.Uid, invoice.InvoiceNumber, i + 1, payment.Method, payment.Amount,
-                    payment.PaymentDate, payment.Bank, payment.TrackingCode, payment.ChequeNumber,
-                    payment.DueDate, payment.Notes
+                    JalaliDate.Format(payment.PaymentDate), payment.Bank, payment.TrackingCode, payment.ChequeNumber,
+                    payment.DueDate.HasValue?JalaliDate.Format(payment.DueDate.Value):"", payment.Notes
                 });
             }
             FormatDetailSheet(payments, 11);
@@ -228,3 +234,4 @@ namespace MazandashtInvoiceStudio.Services
         }
     }
 }
+

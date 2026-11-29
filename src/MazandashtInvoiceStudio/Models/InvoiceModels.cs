@@ -12,6 +12,7 @@ namespace MazandashtInvoiceStudio.Models
         public string Code { get; set; }
         public string Name { get; set; }
         public string Phone { get; set; }
+        public string Details { get; set; }
         public override string ToString() => Name;
     }
 
@@ -28,6 +29,8 @@ namespace MazandashtInvoiceStudio.Models
 
     public class InvoiceLine : INotifyPropertyChanged
     {
+        public int RowNumber {get;set;}
+        private bool calculateDecimals=true;
         private string productName = "";
         private string basketName = "";
         private int basketCount;
@@ -67,8 +70,9 @@ namespace MazandashtInvoiceStudio.Models
         public decimal WeightBeforeLoss => Math.Max(0m, GrossWeight - BasketTareTotal);
         public decimal LossWeight => WeightBeforeLoss * LossPercent / 100m;
 
-        public void SetRounding(decimal unit, string direction)
+        public void SetRounding(decimal unit, string direction, bool includeDecimals=true)
         {
+            calculateDecimals=includeDecimals;
             roundingUnit = unit;
             roundingDirection = direction ?? "nearest";
             Recalculate();
@@ -89,6 +93,7 @@ namespace MazandashtInvoiceStudio.Models
                 BasketCount = BasketCount,
                 TarePerBasketKg = TarePerBasket,
                 LossPercent = LossPercent,
+                IncludeDecimals=calculateDecimals,
                 UnitPrice = Price
             };
 
@@ -148,6 +153,7 @@ namespace MazandashtInvoiceStudio.Models
 
     public class Invoice
     {
+        public InvoiceOptions Options {get;set;}=new InvoiceOptions();
         public string Uid { get; set; } = Guid.NewGuid().ToString("N");
         public string InvoiceNumber { get; set; }
         public DateTime IssueDate { get; set; } = DateTime.Today;
@@ -165,16 +171,16 @@ namespace MazandashtInvoiceStudio.Models
         public ObservableCollection<Payment> Payments { get; set; } = new ObservableCollection<Payment>();
 
         public decimal Subtotal { get { decimal value = 0m; foreach (var line in Lines) value += line.Amount; return value; } }
-        public decimal Total => Math.Max(0m, Subtotal - DiscountAmount + ExtraCost);
-        public decimal Paid { get { decimal value = 0m; foreach (var payment in Payments) value += payment.Amount; return value; } }
-        public decimal Balance => Total - Paid;
+        public FinanceResult Financial => InvoiceFinance.Calculate(new FinanceInput { Subtotal=Subtotal,Discount=DiscountAmount,Extra=ExtraCost,ExtraTreatment=Options.ExtraTreatment,Freight=Options.Freight,TaxEnabled=Options.TaxEnabled,TaxPercent=Options.TaxPercent,TaxOnCharges=Options.TaxOnCharges,CommissionPercent=Options.CommissionPercent,Consignment=Options.Kind=="sale" && Options.SaleMode=="consignment",FreightTreatment=Options.FreightTreatment,RoundStep=Options.MoneyRoundStep,RoundDirection=Options.MoneyRoundDirection,CalculateDecimals=Options.CalculateDecimals,Paid=Paid });
+        public decimal Total => Financial.Payable;
+        public decimal Paid { get { decimal value = 0m; foreach (var payment in Payments) value += Options.CalculateDecimals?payment.Amount:decimal.Truncate(payment.Amount); return value; } }
+        public decimal Balance => Financial.Balance;
         public decimal NetWeight { get { decimal value = 0m; foreach (var line in Lines) value += line.BillableNetWeight; return value; } }
         public decimal RawNetWeight { get { decimal value = 0m; foreach (var line in Lines) value += line.NetWeight; return value; } }
 
         public void ApplyRounding()
         {
-            foreach (var line in Lines)
-                line.SetRounding(RoundingUnit, RoundingDirection);
+            int index=0;foreach (var line in Lines) {line.RowNumber=++index;line.SetRounding(RoundingUnit, RoundingDirection,Options.CalculateDecimals);}
         }
     }
 }

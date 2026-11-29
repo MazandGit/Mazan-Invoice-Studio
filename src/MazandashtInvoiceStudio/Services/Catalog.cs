@@ -20,8 +20,8 @@ namespace MazandashtInvoiceStudio.Services
                     q.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                     version = Convert.ToInt32(q.ExecuteScalar());
                 }
-                if (version > 3) throw new InvalidOperationException("این پایگاه داده متعلق به نسخه جدیدتری است؛ ارتقا لازم است.");
-                if (version == 3) return;
+                if (version > 4) throw new InvalidOperationException("این پایگاه داده متعلق به نسخه جدیدتری است؛ ارتقا لازم است.");
+                if (version >= 3) return;
                 // Always back up v2, including empty databases. Failure must abort before DDL.
                 DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,
                     "BeforeCatalogMigration-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff") + ".db"));

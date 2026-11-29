@@ -36,8 +36,8 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>3)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
-                if(existingVersion<3)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
+                if(existingVersion>4)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion<4)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
             {
@@ -142,6 +142,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             }
 
             Catalog.Migrate();
+            InvoiceUpgrade.Migrate();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
             Seed("IssuerSubtitle", "فاکتور فروش / خرید");
@@ -260,7 +261,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
 
         public static string ReserveNextInvoiceNumber(DateTime issueDate)
         {
-            string year = issueDate.ToString("yyyy", CultureInfo.InvariantCulture);
+            string year = new PersianCalendar().GetYear(issueDate).ToString(CultureInfo.InvariantCulture);
             using (var connection = Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
@@ -311,12 +312,13 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
             if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber)) throw new InvalidOperationException("شماره فاکتور الزامی است.");
             invoice.ApplyRounding();
+            var checkedFinancial=invoice.Financial;
             var calculations=new System.Collections.Generic.List<Core.InvoiceLineCalculationResult>();
             foreach(var row in invoice.Lines)
             {
                 if(!string.IsNullOrWhiteSpace(row.CalculationError))throw new InvalidOperationException(row.CalculationError);
                 if(row.CargoId.HasValue && (!row.BasketId.HasValue || !Catalog.IsAllowed(row.CargoId.Value,row.BasketId.Value)))throw new InvalidOperationException("سبد برای نوع بار مجاز نیست.");
-                calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
+                calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {IncludeDecimals=invoice.Options.CalculateDecimals,GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
             }
             Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.ExtraCost,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
 
@@ -373,6 +375,7 @@ VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone
                     }
                 }
 
+                Execute(connection,transaction,"UPDATE Invoices SET OptionsJson=@o WHERE Uid=@u",("@o",invoice.Options.ToJson()),("@u",invoice.Uid));
                 Execute(connection, transaction, "DELETE FROM InvoiceLines WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
                 int order = 0;
                 foreach (var line in invoice.Lines)
@@ -455,7 +458,7 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExa
             using (var command = connection.CreateCommand())
             {
                 command.CommandText = @"SELECT Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,
-COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),COALESCE(RoundingUnitExact,CAST(RoundingUnit AS TEXT)),RoundingDirection,Notes,Status FROM Invoices WHERE Uid=@uid";
+COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),COALESCE(RoundingUnitExact,CAST(RoundingUnit AS TEXT)),RoundingDirection,Notes,Status,OptionsJson FROM Invoices WHERE Uid=@uid";
                 command.Parameters.AddWithValue("@uid", uid);
                 using (var reader = command.ExecuteReader())
                 {
@@ -463,6 +466,7 @@ COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExa
                     {
                         invoice = new Invoice
                         {
+                            Options=InvoiceOptions.FromJson(reader.IsDBNull(13)?null:reader.GetString(13)),
                             Uid = reader.GetString(0),
                             InvoiceNumber = reader.GetString(1),
                             IssueDate = DateTime.ParseExact(reader.GetString(2), "yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -511,7 +515,7 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                                 BasketId = reader.IsDBNull(11) ? (int?)null : reader.GetInt32(11)
                             };
                             line.SetRounding(reader.IsDBNull(12) ? invoice.RoundingUnit : ReadDecimal(reader,12),
-                                reader.IsDBNull(13) ? invoice.RoundingDirection : reader.GetString(13));
+                                reader.IsDBNull(13) ? invoice.RoundingDirection : reader.GetString(13),invoice.Options.CalculateDecimals);
                             line.RestoreCalculatedValues(ReadDecimal(reader, 7), ReadDecimal(reader, 8), ReadDecimal(reader, 9));
                             invoice.Lines.Add(line);
                         }

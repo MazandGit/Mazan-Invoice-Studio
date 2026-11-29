@@ -13,6 +13,7 @@ namespace MazandashtInvoiceStudio.Core
 
     public sealed class InvoiceLineCalculationInput
     {
+        public bool IncludeDecimals {get;set;}=true;
         public decimal GrossWeightKg { get; set; }
         public int BasketCount { get; set; }
         public decimal TarePerBasketKg { get; set; }
@@ -77,7 +78,9 @@ namespace MazandashtInvoiceStudio.Core
             decimal lossWeight = checked(beforeLoss * input.LossPercent / 100m);
             decimal rawNet = Math.Max(0m, beforeLoss - lossWeight);
             decimal billableNet = ApplyRounding(rawNet, roundingStepKg, roundingDirection);
-            decimal amount = checked(billableNet * input.UnitPrice);
+            if(!input.IncludeDecimals)billableNet=decimal.Truncate(billableNet);
+            decimal effectivePrice=input.IncludeDecimals?input.UnitPrice:decimal.Truncate(input.UnitPrice);
+            decimal amount = checked(billableNet * effectivePrice);
 
             return new InvoiceLineCalculationResult
             {
@@ -87,7 +90,7 @@ namespace MazandashtInvoiceStudio.Core
                 LossWeightKg = lossWeight,
                 RawNetWeightKg = rawNet,
                 BillableNetWeightKg = billableNet,
-                UnitPrice = input.UnitPrice,
+                UnitPrice = effectivePrice,
                 Amount = amount
             };
         }
