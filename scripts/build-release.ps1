@@ -16,7 +16,7 @@ if ($process.ExitCode -ne 0) {
     throw 'WPF smoke test failed.'
 }
 $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-if (!(Test-Path $compiler)) { throw 'Install Inno Setup 6.4.3 before packaging.' }
+if (!(Test-Path $compiler)) { throw 'Install Inno Setup 6.7.1 before packaging.' }
 & $compiler installer/MazanInvoiceStudio.iss
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
 Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
