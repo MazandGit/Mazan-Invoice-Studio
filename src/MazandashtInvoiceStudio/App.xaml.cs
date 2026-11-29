@@ -167,7 +167,8 @@ namespace MazandashtInvoiceStudio
             if(!blocked)throw new InvalidOperationException("Oversized single-page document was not rejected.");
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.Close();
+            RoleMigrationSmoke.Run();TransferSmoke.Run();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.Close();
         }
 
         private static void RunPolicyMigrationRollback()

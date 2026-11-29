@@ -1,0 +1,35 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using MazandashtInvoiceStudio.Services;
+namespace MazandashtInvoiceStudio
+{
+    public partial class MainWindow
+    {
+        internal void RunWorkspaceSmoke()
+        {
+            ShowSettingsHub();Pump();var tabs=InlineContent.Content as TabControl;
+            if(tabs==null || tabs.Items.Count!=5 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows.");
+            var defaults=(StackPanel)FinanceEditor(true);var rate=defaults.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent"));var enabled=defaults.Children.OfType<CheckBox>().First(x=>Equals(x.Tag,"TaxEnabled"));decimal originalTax=invoice.Options.TaxPercent;
+            rate.Text="13";enabled.IsChecked=true;defaults.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if(NewPolicy().TaxPercent!=13 || invoice.Options.TaxPercent!=originalTax)throw new InvalidOperationException("Default policy changed current invoice.");
+            var editor=(StackPanel)FinanceEditor(false);editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent")).Text="7";editor.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"DiscountMode")).SelectedIndex=1;editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"DiscountValue")).Text="5";editor.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if(invoice.Options.TaxPercent!=7 || invoice.Financial.Discount!=invoice.Subtotal*.05m || NewPolicy().TaxPercent!=13)throw new InvalidOperationException("Per-invoice discount/tax leaked to defaults.");
+            ShowSettingsHub(4);Pump();if(Application.Current.Windows.Count!=1)throw new InvalidOperationException("Transfer opened a second window.");InlineClose_Click(this,new RoutedEventArgs());
+            FullScreen_Click(this,new RoutedEventArgs());Pump();if(WindowStyle!=WindowStyle.None || WindowState!=WindowState.Maximized)throw new InvalidOperationException("Full screen did not engage.");FullScreen_Click(this,new RoutedEventArgs());Pump();if(fullScreen)throw new InvalidOperationException("Full screen did not restore.");
+            About_Click(this,new RoutedEventArgs());Pump();if(!InlineTitle.Text.Contains("توسعه‌دهنده"))throw new InvalidOperationException("About page missing.");SaveWorkspaceImage("v06-about.png");InlineClose_Click(this,new RoutedEventArgs());
+            IssueOnly_Click(this,new RoutedEventArgs());Pump();if(invoice.Status!="صادرشده" || !LinesGrid.IsReadOnly || !PrintButton.IsEnabled)throw new InvalidOperationException("Issuance did not persist and lock document.");
+            int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
+            Preview_Click(this,new RoutedEventArgs());Pump();if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Read-only issued preview failed.");InlineClose_Click(this,new RoutedEventArgs());
+            if(!AmountWordsSummary.Text.Contains(invoice.Options.Currency))throw new InvalidOperationException("Money in words not displayed.");
+            SaveWorkspaceImage("v06-workspace.png");ShowSettingsHub(0);Pump();SaveWorkspaceImage("v06-base-data.png");InlineClose_Click(this,new RoutedEventArgs());
+        }
+        private void SaveWorkspaceImage(string name)
+        {var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(this);using(var output=File.Create(Path.Combine(Database.DataDirectory,name))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));png.Save(output);}}
+    }
+}

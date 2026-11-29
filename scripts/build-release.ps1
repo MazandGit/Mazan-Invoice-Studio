@@ -9,7 +9,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }
 $env:MAZAN_INVOICE_DATA_DIR = Join-Path (Get-Location) ('artifacts\smoke-' + [Guid]::NewGuid().ToString('N'))
 $app = Join-Path (Get-Location) 'src\MazandashtInvoiceStudio\bin\Release\net48\MazandashtInvoiceStudio.exe'
 $process = Start-Process -FilePath $app -ArgumentList '--self-test' -WindowStyle Hidden -PassThru
-if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'WPF smoke test timed out.' }
+if (!$process.WaitForExit(180000)) { $process.Kill(); throw 'WPF smoke test timed out.' }
 $process.Refresh()
 if ($process.ExitCode -ne 0) {
     Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR 'self-test-failure.txt') -ErrorAction SilentlyContinue
@@ -24,4 +24,4 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
     "$($hash.Hash)  $($_.Name)" | Set-Content -LiteralPath ($_.FullName + '.sha256') -Encoding ascii
 }
 $commit = git rev-parse HEAD
-@{commit=$commit;version='0.5.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+@{commit=$commit;version='0.6.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json

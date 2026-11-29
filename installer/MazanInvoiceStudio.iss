@@ -1,6 +1,6 @@
-#define MyAppName "Mazan Invoice Studio"
-#define MyAppVersion "0.5.0"
-#define MyAppPublisher "Mazandasht"
+#define MyAppName "مازندشت - میز کار صورتحساب"
+#define MyAppVersion "0.6.0"
+#define MyAppPublisher "مجید عیسی پور | مازندشت"
 #define MyAppExeName "MazandashtInvoiceStudio.exe"
 
 [Setup]
@@ -8,6 +8,9 @@ AppId={{B93F25E6-6DA0-4D3D-9F4C-3C6F7D0D8B21}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+AppCopyright=طراحی و توسعه: مجید عیسی پور
+AppComments=سامانه تخصصی ثبت، صدور و گزارش‌گیری صورتحساب مازندشت
+InfoBeforeFile=ABOUT_FA.txt
 DefaultDirName={autopf}\Mazan Invoice Studio
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -22,7 +25,7 @@ SolidCompression=yes
 WizardStyle=modern
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=0.5.0.0
+VersionInfoVersion=0.6.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 
