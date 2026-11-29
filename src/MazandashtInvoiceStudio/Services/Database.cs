@@ -516,22 +516,42 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
 
         public static DataTable LoadInvoices()
         {
+            var table = new DataTable();
+            table.Columns.Add("شماره", typeof(string));
+            table.Columns.Add("تاریخ", typeof(string));
+            table.Columns.Add("طرف حساب", typeof(string));
+            table.Columns.Add("وزن خالص", typeof(decimal));
+            table.Columns.Add("مبلغ", typeof(decimal));
+            table.Columns.Add("پرداخت", typeof(decimal));
+            table.Columns.Add("مانده", typeof(decimal));
+            table.Columns.Add("وضعیت", typeof(string));
+            table.Columns.Add("شناسه یکتا", typeof(string));
+
+            var uids = new System.Collections.Generic.List<string>();
             using (var connection = Open())
-            using (var adapter = new SQLiteDataAdapter(@"
-SELECT InvoiceNumber AS [شماره],IssueDate AS [تاریخ],CustomerName AS [طرف حساب],NetWeight AS [وزن خالص],
-Total AS [مبلغ],Paid AS [پرداخت],Balance AS [مانده],Status AS [وضعیت],Uid AS [شناسه یکتا]
-FROM (SELECT i.*,
-(SELECT IFNULL(SUM(BillableNetWeight),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid) NetWeight,
-(SELECT IFNULL(SUM(Amount),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid)-i.DiscountAmount+i.ExtraCost Total,
-(SELECT IFNULL(SUM(Amount),0) FROM Payments p WHERE p.InvoiceUid=i.Uid) Paid,
-((SELECT IFNULL(SUM(Amount),0) FROM InvoiceLines l WHERE l.InvoiceUid=i.Uid)-i.DiscountAmount+i.ExtraCost)-
-(SELECT IFNULL(SUM(Amount),0) FROM Payments p WHERE p.InvoiceUid=i.Uid) Balance
-FROM Invoices i) ORDER BY IssueDate DESC,InvoiceNumber DESC", connection))
+            using (var command = connection.CreateCommand())
             {
-                var table = new DataTable();
-                adapter.Fill(table);
-                return table;
+                command.CommandText = "SELECT Uid FROM Invoices ORDER BY IssueDate DESC,InvoiceNumber DESC";
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read()) uids.Add(reader.GetString(0));
             }
+
+            foreach (var uid in uids)
+            {
+                var invoice = LoadInvoiceByUid(uid);
+                if (invoice == null) continue;
+                table.Rows.Add(
+                    invoice.InvoiceNumber,
+                    invoice.IssueDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture),
+                    invoice.CustomerName,
+                    invoice.NetWeight,
+                    invoice.Total,
+                    invoice.Paid,
+                    invoice.Balance,
+                    invoice.Status,
+                    invoice.Uid);
+            }
+            return table;
         }
 
         private static void Execute(SQLiteConnection connection, SQLiteTransaction transaction, string sql, params (string, object)[] parameters)
