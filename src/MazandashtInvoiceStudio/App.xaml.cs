@@ -203,6 +203,5 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
                 Database.Initialize();
             }
         }
-        }
     }
 }
