@@ -9,9 +9,16 @@ namespace MazandashtInvoiceStudio.Services
 {
     public static class Database
     {
-        public static string DataDirectory => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Mazandasht", "InvoiceStudio");
+        public static string DataDirectory
+        {
+            get
+            {
+                string overridePath = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+                return string.IsNullOrWhiteSpace(overridePath)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mazandasht", "InvoiceStudio")
+                    : Path.GetFullPath(overridePath);
+            }
+        }
         public static string DbPath => Path.Combine(DataDirectory, "invoices.db");
         private static string ConnectionString => "Data Source=" + DbPath + ";Version=3;Pooling=False;Default Timeout=5;";
 
