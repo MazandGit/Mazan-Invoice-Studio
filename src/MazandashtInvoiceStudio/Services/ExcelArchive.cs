@@ -54,7 +54,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("مسیر آرشیو معتبر نیست.");
             Directory.CreateDirectory(directory);
 
-            string temporary = path + ".rebuild-" + Guid.NewGuid().ToString("N");
+            string temporary = Path.Combine(directory, Path.GetFileNameWithoutExtension(path) + ".rebuild-" + Guid.NewGuid().ToString("N") + Path.GetExtension(path));
             try
             {
                 using (var workbook = new XLWorkbook())
