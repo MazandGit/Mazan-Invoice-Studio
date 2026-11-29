@@ -42,6 +42,16 @@ namespace MazandashtInvoiceStudio.Models
         private string roundingDirection = "nearest";
         private string calculationError = "";
 
+        private int? cargoId;
+        public int? CargoId { get => cargoId; set { cargoId=value; Changed(); Changed(nameof(AllowedBaskets)); } }
+        public System.Collections.Generic.List<Basket> AllowedBaskets => CargoId.HasValue ? Services.Catalog.Baskets(CargoId.Value) : new System.Collections.Generic.List<Basket>();
+        public void NotifyCatalogChanged() { Changed(nameof(AllowedBaskets)); Changed(nameof(BasketId)); }
+
+        private int? basketId;
+        public int? BasketId { get=>basketId;set {basketId=value;Changed();} }
+        public decimal RoundingStep => roundingUnit;
+        public string RoundingDirectionSnapshot => roundingDirection;
+
         public string ProductName { get => productName; set { productName = value ?? ""; Changed(); Recalculate(); } }
         public string BasketName { get => basketName; set { basketName = value ?? ""; Changed(); } }
         public int BasketCount { get => basketCount; set { basketCount = value; Changed(); Recalculate(); } }
@@ -168,3 +178,4 @@ namespace MazandashtInvoiceStudio.Models
         }
     }
 }
+
