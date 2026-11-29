@@ -147,7 +147,7 @@ namespace MazandashtInvoiceStudio.Services
                     BorderBrush = Brushes.Black,
                     BorderThickness = new Thickness(.5)
                 };
-                double[] paymentWidths = a5 ? new[] { 54d, 64d, 90d, 86d, 70d } : new[] { 70d, 90d, 100d, 100d, 90d };
+                double[] paymentWidths = a5 ? new[] { 48d, 54d, 72d, 72d, 64d } : new[] { 70d, 90d, 100d, 100d, 90d };
                 foreach (var width in paymentWidths)
                     paymentTable.Columns.Add(new TableColumn { Width = new GridLength(width) });
 
