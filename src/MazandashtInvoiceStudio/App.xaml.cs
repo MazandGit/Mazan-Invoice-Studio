@@ -14,14 +14,16 @@ namespace MazandashtInvoiceStudio
     {
         protected override void OnStartup(StartupEventArgs e)
         {
-            bool selfTest = e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
+            bool upgradeCheck=e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
+            bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
             base.OnStartup(e);
             try
             {
                 Database.Initialize();
                 if (selfTest)
                 {
-                    RunSmokeTest();
+                    ShutdownMode=ShutdownMode.OnExplicitShutdown;
+                    if(upgradeCheck)UpgradeCheck.Run();else RunSmokeTest();
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
                     Shutdown(0);
@@ -144,9 +146,42 @@ namespace MazandashtInvoiceStudio
             if (paginator.PageCount < 1)
                 throw new InvalidOperationException("Invoice print document pagination smoke test failed.");
 
+            foreach(var paper in new[]{"A4","A5"})
+            {
+                Database.SetSetting("PrintPaper",paper);
+                var single=InvoiceDocument.SinglePage(loaded);
+                var text=new TextRange(single.ContentStart,single.ContentEnd).Text;
+                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("به‌تنهایی به معنی تسویه مالی نیست"))throw new InvalidOperationException("Persian print / receipt separation failed.");
+                var pp=((IDocumentPaginatorSource)single).DocumentPaginator;pp.ComputePageCount();
+                var visual=pp.GetPage(0).Visual;
+                var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)single.PageWidth,(int)single.PageHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(visual);
+                using(var output=File.Create(Path.Combine(Database.DataDirectory,"invoice-"+paper+".png"))) {var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));png.Save(output);}
+            }
+            Database.SetSetting("PrintPaper","A4");
+            InvoiceDocument.SinglePage(loaded);
+            var oversized=new Invoice { CustomerName="Overflow fixture" };
+            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow",GrossWeight=1,Price=1});
+            bool blocked=false;try {InvoiceDocument.SinglePage(oversized);}catch(InvalidOperationException){blocked=true;}
+            if(!blocked)throw new InvalidOperationException("Oversized single-page document was not rejected.");
             RunLegacyMigrationSmokeTest();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.Close();
         }
 
+        private static void RunMigrationFailureTests(string backup,string parent)
+        {
+            foreach(var scenario in new[]{"bad-decimal","backup-failure","future-version"})
+            {
+                string dir=Path.Combine(parent,scenario);Directory.CreateDirectory(dir);File.Copy(backup,Path.Combine(dir,"invoices.db"));
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",dir);
+                if(scenario=="backup-failure")File.WriteAllText(Path.Combine(dir,"Backups"),"block backup creation");
+                else if(scenario=="future-version")using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="INSERT INTO SchemaMigrations VALUES(99,'future','future')";q.ExecuteNonQuery();}
+                else using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="UPDATE Products SET BasketTareKgExact='invalid'";q.ExecuteNonQuery();}
+                bool failed=false;try{Database.Initialize();}catch(Exception){failed=true;}
+                if(!failed)throw new InvalidOperationException("Migration failure fixture unexpectedly succeeded: "+scenario);
+                using(var c=Database.Open())using(var q=c.CreateCommand()) {q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE name='CargoTypes'";if(Convert.ToInt32(q.ExecuteScalar())!=0)throw new InvalidOperationException("Failed migration left partial catalog.");q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())!=(scenario=="future-version"?99:2))throw new InvalidOperationException("Failed migration advanced schema version.");}
+            }
+            Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",parent);
+        }
         private static void RunLegacyMigrationSmokeTest()
         {
             string originalDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
@@ -174,6 +209,8 @@ CREATE TABLE Payments(
  Id INTEGER PRIMARY KEY AUTOINCREMENT, InvoiceUid TEXT NOT NULL, Method TEXT, Amount REAL,
  PaymentDate TEXT, Bank TEXT, TrackingCode TEXT, ChequeNumber TEXT, DueDate TEXT, Notes TEXT);
 CREATE TABLE SchemaMigrations(Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL, Description TEXT NOT NULL);
+CREATE TABLE Products(Id INTEGER PRIMARY KEY AUTOINCREMENT,Name TEXT NOT NULL,BasketName TEXT,BasketTareKg REAL NOT NULL DEFAULT 0,DefaultLossPercent REAL NOT NULL DEFAULT 0,DefaultPrice REAL NOT NULL DEFAULT 0);
+INSERT INTO Products(Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice) VALUES('Legacy product','Same basket',0.5,2,100),('Legacy product','Same basket',0.6,3,200);
 INSERT INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(1,'2026-01-01T00:00:00','legacy baseline');
 INSERT INTO Invoices(Uid,InvoiceNumber,IssueDate,CustomerName,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Status,CreatedAt,UpdatedAt)
 VALUES('legacy-smoke-uid','INV-LEGACY-00001','2026-01-01','Legacy smoke',0,0,0,'nearest','پیش‌نویس','2026-01-01T00:00:00','2026-01-01T00:00:00');
@@ -191,6 +228,13 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
                     migrated.Lines[0].Amount != 0.02m)
                     throw new InvalidOperationException("Legacy schema decimal migration smoke test failed.");
 
+                if(Catalog.Loads().Count!=1 || Catalog.Baskets().Count!=2 || Catalog.Baskets(Catalog.Loads()[0].Id).Count!=2 || migrated.Lines[0].BasketId.HasValue)
+                    throw new InvalidOperationException("Catalog migration merged differing tares or changed historical references.");
+                var catalogBackups=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeCatalogMigration-*.db");
+                if(catalogBackups.Length!=1)throw new InvalidOperationException("Catalog backup missing.");
+                Database.Initialize();
+                if(Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeCatalogMigration-*.db").Length!=1)throw new InvalidOperationException("Migration is not idempotent.");
+                RunMigrationFailureTests(catalogBackups[0],migrationDirectory);
                 var backups = Directory.Exists(DatabaseBackupService.BackupDirectory)
                     ? Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeDecimalMigration-*.db")
                     : new string[0];
@@ -205,3 +249,4 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
         }
     }
 }
+

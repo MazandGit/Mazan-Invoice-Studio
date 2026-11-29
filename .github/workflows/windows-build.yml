@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main, "feature/**" ]
     paths:
+      - 'README.md'
+      - 'docs/**'
       - 'src/**'
       - 'tests/**'
       - 'installer/**'
@@ -11,6 +13,8 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - 'README.md'
+      - 'docs/**'
       - 'src/**'
       - 'tests/**'
       - 'installer/**'
@@ -23,9 +27,12 @@ permissions:
 jobs:
   build-test-package:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -59,7 +66,9 @@ jobs:
           New-Item -ItemType Directory -Force $env:MAZAN_INVOICE_DATA_DIR | Out-Null
           $exe = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
           if (!(Test-Path $exe)) { throw "Application executable not found: $exe" }
-          $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+          $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -PassThru -WindowStyle Hidden
+          if (!$process.WaitForExit(120000)) { $process.Kill(); throw "Application smoke test timed out." }
+          $process.Refresh()
           if ($process.ExitCode -ne 0) {
             $failure = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test-failure.txt"
             if (Test-Path $failure) { Get-Content $failure }
@@ -71,7 +80,7 @@ jobs:
 
       - name: Install Inno Setup 6
         shell: pwsh
-        run: choco install innosetup --yes --no-progress
+        run: choco install innosetup --version=6.4.3 --yes --no-progress
 
       - name: Build x64 installer
         shell: pwsh
@@ -101,6 +110,59 @@ jobs:
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
 
+      - name: Upgrade real v0.3 installation and preserve its database
+        shell: pwsh
+        run: |
+          $previous = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-v03"
+          git worktree add --detach $previous bf9c971605723b2c3cd3384df4cd13a7f9b5069c
+          if ($LASTEXITCODE -ne 0) { throw "Previous source checkout failed." }
+          & msbuild (Join-Path $previous "src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln") /t:Restore,Build /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
+          if ($LASTEXITCODE -ne 0) { throw "Previous WPF build failed." }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" (Join-Path $previous "installer/MazanInvoiceStudio.iss")
+          if ($LASTEXITCODE -ne 0) { throw "Previous installer build failed." }
+          $oldSetup = Get-ChildItem (Join-Path $previous "artifacts/installer") -Filter *.exe | Select-Object -First 1
+          $app = Join-Path $env:ProgramFiles "Mazan Invoice Studio/MazandashtInvoiceStudio.exe"
+          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Upgrade"
+          function Run-Checked($file, $arguments) {
+            $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru -WindowStyle Hidden
+            if (!$p.WaitForExit(120000)) { $p.Kill(); throw "Upgrade process timed out: $file" }
+            $p.Refresh()
+            if ($p.ExitCode -ne 0) {
+              $failure = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test-failure.txt"
+              if (Test-Path $failure) { Get-Content $failure }
+              throw "Upgrade process failed: $file / $($p.ExitCode)"
+            }
+          }
+          Run-Checked $oldSetup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
+          Run-Checked $app @("--self-test")
+          $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
+          Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
+          if ((Get-Item $app).VersionInfo.FileVersion -ne "0.4.0.0") { throw "Upgrade did not install v0.4 executable." }
+          Run-Checked $app @("--upgrade-check")
+          Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
+          $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
+          $before = (Get-FileHash $database -Algorithm SHA256).Hash
+          Run-Checked (Join-Path $env:ProgramFiles "Mazan Invoice Studio/unins000.exe") @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
+          if (!(Test-Path $database) -or (Get-FileHash $database -Algorithm SHA256).Hash -ne $before) { throw "Uninstall changed user database." }
+
+      - name: Write provenance for this exact commit
+        shell: pwsh
+        run: |
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.4.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MazandashtInvoiceStudio-smoke-evidence
+          path: |
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.log
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.txt
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
+            ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*.log
+            ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*failure.txt
+          if-no-files-found: warn
+
       - name: Upload application build
         uses: actions/upload-artifact@v4
         with:
@@ -122,3 +184,4 @@ jobs:
           name: MazandashtInvoiceStudio-test-results
           path: tests/MazandashtInvoiceStudio.Core.Tests/TestResults/**
           if-no-files-found: warn
+

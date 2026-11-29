@@ -68,13 +68,16 @@ namespace MazandashtInvoiceStudio
             var text=Ancestor<TextBox>(focused);
             if(text!=null && text.AcceptsReturn)return;
             e.Handled=true; // No button, including issue/save, is activated by Enter.
-            if(grid==LinesGrid || grid==PaymentsGrid)
-            {
+            if(grid==LinesGrid || grid==PaymentsGrid)NavigateGrid(grid,mods==ModifierKeys.Shift);
+            else (Keyboard.FocusedElement as UIElement)?.MoveFocus(new TraversalRequest(mods==ModifierKeys.Shift?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));
+        }
+        private void NavigateGrid(DataGrid grid,bool reverse)
+        {
                 if(!CommitGrid(grid))return;
                 var columns=grid.Columns.Where(x=>!x.IsReadOnly && x.Visibility==Visibility.Visible).OrderBy(x=>x.DisplayIndex).ToList();
                 if(columns.Count==0)return;
                 int row=grid.Items.IndexOf(grid.CurrentItem), col=columns.IndexOf(grid.CurrentColumn);
-                int next=col+(mods==ModifierKeys.Shift?-1:1);
+                int next=col+(reverse?-1:1);
                 if(next>=columns.Count) { next=0;row++; }
                 if(next<0) { next=columns.Count-1;row--; }
                 if(row<0)return;
@@ -92,8 +95,6 @@ namespace MazandashtInvoiceStudio
                 }
                 var item=grid.Items[row];grid.SelectedItem=item;grid.CurrentCell=new DataGridCellInfo(item,columns[next]);grid.ScrollIntoView(item,columns[next]);
                 grid.Dispatcher.BeginInvoke(new Action(()=>{grid.Focus();grid.BeginEdit();}),System.Windows.Threading.DispatcherPriority.Input);
-            }
-            else (Keyboard.FocusedElement as UIElement)?.MoveFocus(new TraversalRequest(mods==ModifierKeys.Shift?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));
         }
         private static bool CommitGrid(DataGrid grid)
         {
