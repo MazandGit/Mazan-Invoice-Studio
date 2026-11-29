@@ -3,12 +3,29 @@
 ## نقش
 به‌عنوان تیم ارشد مهندسی نرم‌افزار، معماری سیستم، QA، امنیت، طراحی محصول و چاپ ویندوز روی Mazandasht Invoice Studio کار کن. هدف تولید نرم‌افزار عملیاتی و قابل نصب است، نه صرفاً نمونه ظاهری.
 
-## وضعیت شروع
-- WPF / C# / .NET Framework 4.8 x64 در مسیر src/MazandashtInvoiceStudio.
-- SQLite منبع اصلی داده و ClosedXML آرشیو ثانویه Excel است.
-- کتابخانه مستقل دامنه در src/MazandashtInvoiceStudio.Core با هدف netstandard2.0 ایجاد شده است.
-- تست‌های واحد دامنه در tests/MazandashtInvoiceStudio.Core.Tests با MSTest و .NET 8 قرار دارند.
-- Build Release ویندوز در GitHub Actions قبلاً موفق بوده است؛ اجرای UI و چاپ واقعی هنوز تأیید نشده‌اند.
+## وضعیت فعلی
+- برنامه دسکتاپ: WPF / C# / .NET Framework 4.8 x64 در `src/MazandashtInvoiceStudio`
+- هسته محاسبات: `src/MazandashtInvoiceStudio.Core` با هدف netstandard2.0
+- تست‌های Core: `tests/MazandashtInvoiceStudio.Core.Tests` با MSTest / .NET 8
+- پایگاه داده: SQLite؛ منبع اصلی اطلاعات
+- آرشیو: ClosedXML؛ شیت فاکتورها (یک ردیف برای هر UID)، اقلام و پرداخت‌ها
+- چاپ: WPF FlowDocument، PrintDialog و Windows Print Spooler
+- نصب‌کننده: Inno Setup 6 برای x64
+- CI: Build برنامه، تست Core و ساخت Setup
+- نسخه فعلی در حال توسعه: 0.3.0
+- آخرین گزارش وضعیت: `docs/IMPLEMENTATION_STATUS_FA.md`
+
+## موارد پیاده‌سازی‌شده
+- محاسبات مستقل decimal برای وزن سبد، افت، وزن خام، وزن صورتحسابی، مبلغ و مانده
+- گردکردن گام 0/1/2/5 و جهت nearest/up/down
+- parser ارقام فارسی/عربی/لاتین
+- شماره‌گذاری رزروی در تراکنش SQLite
+- ذخیره UPDATE-then-INSERT و بازیابی پیش‌نویس با UID ثابت
+- مدیریت پایه محصولات، اشخاص، روش‌های پرداخت و بانک‌ها
+- تنظیمات قالب چاپ A4/A5، عرض ستون، قلم، padding، margin و فیلدهای نمایشی
+- آرشیو Excel با جزئیات ردیف‌ها و پرداخت‌ها و بازسازی idempotent
+- Backup/Restore SQLite با نسخه ایمنی
+- UI پایه مدرن و راست‌چین
 
 ## قواعد غیرقابل مذاکره
 1. پیش از تغییر، تاریخچه Git، فایل‌ها، workflow و تست‌ها را بررسی کن.
@@ -18,22 +35,22 @@
 5. داده‌های واقعی مشتری/فاکتور را به Git commit نکن.
 6. هر تغییر دیتابیس باید migration افزایشی، backup و rollback plan داشته باشد.
 7. عملیات صدور/چاپ/آرشیو باید idempotent یا دارای رفتار بازیابی شفاف باشد.
-8. محاسبات مالی و وزن باید در لایه Core و دارای تست واحد باشند.
+8. محاسبات مالی و وزن باید در Core و دارای تست واحد باشند.
 9. هیچ کلید، رمز، توکن یا secret در کد قرار نده.
 10. قبل از تغییر سیاست گردکردن، واحد پول یا سطح محاسبه، تصمیم مالک را بگیر.
 
-## اولویت جاری
-1. اتصال و استفاده از InvoiceCalculationEngine در مدل‌ها و UI را کامل کن.
-2. همه ورودی‌های عددی را با LocalizedNumberParser اعتبارسنجی کن؛ ورودی ناقص را بی‌صدا صفر نکن.
-3. شماره فاکتور را اتمیک، یکتا و قابل ردیابی کن.
-4. بازیابی/ویرایش پیش‌نویس را با UID ثابت اضافه کن.
-5. از INSERT OR REPLACE روی parent رکوردهای دارای foreign key اجتناب کن؛ update-then-insert یا UPSERT امن استفاده کن.
-6. چاپ و صدور را از هم جدا کن؛ چاپ مجدد نباید فاکتور جدید بسازد.
-7. backup/restore و migration شماره‌دار بساز.
-8. سپس UI و قالب چاپ را تکمیل کن.
+## اولویت توسعه بعدی
+1. بازبینی ذخیره REAL و طراحی مهاجرت امن به decimal دقیق؛ داده موجود را بدون backup تغییر نده.
+2. تست یکپارچه SQLite برای شماره‌گذاری هم‌زمان، ذخیره/بازیابی و rollback.
+3. گردش چاپ مجدد و سند اصلاحی؛ فاکتور صادرشده را بی‌ردپا ویرایش نکن.
+4. تست عملی Backup/Restore و فایل Excel قفل‌شده.
+5. جست‌وجو و فیلتر آرشیو.
+6. تست UI روی Windows 8.1/10/11 و چاپگرهای واقعی.
+7. تکمیل ویرایشگر قالب چاپ و کنترل تعداد ردیف در صفحه.
 
 ## آزمون و تحویل
-- dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release
+- `dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release`
 - Build راهکار WPF روی Windows runner.
-- تست‌های مالی، وزن، ورودی فارسی، ذخیره‌سازی، آرشیو و چاپ.
+- اجرای Setup روی VM واقعی سیستم‌عامل هدف.
+- آزمون محاسبات، ذخیره‌سازی، Excel، چاپ و Backup/Restore.
 - در پایان هر مرحله، commit، workflow run، artifact و محدودیت‌ها را گزارش کن.
