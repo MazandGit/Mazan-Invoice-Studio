@@ -1,13 +1,94 @@
-<Window x:Class="MazandashtInvoiceStudio.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="تنظیمات سربرگ و چاپ" Height="650" Width="760" FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner" Background="#F3F6F8">
- <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="22">
-  <TextBlock Text="مشخصات صادرکننده" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"/>
-  <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/><TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
-  <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/><TextBlock Text="متن پایین فاکتور"/><TextBox x:Name="FooterBox" Height="55" AcceptsReturn="True" TextWrapping="Wrap"/>
-  <Separator Margin="0,14"/><TextBlock Text="تنظیمات چاپ" FontSize="19" FontWeight="Bold" Margin="0,0,0,10"/>
-  <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/></ComboBox>
-  <TextBlock Text="اندازه قلم (pt)"/><TextBox x:Name="FontBox"/><TextBlock Text="فاصله داخلی ردیف‌ها (واحد WPF)"/><TextBox x:Name="PaddingBox"/><TextBlock Text="حاشیه صفحه (میلی‌متر)"/><TextBox x:Name="MarginBox"/>
-  <TextBlock Text="واحد پول"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox>
-  <Separator Margin="0,14"/><TextBlock Text="آرشیو Excel" FontSize="19" FontWeight="Bold"/><TextBlock Text="مسیر کامل فایل (خالی = مسیر پیش‌فرض برنامه)"/><TextBox x:Name="ArchiveBox"/>
-  <Button Content="ذخیره تنظیمات" HorizontalAlignment="Left" Background="#167D68" Foreground="White" Padding="22,10" Click="Save_Click"/>
- </StackPanel></ScrollViewer>
+<Window x:Class="MazandashtInvoiceStudio.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="تنظیمات نرم‌افزار" Height="920" Width="900"
+        FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner"
+        Background="#F4F6F8" FontFamily="Segoe UI">
+    <Grid Margin="22">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="تنظیمات نرم‌افزار" FontSize="24" FontWeight="Bold" Foreground="#172536"/>
+            <TextBlock Text="مشخصات صادرکننده، کنترل چیدمان چاپ، آرشیو و حفاظت از داده‌ها" FontSize="12" Foreground="#6B7788" Margin="0,5,0,0"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="مشخصات صادرکننده" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
+                        <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/>
+                        <TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
+                        <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/>
+                        <TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/>
+                        <TextBlock Text="متن پایین فاکتور"/><TextBox x:Name="FooterBox" Height="58" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="ابعاد و تایپوگرافی چاپ" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectionChanged="PaperCombo_SelectionChanged"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/></ComboBox>
+                                <TextBlock Text="اندازه قلم متن (pt)"/><TextBox x:Name="FontBox"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="اندازه عنوان (pt)"/><TextBox x:Name="TitleFontBox"/>
+                                <TextBlock Text="فاصله داخلی ردیف (DIP)"/><TextBox x:Name="PaddingBox"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>
+                                <TextBlock Text="واحد پول"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="عرض ستون‌ها (DIP) — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
+                                   Margin="0,10,0,0" Foreground="#415365"/>
+                        <TextBox x:Name="ColumnWidthsBox"/>
+                        <TextBlock Text="DIP واحد مستقل WPF است؛ در مقیاس ۹۶ DPI تقریباً معادل پیکسل است. عرض‌ها برای A4 و A5 جداگانه ذخیره می‌شوند."
+                                   FontSize="11" Foreground="#6B7788" TextWrapping="Wrap" Margin="2,3,0,8"/>
+                        <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
+                        <WrapPanel>
+                            <CheckBox x:Name="ShowBasketCountCheck" Content="تعداد سبد" Margin="6"/>
+                            <CheckBox x:Name="ShowGrossWeightCheck" Content="وزن باسکول" Margin="6"/>
+                            <CheckBox x:Name="ShowUnitPriceCheck" Content="فی" Margin="6"/>
+                            <CheckBox x:Name="ShowAmountCheck" Content="مبلغ ردیف" Margin="6"/>
+                            <CheckBox x:Name="ShowPaymentsCheck" Content="جزئیات پرداخت" Margin="6"/>
+                            <CheckBox x:Name="ShowCustomerPhoneCheck" Content="تلفن طرف حساب" Margin="6"/>
+                            <CheckBox x:Name="ShowNotesCheck" Content="توضیحات" Margin="6"/>
+                            <CheckBox x:Name="ShowSignaturesCheck" Content="محل امضا" Margin="6"/>
+                        </WrapPanel>
+                        <TextBlock Text="وزن سبد و درصد افت صرفاً محاسبات داخلی هستند و در فاکتور چاپی نمایش داده نمی‌شوند."
+                                   Foreground="#176B5B" FontSize="11" Margin="2,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="آرشیو Excel" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,8"/>
+                        <TextBlock Text="مسیر فایل آرشیو (خالی = مسیر پیش‌فرض برنامه)" Foreground="#415365"/>
+                        <TextBox x:Name="ArchiveBox"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="پشتیبان‌گیری و بازیابی" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,6"/>
+                        <TextBlock Text="پشتیبان از پایگاه داده SQLite گرفته می‌شود. بازیابی، اطلاعات پایگاه داده فعلی را جایگزین می‌کند و پیش از آن یک نسخه ایمنی خودکار ساخته می‌شود."
+                                   TextWrapping="Wrap" Foreground="#6B7788" Margin="0,0,0,10"/>
+                        <WrapPanel>
+                            <Button Content="ایجاد نسخه پشتیبان" Background="#176B5B" Foreground="White" Click="Backup_Click"/>
+                            <Button Content="بازیابی از نسخه پشتیبان" Background="#FCE8E6" Foreground="#9B2C2C" Click="Restore_Click"/>
+                        </WrapPanel>
+                        <TextBlock Text="مسیر پیش‌فرض: %LOCALAPPDATA%\Mazandasht\InvoiceStudio\Backups" FontFamily="Consolas" FontSize="11" Foreground="#6B7788" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
+            <Button Content="ذخیره تنظیمات" Background="#176B5B" Foreground="White" Padding="24,10" Click="Save_Click"/>
+            <Button Content="بستن" Padding="24,10" Click="Close_Click"/>
+        </StackPanel>
+    </Grid>
 </Window>

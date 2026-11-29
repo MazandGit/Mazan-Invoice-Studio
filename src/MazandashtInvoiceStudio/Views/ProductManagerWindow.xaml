@@ -1,6 +1,39 @@
-<Window x:Class="MazandashtInvoiceStudio.ProductManagerWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="مدیریت محصولات و سبدها" Height="560" Width="900" FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner">
-<Grid Margin="16"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<WrapPanel><TextBox x:Name="NameBox" Width="180" ToolTip="نام محصول"/><TextBox x:Name="BasketBox" Width="140" ToolTip="نوع سبد"/><TextBox x:Name="TareBox" Width="110" Text="0" ToolTip="وزن هر سبد (کیلوگرم)"/><TextBox x:Name="LossBox" Width="100" Text="0" ToolTip="درصد افت پیش‌فرض"/><TextBox x:Name="PriceBox" Width="120" Text="0" ToolTip="فی پیش‌فرض"/><Button Content="ثبت محصول" Click="Save_Click"/></WrapPanel>
-<DataGrid x:Name="GridProducts" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" Margin="0,12"/>
-<Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Click="Close_Click"/>
-</Grid></Window>
+<Window x:Class="MazandashtInvoiceStudio.ProductManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="مدیریت محصولات و سبدها" Height="650" Width="980"
+        FlowDirection="RightToLeft" WindowStartupLocation="CenterOwner"
+        Background="#F4F6F8" FontFamily="Segoe UI">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Background="White" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="تعریف و ویرایش محصول" FontSize="18" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,10"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/>
+                        <ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.2*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0"><TextBlock Text="نام محصول / بار"/><TextBox x:Name="NameBox" ToolTip="نام محصول"/></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="نوع سبد"/><TextBox x:Name="BasketBox" ToolTip="نوع سبد"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="وزن سبد (kg)"/><TextBox x:Name="TareBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="3"><TextBlock Text="افت (%)"/><TextBox x:Name="LossBox" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Text="فی پیش‌فرض"/><TextBox x:Name="PriceBox" Text="0"/></StackPanel>
+                </Grid>
+                <WrapPanel HorizontalAlignment="Left" Margin="0,8,0,0">
+                    <Button Content="ثبت / ذخیره تغییرات" Background="#176B5B" Foreground="White" Click="Save_Click"/>
+                    <Button Content="فرم جدید" Click="New_Click"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="12">
+            <DataGrid x:Name="GridProducts" AutoGenerateColumns="True" IsReadOnly="True"
+                      SelectionMode="Single" SelectionChanged="GridProducts_SelectionChanged"/>
+        </Border>
+        <Button Grid.Row="2" Content="بستن" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Close_Click"/>
+    </Grid>
+</Window>
