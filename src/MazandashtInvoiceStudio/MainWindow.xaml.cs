@@ -77,7 +77,8 @@ namespace MazandashtInvoiceStudio
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;
-            invoice.Payments.CollectionChanged += (sender,args)=>RefreshTotals();
+            invoice.Payments.CollectionChanged -= PaymentsChanged;
+            invoice.Payments.CollectionChanged += PaymentsChanged;
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDatePicker.SelectedDate = DateTime.Today;
             CustomerCombo.SelectedItem = null;
@@ -321,12 +322,12 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();
         }
 
+        private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)=>RefreshTotals();
+
         private void AddPayment_Click(object sender, RoutedEventArgs e)
         {
             invoice.Payments.Add(new Payment { Method = "نقدی", PaymentDate = DateTime.Now });
-            PaymentsGrid.ItemsSource = null;
-            PaymentsGrid.ItemsSource = invoice.Payments;
-            invoice.Payments.CollectionChanged += (sender,args)=>RefreshTotals();
+
             RefreshTotals();
         }
 
@@ -432,6 +433,8 @@ namespace MazandashtInvoiceStudio
         private void LoadDraft(Invoice loaded)
         {
             invoice = loaded;
+            invoice.Payments.CollectionChanged -= PaymentsChanged;
+            invoice.Payments.CollectionChanged += PaymentsChanged;
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;
@@ -550,4 +553,3 @@ namespace MazandashtInvoiceStudio
         }
     }
 }
-
