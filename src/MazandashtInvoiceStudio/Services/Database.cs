@@ -431,7 +431,7 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExa
             using (var command = connection.CreateCommand())
             {
                 command.CommandText = @"SELECT Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,
-DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status FROM Invoices WHERE Uid=@uid";
+COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),COALESCE(RoundingUnitExact,CAST(RoundingUnit AS TEXT)),RoundingDirection,Notes,Status FROM Invoices WHERE Uid=@uid";
                 command.Parameters.AddWithValue("@uid", uid);
                 using (var reader = command.ExecuteReader())
                 {
@@ -446,9 +446,9 @@ DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status FROM Invoic
                             CustomerName = reader.IsDBNull(4) ? "" : reader.GetString(4),
                             CustomerCode = reader.IsDBNull(5) ? "" : reader.GetString(5),
                             CustomerPhone = reader.IsDBNull(6) ? "" : reader.GetString(6),
-                            DiscountAmount = Convert.ToDecimal(reader[7], CultureInfo.InvariantCulture),
-                            ExtraCost = Convert.ToDecimal(reader[8], CultureInfo.InvariantCulture),
-                            RoundingUnit = Convert.ToDecimal(reader[9], CultureInfo.InvariantCulture),
+                            DiscountAmount = ReadDecimal(reader, 7),
+                            ExtraCost = ReadDecimal(reader, 8),
+                            RoundingUnit = ReadDecimal(reader, 9),
                             RoundingDirection = reader.IsDBNull(10) ? "nearest" : reader.GetString(10),
                             Notes = reader.IsDBNull(11) ? "" : reader.GetString(11),
                             Status = reader.IsDBNull(12) ? "پیش‌نویس" : reader.GetString(12)
@@ -460,7 +460,11 @@ DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status FROM Invoic
 
                 using (var lines = connection.CreateCommand())
                 {
-                    lines.CommandText = @"SELECT ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,Price
+                    lines.CommandText = @"SELECT ProductName,BasketName,BasketCount,
+COALESCE(GrossWeightExact,CAST(GrossWeight AS TEXT)),
+COALESCE(TarePerBasketExact,CAST(TarePerBasket AS TEXT)),
+COALESCE(LossPercentExact,CAST(LossPercent AS TEXT)),
+COALESCE(PriceExact,CAST(Price AS TEXT))
 FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                     lines.Parameters.AddWithValue("@uid", uid);
                     using (var reader = lines.ExecuteReader())
@@ -472,10 +476,10 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                                 ProductName = reader.IsDBNull(0) ? "" : reader.GetString(0),
                                 BasketName = reader.IsDBNull(1) ? "" : reader.GetString(1),
                                 BasketCount = Convert.ToInt32(reader[2], CultureInfo.InvariantCulture),
-                                GrossWeight = Convert.ToDecimal(reader[3], CultureInfo.InvariantCulture),
-                                TarePerBasket = Convert.ToDecimal(reader[4], CultureInfo.InvariantCulture),
-                                LossPercent = Convert.ToDecimal(reader[5], CultureInfo.InvariantCulture),
-                                Price = Convert.ToDecimal(reader[6], CultureInfo.InvariantCulture)
+                                GrossWeight = ReadDecimal(reader, 3),
+                                TarePerBasket = ReadDecimal(reader, 4),
+                                LossPercent = ReadDecimal(reader, 5),
+                                Price = ReadDecimal(reader, 6)
                             };
                             line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection);
                             invoice.Lines.Add(line);
@@ -485,7 +489,7 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
 
                 using (var payments = connection.CreateCommand())
                 {
-                    payments.CommandText = @"SELECT Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes
+                    payments.CommandText = @"SELECT Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes
 FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                     payments.Parameters.AddWithValue("@uid", uid);
                     using (var reader = payments.ExecuteReader())
@@ -495,7 +499,7 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                             invoice.Payments.Add(new Payment
                             {
                                 Method = reader.IsDBNull(0) ? "" : reader.GetString(0),
-                                Amount = Convert.ToDecimal(reader[1], CultureInfo.InvariantCulture),
+                                Amount = ReadDecimal(reader, 1),
                                 PaymentDate = DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
                                 Bank = reader.IsDBNull(3) ? "" : reader.GetString(3),
                                 TrackingCode = reader.IsDBNull(4) ? "" : reader.GetString(4),
