@@ -162,7 +162,12 @@ namespace MazandashtInvoiceStudio
                 else
                 {
                     if(!(QuickBasketChoice.SelectedItem is Basket basket))throw new ArgumentException("سبد مجاز را انتخاب کنید؛ ابتدا سبد را مستقل تعریف کنید.");
-                    int id=Catalog.SaveCargo(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),editingCatalogId);Catalog.AllowBasket(id,basket.Id);
+                    if(editingCatalogId.HasValue)
+                    {
+                        Catalog.SaveCargo(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),editingCatalogId);
+                        Catalog.SaveProductCombination(editingCatalogId.Value,basket.Id,null,true);
+                    }
+                    else Catalog.SaveCargoWithBasket(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),basket.Id);
                 }
                 ReloadCatalog();QuickPanel.Visibility=Visibility.Collapsed;ArchiveStatus.Text="اطلاعات پایه ذخیره شد؛ snapshot ردیف‌های قبلی تغییر نکرد.";
             }
