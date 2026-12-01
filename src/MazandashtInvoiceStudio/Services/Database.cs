@@ -159,7 +159,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             Seed("ArchivePath", "");
             Seed("PrintPaper", "A4");
             Seed("PrintFontSize", "12");
-            Seed("PrintRowPadding", "5");
+            Seed("PrintRowPadding", "2");
             Seed("PrintMarginMm", "12");
             Seed("CurrencyUnit", "تومان");
             SeedPaymentMethod("نقدی", 0);

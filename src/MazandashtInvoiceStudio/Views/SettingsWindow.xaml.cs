@@ -30,7 +30,7 @@ namespace MazandashtInvoiceStudio
             SectionGapBox.Text=Database.GetSetting("PrintSectionGapMm","2");SignatureGapBox.Text=Database.GetSetting("PrintSignatureGapMm","12");FitOnePageCheck.IsChecked=ReadBool("PrintFitOnePage",false);
             FontBox.Text = Database.GetSetting("PrintFontSize", "10");
             TitleFontBox.Text = Database.GetSetting("PrintTitleFontSize", "19");
-            PaddingBox.Text = Database.GetSetting("PrintRowPadding", "5");
+            PaddingBox.Text = Database.GetSetting("PrintRowPadding", "2");
             MarginBox.Text = Database.GetSetting("PrintMarginMm", "12");
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
             Select(CurrencyCombo, Database.GetSetting("CurrencyUnit", "تومان"));
