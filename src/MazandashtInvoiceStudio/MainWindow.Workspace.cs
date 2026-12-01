@@ -47,6 +47,7 @@ namespace MazandashtInvoiceStudio
             split.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
             split.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             var table = new DataTable();
+            table.ExtendedProperties["UseStableIds"] = true;
             foreach (var field in schema.Fields) table.Columns.Add(field.Key);
             table.Columns.Add("Id", typeof(int)); // Stable row identity for edits; excluded from import/export mapping.
             if (schema.Key == "CargoBaskets") table.Columns.Add("BasketId", typeof(int));
