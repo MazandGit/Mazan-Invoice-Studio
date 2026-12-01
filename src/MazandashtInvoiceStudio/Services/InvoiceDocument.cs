@@ -84,7 +84,7 @@ namespace MazandashtInvoiceStudio.Services
             }
             doc.Blocks.Add(items);
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
-            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);if(label=="مبلغ قابل پرداخت")amount.Blocks.Add(P(PersianMoneyWords.Format(value,i.Options.Currency,i.Options.ShowDecimals),fs-1,true,TextAlignment.Center));}};
+            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
             total("کل صورت‌حساب","",f.Subtotal,true);if(f.Discount!=0)total("تخفیف","",f.Discount,false);
             if(i.Options.TaxEnabled)total("مالیات بر ارزش افزوده",i.Options.TaxEnabled?Money(i,i.Options.TaxPercent)+"٪":"غیرفعال",f.Tax,false);
             if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
@@ -92,7 +92,7 @@ namespace MazandashtInvoiceStudio.Services
             if(f.RoundingDifference!=0)total("تعدیل گردکردن مبلغ","",f.RoundingDifference,false);
             total("مبلغ قابل پرداخت","",f.Payable,true);
             if(i.Options.ShowPayments){total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);total(BalanceLabel(i),"",Math.Abs(f.Balance),true);}
-            doc.Blocks.Add(totals);
+            doc.Blocks.Add(totals);doc.Blocks.Add(P("به حروف: "+PersianMoneyWords.Format(f.Payable,i.Options.Currency,i.Options.ShowDecimals),fs-1,true));
             if(i.Options.Kind=="sale" && i.Options.SaleMode=="consignment")
             {
                 doc.Blocks.Add(P("صورت صاحب بار: "+i.Options.OwnerName,fs,true));
@@ -100,9 +100,7 @@ namespace MazandashtInvoiceStudio.Services
             }
             if(i.Options.ShowPayments && Flag("PrintShowPayments") && i.Payments.Count>0)
             {
-                doc.Blocks.Add(P(purchase?"پرداخت‌های ما به فروشنده و چک‌های صادرشده":"دریافت از خریدار و چک‌های دریافتی",fs,true));
-                // Keep the familiar section title for text exports and existing accessibility checks.
-                doc.Blocks.Add(P("ریز پرداخت‌ها",fs-1,true));
+                doc.Blocks.Add(P("ریز پرداخت‌ها — "+(purchase?"پرداخت به فروشنده":"دریافت از خریدار"),fs,true));
                 var payments=Table(usable*.12,usable*.15,usable*.15,usable*.15,usable*.23,usable*.20);
                 var h=new TableRow();payments.RowGroups[0].Rows.Add(h);
                 foreach(string t in new[]{"روش","مبلغ","سررسید چک","پرداخت / وصول","بانک / شماره چک / پیگیری","وضعیت"})Cell(h,t,true,padding);
@@ -131,7 +129,7 @@ namespace MazandashtInvoiceStudio.Services
                 goods.Blocks.Add(P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true));
                 goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind),fs-2,false));
                 goods.Blocks.Add(P(ReceiptWording.GoodsCaveat,fs-2,false));
-                goods.Blocks.Add(P("فاکتور: "+i.InvoiceNumber+" · نسخه مالی: "+i.SettlementRevision,fs-2,true));
+                goods.Blocks.Add(P("فاکتور: "+i.InvoiceNumber+" · نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,true));
                 goods.Blocks.Add(P("مغایرت / توضیح: ........................................\nنام، سمت و تاریخ: ........................................",fs-1,false));
                 foreach(string signer in new[]{"خریدار / تحویل‌گیرنده","فروشنده / تحویل‌دهنده"})
                 {

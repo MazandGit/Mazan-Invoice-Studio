@@ -138,7 +138,7 @@
           </Grid.RowDefinitions>
           <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8">
             <DockPanel>
-              <StackPanel Margin="0,0,0,6">
+              <StackPanel Margin="0,0,0,6" DockPanel.Dock="Top">
                 <TextBlock Text="۱  اقلام و وزن بار" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                 <WrapPanel>
                   <ComboBox x:Name="ProductCombo" Width="280" DisplayMemberPath="DisplayLabel" ToolTip="محصول ثبت‌شده را انتخاب کنید؛ مرکبات، سبد و وزن خالی از کاتالوگ گرفته می‌شوند"/>
@@ -147,7 +147,7 @@
                   <Button x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
                 </WrapPanel>
               </StackPanel>
-              <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="34" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="False" EnableColumnVirtualization="False">
+              <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="34" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="False" EnableColumnVirtualization="False" MinHeight="220" MaxHeight="380">
                 <DataGrid.Columns>
                   <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="175">
                     <DataGridTemplateColumn.CellTemplate>
