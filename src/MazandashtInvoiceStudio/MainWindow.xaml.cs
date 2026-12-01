@@ -308,13 +308,14 @@ namespace MazandashtInvoiceStudio
         private void AddSelectedProduct_Click(object sender, RoutedEventArgs e)
         {
             if(!CanEditInvoice())return;
-            if (!(ProductCombo.SelectedItem is CargoType cargo)) { ProductCombo.Focus(); return; }
-            var baskets = Catalog.Baskets(cargo.Id);
-            if (baskets.Count==0) { ArchiveStatus.Text="برای این بار سبد مجاز تعریف کنید."; OpenQuick("cargo"); return; }
+            if (!(ProductCombo.SelectedItem is CatalogProduct selected)) { ArchiveStatus.Text="ابتدا محصول ثبت‌شده را انتخاب کنید."; ProductCombo.Focus(); return; }
+            // Re-read the selected pair in case another view changed its name, tare or active state.
+            var product=Catalog.Products().FirstOrDefault(p=>p.CargoId==selected.CargoId && p.BasketId==selected.BasketId);
+            if(product==null) { ArchiveStatus.Text="این محصول دیگر فعال نیست؛ فهرست را دوباره انتخاب کنید."; ReloadCatalog(); return; }
             var line=invoice.Lines.FirstOrDefault(x=>string.IsNullOrWhiteSpace(x.ProductName));
             if(line==null) { line=new InvoiceLine();invoice.Lines.Add(line); }
-            line.CargoId=cargo.Id;line.ProductName=cargo.Name;line.LossPercent=cargo.LossPercent;line.Price=cargo.Price;
-            line.BasketId=baskets[0].Id;line.BasketName=baskets[0].Name;line.TarePerBasket=baskets[0].TareKg;
+            line.CargoId=product.CargoId;line.ProductName=product.Name;line.LossPercent=product.LossPercent;line.Price=product.Price;
+            line.BasketId=product.BasketId;line.BasketName=product.BasketName;line.TarePerBasket=product.TareKg;
             line.SetRounding(invoice.RoundingUnit,invoice.RoundingDirection);line.NotifyCatalogChanged();
             FocusLine(invoice.Lines.IndexOf(line),2);RefreshTotals();
         }
@@ -554,7 +555,7 @@ namespace MazandashtInvoiceStudio
 
         private void Products_Click(object sender, RoutedEventArgs e)
         {
-            OpenQuick("cargo");
+            ShowSettingsHub(0,3);
         }
 
         private void PaymentsSetup_Click(object sender, RoutedEventArgs e)

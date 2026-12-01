@@ -21,7 +21,7 @@ namespace MazandashtInvoiceStudio
         {
             CargoItems.Clear();
             foreach(var c in Catalog.Loads()) CargoItems.Add(c);
-            ProductCombo.ItemsSource=CargoItems;
+            ProductCombo.ItemsSource=Catalog.Products();
             QuickBasketChoice.ItemsSource=Catalog.Baskets();
         }
         private void CargoChanged(object sender, SelectionChangedEventArgs e)

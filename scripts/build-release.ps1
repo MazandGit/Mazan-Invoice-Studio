@@ -6,6 +6,8 @@ dotnet build src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln -c Release 
 if ($LASTEXITCODE -ne 0) { throw 'WPF build failed.' }
 dotnet test tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj -c Release --logger 'trx;LogFileName=domain-tests.trx'
 if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }
+dotnet test tests/MazandashtInvoiceStudio.Import.Tests/MazandashtInvoiceStudio.Import.Tests.csproj -c Release --logger 'trx;LogFileName=import-tests.trx'
+if ($LASTEXITCODE -ne 0) { throw 'Workbook import tests failed.' }
 $env:MAZAN_INVOICE_DATA_DIR = Join-Path (Get-Location) ('artifacts\smoke-' + [Guid]::NewGuid().ToString('N'))
 $app = Join-Path (Get-Location) 'src\MazandashtInvoiceStudio\bin\Release\net48\MazandashtInvoiceStudio.exe'
 $process = Start-Process -FilePath $app -ArgumentList '--self-test' -WindowStyle Hidden -PassThru
@@ -24,5 +26,7 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
     "$($hash.Hash)  $($_.Name)" | Set-Content -LiteralPath ($_.FullName + '.sha256') -Encoding ascii
 }
 Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
+Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
+Copy-Item docs/V071_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
 $commit = git rev-parse HEAD
-@{commit=$commit;version='0.7.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+@{commit=$commit;version='0.7.1';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json

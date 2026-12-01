@@ -32,8 +32,27 @@ namespace MazandashtInvoiceStudio.Services
                 string formatted=Path.Combine(dir,"formatted.xlsx");using(var book=new XLWorkbook()){var ws=book.AddWorksheet("Input");ws.Cell(1,1).Value="کد حساب";ws.Cell(1,2).Value="نوع حساب";ws.Cell(1,3).Value="نام صاحب حساب";ws.Cell(2,1).Value=1;ws.Cell(2,1).Style.NumberFormat.Format="0000";ws.Cell(2,2).Value="خریدار";ws.Cell(2,3).Value="name";book.SaveAs(formatted);}Assert(Convert.ToString(CatalogTransfer.Read(formatted).Rows[0][0])=="0001","Excel number format lost leading zeros.");
                 using(var book=new XLWorkbook(formatted)){book.Worksheet(1).Cell(2,3).FormulaA1="1+1";book.Save();}rejected=false;try{CatalogTransfer.Read(formatted);}catch(FormatException){rejected=true;}Assert(rejected,"Formula input was evaluated instead of rejected.");
                 var baskets=Request("Baskets",Rows(new[]{"Name","TareExact"},new[]{"سبد آزمایشی","۰٫۵۰"}));var cargo=Request("Cargo",Rows(new[]{"Name","LossExact","PriceExact"},new[]{"پرتقال آزمایشی","۲","1000"}));var relation=Request("CargoBaskets",Rows(new[]{"CargoName","BasketName","TareExact"},new[]{"پرتقال آزمایشی","سبد آزمایشی","0.5"}));plan=CatalogTransfer.Prepare(new[]{relation,cargo,baskets});Assert(!plan.HasErrors,"Cross-sheet references could not be staged.");CatalogTransfer.Commit(plan);
+                string template=Path.Combine(dir,"import-template.xlsx");CatalogTransfer.ExportTemplate(template);
+                using(var book=new XLWorkbook(template))
+                {
+                    var a=book.Worksheet("Accounts");a.Name="طرف حساب‌ها";a.Cell(2,1).Value="0099";a.Cell(2,2).Value="هر دو";a.Cell(2,3).Value="طرف حساب بسته آزمایشی";
+                    var ct=book.Worksheet("Cargo");ct.Name="مرکبات";ct.Cell(2,1).Value="مرکبات بسته";
+                    var bt=book.Worksheet("Baskets");bt.Name="سبدها";bt.Cell(2,1).Value="سبد بسته";bt.Cell(2,2).Value=0.625;bt.Cell(2,2).Style.NumberFormat.Format="0.0";
+                    var pt=book.Worksheet("CargoBaskets");pt.Name="محصولات";pt.Cell(2,1).Value="مرکبات بسته";pt.Cell(2,2).Value="سبد بسته";pt.Cell(2,3).Value="0.625";pt.Cell(2,4).Value="محصول نام‌گذاری‌شده بسته";
+                    book.Save();
+                }
+                plan=CatalogTransfer.Prepare(CatalogTransfer.ReadPackage(template,"merge"));
+                Assert(!plan.HasErrors && plan.Added==4,"Multi-sheet template did not stage all four dependent groups.");
+                CatalogTransfer.Commit(plan);
+                var importedProduct=Catalog.Products().Single(p=>p.Name=="محصول نام‌گذاری‌شده بسته");
+                Assert(importedProduct.TareKg==0.625m && importedProduct.CargoName=="مرکبات بسته" && importedProduct.BasketName=="سبد بسته","Package lost exact tare or selected pair identity.");
+                Catalog.SaveBasket(importedProduct.BasketName,importedProduct.TareKg,importedProduct.BasketId,isActive:false);
+                Assert(!Catalog.Products().Any(p=>p.CargoId==importedProduct.CargoId && p.BasketId==importedProduct.BasketId),"Inactive basket leaked into invoice product choices.");
+                Catalog.SaveBasket(importedProduct.BasketName,importedProduct.TareKg,importedProduct.BasketId,isActive:true);
+                plan=CatalogTransfer.Prepare(CatalogTransfer.ReadPackage(template,"merge"));
+                Assert(!plan.HasErrors && plan.Added==0 && plan.Updated==0,"Template import is not idempotent.");
                 string package=Path.Combine(dir,"all.xlsx");CatalogTransfer.Export(package);
-                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(parent,"transfer-target"));Database.Initialize();plan=CatalogTransfer.Prepare(CatalogTransfer.ReadPackage(package,"merge"));Assert(!plan.HasErrors,"Full package preview failed.");CatalogTransfer.Commit(plan);Assert(CatalogTransfer.Load("Accounts").Rows.Count==2 && CatalogTransfer.Load("CargoBaskets").Rows.Count==1,"Full package lost accounts or relations.");plan=CatalogTransfer.Prepare(CatalogTransfer.ReadPackage(package,"merge"));Assert(!plan.HasErrors && plan.Added==0 && plan.Updated==0,"Package import is not idempotent.");
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(parent,"transfer-target"));Database.Initialize();plan=CatalogTransfer.Prepare(CatalogTransfer.ReadPackage(package,"merge"));Assert(!plan.HasErrors,"Full package preview failed.");CatalogTransfer.Commit(plan);Assert(CatalogTransfer.Load("Accounts").Rows.Count==3 && CatalogTransfer.Load("CargoBaskets").Rows.Count==2,"Full package lost accounts or relations.");plan=CatalogTransfer.Prepare(CatalogTransfer.ReadPackage(package,"merge"));Assert(!plan.HasErrors && plan.Added==0 && plan.Updated==0,"Package import is not idempotent.");
             }finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Database.Initialize();}
         }
     }

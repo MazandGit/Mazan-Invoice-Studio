@@ -1,134 +1,95 @@
 using System;
 using System.Data;
-using System.Data.SQLite;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using MazandashtInvoiceStudio.Core;
+using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio
 {
     public partial class ProductManagerWindow : WorkspaceView
     {
-        private int selectedProductId;
-
-        public ProductManagerWindow()
-        {
-            InitializeComponent();
-            Refresh();
-        }
+        private bool loading;
+        public ProductManagerWindow() { InitializeComponent(); Refresh(); }
 
         private void Refresh()
         {
-            using (var connection = Services.Database.Open())
-            using (var adapter = new SQLiteDataAdapter(
-                "SELECT Id,Name AS [محصول],BasketName AS [سبد],COALESCE(BasketTareKgExact,CAST(BasketTareKg AS TEXT)) AS [وزن سبد],COALESCE(DefaultLossPercentExact,CAST(DefaultLossPercent AS TEXT)) AS [افت ٪],COALESCE(DefaultPriceExact,CAST(DefaultPrice AS TEXT)) AS [فی] FROM Products ORDER BY Name,BasketName",
-                connection))
+            loading = true;
+            try
             {
-                var table = new DataTable();
-                adapter.Fill(table);
-                GridProducts.ItemsSource = table.DefaultView;
+                CargoChoice.ItemsSource = Catalog.LoadsForManagement();
+                BasketChoice.ItemsSource = Catalog.BasketsForManagement();
+                GridProducts.ItemsSource = CatalogTransfer.Load("CargoBaskets").DefaultView;
+                NewForm();
             }
+            catch (Exception ex) { MessageText.Text = "بارگذاری اطلاعات ناموفق بود: " + ex.Message; }
+            finally { loading = false; }
         }
 
-        private bool TryValue(TextBox box, string title, out decimal value)
+        private void Reference_Changed(object sender, SelectionChangedEventArgs e)
         {
-            if (LocalizedNumberParser.TryParseDecimal(box.Text, out value))
-                return true;
-            UiNotice.Show("مقدار «" + title + "» معتبر نیست.", "ورودی نامعتبر",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            box.Focus();
-            box.SelectAll();
-            return false;
+            if (loading || ReferenceSummary == null) return;
+            var cargo = CargoChoice.SelectedItem as CargoType;
+            var basket = BasketChoice.SelectedItem as Basket;
+            ReferenceSummary.Text = basket == null ? "سبد را از فهرست انتخاب کنید؛ وزن از تعریف سبد خوانده می‌شود." :
+                PersianText.Digits("وزن خالی هر سبد: " + basket.TareKg.ToString("0.############################", CultureInfo.InvariantCulture) + " کیلوگرم · رنگ: " + basket.ColorHex);
+            if (cargo != null && basket != null) NameBox.Text = cargo.Name + " - " + basket.Name;
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NameBox.Text))
-            {
-                UiNotice.Show("نام محصول الزامی است.");
-                NameBox.Focus();
-                return;
-            }
-
-            decimal tare;
-            decimal loss;
-            decimal price;
-            if (!TryValue(TareBox, "وزن سبد", out tare) ||
-                !TryValue(LossBox, "درصد افت", out loss) ||
-                !TryValue(PriceBox, "فی", out price))
-                return;
-
-            if (tare < 0m || loss < 0m || loss > 100m || price < 0m)
-            {
-                UiNotice.Show("وزن سبد و فی باید نامنفی باشند و درصد افت باید بین صفر تا صد باشد.");
-                return;
-            }
-
             try
             {
-                using (var connection = Services.Database.Open())
-                using (var command = connection.CreateCommand())
-                {
-                    if (selectedProductId > 0)
-                    {
-                        command.CommandText = @"UPDATE Products SET Name=@name,BasketName=@basket,
-BasketTareKg=@tare,BasketTareKgExact=@tareExact,DefaultLossPercent=@loss,DefaultLossPercentExact=@lossExact,DefaultPrice=@price,DefaultPriceExact=@priceExact WHERE Id=@id";
-                        command.Parameters.AddWithValue("@id", selectedProductId);
-                    }
-                    else
-                    {
-                        command.CommandText = @"INSERT INTO Products(Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice,BasketTareKgExact,DefaultLossPercentExact,DefaultPriceExact)
-VALUES(@name,@basket,@tare,@loss,@price,@tareExact,@lossExact,@priceExact)";
-                    }
-
-                    command.Parameters.AddWithValue("@name", NameBox.Text.Trim());
-                    command.Parameters.AddWithValue("@basket", BasketBox.Text.Trim());
-                    command.Parameters.AddWithValue("@tare", tare);
-                    command.Parameters.AddWithValue("@tareExact", tare.ToString(CultureInfo.InvariantCulture));
-                    command.Parameters.AddWithValue("@loss", loss);
-                    command.Parameters.AddWithValue("@lossExact", loss.ToString(CultureInfo.InvariantCulture));
-                    command.Parameters.AddWithValue("@price", price);
-                    command.Parameters.AddWithValue("@priceExact", price.ToString(CultureInfo.InvariantCulture));
-                    command.ExecuteNonQuery();
-                }
-
-                NewForm();
+                var cargo = CargoChoice.SelectedItem as CargoType;
+                var basket = BasketChoice.SelectedItem as Basket;
+                if (cargo == null || basket == null) throw new ArgumentException("مرکبات و سبد را از تعریف‌های ثبت‌شده انتخاب کنید.");
+                if (string.IsNullOrWhiteSpace(NameBox.Text)) throw new ArgumentException("نام محصول الزامی است.");
+                if (ActiveCheck.IsChecked == true && (!cargo.IsActive || !basket.IsActive))
+                    throw new ArgumentException("برای محصول فعال، مرکبات و سبد فعال انتخاب کنید.");
+                Catalog.SaveProductCombination(cargo.Id, basket.Id, NameBox.Text, ActiveCheck.IsChecked == true);
                 Refresh();
+                MessageText.Text = "محصول ذخیره شد؛ ترکیب‌های فعال در فاکتور قابل انتخاب هستند.";
             }
-            catch (Exception ex)
-            {
-                UiNotice.Show("ذخیره محصول ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
-            }
+            catch (Exception ex) { MessageText.Text = "ذخیره انجام نشد: " + ex.Message; }
         }
 
         private void GridProducts_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            var row = GridProducts.SelectedItem as DataRowView;
-            if (row == null) return;
-
-            selectedProductId = Convert.ToInt32(row["Id"], CultureInfo.InvariantCulture);
-            NameBox.Text = Convert.ToString(row["محصول"]);
-            BasketBox.Text = Convert.ToString(row["سبد"]);
-            TareBox.Text = Convert.ToString(row["وزن سبد"], CultureInfo.InvariantCulture);
-            LossBox.Text = Convert.ToString(row["افت ٪"], CultureInfo.InvariantCulture);
-            PriceBox.Text = Convert.ToString(row["فی"], CultureInfo.InvariantCulture);
+            if (loading || !(GridProducts.SelectedItem is DataRowView row)) return;
+            loading = true;
+            try
+            {
+                CargoChoice.SelectedItem = CatalogChoice(row, true);
+                BasketChoice.SelectedItem = CatalogChoice(row, false);
+                NameBox.Text = Convert.ToString(row["ProductName"]);
+                ActiveCheck.IsChecked = Convert.ToString(row["IsActive"]) == "1";
+                // Editing the name/status must keep the original pair identity.
+                CargoChoice.IsEnabled = BasketChoice.IsEnabled = false;
+                ReferenceSummary.Text = PersianText.Digits("وزن خالی سبد: " + Convert.ToString(row["TareExact"]) + " کیلوگرم؛ برای ترکیب دیگر، محصول جدید را بزنید.");
+                MessageText.Text = "ویرایش نام و وضعیت همین ترکیب؛ سوابق فاکتور تغییر نمی‌کنند.";
+            }
+            finally { loading = false; }
         }
+
+        private object CatalogChoice(DataRowView row, bool cargo) => cargo
+            ? (object)CargoChoice.Items.Cast<CargoType>().Single(x => x.Name == Convert.ToString(row["CargoName"]))
+            : BasketChoice.Items.Cast<Basket>().Single(x => x.Name == Convert.ToString(row["BasketName"]) &&
+                x.TareKg == decimal.Parse(Convert.ToString(row["TareExact"]), CultureInfo.InvariantCulture));
 
         private void NewForm()
         {
-            selectedProductId = 0;
             GridProducts.SelectedItem = null;
-            NameBox.Clear();
-            BasketBox.Clear();
-            TareBox.Text = "0";
-            LossBox.Text = "0";
-            PriceBox.Text = "0";
-            NameBox.Focus();
+            CargoChoice.IsEnabled = BasketChoice.IsEnabled = true;
+            CargoChoice.SelectedItem = BasketChoice.SelectedItem = null;
+            NameBox.Clear(); ActiveCheck.IsChecked = true;
+            ReferenceSummary.Text = "وزن خالی سبد از تعریف ثبت‌شده گرفته می‌شود و اینجا قابل ویرایش نیست.";
+            MessageText.Text = "";
         }
-
         private void New_Click(object sender, RoutedEventArgs e) => NewForm();
+        private void Refresh_Click(object sender, RoutedEventArgs e) => Refresh();
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
-

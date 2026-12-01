@@ -39,6 +39,21 @@ namespace MazandashtInvoiceStudio
                 if(!text.Contains("مالیات بر ارزش افزوده") || !text.Contains("جمع ستون‌ها") || !text.Contains("صورت صاحب بار"))throw new InvalidOperationException("Professional invoice sections missing.");
                 SavePrint(document,"v05-sale-"+paper+".png");
             }
+            Database.SetSetting("PrintShowCustomerPhone","False");
+            Database.SetSetting("PrintTitleFontSize","23");
+            Database.SetSetting("PrintColumnWidthsA5","18,82,32,42,45,38,48");
+            string previousPhone=invoice.CustomerPhone;invoice.CustomerPhone="09119998877";
+            var configured=InvoiceDocument.Build(invoice);
+            string configuredText=new TextRange(configured.ContentStart,configured.ContentEnd).Text;
+            if(configuredText.Contains("۰۹۱۱۹۹۹۸۸۷۷") || configuredText.Contains("09119998877"))throw new InvalidOperationException("Hidden customer phone leaked into print.");
+            var header=configured.Blocks.OfType<Table>().First();
+            if(Math.Abs(header.RowGroups[0].Rows[0].Cells[1].Blocks.OfType<Paragraph>().First().FontSize-23*.85)>.001)
+                throw new InvalidOperationException("Configured title font size was ignored.");
+            var configuredItems=configured.Blocks.OfType<Table>().Skip(2).First();
+            double ratio=configuredItems.Columns[1].Width.Value/configuredItems.Columns[0].Width.Value;
+            if(Math.Abs(ratio-82d/18)>.001)throw new InvalidOperationException("Paper-specific print column widths were ignored.");
+            invoice.CustomerPhone=previousPhone;
+            Database.SetSetting("PrintShowCustomerPhone","True");Database.SetSetting("PrintTitleFontSize","19");
             KindCombo.SelectedIndex=1;invoice.Options.SaleMode="cash";UpdatePolicyLabels();
             var purchase=InvoiceDocument.SinglePage(invoice);string purchaseText=new TextRange(purchase.ContentStart,purchase.ContentEnd).Text;
             if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("خریدار: مازندشت"))throw new InvalidOperationException("Purchase party roles failed.");

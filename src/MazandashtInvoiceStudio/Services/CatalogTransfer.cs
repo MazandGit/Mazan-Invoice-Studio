@@ -12,19 +12,6 @@ using ClosedXML.Excel;
 using MazandashtInvoiceStudio.Core;
 namespace MazandashtInvoiceStudio.Services
 {
-    public sealed class CatalogField
-    {
-        public string Key,Title;public bool Required;public CatalogField(string key,string title,bool required=false){Key=key;Title=title;Required=required;}public override string ToString()=>Title;
-    }
-    public sealed class CatalogSchema
-    {
-        public string Key,Title,Table;public CatalogField[] Fields;public string[] Identity;
-        public override string ToString()=>Title;
-    }
-    public sealed class ImportRequest
-    {
-        public string Entity,Policy="merge";public DataTable Data;public Dictionary<string,string> Mapping=new Dictionary<string,string>();
-    }
     public sealed class ImportPlan
     {
         public DataTable Preview {get;}=new DataTable();public bool HasErrors {get;internal set;}public int Added,Updated,Unchanged;internal string Revision;internal List<CatalogChange> Changes=new List<CatalogChange>();
@@ -32,15 +19,8 @@ namespace MazandashtInvoiceStudio.Services
     internal sealed class CatalogChange {internal CatalogSchema Schema;internal Dictionary<string,string> Values;internal long Id;internal string Action;}
     public static class CatalogTransfer
     {
-        public static readonly CatalogSchema[] Schemas={
-            new CatalogSchema {Key="Accounts",Title="حساب اشخاص",Table="Customers",Identity=new[]{"Code"},Fields=new[]{new CatalogField("Code","کد حساب",true),new CatalogField("PartyRole","نوع حساب",true),new CatalogField("Name","نام صاحب حساب",true),new CatalogField("Phone","تلفن"),new CatalogField("Details","مشخصات تکمیلی")}},
-            new CatalogSchema {Key="Baskets",Title="سبدها",Table="Baskets",Identity=new[]{"Name","TareExact"},Fields=new[]{new CatalogField("Name","نام سبد",true),new CatalogField("TareExact","وزن خالی (کیلوگرم)",true),new CatalogField("ColorHex","رنگ سبد"),new CatalogField("IsActive","وضعیت")}},
-            new CatalogSchema {Key="Cargo",Title="انواع مرکبات / نوع بار",Table="CargoTypes",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام مرکبات",true),new CatalogField("LossExact","افت درصد"),new CatalogField("PriceExact","فی پیش‌فرض"),new CatalogField("IsActive","وضعیت")}},
-            new CatalogSchema {Key="CargoBaskets",Title="محصولات (ترکیب مرکبات و سبد)",Table="CargoBaskets",Identity=new[]{"CargoName","BasketName","TareExact"},Fields=new[]{new CatalogField("CargoName","نوع مرکبات",true),new CatalogField("BasketName","سبد انتخابی",true),new CatalogField("TareExact","وزن خالی سبد",true),new CatalogField("ProductName","نام محصول"),new CatalogField("IsActive","وضعیت")}},
-            new CatalogSchema {Key="Banks",Title="بانک‌ها",Table="Banks",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام بانک",true),new CatalogField("AccountTitle","عنوان حساب"),new CatalogField("AccountNumber","شماره حساب"),new CatalogField("IsActive","فعال"),new CatalogField("SortOrder","ترتیب")}},
-            new CatalogSchema {Key="PaymentMethods",Title="روش‌های پرداخت",Table="PaymentMethodCatalog",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام روش",true),new CatalogField("IsActive","فعال"),new CatalogField("SortOrder","ترتیب")}}
-        };
-        public static CatalogSchema Schema(string key)=>Schemas.First(s=>s.Key==key);
+        public static CatalogSchema[] Schemas => CatalogDefinitions.Schemas;
+        public static CatalogSchema Schema(string key) => CatalogDefinitions.Schema(key);
         public static DataTable Load(string entity)
         {using(var c=Database.Open())return Load(c,null,Schema(entity));}
         private static DataTable Load(SQLiteConnection c,SQLiteTransaction tx,CatalogSchema schema)
@@ -188,29 +168,11 @@ namespace MazandashtInvoiceStudio.Services
             }
             return backup;
         }
-        private static void ValidateFile(string path){if(new FileInfo(path).Length>20*1024*1024)throw new FormatException("حداکثر حجم فایل ۲۰ مگابایت است.");if(Path.GetExtension(path).Equals(".xlsx",StringComparison.OrdinalIgnoreCase))using(var zip=System.IO.Compression.ZipFile.OpenRead(path)){if(zip.Entries.Count>10000 || zip.Entries.Sum(e=>e.Length)>100L*1024*1024)throw new FormatException("محتوای بازشده Excel بیش از حد بزرگ است.");}}
-        public static string[] Worksheets(string path){ValidateFile(path);using(var book=new XLWorkbook(path))return book.Worksheets.Select(s=>s.Name).ToArray();}
-        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true)
-        {
-            var culture=System.Threading.Thread.CurrentThread.CurrentCulture;try{System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;return ReadInvariant(path,sheet,delimiter,encoding,header);}finally{System.Threading.Thread.CurrentThread.CurrentCulture=culture;}
-        }
-        private static DataTable ReadInvariant(string path,string sheet,char delimiter,string encoding,bool header)
-        {
-            ValidateFile(path);List<string[]> rows;
-            if(Path.GetExtension(path).Equals(".xlsx",StringComparison.OrdinalIgnoreCase))
-            {
-                rows=new List<string[]>();using(var book=new XLWorkbook(path)){var ws=sheet==null?book.Worksheets.First():book.Worksheet(sheet);int last=ws.LastRowUsed()?.RowNumber()??0,count=ws.LastColumnUsed()?.ColumnNumber()??0;if(last>20001 || count>100)throw new FormatException("حداکثر ۲۰۰۰۰ ردیف و ۱۰۰ ستون مجاز است.");for(int r=1;r<=last;r++){var values=new string[count];for(int col=1;col<=count;col++){var cell=ws.Cell(r,col);if(cell.HasFormula)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");values[col-1]=cell.GetFormattedString();}rows.Add(values);}}
-            }
-            else
-            {Encoding enc=encoding=="windows-1256"?Encoding.GetEncoding(1256):new UTF8Encoding(false,true);string text;using(var reader=new StreamReader(path,enc,true))text=reader.ReadToEnd();rows=Path.GetExtension(path).Equals(".csv",StringComparison.OrdinalIgnoreCase)?TabularText.Csv(text,delimiter):TabularText.Html(text);}
-            var table=new DataTable();if(rows.Count==0)return table;int columns=rows.Max(r=>r.Length);if(columns==0 || columns>100)throw new FormatException("تعداد ستون نامعتبر است.");
-            for(int col=0;col<columns;col++){string name=header && col<rows[0].Length?rows[0][col].Trim():"ستون "+(col+1);if(name.Length==0)name="ستون "+(col+1);string unique=name;int n=2;while(table.Columns.Contains(unique))unique=name+" ("+(n++)+")";table.Columns.Add(unique);}
-            foreach(var row in rows.Skip(header?1:0)){if(row.Length>columns)throw new FormatException("تعداد ستون‌ها ناسازگار است.");var values=new object[columns];for(int c=0;c<columns;c++)values[c]=c<row.Length?row[c]:"";if(values.Any(v=>!string.IsNullOrWhiteSpace(Text(v))))table.Rows.Add(values);}return table;
-        }
-        public static ImportRequest Automatic(string entity,DataTable table,string policy="merge")
-        {var r=new ImportRequest {Entity=entity,Data=table,Policy=policy};foreach(DataColumn col in table.Columns){var f=Schema(entity).Fields.FirstOrDefault(x=>x.Key==col.ColumnName || x.Title==col.ColumnName);if(f!=null)r.Mapping[col.ColumnName]=f.Key;}return r;}
-        public static List<ImportRequest> ReadPackage(string path,string policy)
-        {var result=new List<ImportRequest>();var names=Worksheets(path);foreach(var s in Schemas)if(names.Contains(s.Key))result.Add(Automatic(s.Key,Read(path,s.Key),policy));if(result.Count==0)throw new FormatException("شیت‌های استاندارد بسته اطلاعات پایه پیدا نشد.");return result;}
+        public static string[] Worksheets(string path) => CatalogWorkbook.Worksheets(path);
+        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true) => CatalogWorkbook.Read(path,sheet,delimiter,encoding,header);
+        public static ImportRequest Automatic(string entity,DataTable table,string policy="merge") => CatalogWorkbook.Automatic(entity,table,policy);
+        public static List<ImportRequest> ReadPackage(string path,string policy) => CatalogWorkbook.ReadPackage(path,policy);
+        public static void ExportTemplate(string path) => CatalogWorkbook.ExportTemplate(path);
         public static void Export(string path,string entity=null)
         {
             var schemas=entity==null?Schemas:new[]{Schema(entity)};

@@ -1,4 +1,5 @@
 using System;
+using MazandashtInvoiceStudio.Core;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -23,6 +24,10 @@ namespace MazandashtInvoiceStudio
         private void ShowSettingsHub(int selected=0,int catalog=0)
         {
             var tabs=new TabControl();var definitions=new TabControl();foreach(var schema in CatalogTransfer.Schemas)definitions.Items.Add(Tab(schema.Title,DefinitionEditor(schema)));definitions.SelectedIndex=catalog;
+            definitions.SelectionChanged+=(sender,args)=>
+            {
+                if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
+            };
             tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
         }
         private void Transfer_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(4);
@@ -97,15 +102,7 @@ namespace MazandashtInvoiceStudio
                 }
                 else if (field.Key == "ColorHex")
                 {
-                    grid.Columns.Add(new DataGridComboBoxColumn
-                    {
-                        Header = field.Title,
-                        ItemsSource = colorOptions,
-                        DisplayMemberPath = "Name",
-                        SelectedValuePath = "Hex",
-                        SelectedValueBinding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
-                        Width = new DataGridLength(1, DataGridLengthUnitType.Star)
-                    });
+                    grid.Columns.Add(CatalogColorColumn.Create(field.Title, field.Key, colorOptions.Select(color => color.Hex).ToArray()));
                 }
                 else if (field.Key == "IsActive")
                 {
@@ -173,7 +170,13 @@ namespace MazandashtInvoiceStudio
 
             Action load = () =>
             {
+                grid.ItemsSource = null;
                 table.Clear();
+                if(schema.Key=="CargoBaskets")
+                {
+                    foreach(var column in grid.Columns.OfType<DataGridComboBoxColumn>())
+                        column.ItemsSource=column.SelectedValuePath=="Id"?(System.Collections.IEnumerable)Catalog.BasketsForManagement():Catalog.LoadsForManagement();
+                }
                 foreach (DataRow source in CatalogTransfer.Load(schema.Key).Rows)
                 {
                     var values = schema.Fields.Select(field => Convert.ToString(source[field.Key], System.Globalization.CultureInfo.InvariantCulture)).Cast<object>().ToArray();
@@ -190,6 +193,7 @@ namespace MazandashtInvoiceStudio
                     }
                     table.Rows.Add(row);
                 }
+                table.AcceptChanges();
                 grid.ItemsSource = table.DefaultView;
                 invalidate();
                 message.Text = "اطلاعات ثبت‌شده بارگذاری شد. برای تعریف جدید، افزودن ردیف را انتخاب کنید.";
@@ -289,6 +293,11 @@ namespace MazandashtInvoiceStudio
                 }
             };
 
+            // Refresh reference choices after defining cargo/baskets in another tab, while preserving pending edits.
+            panel.Tag = (Action)(() =>
+            {
+                if(!table.Rows.Cast<DataRow>().Any(row=>row.RowState!=DataRowState.Unchanged))load();
+            });
             refresh.Click += (sender, args) => load();
             load();
             return panel;
@@ -300,21 +309,22 @@ namespace MazandashtInvoiceStudio
             var root=new StackPanel {Margin=new Thickness(8)};root.Children.Add(Label("ورود جدول Excel (.xlsx)، CSV و HTML؛ ابتدا گروه مقصد، سپس ستون‌ها را نسبت دهید. گزینه ادغام فقط سلول‌های پُر را به‌روز می‌کند؛ جایگزینی می‌تواند مقادیر خالی را نیز اعمال کند. هیچ رکوردی حذف نمی‌شود."));
             var group=new ComboBox {ItemsSource=CatalogTransfer.Schemas,SelectedIndex=0};root.Children.Add(group);var policy=Choice(new[]{"ادغام فیلدهای پُر","جایگزینی فیلدهای انتخاب‌شده","فقط افزودن جدید"});root.Children.Add(policy);
             var options=new WrapPanel();var encoding=Choice(new[]{"UTF-8 / Unicode","Windows-1256"});var delimiter=Choice(new[]{"ویرگول ,","نقطه‌ویرگول ;","Tab"});var header=Check("ردیف اول عنوان ستون است",true);options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);root.Children.Add(options);
-            var bar=new WrapPanel();var open=new Button {Content="انتخاب فایل ورودی"};var package=new Button {Content="ورود تمام شیت‌های خروجی خود برنامه"};var export=new Button {Content="خروجی گروه انتخابی"};var all=new Button {Content="خروجی همه اطلاعات پایه (Excel)"};foreach(var b in new[]{open,package,export,all})bar.Children.Add(b);root.Children.Add(bar);
+            var bar=new WrapPanel();var open=new Button {Content="انتخاب فایل ورودی"};var package=new Button {Content="ورود یکجای فایل Excel چندشیتی"};var template=new Button {Content="دریافت قالب Excel"};var export=new Button {Content="خروجی گروه انتخابی"};var all=new Button {Content="خروجی همه اطلاعات پایه (Excel)"};foreach(var b in new[]{open,package,template,export,all})bar.Children.Add(b);root.Children.Add(bar);
             var sheet=new ComboBox {Visibility=Visibility.Collapsed};root.Children.Add(sheet);var mapping=new StackPanel();root.Children.Add(mapping);var raw=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=150};root.Children.Add(raw);
             var run=new Button {Content="ساخت پیش‌نمایش ادغام"};var apply=new Button {Content="ثبت ورود گروهی",IsEnabled=false};var row=new WrapPanel();row.Children.Add(run);row.Children.Add(apply);root.Children.Add(row);
             var message=Label("");root.Children.Add(message);var result=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=220};root.Children.Add(result);
             var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;List<ImportRequest> batch=null;string file=null;bool reading=false;
             Func<string> mode=()=>policy.SelectedIndex==1?"replace":policy.SelectedIndex==2?"new":"merge";
             Action invalidate=()=>{plan=null;apply.IsEnabled=false;result.ItemsSource=null;};
-            Action map=()=>{invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;var schema=(CatalogSchema)group.SelectedItem;foreach(DataColumn col in source.Columns){var line=new DockPanel();var label=new TextBlock {Text=col.ColumnName,Width=220,Margin=new Thickness(5)};line.Children.Add(label);var choices=new List<CatalogField>{new CatalogField("","نادیده گرفتن")};choices.AddRange(schema.Fields);var box=new ComboBox {ItemsSource=choices,SelectedIndex=0};var match=schema.Fields.FirstOrDefault(f=>f.Key==col.ColumnName || f.Title==col.ColumnName);if(match!=null)box.SelectedItem=match;box.SelectionChanged+=(s,e)=>invalidate();line.Children.Add(box);mapping.Children.Add(line);maps[col.ColumnName]=box;}raw.ItemsSource=source.DefaultView;};
-            Func<Task> read=async()=>{if(file==null || reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول...";string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";try{source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader));batch=null;map();message.Text=source.Rows.Count+" ردیف خوانده شد؛ تطبیق ستون‌ها را بررسی کنید.";}catch(Exception ex){source=null;message.Text=ex.Message;}finally{reading=false;root.IsEnabled=true;}};
-            open.Click+=async(s,e)=>{var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)!=true)return;file=dialog.FileName;try{if(Path.GetExtension(file).Equals(".xlsx",StringComparison.OrdinalIgnoreCase)){reading=true;sheet.ItemsSource=CatalogTransfer.Worksheets(file);sheet.SelectedIndex=0;sheet.Visibility=Visibility.Visible;reading=false;}else{sheet.Visibility=Visibility.Collapsed;sheet.ItemsSource=null;}await read();}catch(Exception ex){reading=false;message.Text=ex.Message;}};
+            Action map=()=>{invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;var schema=(CatalogSchema)group.SelectedItem;foreach(DataColumn col in source.Columns){var line=new DockPanel();var label=new TextBlock {Text=col.ColumnName,Width=220,Margin=new Thickness(5)};line.Children.Add(label);var choices=new List<CatalogField>{new CatalogField("","نادیده گرفتن")};choices.AddRange(schema.Fields);var box=new ComboBox {ItemsSource=choices,SelectedIndex=0};var match=schema.Fields.FirstOrDefault(f=>CatalogImportNames.Matches(col.ColumnName,f.Key,f.Title) || f.Key==CatalogImportNames.Field(schema.Key,col.ColumnName));if(match!=null)box.SelectedItem=match;box.SelectionChanged+=(s,e)=>invalidate();line.Children.Add(box);mapping.Children.Add(line);maps[col.ColumnName]=box;}raw.ItemsSource=source.DefaultView;};
+            Func<Task> read=async()=>{if(file==null || reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول...";string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";try{source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader));batch=null;map();message.Text=source.Rows.Count+" ردیف خوانده شد؛ تطبیق ستون‌ها را بررسی کنید.";}catch(Exception ex){source=null;batch=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}finally{reading=false;root.IsEnabled=true;}};
+            open.Click+=async(s,e)=>{var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)!=true)return;invalidate();source=null;batch=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();file=dialog.FileName;try{if(Path.GetExtension(file).Equals(".xlsx",StringComparison.OrdinalIgnoreCase)){reading=true;sheet.ItemsSource=CatalogTransfer.Worksheets(file);sheet.SelectedIndex=0;sheet.Visibility=Visibility.Visible;reading=false;}else{sheet.Visibility=Visibility.Collapsed;sheet.ItemsSource=null;}await read();}catch(Exception ex){reading=false;message.Text=ex.Message;}};
             delimiter.SelectionChanged+=async(s,e)=>await read();encoding.SelectionChanged+=async(s,e)=>await read();header.Checked+=async(s,e)=>await read();header.Unchecked+=async(s,e)=>await read();
             sheet.SelectionChanged+=async(s,e)=>{if(!reading)await read();};group.SelectionChanged+=(s,e)=>{batch=null;map();};policy.SelectionChanged+=(s,e)=>invalidate();
             run.Click+=async(s,e)=>{root.IsEnabled=false;run.IsEnabled=false;apply.IsEnabled=false;try{if(batch==null){if(source==null)throw new InvalidOperationException("ابتدا فایل را بخوانید.");var request=new ImportRequest {Entity=((CatalogSchema)group.SelectedItem).Key,Data=source,Policy=mode()};foreach(var m in maps)if(m.Value.SelectedItem is CatalogField field && field.Key.Length>0)request.Mapping[m.Key]=field.Key;plan=await Task.Run(()=>CatalogTransfer.Prepare(new[]{request}));}else{foreach(var b in batch)b.Policy=mode();plan=await Task.Run(()=>CatalogTransfer.Prepare(batch));}result.ItemsSource=plan.Preview.DefaultView;message.Text=Summary(plan);apply.IsEnabled=!plan.HasErrors && plan.Changes.Count>0;}catch(Exception ex){message.Text=ex.Message;}finally{run.IsEnabled=true;root.IsEnabled=true;}};
             apply.Click+=async(s,e)=>{if(plan==null)return;var snapshot=plan;root.IsEnabled=false;apply.IsEnabled=false;run.IsEnabled=false;try{string backup=await Task.Run(()=>CatalogTransfer.Commit(snapshot));message.Text="ورود گروهی کامل شد. پشتیبان پیش از ورود: "+backup;invalidate();LoadCustomers();ReloadCatalog();}catch(Exception ex){message.Text=ex.Message;}finally{run.IsEnabled=true;root.IsEnabled=true;}};
-            package.Click+=async(s,e)=>{var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx"};if(dialog.ShowDialog(this)!=true)return;try{string selected=dialog.FileName,selectedPolicy=mode();batch=await Task.Run(()=>CatalogTransfer.ReadPackage(selected,selectedPolicy));file=null;source=null;mapping.Children.Clear();maps.Clear();raw.ItemsSource=null;invalidate();message.Text=batch.Count+" گروه در بسته پیدا شد؛ پیش‌نمایش را بسازید.";}catch(Exception ex){message.Text=ex.Message;}};
+            package.Click+=async(s,e)=>{var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx"};if(dialog.ShowDialog(this)!=true)return;invalidate();batch=null;file=null;source=null;mapping.Children.Clear();maps.Clear();raw.ItemsSource=null;root.IsEnabled=false;try{string selected=dialog.FileName,selectedPolicy=mode();batch=await Task.Run(()=>CatalogTransfer.ReadPackage(selected,selectedPolicy));message.Text=string.Join(" | ",batch.Select(b=>CatalogTransfer.Schema(b.Entity).Title+": "+b.Data.Rows.Count+" ردیف"))+"؛ پیش‌نمایش را بسازید.";}catch(Exception ex){message.Text=ex.Message;}finally{root.IsEnabled=true;}};
+            template.Click+=(s,e)=>{var dialog=new SaveFileDialog {Filter="قالب Excel|*.xlsx",FileName="Mazan-Import-Template.xlsx"};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.ExportTemplate(dialog.FileName);message.Text="قالب خالی شش‌گروهی و راهنمای فارسی ذخیره شد؛ پس از تکمیل از ورود یکجا استفاده کنید.";}catch(Exception ex){message.Text=ex.Message;}};
             export.Click+=(s,e)=>{var dialog=new SaveFileDialog {Filter="Excel|*.xlsx|CSV UTF-8|*.csv|HTML|*.html",FileName=((CatalogSchema)group.SelectedItem).Key};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.Export(dialog.FileName,((CatalogSchema)group.SelectedItem).Key);message.Text="خروجی ذخیره شد: "+dialog.FileName;}catch(Exception ex){message.Text=ex.Message;}};
             all.Click+=(s,e)=>{var dialog=new SaveFileDialog {Filter="Excel|*.xlsx",FileName="Mazan-Catalogs.xlsx"};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.Export(dialog.FileName);message.Text="بسته همه اطلاعات پایه ذخیره شد.";}catch(Exception ex){message.Text=ex.Message;}};
             root.Children.Add(Label("خروجی و بازیابی کامل فاکتورها، تنظیمات و اطلاعات پایه از سربرگ «سربرگ، چاپ و پشتیبان» انجام می‌شود. بسته Excel بالا برای ادغام اطلاعات پایه است و جای نسخه پشتیبان کامل را نمی‌گیرد."));return root;
