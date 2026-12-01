@@ -45,7 +45,9 @@ namespace MazandashtInvoiceStudio
             }
             while(invoice.Lines.Count>1)invoice.Lines.RemoveAt(invoice.Lines.Count-1);
             FocusLine(0,0);Pump();
-            PanelPriceBox.Text="25000.75";PanelLossBox.Text="۱٫۲۵";ApplyRowControls_Click(this,new RoutedEventArgs());
+            PanelPriceBox.Focus();PanelPriceBox.SelectAll();foreach(char digit in "25000")InputCharacter(digit);InputDecimalKey();foreach(char digit in "75")InputCharacter(digit);
+            if(!PanelPriceBox.Text.Contains("."))throw new InvalidOperationException("Pinned panel lost the numeric keypad decimal separator.");
+            PanelLossBox.Text="۱٫۲۵";ApplyRowControls_Click(this,new RoutedEventArgs());
             if(line.Price!=25000.75m || line.LossPercent!=1.25m)throw new InvalidOperationException("Pinned per-invoice controls did not apply exact decimal values.");
             if(CargoFilterChoice.Items.Count<2 || BasketFilterChoice.Items.Count<2)throw new InvalidOperationException("Citrus/basket lists are not available in the workspace.");
             if(InvoiceControls.PointToScreen(new Point(0,0)).X>=InvoiceWorkspace.PointToScreen(new Point(0,0)).X)
