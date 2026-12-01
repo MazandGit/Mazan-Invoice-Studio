@@ -18,7 +18,7 @@ namespace MazandashtInvoiceStudio
             invoice.Options.PartyDetails="نشانی آزمایشی | شناسه ملی: ۰۰۰۰۰۰۰۰۰۰ | کدپستی: ۰۰۰۰۰۰۰۰۰۰";
             invoice.Options.IssuerDetails="مرکز خرید و فروش محصولات کشاورزی | تلفن: ۰۱۱۰۰۰۰۰۰۰۰";
             invoice.Options.SaleMode="consignment";invoice.Options.OwnerName="صاحب بار آزمایشی";
-            invoice.Options.TaxEnabled=true;invoice.Options.TaxPercent=9;invoice.Options.Freight=123;
+            invoice.Options.TaxPercent=9;TaxPercentBox.Text="9";TaxEnabledCheck.IsChecked=true;invoice.Options.TaxEnabled=true;invoice.Options.Freight=123;
             invoice.Options.CommissionPercent=5;invoice.Options.MoneyRoundStep=100;
             decimal price=invoice.Lines[0].Price;Currency_Click(this,new RoutedEventArgs());
             if(invoice.Options.Currency!="ریال" || invoice.Lines[0].Price!=price*10 || invoice.Options.Freight!=1230)throw new InvalidOperationException("Currency conversion to rial failed.");
