@@ -64,16 +64,16 @@ namespace MazandashtInvoiceStudio
 
             var colorOptions = new[]
             {
-                new { Name = "سفید", Hex = "#FFFFFF" },
-                new { Name = "طوسی روشن", Hex = "#D8D8D8" },
-                new { Name = "طوسی", Hex = "#858585" },
-                new { Name = "مشکی", Hex = "#30343B" },
-                new { Name = "آبی", Hex = "#3478B8" },
-                new { Name = "سبز", Hex = "#39845A" },
-                new { Name = "قرمز", Hex = "#B94747" },
-                new { Name = "زرد", Hex = "#E8C84A" },
-                new { Name = "نارنجی", Hex = "#E58A36" },
-                new { Name = "کد دلخواه", Hex = "#D8E1E8" }
+                new { Name = "⚪ سفید", Hex = "#FFFFFF" },
+                new { Name = "◻ طوسی روشن", Hex = "#D8D8D8" },
+                new { Name = "◼ طوسی", Hex = "#858585" },
+                new { Name = "⚫ مشکی", Hex = "#30343B" },
+                new { Name = "🔵 آبی", Hex = "#3478B8" },
+                new { Name = "🟢 سبز", Hex = "#39845A" },
+                new { Name = "🔴 قرمز", Hex = "#B94747" },
+                new { Name = "🟡 زرد", Hex = "#E8C84A" },
+                new { Name = "🟠 نارنجی", Hex = "#E58A36" },
+                new { Name = "خاکستری آبی", Hex = "#D8E1E8" }
             };
             var statusOptions = new[]
             {
