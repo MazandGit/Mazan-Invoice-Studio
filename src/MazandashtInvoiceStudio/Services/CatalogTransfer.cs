@@ -34,9 +34,9 @@ namespace MazandashtInvoiceStudio.Services
     {
         public static readonly CatalogSchema[] Schemas={
             new CatalogSchema {Key="Accounts",Title="حساب اشخاص",Table="Customers",Identity=new[]{"Code"},Fields=new[]{new CatalogField("Code","کد حساب",true),new CatalogField("PartyRole","نوع حساب",true),new CatalogField("Name","نام صاحب حساب",true),new CatalogField("Phone","تلفن"),new CatalogField("Details","مشخصات تکمیلی")}},
-            new CatalogSchema {Key="Baskets",Title="سبدها",Table="Baskets",Identity=new[]{"Name","TareExact"},Fields=new[]{new CatalogField("Name","نام سبد",true),new CatalogField("TareExact","وزن خالی",true)}},
-            new CatalogSchema {Key="Cargo",Title="نوع بار",Table="CargoTypes",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام بار",true),new CatalogField("LossExact","افت درصد"),new CatalogField("PriceExact","فی پیش‌فرض")}},
-            new CatalogSchema {Key="CargoBaskets",Title="سبد مجاز بار",Table="CargoBaskets",Identity=new[]{"CargoName","BasketName","TareExact"},Fields=new[]{new CatalogField("CargoName","نام بار",true),new CatalogField("BasketName","نام سبد",true),new CatalogField("TareExact","وزن خالی",true)}},
+            new CatalogSchema {Key="Baskets",Title="سبدها",Table="Baskets",Identity=new[]{"Name","TareExact"},Fields=new[]{new CatalogField("Name","نام سبد",true),new CatalogField("TareExact","وزن خالی (کیلوگرم)",true),new CatalogField("ColorHex","رنگ سبد"),new CatalogField("IsActive","وضعیت")}},
+            new CatalogSchema {Key="Cargo",Title="انواع مرکبات / نوع بار",Table="CargoTypes",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام مرکبات",true),new CatalogField("LossExact","افت درصد"),new CatalogField("PriceExact","فی پیش‌فرض"),new CatalogField("IsActive","وضعیت")}},
+            new CatalogSchema {Key="CargoBaskets",Title="محصولات (ترکیب مرکبات و سبد)",Table="CargoBaskets",Identity=new[]{"CargoName","BasketName","TareExact"},Fields=new[]{new CatalogField("CargoName","نوع مرکبات",true),new CatalogField("BasketName","سبد انتخابی",true),new CatalogField("TareExact","وزن خالی سبد",true),new CatalogField("ProductName","نام محصول"),new CatalogField("IsActive","وضعیت")}},
             new CatalogSchema {Key="Banks",Title="بانک‌ها",Table="Banks",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام بانک",true),new CatalogField("AccountTitle","عنوان حساب"),new CatalogField("AccountNumber","شماره حساب"),new CatalogField("IsActive","فعال"),new CatalogField("SortOrder","ترتیب")}},
             new CatalogSchema {Key="PaymentMethods",Title="روش‌های پرداخت",Table="PaymentMethodCatalog",Identity=new[]{"Name"},Fields=new[]{new CatalogField("Name","نام روش",true),new CatalogField("IsActive","فعال"),new CatalogField("SortOrder","ترتیب")}}
         };
@@ -47,7 +47,9 @@ namespace MazandashtInvoiceStudio.Services
         {
             using(var q=c.CreateCommand())
             {
-                q.Transaction=tx;q.CommandText=schema.Key=="CargoBaskets"?"SELECT cb.rowid AS Id,c.Name AS CargoName,b.Name AS BasketName,b.TareExact FROM CargoBaskets cb JOIN CargoTypes c ON c.Id=cb.CargoId JOIN Baskets b ON b.Id=cb.BasketId ORDER BY cb.rowid":"SELECT Id,"+string.Join(",",schema.Fields.Select(f=>f.Key))+" FROM "+schema.Table+" ORDER BY Id";
+                q.Transaction=tx;q.CommandText=schema.Key=="CargoBaskets"
+                    ? "SELECT cb.rowid AS Id,c.Name AS CargoName,b.Name AS BasketName,b.TareExact,cb.ProductName,cb.IsActive FROM CargoBaskets cb JOIN CargoTypes c ON c.Id=cb.CargoId JOIN Baskets b ON b.Id=cb.BasketId ORDER BY cb.rowid"
+                    : "SELECT Id,"+string.Join(",",schema.Fields.Select(f=>f.Key))+" FROM "+schema.Table+" ORDER BY Id";
                 var table=new DataTable();using(var r=q.ExecuteReader())table.Load(r);return table;
             }
         }
@@ -56,8 +58,13 @@ namespace MazandashtInvoiceStudio.Services
         private static string Key(CatalogSchema schema,Dictionary<string,string> values)=>string.Join("\u001f",schema.Identity.Select(f=>values.ContainsKey(f)?values[f]:""));
         private static string Normalize(CatalogField f,string value)
         {
-            value=value.Trim();if(new[]{"Code","Name","CargoName","BasketName"}.Contains(f.Key) && value.Any(char.IsControl))throw new FormatException("نویسه کنترلی در شناسه یا نام مجاز نیست.");if(value.Length>20000)throw new FormatException("سلول بیش از حد طولانی است.");
+            value=value.Trim();if(new[]{"Code","Name","CargoName","BasketName","ProductName"}.Contains(f.Key) && value.Any(char.IsControl))throw new FormatException("نویسه کنترلی در شناسه یا نام مجاز نیست.");if(value.Length>20000)throw new FormatException("سلول بیش از حد طولانی است.");
             if(f.Key=="Code")return value;
+            if(f.Key=="ColorHex")
+            {
+                if(value.Length!=7 || value[0]!='#' || value.Skip(1).Any(ch=>!Uri.IsHexDigit(ch)))throw new FormatException("رنگ باید در قالب #RRGGBB انتخاب شود.");
+                return value.ToUpperInvariant();
+            }
             if(f.Key=="AccountNumber" || f.Key=="Phone")return Digits(value);
             if(f.Key=="PartyRole")
             {string v=value.ToLowerInvariant().Replace('ي','ی').Replace('ك','ک');if(v=="buyer")v="خریدار";if(v=="seller")v="فروشنده";if(v=="both")v="هر دو";if(v=="هردو")v="هر دو";if(!new[]{"خریدار","فروشنده","هر دو","نامشخص"}.Contains(v))throw new FormatException("نوع حساب: خریدار، فروشنده یا هر دو.");return v;}
@@ -81,7 +88,20 @@ namespace MazandashtInvoiceStudio.Services
                 foreach(var request in requests)
                 {
                     var schema=Schema(request.Entity);if(!new[]{"merge","replace","new"}.Contains(request.Policy))throw new ArgumentException("سیاست ادغام نامعتبر است.");
-                    var existing=new Dictionary<string,DataRow>();foreach(DataRow r in Load(c,null,schema).Rows){var v=schema.Fields.ToDictionary(f=>f.Key,f=>Normalize(f,Text(r[f.Key])));string key=Key(schema,v);if(existing.ContainsKey(key))throw new InvalidOperationException("تعریف تکراری با کلید یکسان در "+schema.Title+" وجود دارد؛ پیش از ادغام آن را بازبینی کنید.");existing[key]=r;}
+                    var existing=new Dictionary<string,DataRow>();
+                    var existingById=new Dictionary<int,DataRow>();
+                    foreach(DataRow r in Load(c,null,schema).Rows)
+                    {
+                        var v=schema.Fields.ToDictionary(f=>f.Key,f=>Normalize(f,Text(r[f.Key])));
+                        string key=Key(schema,v);
+                        if(existing.ContainsKey(key))throw new InvalidOperationException("تعریف تکراری با کلید یکسان در "+schema.Title+" وجود دارد؛ پیش از ادغام آن را بازبینی کنید.");
+                        existing[key]=r;
+                        if(r.Table.Columns.Contains("Id") && r["Id"]!=DBNull.Value)
+                        {
+                            int recordId=Convert.ToInt32(r["Id"],CultureInfo.InvariantCulture);
+                            if(!existingById.ContainsKey(recordId))existingById[recordId]=r;
+                        }
+                    }
                     if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count || request.Mapping.Values.Any(f=>!schema.Fields.Any(x=>x.Key==f)))throw new ArgumentException("هر ستون مقصد فقط یک‌بار انتخاب شود.");
                     int rowIndex=0;foreach(DataRow source in request.Data.Rows.Cast<DataRow>().Where(r=>r.RowState!=DataRowState.Deleted))
                     {
@@ -90,12 +110,27 @@ namespace MazandashtInvoiceStudio.Services
                         {
                             var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=Text(source[map.Key]);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
                             if(schema.Identity.Any(f=>!mapped.ContainsKey(f) || mapped[f].Length==0))throw new FormatException("ستون‌های کلید شناسایی را کامل نسبت دهید: "+string.Join("، ",schema.Identity.Select(k=>schema.Fields.First(f=>f.Key==k).Title)));
-                            string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");existing.TryGetValue(key,out DataRow old);
-                            var values=schema.Fields.ToDictionary(f=>f.Key,f=>old==null?(f.Key=="IsActive"?"1":f.Key=="LossExact" || f.Key=="PriceExact" || f.Key=="SortOrder"?"0":""):Normalize(f,Text(old[f.Key])));
+                            string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");
+                            DataRow old=null;
+                            bool useStableIds=request.Data.ExtendedProperties.Contains("UseStableIds") && Convert.ToBoolean(request.Data.ExtendedProperties["UseStableIds"],CultureInfo.InvariantCulture);
+                            bool hasStableId=useStableIds && schema.Key!="CargoBaskets" && source.Table.Columns.Contains("Id") && source["Id"]!=DBNull.Value && !string.IsNullOrWhiteSpace(Text(source["Id"]));
+                            if(hasStableId)
+                            {
+                                int sourceId=Convert.ToInt32(source["Id"],CultureInfo.InvariantCulture);
+                                existingById.TryGetValue(sourceId,out old);
+                            }
+                            if(old==null)existing.TryGetValue(key,out old);
+                            if(old!=null && existing.TryGetValue(key,out DataRow keyOwner) && Convert.ToInt32(keyOwner["Id"],CultureInfo.InvariantCulture)!=Convert.ToInt32(old["Id"],CultureInfo.InvariantCulture))
+                                throw new FormatException("این نام یا ترکیب به رکورد دیگری تعلق دارد؛ کلید تکراری است.");
+                            var values=schema.Fields.ToDictionary(f=>f.Key,f=>old==null?(f.Key=="IsActive"?"1":f.Key=="ColorHex"?"#D8E1E8":f.Key=="LossExact" || f.Key=="PriceExact" || f.Key=="SortOrder"?"0":""):Normalize(f,Text(old[f.Key])));
                             if(old==null || request.Policy!="new")foreach(var v in mapped)if(old==null || request.Policy=="replace" || v.Value.Length>0){if(old==null && v.Value.Length==0 && !schema.Fields.First(f=>f.Key==v.Key).Required)continue;values[v.Key]=v.Value;}
+                            if(schema.Key=="CargoBaskets" && string.IsNullOrWhiteSpace(values["ProductName"]))
+                                values["ProductName"]=values["CargoName"].Trim()+" - "+values["BasketName"].Trim();
+                            if(schema.Key=="CargoBaskets" && values["ProductName"].Length>200)
+                                throw new FormatException("نام نمایشی محصول حداکثر ۲۰۰ نویسه باشد.");
                             foreach(var f in schema.Fields)if(f.Required && string.IsNullOrWhiteSpace(values[f.Key]))throw new FormatException("مقدار الزامی: "+f.Title);
                             if(schema.Key=="Accounts" && old==null && values["PartyRole"]=="نامشخص")throw new FormatException("برای حساب جدید، نوع خریدار/فروشنده را انتخاب کنید.");
-                            foreach(var f in schema.Fields)if(new[]{"IsActive","SortOrder","LossExact","PriceExact"}.Contains(f.Key) && values[f.Key].Length==0)throw new FormatException("این مقدار نمی‌تواند خالی باشد: "+f.Title);
+                            foreach(var f in schema.Fields)if(new[]{"IsActive","SortOrder","LossExact","PriceExact","ColorHex"}.Contains(f.Key) && values[f.Key].Length==0)throw new FormatException("این مقدار نمی‌تواند خالی باشد: "+f.Title);
                             foreach(var f in schema.Fields)if(values[f.Key].Length>0)values[f.Key]=Normalize(f,values[f.Key]);
                             bool changed=old!=null && schema.Fields.Any(f=>values[f.Key]!=Normalize(f,Text(old[f.Key])));string action=old==null?"جدید":changed?"ادغام":"بدون تغییر";
                             plan.Changes.Add(new CatalogChange {Schema=schema,Values=values,Id=old==null?0:Convert.ToInt64(old["Id"]),Action=action});
@@ -124,7 +159,27 @@ namespace MazandashtInvoiceStudio.Services
                     {
                         q.Transaction=tx;
                         if(change.Schema.Key=="CargoBaskets")
-                        {var basket=Load(c,tx,Schema("Baskets")).Rows.Cast<DataRow>().Single(r=>Text(r["Name"])==change.Values["BasketName"] && Normalize(Schema("Baskets").Fields[1],Text(r["TareExact"]))==change.Values["TareExact"]);q.CommandText="INSERT OR IGNORE INTO CargoBaskets(CargoId,BasketId) SELECT Id,@basketId FROM CargoTypes WHERE Name=@cargo";q.Parameters.AddWithValue("@cargo",change.Values["CargoName"]);q.Parameters.AddWithValue("@basketId",basket["Id"]);if(q.ExecuteNonQuery()!=1)throw new InvalidOperationException("مرجع ارتباط پیدا نشد.");}
+                        {
+                            int cargoId;
+                            using(var lookup=c.CreateCommand())
+                            {
+                                lookup.Transaction=tx;lookup.CommandText="SELECT Id FROM CargoTypes WHERE Name=@name";lookup.Parameters.AddWithValue("@name",change.Values["CargoName"]);
+                                cargoId=Convert.ToInt32(lookup.ExecuteScalar(),CultureInfo.InvariantCulture);
+                            }
+                            var basket=Load(c,tx,Schema("Baskets")).Rows.Cast<DataRow>().Single(r=>Text(r["Name"])==change.Values["BasketName"] && Normalize(Schema("Baskets").Fields[1],Text(r["TareExact"]))==change.Values["TareExact"]);
+                            int basketId=Convert.ToInt32(basket["Id"],CultureInfo.InvariantCulture);
+                            using(var insert=c.CreateCommand())
+                            {
+                                insert.Transaction=tx;insert.CommandText="INSERT OR IGNORE INTO CargoBaskets(CargoId,BasketId,ProductName,IsActive) VALUES(@cargo,@basket,@name,@active)";
+                                insert.Parameters.AddWithValue("@cargo",cargoId);insert.Parameters.AddWithValue("@basket",basketId);insert.Parameters.AddWithValue("@name",change.Values["ProductName"]);insert.Parameters.AddWithValue("@active",change.Values["IsActive"]);insert.ExecuteNonQuery();
+                            }
+                            using(var update=c.CreateCommand())
+                            {
+                                update.Transaction=tx;update.CommandText="UPDATE CargoBaskets SET ProductName=@name,IsActive=@active WHERE CargoId=@cargo AND BasketId=@basket";
+                                update.Parameters.AddWithValue("@cargo",cargoId);update.Parameters.AddWithValue("@basket",basketId);update.Parameters.AddWithValue("@name",change.Values["ProductName"]);update.Parameters.AddWithValue("@active",change.Values["IsActive"]);
+                                if(update.ExecuteNonQuery()!=1)throw new InvalidOperationException("ثبت ترکیب محصول انجام نشد؛ نوع مرکبات یا سبد پیدا نشد.");
+                            }
+                        }
                         else
                         {var fields=change.Schema.Fields.Select(f=>f.Key).ToArray();q.CommandText=change.Id==0?"INSERT INTO "+change.Schema.Table+"("+string.Join(",",fields)+") VALUES("+string.Join(",",fields.Select(f=>"@"+f))+")":"UPDATE "+change.Schema.Table+" SET "+string.Join(",",fields.Select(f=>f+"=@"+f))+" WHERE Id=@id";foreach(string field in fields)q.Parameters.AddWithValue("@"+field,change.Values[field]);q.Parameters.AddWithValue("@id",change.Id);q.ExecuteNonQuery();}
                     }

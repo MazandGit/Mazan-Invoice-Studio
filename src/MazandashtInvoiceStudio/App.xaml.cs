@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Data.SQLite;
 using System.Linq;
 using System.Windows;
@@ -251,6 +252,46 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
                 if(!migrated.Options.KindUnconfirmed)throw new InvalidOperationException("Legacy kind was guessed.");
                 if(Catalog.Loads().Count!=1 || Catalog.Baskets().Count!=2 || Catalog.Baskets(Catalog.Loads()[0].Id).Count!=2 || migrated.Lines[0].BasketId.HasValue)
                     throw new InvalidOperationException("Catalog migration merged differing tares or changed historical references.");
+
+                var migratedProducts=CatalogTransfer.Load("CargoBaskets");
+                if(migratedProducts.Rows.Count!=2 || migratedProducts.Rows.Cast<System.Data.DataRow>().Any(row=>string.IsNullOrWhiteSpace(Convert.ToString(row["ProductName"])) || Convert.ToString(row["IsActive"])!="1"))
+                    throw new InvalidOperationException("v6 did not backfill named active product combinations.");
+                if(Catalog.Baskets().Any(basket=>basket.ColorHex!="#D8E1E8"))
+                    throw new InvalidOperationException("v6 basket color default was not applied.");
+
+                int coloredBasket=Catalog.SaveBasket("Orange color smoke basket",0.75m,null,"#E58A36");
+                int citrus=Catalog.SaveCargo("Color smoke citrus",1m,1200m);
+                Catalog.SaveProductCombination(citrus,coloredBasket,"تامسون صادراتی - سبد نارنجی");
+                var selected=Catalog.Baskets(citrus).Single();
+                if(selected.TareKg!=0.75m || selected.ColorHex!="#E58A36" || selected.ProductName!="تامسون صادراتی - سبد نارنجی")
+                    throw new InvalidOperationException("Basket color, tare or registered product name was not loaded from the catalog.");
+
+                var comboTable=new System.Data.DataTable();
+                foreach(string column in new[]{"CargoName","BasketName","TareExact","ProductName","IsActive"})comboTable.Columns.Add(column);
+                comboTable.Rows.Add("Color smoke citrus","Orange color smoke basket","0.75","ترکیب واردشده از پنل","1");
+                var comboPlan=CatalogTransfer.Prepare(new[]{CatalogTransfer.Automatic("CargoBaskets",comboTable,"replace")});
+                if(comboPlan.HasErrors)throw new InvalidOperationException("Product combination preview rejected valid registered references.");
+                CatalogTransfer.Commit(comboPlan);
+                if(Catalog.Baskets(citrus).Single().ProductName!="ترکیب واردشده از پنل")
+                    throw new InvalidOperationException("Product combination registration did not persist.");
+
+                var snapshotInvoice=new Invoice { InvoiceNumber=Database.ReserveNextInvoiceNumber(DateTime.Today),CustomerName="Catalog snapshot smoke",Status="پیش‌نویس" };
+                snapshotInvoice.Lines.Add(new InvoiceLine {ProductName=selected.ProductName,BasketName=selected.Name,CargoId=citrus,BasketId=coloredBasket,BasketCount=2,GrossWeight=20m,TarePerBasket=selected.TareKg,LossPercent=0m,Price=100m});
+                Database.SaveInvoice(snapshotInvoice);
+                var basketEditorTable=CatalogTransfer.Load("Baskets");
+                basketEditorTable.ExtendedProperties["UseStableIds"]=true;
+                var basketEditorRow=basketEditorTable.Rows.Cast<System.Data.DataRow>().Single(row=>Convert.ToInt32(row["Id"],CultureInfo.InvariantCulture)==coloredBasket);
+                basketEditorRow["TareExact"]="0.9";
+                basketEditorRow["ColorHex"]="#30343B";
+                var basketEditPlan=CatalogTransfer.Prepare(new[]{CatalogTransfer.Automatic("Baskets",basketEditorTable,"replace")});
+                if(basketEditPlan.HasErrors)throw new InvalidOperationException("Stable-ID basket edit preview failed.");
+                CatalogTransfer.Commit(basketEditPlan);
+                var editedBasket=Catalog.BasketsForManagement().Single(basket=>basket.Id==coloredBasket);
+                if(editedBasket.TareKg!=0.9m || editedBasket.ColorHex!="#30343B")
+                    throw new InvalidOperationException("Basket weight/color edit did not update the existing basket record.");
+                var snapshotReload=Database.LoadInvoiceByUid(snapshotInvoice.Uid);
+                if(snapshotReload.Lines.Single().TarePerBasket!=0.75m)
+                    throw new InvalidOperationException("Changing basket definition rewrote a saved invoice tare snapshot.");
                 var catalogBackups=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeCatalogMigration-*.db");
                 if(catalogBackups.Length!=1)throw new InvalidOperationException("Catalog backup missing.");
                 Database.Initialize();

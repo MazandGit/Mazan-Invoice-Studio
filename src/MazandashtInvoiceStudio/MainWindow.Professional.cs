@@ -38,7 +38,9 @@ namespace MazandashtInvoiceStudio
             var box=(ComboBox)sender;
             if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is Basket basket))return;
             if(!line.CargoId.HasValue || !Catalog.IsAllowed(line.CargoId.Value,basket.Id))return;
-            line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;RefreshTotals();
+            line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;
+            if(!string.IsNullOrWhiteSpace(basket.ProductName))line.ProductName=basket.ProductName;
+            RefreshTotals();
         }
 
         private static T Ancestor<T>(DependencyObject node) where T:DependencyObject
@@ -120,26 +122,43 @@ namespace MazandashtInvoiceStudio
             Dispatcher.BeginInvoke(new Action(()=>{LinesGrid.Focus();LinesGrid.BeginEdit();FocusEditor(LinesGrid);}),System.Windows.Threading.DispatcherPriority.Input);
         }
         private void QuickCustomer_Click(object sender,RoutedEventArgs e){if(CanEditInvoice())OpenQuick("customer");}
-        private void QuickCargo_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(0,2);
-        private void QuickBasket_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(0,1);
+        private void QuickCargo_Click(object sender,RoutedEventArgs e)=>OpenQuick("cargo");
+        private void QuickBasket_Click(object sender,RoutedEventArgs e)=>OpenQuick("basket");
         private void OpenQuick(string mode)
         {
-            if(mode!="customer"){ShowSettingsHub(0,mode=="cargo"?2:1);return;}
-            QuickRole.SelectedIndex=invoice.Options.Kind=="purchase"?1:0;PhoneFields.Visibility=Visibility.Visible;
+            if(mode!="customer" && mode!="cargo" && mode!="basket")throw new ArgumentOutOfRangeException(nameof(mode));
+            QuickRole.SelectedIndex=invoice.Options.Kind=="purchase"?1:0;
             quickMode=mode;editingCatalogId=null;
-            QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف نوع بار و سبد مجاز":"تعریف مستقل سبد";
+            QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف سریع نوع مرکبات و محصول":"تعریف سریع سبد";
             QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
+            PhoneFields.Visibility=mode=="customer"?Visibility.Visible:Visibility.Collapsed;
             CustomerFields.Visibility=mode=="customer"?Visibility.Visible:Visibility.Collapsed;
             CargoFields.Visibility=mode=="cargo"?Visibility.Visible:Visibility.Collapsed;
             BasketFields.Visibility=mode=="basket"?Visibility.Visible:Visibility.Collapsed;
             CatalogEditChoice.Visibility=mode=="customer"?Visibility.Collapsed:Visibility.Visible;
-            CatalogEditChoice.ItemsSource=mode=="cargo"?(System.Collections.IEnumerable)Catalog.Loads():Catalog.Baskets();
-            CatalogEditChoice.SelectedIndex=-1;QuickError.Text="";QuickPanel.Visibility=Visibility.Visible;QuickName.Focus();
+            CatalogEditChoice.ItemsSource=mode=="cargo"?(System.Collections.IEnumerable)Catalog.LoadsForManagement():Catalog.BasketsForManagement();
+            CatalogEditChoice.SelectedIndex=-1;
+            QuickBasketChoice.ItemsSource=Catalog.Baskets();
+            QuickBasketChoice.SelectedIndex=-1;
+            QuickError.Text="";
+            QuickPanel.Visibility=Visibility.Visible;
+            QuickName.Focus();
         }
         private void EditCatalog_Changed(object sender,SelectionChangedEventArgs e)
         {
-            if(CatalogEditChoice.SelectedItem is CargoType c) {editingCatalogId=c.Id;QuickName.Text=c.Name;QuickLoss.Text=c.LossPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);QuickPrice.Text=c.Price.ToString(System.Globalization.CultureInfo.InvariantCulture);}
-            if(CatalogEditChoice.SelectedItem is Basket b) {editingCatalogId=b.Id;QuickName.Text=b.Name;QuickTare.Text=b.TareKg.ToString(System.Globalization.CultureInfo.InvariantCulture);}
+            if(CatalogEditChoice.SelectedItem is CargoType c)
+            {
+                editingCatalogId=c.Id;QuickName.Text=c.Name;
+                QuickLoss.Text=c.LossPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                QuickPrice.Text=c.Price.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var existing=Catalog.Baskets(c.Id).FirstOrDefault();
+                if(existing!=null)QuickBasketChoice.SelectedItem=Catalog.Baskets().FirstOrDefault(item=>item.Id==existing.Id);
+            }
+            if(CatalogEditChoice.SelectedItem is Basket b)
+            {
+                editingCatalogId=b.Id;QuickName.Text=b.Name;
+                QuickTare.Text=b.TareKg.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
         }
         private decimal QuickNumber(TextBox box)
         {
@@ -160,7 +179,7 @@ namespace MazandashtInvoiceStudio
                 else
                 {
                     if(!(QuickBasketChoice.SelectedItem is Basket basket))throw new ArgumentException("سبد مجاز را انتخاب کنید؛ ابتدا سبد را مستقل تعریف کنید.");
-                    int id=Catalog.SaveCargo(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),editingCatalogId);Catalog.AllowBasket(id,basket.Id);
+                    Catalog.SaveCargoWithBasket(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),basket.Id,editingCatalogId);
                 }
                 ReloadCatalog();QuickPanel.Visibility=Visibility.Collapsed;ArchiveStatus.Text="اطلاعات پایه ذخیره شد؛ snapshot ردیف‌های قبلی تغییر نکرد.";
             }

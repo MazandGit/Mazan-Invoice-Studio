@@ -96,6 +96,7 @@ jobs:
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           & $compiler installer/MazanInvoiceStudio.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
             "$($hash.Hash)  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
@@ -116,11 +117,11 @@ jobs:
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
 
-      - name: Upgrade real v0.5 installation and preserve its database
+      - name: Upgrade real v0.6 installation and preserve its database
         shell: pwsh
         run: |
-          $previous = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-v05"
-          git worktree add --detach $previous bfc8e7cc02f1b27cc6ee0f27aa71f91333924e29
+          $previous = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-v06"
+          git worktree add --detach $previous 39d3ef798e5890b747230fc927870582af5c450d
           if ($LASTEXITCODE -ne 0) { throw "Previous source checkout failed." }
           & msbuild (Join-Path $previous "src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln") /t:Restore,Build /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
           if ($LASTEXITCODE -ne 0) { throw "Previous WPF build failed." }
@@ -143,7 +144,7 @@ jobs:
           Run-Checked $app @("--self-test")
           $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
           Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-          if ((Get-Item $app).VersionInfo.FileVersion -ne "0.6.0.0") { throw "Upgrade did not install v0.6 executable." }
+          if ((Get-Item $app).VersionInfo.FileVersion -ne "0.7.0.0") { throw "Upgrade did not install v0.7 executable." }
           Run-Checked $app @("--upgrade-check")
           Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
           $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
@@ -154,7 +155,7 @@ jobs:
       - name: Write provenance for this exact commit
         shell: pwsh
         run: |
-          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.6.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.7.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
 
       - name: Upload smoke evidence
         if: always()
