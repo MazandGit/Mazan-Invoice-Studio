@@ -50,7 +50,7 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     var prices=invoice.Lines.Select(x=>checked(x.Price*factor)).ToArray();var paid=invoice.Payments.Select(x=>checked(x.Amount*factor)).ToArray();
-                    decimal discount=checked(Parse(DiscountBox)*factor),extra=checked(Parse(ExtraCostBox)*factor),freight=checked(invoice.Options.Freight*factor),round=checked(invoice.Options.MoneyRoundStep*factor);
+                    decimal discount=Parse(DiscountBox);if(invoice.Options.DiscountMode!="percent")discount=checked(discount*factor);decimal extra=checked(Parse(ExtraCostBox)*factor),freight=checked(invoice.Options.Freight*factor),round=checked(invoice.Options.MoneyRoundStep*factor);
                     for(int i=0;i<prices.Length;i++)invoice.Lines[i].Price=prices[i];for(int i=0;i<paid.Length;i++)invoice.Payments[i].Amount=paid[i];
                     DiscountBox.Text=Number(discount);ExtraCostBox.Text=Number(extra);invoice.Options.Freight=freight;invoice.Options.MoneyRoundStep=round;PaymentsGrid.Items.Refresh();
                 }catch(OverflowException){ArchiveStatus.Text="تبدیل واحد از محدوده مجاز بیشتر است؛ واحد تغییر نکرد.";return;}
@@ -108,7 +108,16 @@ namespace MazandashtInvoiceStudio
                     candidate.Freight=Read(freight);candidate.FreightTreatment=tv(freightTreatment.SelectedIndex);candidate.ExtraTreatment=tv(extraTreatment.SelectedIndex);candidate.ExtraTitle=extraTitle.Text.Trim();candidate.CommissionPercent=Read(commission);candidate.MoneyRoundStep=Read(step);candidate.MoneyRoundDirection=direction.SelectedIndex==1?"up":direction.SelectedIndex==2?"down":"nearest";candidate.DiscountMode=discountMode.SelectedIndex==1?"percent":"amount";candidate.DiscountValue=Read(discountValue);candidate.DefaultExtra=Read(extra);candidate.WeightStep=weightStep.SelectedIndex==1?1:weightStep.SelectedIndex==2?2:weightStep.SelectedIndex==3?5:0;candidate.WeightDirection=weightDirection.SelectedIndex==1?"up":weightDirection.SelectedIndex==2?"down":"nearest";if(candidate.DiscountValue<0 || candidate.DiscountMode=="percent" && candidate.DiscountValue>100)throw new ArgumentException("مقدار تخفیف نامعتبر است.");candidate.ShowDecimals=show.IsChecked==true;candidate.CalculateDecimals=calculate.IsChecked==true;candidate.ShowPayments=payments.IsChecked==true;
                     InvoiceFinance.Calculate(new FinanceInput {Subtotal=defaultsMode?0:invoice.Subtotal,Discount=defaultsMode?0:candidate.DiscountValue,DiscountMode=defaultsMode?"amount":candidate.DiscountMode,DiscountPercent=defaultsMode?0:candidate.DiscountValue,Extra=Read(extra),Consignment=candidate.Kind=="sale" && candidate.SaleMode=="consignment",ExtraTreatment=candidate.ExtraTreatment,Freight=candidate.Freight,FreightTreatment=candidate.FreightTreatment,TaxPercent=candidate.TaxPercent,TaxEnabled=candidate.TaxEnabled,CommissionPercent=candidate.CommissionPercent,RoundStep=candidate.MoneyRoundStep});
                     if(defaultsMode){Database.SetSetting("DefaultInvoicePolicy",candidate.ToJson());error.Text="الگوی ثابت ذخیره شد؛ روی فاکتورهای جدید اعمال می‌شود. اسناد قبلی تغییر نمی‌کنند.";return;}
-                    invoice.Options=candidate;DiscountBox.Text=Number(candidate.DiscountValue);RoundingCombo.SelectedIndex=weightStep.SelectedIndex;RoundingDirectionCombo.SelectedIndex=weightDirection.SelectedIndex;ExtraCostBox.Text=Number(Read(extra));UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LinesGrid.Items.Refresh();
+                    invoice.Options=candidate;
+                    loadingInvoiceForm=true;
+                    try
+                    {
+                        DiscountModeCombo.SelectedIndex=candidate.DiscountMode=="percent"?1:0;DiscountBox.Text=Number(candidate.DiscountValue);
+                        TaxPercentBox.Text=Number(candidate.TaxPercent);TaxEnabledCheck.IsChecked=candidate.TaxEnabled;
+                        RoundingCombo.SelectedIndex=weightStep.SelectedIndex;RoundingDirectionCombo.SelectedIndex=weightDirection.SelectedIndex;ExtraCostBox.Text=Number(Read(extra));
+                    }
+                    finally{loadingInvoiceForm=false;}
+                    UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LinesGrid.Items.Refresh();
                     if(defaults.IsChecked==true){var d=InvoiceOptions.FromJson(candidate.ToJson());d.PartyDetails="";d.OwnerName="";Database.SetSetting("DefaultInvoicePolicy",d.ToJson());}
                     InlineClose_Click(this,new RoutedEventArgs());
                 }catch(Exception ex){error.Text=ex.Message;}

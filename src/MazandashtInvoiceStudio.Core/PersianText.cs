@@ -17,7 +17,7 @@ namespace MazandashtInvoiceStudio.Core
         }
         public static string Balance(decimal balance)
         {
-            return balance==0 ? "تسویه‌شده — مانده صفر" : (balance>0 ? "مانده بدهکار: " : "بستانکاری طرف حساب: ") + Digits(Math.Abs(balance).ToString("#,0.############################",CultureInfo.InvariantCulture));
+            return balance==0 ? "تسویه" : (balance>0 ? "مانده بدهکار: " : "بستانکاری طرف حساب: ") + Digits(Math.Abs(balance).ToString("#,0.############################",CultureInfo.InvariantCulture));
         }
     }
 }

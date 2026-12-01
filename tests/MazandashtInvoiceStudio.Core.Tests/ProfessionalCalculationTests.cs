@@ -38,7 +38,7 @@ namespace MazandashtInvoiceStudio.Core.Tests
         public void PersianPresentationIsExplicitAndReceiptBalanceIsUnambiguous()
         {
             Assert.AreEqual("فاکتور ۱۲۳ / ۴۵۶",PersianText.Digits("فاکتور 123 / ٤٥٦"));
-            StringAssert.Contains(PersianText.Balance(0m),"تسویه‌شده");
+            Assert.AreEqual("تسویه",PersianText.Balance(0m));
             StringAssert.Contains(PersianText.Balance(100m),"بدهکار");
         }
     }

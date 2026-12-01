@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Core;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -551,42 +553,78 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
             return invoice;
         }
 
+        private sealed class InvoiceListSummary
+        {
+            internal string Uid,InvoiceNumber,IssueDate,CustomerName,Status;
+            internal decimal Discount,Extra,NetWeight,Subtotal,Paid;
+            internal InvoiceOptions Options;
+        }
+
         public static DataTable LoadInvoices()
         {
-            var table = new DataTable();
-            table.Columns.Add("شماره", typeof(string));
-            table.Columns.Add("تاریخ", typeof(string));
-            table.Columns.Add("طرف حساب", typeof(string));
-            table.Columns.Add("وزن خالص", typeof(decimal));
-            table.Columns.Add("مبلغ", typeof(decimal));
-            table.Columns.Add("پرداخت", typeof(decimal));
-            table.Columns.Add("مانده", typeof(decimal));
-            table.Columns.Add("وضعیت", typeof(string));
-            table.Columns.Add("شناسه یکتا", typeof(string));
+            var table=new DataTable();
+            table.Columns.Add("شماره",typeof(string));table.Columns.Add("تاریخ",typeof(string));table.Columns.Add("طرف حساب",typeof(string));
+            table.Columns.Add("وزن خالص",typeof(decimal));table.Columns.Add("مبلغ",typeof(decimal));table.Columns.Add("پرداخت",typeof(decimal));
+            table.Columns.Add("مانده",typeof(decimal));table.Columns.Add("وضعیت",typeof(string));table.Columns.Add("شناسه یکتا",typeof(string));
 
-            var uids = new System.Collections.Generic.List<string>();
-            using (var connection = Open())
-            using (var command = connection.CreateCommand())
+            // Read headers, line totals and payments in three bounded queries instead of loading
+            // every invoice, its lines and its payments individually (the former 1+3N query path).
+            var invoices=new Dictionary<string,InvoiceListSummary>(StringComparer.Ordinal);
+            var orderedInvoices=new List<InvoiceListSummary>();
+            using(var connection=Open())
             {
-                command.CommandText = "SELECT Uid FROM Invoices ORDER BY IssueDate DESC,InvoiceNumber DESC";
-                using (var reader = command.ExecuteReader())
-                    while (reader.Read()) uids.Add(reader.GetString(0));
+                using(var command=connection.CreateCommand())
+                {
+                    command.CommandText=@"SELECT Uid,InvoiceNumber,IssueDate,CustomerName,
+COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),
+COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),Status,OptionsJson
+FROM Invoices ORDER BY IssueDate DESC,InvoiceNumber DESC";
+                    using(var reader=command.ExecuteReader())while(reader.Read())
+                    {
+                        var item=new InvoiceListSummary
+                        {
+                            Uid=reader.GetString(0),InvoiceNumber=reader.GetString(1),IssueDate=reader.GetString(2),
+                            CustomerName=reader.IsDBNull(3)?"":reader.GetString(3),Discount=ReadDecimal(reader,4),Extra=ReadDecimal(reader,5),
+                            Status=reader.IsDBNull(6)?"پیش‌نویس":reader.GetString(6),Options=InvoiceOptions.FromJson(reader.IsDBNull(7)?null:reader.GetString(7))
+                        };
+                        invoices.Add(item.Uid,item);orderedInvoices.Add(item);
+                    }
+                }
+                using(var command=connection.CreateCommand())
+                {
+                    command.CommandText=@"SELECT InvoiceUid,COALESCE(BillableNetWeightExact,CAST(BillableNetWeight AS TEXT)),
+COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines";
+                    using(var reader=command.ExecuteReader())while(reader.Read())
+                    {
+                        if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;
+                        item.NetWeight+=ReadDecimal(reader,1);item.Subtotal+=ReadDecimal(reader,2);
+                    }
+                }
+                using(var command=connection.CreateCommand())
+                {
+                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments";
+                    using(var reader=command.ExecuteReader())while(reader.Read())
+                    {
+                        if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;
+                        decimal amount=ReadDecimal(reader,1);item.Paid+=item.Options.CalculateDecimals?amount:decimal.Truncate(amount);
+                    }
+                }
             }
 
-            foreach (var uid in uids)
+            foreach(var item in orderedInvoices)
             {
-                var invoice = LoadInvoiceByUid(uid);
-                if (invoice == null) continue;
-                table.Rows.Add(
-                    invoice.InvoiceNumber,
-                    invoice.IssueDate.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture),
-                    invoice.CustomerName,
-                    invoice.NetWeight,
-                    invoice.Total,
-                    invoice.Paid,
-                    invoice.Balance,
-                    invoice.Status,
-                    invoice.Uid);
+                var options=item.Options;
+                var finance=InvoiceFinance.Calculate(new FinanceInput
+                {
+                    Subtotal=item.Subtotal,Discount=item.Discount,DiscountMode=options.DiscountMode,DiscountPercent=options.DiscountValue,
+                    Extra=item.Extra,ExtraTreatment=options.ExtraTreatment,Freight=options.Freight,FreightTreatment=options.FreightTreatment,
+                    TaxEnabled=options.TaxEnabled,TaxPercent=options.TaxPercent,TaxOnCharges=options.TaxOnCharges,
+                    CommissionPercent=options.CommissionPercent,Consignment=options.Kind=="sale" && options.SaleMode=="consignment",
+                    RoundStep=options.MoneyRoundStep,RoundDirection=options.MoneyRoundDirection,
+                    CalculateDecimals=options.CalculateDecimals,Paid=item.Paid
+                });
+                table.Rows.Add(item.InvoiceNumber,DateTime.ParseExact(item.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture).ToString("yyyy/MM/dd",CultureInfo.InvariantCulture),
+                    item.CustomerName,item.NetWeight,finance.Payable,finance.Paid,finance.Balance,item.Status,item.Uid);
             }
             return table;
         }

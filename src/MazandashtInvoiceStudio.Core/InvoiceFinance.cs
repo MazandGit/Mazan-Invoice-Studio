@@ -41,6 +41,27 @@ namespace MazandashtInvoiceStudio.Core
             r.OwnerSettlement=checked(r.Subtotal-r.Discount-r.Commission-(x.FreightTreatment=="owner"?n(x.Freight):0)-(x.ExtraTreatment=="owner"?n(x.Extra):0));
             return r;
         }
+
+        // Balance is payable minus payments from our business's point of view. This helper
+        // translates that signed amount into the counterparty's debit/credit position.
+        public static string CounterpartyBalanceLabel(string invoiceKind, decimal balance)
+        {
+            if (balance == 0m) return "تسویه";
+            if (invoiceKind == "purchase") return balance > 0m ? "بدهی ما به فروشنده" : "طلب ما از فروشنده";
+            return balance > 0m ? "بدهی خریدار به ما" : "طلب خریدار از ما";
+        }
+
+        public static string CounterpartyBalanceLabel(string invoiceKind, decimal balance, string issuerName, string counterpartyName)
+        {
+            if (balance == 0m) return "تسویه";
+            string issuer = string.IsNullOrWhiteSpace(issuerName) ? "ما" : issuerName.Trim();
+            string counterparty = string.IsNullOrWhiteSpace(counterpartyName) ? "طرف حساب" : counterpartyName.Trim();
+            if (invoiceKind == "purchase")
+                return balance > 0m ? "بدهی " + issuer + " به فروشنده " + counterparty : "طلب " + issuer + " از فروشنده " + counterparty;
+            return balance > 0m
+                ? "بدهی خریدار " + counterparty + " به فروشنده " + issuer
+                : "طلب خریدار " + counterparty + " از فروشنده " + issuer;
+        }
     }
     public static class JalaliDate
     {
