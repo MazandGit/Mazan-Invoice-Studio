@@ -52,9 +52,7 @@ namespace MazandashtInvoiceStudio
                     var paginator=((IDocumentPaginatorSource)doc).DocumentPaginator;paginator.ComputePageCount();
                     for(int page=0;page<paginator.PageCount;page++)
                     {
-                        var bitmap=new RenderTargetBitmap((int)doc.PageWidth,(int)doc.PageHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(paginator.GetPage(page).Visual);
-                        using(var output=File.Create(Path.Combine(Database.DataDirectory,"v080-"+kind+"-"+paper+"-page"+(page+1)+".png")))
-                        {var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));encoder.Save(output);}
+                        PrintEvidence.Save(doc,"v080-"+kind+"-"+paper+"-page"+(page+1)+".png",page);
                     }
                     if(paper=="A4" && paginator.PageCount!=1)throw new InvalidOperationException("A standard one-item/two-payment A4 invoice should fit with both signature sections on one page; actual pages: "+paginator.PageCount);
                 }

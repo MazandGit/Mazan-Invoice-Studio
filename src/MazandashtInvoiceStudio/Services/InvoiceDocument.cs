@@ -153,7 +153,7 @@ namespace MazandashtInvoiceStudio.Services
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
             CompactSections(doc);
-            doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));ResolveLineHeights(doc.Blocks);return doc;
+            doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));ResolveLineHeights(doc.Blocks);((DynamicDocumentPaginator)((IDocumentPaginatorSource)doc).DocumentPaginator).IsBackgroundPaginationEnabled=false;return doc;
         }
         private static string SettlementParagraph(Invoice i)
         {

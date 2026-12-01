@@ -80,7 +80,7 @@ namespace MazandashtInvoiceStudio
             SaveBitmap(bitmap,"v05-workspace.png");
         }
         private static void SavePrint(FlowDocument document,string name)
-        {var p=((IDocumentPaginatorSource)document).DocumentPaginator;p.ComputePageCount();var b=new RenderTargetBitmap((int)document.PageWidth,(int)document.PageHeight,96,96,PixelFormats.Pbgra32);b.Render(p.GetPage(0).Visual);SaveBitmap(b,name);}
+        {PrintEvidence.Save(document,name);}
         private static void SaveBitmap(BitmapSource bitmap,string name)
         {using(var stream=File.Create(Path.Combine(Database.DataDirectory,name))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));png.Save(stream);}}
     }

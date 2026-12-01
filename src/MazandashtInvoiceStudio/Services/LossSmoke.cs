@@ -84,9 +84,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         private static void Save(System.Windows.Documents.FlowDocument doc,string name)
         {
-            var pages=((IDocumentPaginatorSource)doc).DocumentPaginator;pages.ComputePageCount();var visual=pages.GetPage(0).Visual;
-            var image=new System.Windows.Media.Imaging.RenderTargetBitmap((int)doc.PageWidth,(int)doc.PageHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);image.Render(visual);
-            using(var output=File.Create(Path.Combine(Database.DataDirectory,name))){var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));png.Save(output);}
+            PrintEvidence.Save(doc,name);
         }
     }
 }
