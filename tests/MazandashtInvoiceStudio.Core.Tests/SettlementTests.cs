@@ -29,7 +29,7 @@ namespace MazandashtInvoiceStudio.Core.Tests
         [TestMethod] public void LegacyChequeKeepsHistoricalBalanceWithoutInventingConfirmation()
         {
             var p=new SettlementPayment {Method="چک",Amount=987.65m,ConfirmationState="legacy",PaymentDate=null};
-            p.Validate();Assert.AreEqual(987.65m,p.EffectiveAmount(true));StringAssert.Contains(p.StateLabel,"ثبت قدیمی");
+            p.Validate();Assert.IsNull(p.ConfirmationChoice);Assert.AreEqual(987.65m,p.EffectiveAmount(true));StringAssert.Contains(p.StateLabel,"ثبت قدیمی");
             p.IsConfirmed=false;Assert.AreEqual(0m,p.EffectiveAmount(true));
         }
         [TestMethod] public void ChequeMustHaveBothNumberAndDueDate()

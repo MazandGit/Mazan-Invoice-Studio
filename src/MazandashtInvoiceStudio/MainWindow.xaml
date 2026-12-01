@@ -226,7 +226,7 @@
                     <DataGridTextColumn Header="شماره چک" Binding="{Binding ChequeNumber}" Width="*" MinWidth="80"/>
                     <DataGridTextColumn Header="سررسید چک" Binding="{Binding DueDate,Converter={StaticResource JalaliConverter},ValidatesOnExceptions=True}" Width="*" MinWidth="80"/>
                     <DataGridTextColumn Header="توضیحات" Binding="{Binding Notes}" Width="*" MinWidth="80"/>
-                    <DataGridCheckBoxColumn Header="تأیید پرداخت / وصول" Binding="{Binding IsConfirmed,UpdateSourceTrigger=PropertyChanged}" Width="120" MinWidth="80"/>
+                    <DataGridCheckBoxColumn Header="تأیید پرداخت / وصول" IsThreeState="True" Binding="{Binding ConfirmationChoice,UpdateSourceTrigger=PropertyChanged}" Width="120" MinWidth="80"/>
                     <DataGridTextColumn Header="وضعیت" Binding="{Binding StateLabel}" IsReadOnly="True" Width="180" MinWidth="80"/>
                   </DataGrid.Columns>
                 </DataGrid>

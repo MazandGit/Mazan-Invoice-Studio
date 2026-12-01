@@ -25,7 +25,7 @@ namespace MazandashtInvoiceStudio
                 grid.Columns.Add(new DataGridTextColumn {Header="بانک",Binding=new Binding("Bank"),Width=100});
                 grid.Columns.Add(DateColumn("سررسید چک","DueDate"));
                 grid.Columns.Add(DateColumn("تاریخ پرداخت / وصول","PaymentDate"));
-                grid.Columns.Add(new DataGridCheckBoxColumn {Header="تأیید پرداخت / وصول",Binding=new Binding("IsConfirmed") {UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},Width=100});
+                grid.Columns.Add(new DataGridCheckBoxColumn {Header="تأیید پرداخت / وصول",IsThreeState=true,Binding=new Binding("ConfirmationChoice") {UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},Width=100});
                 grid.Columns.Add(new DataGridTextColumn {Header="وضعیت",Binding=new Binding("StateLabel"),IsReadOnly=true,Width=170});
                 grid.Columns.Add(new DataGridTextColumn {Header="پیگیری",Binding=new Binding("TrackingCode"),Width=100});
                 panel.Children.Add(grid);

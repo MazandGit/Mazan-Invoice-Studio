@@ -17,7 +17,7 @@ namespace MazandashtInvoiceStudio.Core
             {
                 bool wasCheque = IsCheque; string next=value??"";if(method!=next)ReviewLegacyChange();method=next;
                 if (IsCheque && !wasCheque) { state = "pending"; paymentDate = null; }
-                Changed(); Changed(nameof(IsCheque)); Changed(nameof(ConfirmationState)); Changed(nameof(IsConfirmed)); Changed(nameof(PaymentDate)); Changed(nameof(StateLabel));
+                Changed(); Changed(nameof(IsCheque)); Changed(nameof(ConfirmationState)); Changed(nameof(IsConfirmed)); Changed(nameof(ConfirmationChoice)); Changed(nameof(PaymentDate)); Changed(nameof(StateLabel));
             }
         }
         public decimal Amount { get => amount; set { if(amount!=value)ReviewLegacyChange();amount = value; Changed(); } }
@@ -34,10 +34,11 @@ namespace MazandashtInvoiceStudio.Core
             set
             {
                 if (value != "legacy" && value != "pending" && value != "confirmed") throw new ArgumentException("وضعیت تأیید پرداخت نامعتبر است.");
-                state = value; Changed(); Changed(nameof(IsConfirmed)); Changed(nameof(StateLabel));
+                state = value; Changed(); Changed(nameof(IsConfirmed)); Changed(nameof(ConfirmationChoice)); Changed(nameof(StateLabel));
             }
         }
         public bool IsConfirmed { get => state != "pending"; set => ConfirmationState = value ? "confirmed" : "pending"; }
+        public bool? ConfirmationChoice { get => state=="legacy" ? (bool?)null : IsConfirmed;set => IsConfirmed=value==true; }
         public string StateLabel => state == "legacy" ? "ثبت قدیمی؛ نیازمند تطبیق" : IsConfirmed ? "پرداخت / وصول تأییدشده" : "در انتظار پرداخت / وصول";
         public decimal EffectiveAmount(bool calculateDecimals) => IsConfirmed ? (calculateDecimals ? Amount : decimal.Truncate(Amount)) : 0m;
         public void Validate()
