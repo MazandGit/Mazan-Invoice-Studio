@@ -38,7 +38,9 @@ namespace MazandashtInvoiceStudio
             var box=(ComboBox)sender;
             if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is Basket basket))return;
             if(!line.CargoId.HasValue || !Catalog.IsAllowed(line.CargoId.Value,basket.Id))return;
-            line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;RefreshTotals();
+            line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;
+            if(!string.IsNullOrWhiteSpace(basket.ProductName))line.ProductName=basket.ProductName;
+            RefreshTotals();
         }
 
         private static T Ancestor<T>(DependencyObject node) where T:DependencyObject
