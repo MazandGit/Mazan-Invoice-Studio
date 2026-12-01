@@ -19,6 +19,7 @@ namespace MazandashtInvoiceStudio
         }
         private void UpdateInvoiceHeader()
         {
+            PanelDiscountLabel.Text=invoice.Options.DiscountMode=="percent"?"تخفیف ٪":"تخفیف مبلغی";
             bool purchase=invoice.Options.Kind=="purchase";
             InvoiceKindTabs.SelectedIndex=purchase?1:0;
             SaleModeChoice.SelectedIndex=invoice.Options.SaleMode=="consignment"?1:0;

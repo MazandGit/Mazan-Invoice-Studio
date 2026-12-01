@@ -57,7 +57,7 @@
                 <TextBlock Text="درباره" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="76" TextAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Button x:Name="FullScreenButton" Content="تمام‌صفحه · F11" Click="FullScreen_Click" Padding="5,9" FontSize="11" Background="#203B47" Foreground="#F0F6F5" BorderThickness="0"/>
+            <Button x:Name="FullScreenButton" Content="تمام‌صفحه" ToolTip="F11" Click="FullScreen_Click" Padding="5,9" FontSize="11" Background="#203B47" Foreground="#F0F6F5" BorderThickness="0"/>
           </StackPanel>
           <TextBlock DockPanel.Dock="Bottom" Text="۰٫۸٫۱" TextWrapping="Wrap" Foreground="#BBCDC8" Margin="6,12" FontSize="10"/>
         </DockPanel>
@@ -368,7 +368,7 @@
               <ComboBoxItem Content="رو به بالا" Tag="up"/>
               <ComboBoxItem Content="رو به پایین" Tag="down"/>
             </ComboBox>
-            <TextBlock Text="تخفیف" Margin="0,8,0,0"/>
+            <TextBlock x:Name="PanelDiscountLabel" Text="تخفیف" Margin="0,8,0,0"/>
             <TextBox x:Name="DiscountBox" Text="0" TextChanged="TotalsInput_Changed"/>
             <TextBlock Text="هزینهٔ جانبی" Margin="0,8,0,0"/>
             <TextBox x:Name="ExtraCostBox" Text="0" TextChanged="TotalsInput_Changed"/>

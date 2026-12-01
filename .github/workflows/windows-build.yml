@@ -102,6 +102,7 @@ jobs:
             Start-Sleep -Seconds 5
             $idle.Refresh()
             if ($idle.HasExited) { throw "Normal idle application exited unexpectedly: $($idle.ExitCode)" }
+            if ($clock.Elapsed.TotalSeconds -gt 15 -and $idle.MainWindowTitle -notlike "*مازندشت*") { $idle.Kill(); throw "Expected invoice workspace did not start." }
             if (!$idle.Responding) { $idle.Kill(); throw "Normal idle application stopped responding." }
             $peak = [Math]::Max($peak, $idle.WorkingSet64)
             if ($peak -gt 1GB) { $idle.Kill(); throw "Idle working set exceeded 1 GB." }

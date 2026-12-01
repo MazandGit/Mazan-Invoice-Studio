@@ -20,7 +20,9 @@ namespace MazandashtInvoiceStudio
             if(updatingCatalogFilters || invoice==null)return;
             int cargo=(CargoFilterChoice.SelectedItem as CargoType)?.Id??0;
             int basket=(BasketFilterChoice.SelectedItem as Basket)?.Id??0;
-            ProductCombo.ItemsSource=Catalog.Products().Where(p=>(cargo==0 || p.CargoId==cargo) && (basket==0 || p.BasketId==basket)).ToList();
+            var products=Catalog.Products().Where(p=>(cargo==0 || p.CargoId==cargo) && (basket==0 || p.BasketId==basket)).ToList();
+            ProductCombo.ItemsSource=products;
+            if(products.Count==0)ArchiveStatus.Text="برای این انتخاب، محصول ثبت‌شده‌ای وجود ندارد.";
         }
         private void CurrentLine_Changed(object sender,EventArgs e)
         {

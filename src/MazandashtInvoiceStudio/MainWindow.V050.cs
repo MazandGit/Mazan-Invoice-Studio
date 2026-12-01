@@ -154,7 +154,7 @@ namespace MazandashtInvoiceStudio
             {
                 workspaceScale=AppearanceNumber("UiScale",100,65,150)/100d;
                 WorkspaceRoot.LayoutTransform=new ScaleTransform(workspaceScale,workspaceScale);
-                LinesGrid.RowHeight=AppearanceNumber("UiRowHeight",48,40,90);
+                LinesGrid.MinRowHeight=AppearanceNumber("UiRowHeight",48,40,90);LinesGrid.RowHeight=double.NaN;
                 for(int i=0;i<LinesGrid.Columns.Count;i++)
                 {
                     string key="Column."+invoice.Options.Kind+"."+i+".";
