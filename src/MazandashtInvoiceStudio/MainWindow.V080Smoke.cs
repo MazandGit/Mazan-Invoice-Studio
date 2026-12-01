@@ -47,7 +47,7 @@ namespace MazandashtInvoiceStudio
                 {
                     Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintMonochrome",(paper=="A5").ToString());var doc=InvoiceDocument.Printable(invoice);
                     string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
-                    if(!text.Contains("۲٫۷۵٪") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای پرداخت‌کننده") || !text.Contains("امضای خریدار"))
+                    if(!text.Contains("۲٫۷۵") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای پرداخت‌کننده") || !text.Contains(kind=="sale"?"امضای خریدار":"امضای فروشنده"))
                         throw new InvalidOperationException("Print omitted fractional loss, cheque dates, or distinct signature sections.");
                     var paginator=((IDocumentPaginatorSource)doc).DocumentPaginator;paginator.ComputePageCount();
                     for(int page=0;page<paginator.PageCount;page++)

@@ -22,6 +22,7 @@ namespace MazandashtInvoiceStudio.Services
                 Database.SaveInvoice(invoice);var loaded=Database.LoadInvoiceByUid(invoice.Uid);Assert(loaded.Lines[0].LossWeight==1.234m && loaded.Lines[0].Amount==98766m,"Manual loss snapshot did not persist.");
                 loaded.Lines[0].LossPercent=3m;Assert(loaded.Lines[0].AbsoluteLossKg==null && loaded.Lines[0].LossWeight==3m,"Percentage editing did not reset manual weight mode.");
                 bool rejected=false;try{line.LossWeight=101m;}catch(ArgumentException){rejected=true;}Assert(rejected && line.LossWeight==1.234m,"Invalid loss weight mutated the line.");
+                MigrationChecks();
                 Assert(PrintLayout.Stamp(new DateTimeOffset(2026,12,1,0,0,0,TimeSpan.Zero)).EndsWith("۰۳:۳۰:۰۰"),"Print timestamp is not Tehran time.");
                 foreach(var orientation in new[]{"Portrait","Landscape"})foreach(var paper in new[]{"A4","A5","A3","Letter","Custom"})
                 {
@@ -41,6 +42,27 @@ namespace MazandashtInvoiceStudio.Services
                 File.WriteAllText(Path.Combine(parent,"loss-print-test.log"),"PASS exact bidirectional loss, manual weight persistence, invalid input, Tehran timestamp, paper orientation and dimensions, display names, one-page layout and editable defaults");
             }
             finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG",skip);}
+        }
+        private static void MigrationChecks()
+        {
+            string previous=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR"),parent=Database.DataDirectory;
+            string backup=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeLoss-v9-*.db").First();
+            try
+            {
+                foreach(string mode in new[]{"rollback","backup-failure"})
+                {
+                    string dir=Path.Combine(parent,"migration-"+mode);Directory.CreateDirectory(dir);File.Copy(backup,Path.Combine(dir,"invoices.db"));Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",dir);
+                    if(mode=="rollback")using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="CREATE TRIGGER FailLossMigration BEFORE INSERT ON SchemaMigrations WHEN NEW.Version=9 BEGIN SELECT RAISE(ABORT,'rollback fixture'); END";q.ExecuteNonQuery();}
+                    else File.WriteAllText(DatabaseBackupService.BackupDirectory,"block backup");
+                    bool rejected=false;try{LossUpgrade.Migrate();}catch(Exception){rejected=true;}Assert(rejected,"Loss migration failure was ignored.");
+                    using(var c=Database.Open())using(var q=c.CreateCommand())
+                    {
+                        q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";Assert(Convert.ToInt32(q.ExecuteScalar())==8,"Failed loss migration advanced schema.");
+                        q.CommandText="PRAGMA table_info(InvoiceLines)";using(var rd=q.ExecuteReader())while(rd.Read())Assert(Convert.ToString(rd["name"])!="AbsoluteLossExact","Loss migration DDL survived rollback.");
+                    }
+                }
+            }
+            finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",previous);}
         }
         private static void Save(System.Windows.Documents.FlowDocument doc,string name)
         {

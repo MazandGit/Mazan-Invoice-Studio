@@ -62,7 +62,8 @@ namespace MazandashtInvoiceStudio.Core
             if (input.LossPercent < 0m || input.LossPercent > 100m) errors.Add("درصد افت باید بین صفر تا صد باشد.");
             if (input.UnitPrice < 0m) errors.Add("فی نمی‌تواند منفی باشد.");
             if (roundingStepKg < 0m) errors.Add("گام گرد کردن نمی‌تواند منفی باشد.");
-            if(input.AbsoluteLossKg.HasValue && (input.AbsoluteLossKg.Value<0 || input.AbsoluteLossKg.Value>Math.Max(0m,input.GrossWeightKg-input.BasketCount*input.TarePerBasketKg)))errors.Add("وزن افت باید بین صفر و وزن پس از کسر سبد باشد.");
+            try {if(input.AbsoluteLossKg.HasValue && (input.AbsoluteLossKg.Value<0 || input.AbsoluteLossKg.Value>Math.Max(0m,input.GrossWeightKg-input.BasketCount*input.TarePerBasketKg)))errors.Add("وزن افت باید بین صفر و وزن پس از کسر سبد باشد.");}
+            catch(OverflowException){errors.Add("وزن یا تعداد از محدوده محاسباتی مجاز بیشتر است.");}
             return errors;
         }
 

@@ -56,7 +56,7 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PrintShowCustomerPhone","True");Database.SetSetting("PrintTitleFontSize","19");
             KindCombo.SelectedIndex=1;invoice.Options.SaleMode="cash";UpdatePolicyLabels();
             var purchase=InvoiceDocument.Printable(invoice);string purchaseText=new TextRange(purchase.ContentStart,purchase.ContentEnd).Text;
-            if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("خریدار: مازندشت"))throw new InvalidOperationException("Purchase party roles failed.");
+            if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("فروشنده: طرف حساب آزمایشی") || purchaseText.Contains("خریدار: مازندشت"))throw new InvalidOperationException("Purchase party roles failed.");
             ExcelArchive.Upsert(invoice);
             using(var book=new ClosedXML.Excel.XLWorkbook(ExcelArchive.EffectivePath)) {if(!book.Worksheets.Contains("خرید") || book.Worksheet("فاکتورها").Cell(1,27).GetString()!="مالیات")throw new InvalidOperationException("Extended Excel archive missing purchase/tax fields.");}
             if(LinesGrid.Columns.Any(c=>c.Visibility==Visibility.Visible && c.ActualWidth<35))throw new InvalidOperationException("Column layout collapsed under workspace scaling.");

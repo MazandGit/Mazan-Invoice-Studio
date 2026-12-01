@@ -25,6 +25,7 @@ namespace MazandashtInvoiceStudio.Services
             if(!i.Options.ShowDecimals)value=Math.Round(value,0,MidpointRounding.AwayFromZero);
             return PersianText.Digits(value.ToString(i.Options.ShowDecimals?"#,0.############################":"#,0",CultureInfo.InvariantCulture));
         }
+        private static string ExactWeight(decimal value)=>PersianText.Digits(value.ToString("#,0.############################",CultureInfo.InvariantCulture).Replace('.','٫'));
         public static FlowDocument Build(Invoice i)=>BuildAt(i,DateTimeOffset.UtcNow);
         private static FlowDocument BuildAt(Invoice i,DateTimeOffset printedAt)
         {
@@ -56,10 +57,10 @@ namespace MazandashtInvoiceStudio.Services
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
                 new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName} };
             if(Flag("PrintShowBasketCount"))columns.Add(new Column {Title="تعداد سبد",Style=2,Width=65,Value=l=>Money(i,l.BasketCount)});
-            if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>Money(i,l.GrossWeight)});
-            if(Flag("PrintShowLossPercent"))columns.Add(new Column {Title="افت ٪",Style=11,Width=55,Value=l=>Money(i,l.LossPercent)});
-            columns.Add(new Column {Title="وزن افت",Style=10,Width=70,Value=l=>Money(i,l.LossWeight)});
-            columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>Money(i,l.BillableNetWeight)});
+            if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>ExactWeight(l.GrossWeight)});
+            if(Flag("PrintShowLossPercent"))columns.Add(new Column {Title="افت ٪",Style=11,Width=55,Value=l=>ExactWeight(l.LossPercent)+(l.AbsoluteLossKg.HasValue?" ≈":"")});
+            columns.Add(new Column {Title="وزن افت",Style=10,Width=70,Value=l=>ExactWeight(l.LossWeight)});
+            columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>ExactWeight(l.BillableNetWeight)});
             if(Flag("PrintShowUnitPrice"))columns.Add(new Column {Title=purchase?"فی خرید":"فی فروش",Style=7,Width=90,Value=l=>Money(i,i.Options.CalculateDecimals?l.Price:decimal.Truncate(l.Price))});
             if(Flag("PrintShowAmount"))columns.Add(new Column {Title="مبلغ ردیف",Style=8,Width=110,Value=l=>Money(i,l.Amount)});
             var defaultWidths=new double[]{42,180,65,90,90,90,110};
@@ -86,10 +87,11 @@ namespace MazandashtInvoiceStudio.Services
             var sum=new TableRow();items.RowGroups[0].Rows.Add(sum);
             foreach(var c in columns)
             {
-                string value=c.Style==-1?"جمع":c.Style==0?"جمع ستون‌ها":c.Style==2?Money(i,i.Lines.Sum(l=>l.BasketCount)):c.Style==3?Money(i,i.Lines.Sum(l=>l.GrossWeight)):c.Style==10?Money(i,i.Lines.Sum(l=>l.LossWeight)):c.Style==6?Money(i,i.NetWeight):c.Style==8?Money(i,i.Subtotal):"—";
+                string value=c.Style==-1?"جمع":c.Style==0?"جمع ستون‌ها":c.Style==2?Money(i,i.Lines.Sum(l=>l.BasketCount)):c.Style==3?ExactWeight(i.Lines.Sum(l=>l.GrossWeight)):c.Style==10?ExactWeight(i.Lines.Sum(l=>l.LossWeight)):c.Style==6?ExactWeight(i.NetWeight):c.Style==8?Money(i,i.Subtotal):"—";
                 Style(Cell(sum,value,true,padding),i,c.Style,a5,mono);
             }
             doc.Blocks.Add(items);
+            if(i.Lines.Any(l=>l.AbsoluteLossKg.HasValue))doc.Blocks.Add(P("در افت وزنی دستی، درصد با علامت ≈ به یک رقم اعشار گرد شده است؛ وزن افت دقیق، مبنای کسر و محاسبه است.",fs-2,false));
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
             Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
             total("کل صورت‌حساب","",f.Subtotal,true);if(f.Discount!=0)total("تخفیف","",f.Discount,false);

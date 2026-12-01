@@ -76,12 +76,12 @@ namespace MazandashtInvoiceStudio.Models
             set
             {
                 if(value<0 || value>WeightBeforeLoss)throw new ArgumentException("وزن افت باید بین صفر و وزن پس از کسر سبد باشد.");
-                AbsoluteLossKg=value;UpdateLinkedLoss();Changed(nameof(LossPercent));Recalculate();
+                AbsoluteLossKg=value;UpdateLinkedLoss();Recalculate();
             }
         }
         private void UpdateLinkedLoss()
         {
-            if(AbsoluteLossKg.HasValue){lossPercent=WeightBeforeLoss==0?0:Math.Round(AbsoluteLossKg.Value/WeightBeforeLoss*100m,1,MidpointRounding.AwayFromZero);Changed(nameof(LossPercent));}
+            if(AbsoluteLossKg.HasValue){decimal next=WeightBeforeLoss==0?0:AbsoluteLossKg.Value>WeightBeforeLoss?100:Math.Round(AbsoluteLossKg.Value/WeightBeforeLoss*100m,1,MidpointRounding.AwayFromZero);if(lossPercent!=next){lossPercent=next;Changed(nameof(LossPercent));}}
         }
 
         public void SetRounding(decimal unit, string direction, bool includeDecimals=true)

@@ -21,6 +21,14 @@ namespace MazandashtInvoiceStudio.Services
             dialog.PrintTicket.PageMediaSize=new PageMediaSize(landscape?size.Height:size.Width,landscape?size.Width:size.Height);
             dialog.PrintTicket.PageOrientation=landscape?PageOrientation.Landscape:PageOrientation.Portrait;
         }
+        internal static void Validate(System.Windows.Controls.PrintDialog dialog,System.Windows.Documents.FlowDocument document)
+        {
+            var media=dialog.PrintTicket.PageMediaSize;
+            if(media?.Width==null || media.Height==null)throw new ArgumentException("اندازه کاغذ انتخاب‌شده توسط چاپگر اعلام نشده است.");
+            double w=media.Width.Value,h=media.Height.Value;
+            if(dialog.PrintTicket.PageOrientation==PageOrientation.Landscape || dialog.PrintTicket.PageOrientation==PageOrientation.ReverseLandscape){double swap=w;w=h;h=swap;}
+            if(Math.Abs(w-document.PageWidth)>3 || Math.Abs(h-document.PageHeight)>3)throw new ArgumentException("کاغذ یا جهت انتخابی چاپگر با پیش‌نمایش یکسان نیست؛ آن را مطابق تنظیمات چاپ برنامه انتخاب کنید.");
+        }
         internal static string Stamp(DateTimeOffset utc)
         {
             TimeZoneInfo zone;try{zone=TimeZoneInfo.FindSystemTimeZoneById("Iran Standard Time");}catch(TimeZoneNotFoundException){zone=TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran");}

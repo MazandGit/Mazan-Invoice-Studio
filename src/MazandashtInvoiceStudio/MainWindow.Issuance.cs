@@ -31,6 +31,7 @@ namespace MazandashtInvoiceStudio
             {
                 Invoice saved=Database.LoadInvoiceByUid(invoice.Uid);if(saved==null)throw new InvalidOperationException("سند ثبت‌شده پیدا نشد.");
                 var document=InvoiceDocument.Printable(saved);var dialog=new PrintDialog();PrintLayout.Configure(dialog);if(dialog.ShowDialog()!=true)return;
+                PrintLayout.Validate(dialog,document);
                 if(dialog.PrintableAreaWidth<document.PageWidth-document.PagePadding.Left-document.PagePadding.Right || dialog.PrintableAreaHeight<document.PageHeight-document.PagePadding.Top-document.PagePadding.Bottom)throw new InvalidOperationException("اندازه کاغذ و فضای قابل چاپ چاپگر را بررسی کنید.");
                 dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator,"Invoice "+saved.InvoiceNumber);saved.Status="ارسال‌شده برای چاپ";Database.SaveInvoice(saved);invoice=saved;LoadDraft(saved);try{ExcelArchive.Upsert(saved);}catch(Exception ex){ArchiveStatus.Text="چاپ ارسال شد؛ آرشیو Excel: "+ex.Message;}StatusText.Text=saved.Status;
             }catch(Exception ex){UiNotice.Show(ex.Message,"چاپ انجام نشد");}
