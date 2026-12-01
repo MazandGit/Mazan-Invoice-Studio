@@ -320,6 +320,7 @@ WHERE CargoId=@cargo AND BasketId=@basket",
                 }
 
                 string productName = name.Trim() + " - " + basketName.Trim();
+                if (productName.Length > 200) throw new ArgumentException("نام ترکیب محصول حداکثر ۲۰۰ نویسه باشد.");
                 Exec(c, tx, @"INSERT OR IGNORE INTO CargoBaskets(CargoId,BasketId,ProductName,IsActive)
 VALUES(@c,@b,@name,1)", ("@c", cargoId.Value), ("@b", basketId), ("@name", productName));
                 Exec(c, tx, @"UPDATE CargoBaskets SET ProductName=@name,IsActive=1 WHERE CargoId=@c AND BasketId=@b",
