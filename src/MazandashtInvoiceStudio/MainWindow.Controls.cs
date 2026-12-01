@@ -27,8 +27,8 @@ namespace MazandashtInvoiceStudio
         private void CurrentLine_Changed(object sender,EventArgs e)
         {
             if(PanelPriceBox==null || !(LinesGrid.CurrentItem is InvoiceLine row))return;
-            PanelPriceBox.Text=row.Price.ToString(CultureInfo.InvariantCulture);
-            PanelLossBox.Text=row.LossPercent.ToString(CultureInfo.InvariantCulture);
+            PanelPriceBox.Text=PersianText.Digits(row.Price.ToString(CultureInfo.InvariantCulture));
+            PanelLossBox.Text=PersianText.Digits(row.LossPercent.ToString(CultureInfo.InvariantCulture));
             PanelTareText.Text=PersianText.Digits(row.TarePerBasket.ToString("0.###",CultureInfo.InvariantCulture)+" کیلوگرم");
         }
         private void ApplyRowControls_Click(object s,RoutedEventArgs e)=>ApplyRowControls(false);

@@ -28,5 +28,6 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
 Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
 Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
 Copy-Item docs/V081_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
 $commit = git rev-parse HEAD
 @{commit=$commit;version='0.8.1';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json

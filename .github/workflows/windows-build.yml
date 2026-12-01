@@ -129,6 +129,7 @@ jobs:
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
           Copy-Item docs/V081_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
           $setupName = "MazanInvoiceStudio-Setup-x64-0.8.1.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing." }
           if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch $setupName -Quiet)) { throw "INSTALL.bat points to a different installer version." }

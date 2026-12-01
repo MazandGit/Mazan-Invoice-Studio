@@ -176,7 +176,7 @@ namespace MazandashtInvoiceStudio
             fittingWorkspace=true;
             try
             {
-                double width=Math.Max(1080,Math.Floor((WorkspaceScroll.ViewportWidth>0?WorkspaceScroll.ViewportWidth:ActualWidth)/workspaceScale));
+                double width=Math.Max(960,Math.Floor((WorkspaceScroll.ViewportWidth>0?WorkspaceScroll.ViewportWidth:ActualWidth)/workspaceScale));
                 double height=Math.Max(420,Math.Floor((WorkspaceScroll.ViewportHeight>0?WorkspaceScroll.ViewportHeight:ActualHeight)/workspaceScale));
                 if(double.IsNaN(WorkspaceRoot.Width) || Math.Abs(WorkspaceRoot.Width-width)>1)WorkspaceRoot.Width=width;
                 if(double.IsNaN(WorkspaceRoot.Height) || Math.Abs(WorkspaceRoot.Height-height)>1)WorkspaceRoot.Height=height;

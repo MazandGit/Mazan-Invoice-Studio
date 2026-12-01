@@ -1,5 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Linq;
+using MazandashtInvoiceStudio.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -52,6 +54,10 @@ namespace MazandashtInvoiceStudio
             if(CargoFilterChoice.Items.Count<2 || BasketFilterChoice.Items.Count<2)throw new InvalidOperationException("Citrus/basket lists are not available in the workspace.");
             if(InvoiceControls.PointToScreen(new Point(0,0)).X>=InvoiceWorkspace.PointToScreen(new Point(0,0)).X)
                 throw new InvalidOperationException("Per-invoice controls are not on the physical left.");
+            // Capture a representative business row after the typing assertions (the tiny decimal inputs above are not demo financial data).
+            line.BasketCount=24;line.TarePerBasket=.625m;line.GrossWeight=420.5m;line.Price=45000m;line.LossPercent=2.75m;
+            line.CargoId=Catalog.Loads().First(c=>c.Name=="پرتقال تامسون").Id;line.BasketId=Catalog.Baskets().First(b=>b.Name=="سبد آبی صادراتی").Id;line.BasketName="سبد آبی صادراتی";line.ProductName="تامسون ممتاز — سفارش مشتری";line.NotifyCatalogChanged();
+            CurrentLine_Changed(this,EventArgs.Empty);RefreshTotals();
             InvoiceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v081-workspace.png");
             for(int i=0;i<30;i++){Width=1120+(i%3)*80;Pump();}
             if(!IsVisible)throw new InvalidOperationException("Window closed while resizing the workspace.");
