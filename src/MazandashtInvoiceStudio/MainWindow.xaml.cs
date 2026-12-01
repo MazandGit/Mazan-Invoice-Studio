@@ -415,6 +415,7 @@ namespace MazandashtInvoiceStudio
             {
             var dialog = new PrintDialog();PrintLayout.Configure(dialog);
             if (dialog.ShowDialog() != true) return;
+            printDocument=Document();
 
                 PrintLayout.Validate(dialog,printDocument);
                 if(dialog.PrintableAreaWidth < printDocument.PageWidth-printDocument.PagePadding.Left-printDocument.PagePadding.Right ||
