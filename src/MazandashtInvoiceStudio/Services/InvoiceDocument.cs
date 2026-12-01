@@ -58,8 +58,6 @@ namespace MazandashtInvoiceStudio.Services
                 new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName} };
             if(Flag("PrintShowBasketCount"))columns.Add(new Column {Title="تعداد سبد",Style=2,Width=65,Value=l=>Money(i,l.BasketCount)});
             if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>ExactWeight(l.GrossWeight)});
-            if(Flag("PrintShowLossPercent"))columns.Add(new Column {Title="افت ٪",Style=11,Width=55,Value=l=>ExactWeight(l.LossPercent)+(l.AbsoluteLossKg.HasValue?" ≈":"")});
-            columns.Add(new Column {Title="وزن افت",Style=10,Width=70,Value=l=>ExactWeight(l.LossWeight)});
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>ExactWeight(l.BillableNetWeight)});
             if(Flag("PrintShowUnitPrice"))columns.Add(new Column {Title=purchase?"فی خرید":"فی فروش",Style=7,Width=90,Value=l=>Money(i,i.Options.CalculateDecimals?l.Price:decimal.Truncate(l.Price))});
             if(Flag("PrintShowAmount"))columns.Add(new Column {Title="مبلغ ردیف",Style=8,Width=110,Value=l=>Money(i,l.Amount)});
@@ -87,20 +85,19 @@ namespace MazandashtInvoiceStudio.Services
             var sum=new TableRow();items.RowGroups[0].Rows.Add(sum);
             foreach(var c in columns)
             {
-                string value=c.Style==-1?"جمع":c.Style==0?"جمع ستون‌ها":c.Style==2?Money(i,i.Lines.Sum(l=>l.BasketCount)):c.Style==3?ExactWeight(i.Lines.Sum(l=>l.GrossWeight)):c.Style==10?ExactWeight(i.Lines.Sum(l=>l.LossWeight)):c.Style==6?ExactWeight(i.NetWeight):c.Style==8?Money(i,i.Subtotal):"—";
+                string value=c.Style==-1?"جمع":c.Style==0?"جمع ستون‌ها":c.Style==2?Money(i,i.Lines.Sum(l=>l.BasketCount)):c.Style==3?ExactWeight(i.Lines.Sum(l=>l.GrossWeight)):c.Style==6?ExactWeight(i.NetWeight):c.Style==8?Money(i,i.Subtotal):"—";
                 Style(Cell(sum,value,true,padding),i,c.Style,a5,mono);
             }
             doc.Blocks.Add(items);
-            if(i.Lines.Any(l=>l.AbsoluteLossKg.HasValue))doc.Blocks.Add(P("در افت وزنی دستی، درصد با علامت ≈ به یک رقم اعشار گرد شده است؛ وزن افت دقیق، مبنای کسر و محاسبه است.",fs-2,false));
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
             Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
-            total("کل صورت‌حساب","",f.Subtotal,true);if(f.Discount!=0)total("تخفیف","",f.Discount,false);
-            if(i.Options.TaxEnabled)total("مالیات بر ارزش افزوده",i.Options.TaxEnabled?Money(i,i.Options.TaxPercent)+"٪":"غیرفعال",f.Tax,false);
+            total("کل صورت‌حساب","",f.Subtotal,true);total("تخفیف","",f.Discount,false);
+            total("مالیات بر ارزش افزوده",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
             if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
             if(i.Options.Freight!=0)total("کرایه خودرو — "+Treatment(i.Options.FreightTreatment),"",i.Options.Freight,false);
             if(f.RoundingDifference!=0)total("تعدیل گردکردن مبلغ","",f.RoundingDifference,false);
             total("مبلغ قابل پرداخت","",f.Payable,true);
-            if(i.Options.ShowPayments){total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);total(BalanceLabel(i),"",Math.Abs(f.Balance),true);}
+            if(i.Options.ShowPayments){total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);if(f.Balance!=0)total(BalanceLabel(i),"",Math.Abs(f.Balance),true);else {var settled=new TableRow();totals.RowGroups[0].Rows.Add(settled);var label=Cell(settled,"وضعیت حساب",true,padding);label.ColumnSpan=2;Cell(settled,"تسویه",true,padding);}}
             doc.Blocks.Add(totals);doc.Blocks.Add(P("به حروف: "+PersianMoneyWords.Format(f.Payable,i.Options.Currency,i.Options.ShowDecimals),fs-1,true));
             if(i.Options.Kind=="sale" && i.Options.SaleMode=="consignment")
             {
@@ -129,7 +126,7 @@ namespace MazandashtInvoiceStudio.Services
 
             }
             if(i.Options.ShowPayments && Flag("PrintShowPayments"))doc.Blocks.Add(P(SettlementParagraph(i),fs-1,true));
-            if(!i.Options.ShowDecimals || !i.Options.CalculateDecimals)doc.Blocks.Add(P(i.Options.CalculateDecimals?"اعشار فقط در نمایش پنهان است؛ محاسبات با دقت کامل انجام شده‌اند.":"اعشار در محاسبه وزن صورتحساب، فی و مبالغ حذف شده است؛ درصدها و وزن سبد دقیق هستند.",fs-2,false));
+            if(!i.Options.ShowDecimals || !i.Options.CalculateDecimals)doc.Blocks.Add(P(i.Options.CalculateDecimals?"اعشار فقط در نمایش پنهان است؛ محاسبات با دقت کامل انجام شده‌اند.":"وزن صورتحساب، فی و مبالغ طبق تنظیمات اعشار ثبت‌شده در سند محاسبه شده‌اند.",fs-2,false));
             if(!string.IsNullOrWhiteSpace(i.Notes) && Flag("PrintShowNotes"))doc.Blocks.Add(P("توضیحات: "+i.Notes,fs-1,false));
             if(Flag("PrintShowSignatures"))
             {
@@ -137,18 +134,18 @@ namespace MazandashtInvoiceStudio.Services
                 var row=new TableRow();consent.RowGroups[0].Rows.Add(row);
                 var goods=new TableCell {Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
                 goods.Blocks.Add(P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true));
-                goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind),fs-2,false));
+                goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind,i.CustomerName),fs-2,false));
                 goods.Blocks.Add(P(ReceiptWording.GoodsCaveat,fs-2,false));
                 goods.Blocks.Add(P("فاکتور: "+i.InvoiceNumber+" · نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,true));
                 goods.Blocks.Add(P("نام و نام خانوادگی / سمت: ........................................",fs-1,false));
-                foreach(string signer in new[]{purchase?"فروشنده / تحویل‌دهنده":"خریدار / تحویل‌گیرنده"})
+                foreach(string signer in new[]{i.CustomerName})
                 {
                     var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);goods.Blocks.Add(space);
                 }
                 row.Cells.Add(goods);
                 var financial=new TableCell {Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
                 financial.Blocks.Add(P("تأیید جداگانهٔ پرداخت‌ها و دریافت‌ها",fs-1,true));
-                financial.Blocks.Add(P(i.Options.ShowPayments && Flag("PrintShowPayments")?ReceiptWording.Payments:"جزئیات پرداخت در این نسخه چاپ نشده است؛ تأیید پرداخت یا تسویه باید در رسید مالی جداگانه انجام شود.",fs-2,false));
+                financial.Blocks.Add(P(i.Options.ShowPayments && Flag("PrintShowPayments")?ReceiptWording.PaymentsFor(i.CustomerName):"جزئیات پرداخت در این نسخه چاپ نشده است؛ تأیید پرداخت یا تسویه باید در رسید مالی جداگانه انجام شود.",fs-2,false));
                 financial.Blocks.Add(P("نام و تاریخ تأیید: ........................................",fs-1,false));
                 foreach(string signer in new[]{"پرداخت‌کننده","دریافت‌کننده"})
                 {
@@ -163,12 +160,14 @@ namespace MazandashtInvoiceStudio.Services
         {
             decimal pending=i.Payments.Where(p=>p.ConfirmationState=="pending").Sum(p=>p.Amount);
             bool legacy=i.Payments.Any(p=>p.ConfirmationState=="legacy");
-            string summary=i.Balance==0?"مانده وجه قطعی این سند صفر است.":BalanceLabel(i)+": "+Money(i,Math.Abs(i.Balance))+" "+i.Options.Currency+" است.";
+            string state=ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
+            string summary=i.Balance==0?"وضعیت حساب: تسویه.":"مانده حساب "+i.CustomerName+": "+state+" به مبلغ "+Money(i,Math.Abs(i.Balance))+" "+i.Options.Currency+".";
             if(legacy)summary+=" تأیید تسویه قطعی منوط به تطبیق پرداخت‌های ثبت قدیمی با اسناد مثبته است.";
-            if(pending>0)return summary+" مبلغ "+Money(i,pending)+" "+i.Options.Currency+" اسناد وصول‌نشده در وجوه قطعی منظور نشده است؛ تعیین تکلیف این اسناد مستقل از مانده حساب الزامی است.";
-            if(legacy)return summary;
-            return i.Balance==0?"این سند بر مبنای پرداخت‌ها و دریافت‌های قطعی ثبت‌شده تسویه شده است؛ مانده حساب این سند صفر است.":summary+" پرداخت مانده برابر شرایط مورد توافق بر عهده بدهکار است.";
+            if(pending>0)summary+=" مبلغ "+Money(i,pending)+" "+i.Options.Currency+" اسناد وصول‌نشده در وجوه قطعی منظور نشده است؛ تعیین تکلیف این اسناد مستقل از مانده حساب الزامی است.";
+            if(i.Balance!=0)summary+=state=="بدهکار"?" اینجانب "+i.CustomerName+"، بدهکاری مندرج را قبول داشته و متعهد به پرداخت برابر شرایط مورد توافق می‌باشم.":" اینجانب "+i.CustomerName+"، بستانکاری مندرج را بر مبنای اطلاعات ثبت‌شده این سند تأیید می‌نمایم.";
+            return summary;
         }
+
         private static void CompactSections(FlowDocument doc)
         {
             double gap=Math.Max(0,Math.Min(12,Setting("PrintSectionGapMm",2)))*96/25.4;
@@ -188,7 +187,9 @@ namespace MazandashtInvoiceStudio.Services
                 else if(b is BlockUIContainer ui && ui.Child is StackPanel stack)foreach(var image in stack.Children.OfType<Image>()){image.Width*=scale;image.Height*=scale;}
             }
         }
-        public static string BalanceLabel(Invoice i)=>i.Balance==0?(i.Payments.Any(p=>p.ConfirmationState=="legacy")?"مانده ثبت‌شده صفر؛ نیازمند تطبیق":"تسویه — مانده صفر"):i.Options.Kind=="purchase"?(i.Balance>0?"بدهی ما به فروشنده":"طلب ما از فروشنده"):(i.Balance>0?"بدهی خریدار":"بستانکاری خریدار");
+        public static string BalanceLabel(Invoice i)=>ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
+        public static string BalanceSummaryText(Invoice i)=>i.Balance==0?"تسویه":BalanceLabel(i)+": "+Money(i,Math.Abs(i.Balance))+" "+i.Options.Currency;
+
         private static void Style(TableCell cell,Invoice i,int column,bool a5,bool mono)
         {
             string key="Column."+i.Options.Kind+"."+(column<0?9:column)+".";cell.FontFamily=AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"));cell.FontSize=Math.Max(8,Math.Min(24,Setting(key+"size",Setting("PrintFontSize",12))*(a5?.85:1)));if(!mono)cell.Foreground=(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"));

@@ -61,7 +61,6 @@
                                    FontSize="11" Foreground="#6B7788" TextWrapping="Wrap" Margin="2,3,0,8"/>
                         <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
                         <WrapPanel>
-                            <CheckBox x:Name="ShowLossCheck" Content="افت اعشاری در شرح کالا" Margin="6"/>
                             <CheckBox x:Name="ShowBasketCountCheck" Content="تعداد سبد" Margin="6"/>
                             <CheckBox x:Name="ShowGrossWeightCheck" Content="وزن باسکول" Margin="6"/>
                             <CheckBox x:Name="ShowUnitPriceCheck" Content="فی" Margin="6"/>
@@ -71,7 +70,7 @@
                             <CheckBox x:Name="ShowNotesCheck" Content="توضیحات" Margin="6"/>
                             <CheckBox x:Name="ShowSignaturesCheck" Content="محل امضا" Margin="6"/>
                         </WrapPanel>
-                        <TextBlock Text="وزن خالی سبد داخلی است؛ درصد افت با دقت اعشاری می‌تواند در شرح کالا چاپ شود."
+                        <TextBlock Text="جزئیات وزن و محاسبات داخلی فقط در صفحه ثبت فاکتور نمایش داده می‌شوند."
                                    Foreground="#176B5B" FontSize="11" Margin="2,5,0,0"/>
                     </StackPanel>
                 </Border>

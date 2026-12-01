@@ -16,7 +16,6 @@ namespace MazandashtInvoiceStudio
             InitializeComponent();
             SaleTitleBox.Text=Database.GetSetting("SalePrintTitle","فاکتور فروش");
             PurchaseTitleBox.Text=Database.GetSetting("PurchasePrintTitle","فاکتور خرید");
-            ShowLossCheck.IsChecked=ReadBool("PrintShowLossPercent",true);
             IssuerBox.Text = Database.GetSetting("IssuerName", "مازندشت");
             SloganBox.Text=Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب");
             SubtitleBox.Text = Database.GetSetting("IssuerSubtitle", "فاکتور فروش / خرید");
@@ -143,7 +142,6 @@ namespace MazandashtInvoiceStudio
             bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
             Database.SetSetting("SalePrintTitle",SaleTitleBox.Text.Trim());
             Database.SetSetting("PurchasePrintTitle",PurchaseTitleBox.Text.Trim());
-            Database.SetSetting("PrintShowLossPercent",(ShowLossCheck.IsChecked==true).ToString());
             Database.SetSetting("IssuerSlogan",SloganBox.Text.Trim());
             Database.SetSetting("IssuerName", IssuerBox.Text.Trim());
             Database.SetSetting("IssuerSubtitle", SubtitleBox.Text.Trim());

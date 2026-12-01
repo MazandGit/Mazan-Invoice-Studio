@@ -7,6 +7,19 @@ namespace MazandashtInvoiceStudio.Core.Tests
     [TestClass]
     public class SettlementTests
     {
+        [DataTestMethod]
+        [DataRow("sale", 500, "بدهکار")]
+        [DataRow("sale", 1500, "بستانکار")]
+        [DataRow("purchase", 500, "بستانکار")]
+        [DataRow("purchase", 1500, "بدهکار")]
+        [DataRow("sale", 1000, "تسویه")]
+        [DataRow("purchase", 1000, "تسویه")]
+        public void CounterpartyBalanceUsesInvoiceDirectionAndActualPayments(string kind,int paid,string expected)
+        {
+            var result=InvoiceFinance.Calculate(new FinanceInput {Subtotal=1000m,Paid=paid});
+            Assert.AreEqual(expected,ReceiptWording.BalanceState(kind,result.Balance));
+        }
+
         [TestMethod] public void NewChequeIsPendingAndNotPaidEvenWithDueDate()
         {
             var p=new SettlementPayment {Method="چک",Amount=123.45m,ChequeNumber="001",DueDate=DateTime.Today.AddDays(10)};
@@ -54,10 +67,12 @@ namespace MazandashtInvoiceStudio.Core.Tests
             var p=new SettlementPayment {Amount=10m,PaymentDate=DateTime.Today,IsConfirmed=true};p.Method="چک مدت‌دار";
             Assert.IsFalse(p.IsConfirmed);Assert.IsNull(p.PaymentDate);
         }
-        [TestMethod] public void SignatureWordingSeparatesGoodsFromSettlementAndUsesBothRoles()
+        [TestMethod] public void SignatureWordingUsesAccountNameAndSeparatesPurchaseFromSale()
         {
-            StringAssert.Contains(ReceiptWording.Goods("sale"),"خریدار و تحویل‌گیرنده");
-            StringAssert.Contains(ReceiptWording.Goods("purchase"),"فروشنده و تحویل‌دهنده");
+            StringAssert.Contains(ReceiptWording.Goods("sale","رضا احمدی"),"اینجانب رضا احمدی");
+            StringAssert.Contains(ReceiptWording.Goods("sale","رضا احمدی"),"صحیح و سالم تحویل گرفتم");
+            StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی"),"کلیه ردیف‌ها و ملاحظات");
+            Assert.IsFalse(ReceiptWording.Goods("purchase","رضا احمدی").Contains("وزن افت"));
             StringAssert.Contains(ReceiptWording.Payments,"به‌تنهایی به معنای وصول یا تسویه نیست");
             StringAssert.Contains(ReceiptWording.GoodsCaveat,"به‌تنهایی تأیید دریافت وجه یا تسویه");
         }

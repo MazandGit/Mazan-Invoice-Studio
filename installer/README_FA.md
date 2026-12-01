@@ -1,8 +1,8 @@
-# بسته نصب Windows — Mazan Invoice Studio 0.10.0
+# بسته نصب Windows — Mazan Invoice Studio 0.11.0
 
 ## دریافت
 از GitHub Actions، اجرای موفق مربوط به commit نهایی را باز کنید و Artifact به نام `MazandashtInvoiceStudio-Setup-x64` را دانلود کنید. بسته شامل این موارد است:
-- `MazanInvoiceStudio-Setup-x64-0.10.0.exe`
+- `MazanInvoiceStudio-Setup-x64-0.11.0.exe`
 - `INSTALL.bat`
 - SHA-256 و `build-provenance.json`
 

@@ -154,14 +154,16 @@ namespace MazandashtInvoiceStudio
             invoice.ExtraCost = Parse(ExtraCostBox);
             for(int index=0;index<LinesGrid.Items.Count;index++){if(LinesGrid.ItemContainerGenerator.ContainerFromIndex(index) is DataGridRow row)row.Header=PersianText.Digits((index+1).ToString(CultureInfo.InvariantCulture));}
             var finance=invoice.Financial;
-            TaxSummary.Text=PersianText.Digits("تخفیف: "+Number(finance.Discount)+" • مالیات ("+Number(invoice.Options.TaxPercent)+"٪): "+Number(finance.Tax)+" • تعدیل گردکردن: "+Number(finance.RoundingDifference))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
+            DiscountAmountText.Text="کسر: "+InvoiceDocument.Money(invoice,finance.Discount)+" "+invoice.Options.Currency;
+            TaxAmountText.Text=InvoiceDocument.Money(invoice,finance.Tax)+" "+invoice.Options.Currency;
+            TaxSummary.Text=(finance.RoundingDifference==0?"":PersianText.Digits("تعدیل گردکردن: "+Number(finance.RoundingDifference)))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
             SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
             TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
             PaidSummary.Text = PersianText.Digits("پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
             CurrentLine_Changed(this,EventArgs.Empty);
-            BalanceSummary.Text = InvoiceDocument.BalanceLabel(invoice)+": "+InvoiceDocument.Money(invoice,Math.Abs(invoice.Balance))+" "+invoice.Options.Currency;
+            BalanceSummary.Text = InvoiceDocument.BalanceSummaryText(invoice);
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }
 
@@ -197,6 +199,10 @@ namespace MazandashtInvoiceStudio
         private bool ValidateInvoice()
         {
             if(invoice.Options.KindUnconfirmed){ArchiveStatus.Text="برای سند قدیمی، نوع خرید یا فروش را صریحاً انتخاب کنید.";KindCombo.Focus();return false;}
+            decimal stagedTax;
+            if(!TryParse(TaxRateBox,"ارزش افزوده",out stagedTax))return false;
+            if(stagedTax<0 || stagedTax>100){TotalsAdjustmentError.Text="نرخ ارزش افزوده باید بین صفر تا صد باشد.";TaxRateBox.Focus();return false;}
+            if(stagedTax!=(invoice.Options.TaxEnabled?invoice.Options.TaxPercent:0)){TotalsAdjustmentError.Text="نرخ ارزش افزوده را با دکمه اعمال ثبت کنید.";TaxRateBox.Focus();return false;}
             decimal discount;
             decimal extra;
             if (!TryParse(DiscountBox, "تخفیف", out discount)) return false;

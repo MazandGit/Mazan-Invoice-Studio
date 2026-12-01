@@ -31,11 +31,12 @@ namespace MazandashtInvoiceStudio.Services
                 invoice.Payments.Clear();
                 MigrationChecks();
                 Assert(PrintLayout.Stamp(new DateTimeOffset(2026,12,1,0,0,0,TimeSpan.Zero)).EndsWith("۰۳:۳۰:۰۰"),"Print timestamp is not Tehran time.");
+                Database.SetSetting("PrintShowLossPercent","True"); // Old saved preferences must not expose internal loss details.
                 foreach(var orientation in new[]{"Portrait","Landscape"})foreach(var paper in new[]{"A4","A5","A3","Letter","Custom"})
                 {
                     Database.SetSetting("PrintOrientation",orientation);Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintWidthMm","180");Database.SetSetting("PrintHeightMm","250");
                     var doc=InvoiceDocument.Printable(invoice);Assert((orientation=="Landscape")== (doc.PageWidth>doc.PageHeight),"Incorrect paper orientation.");
-                    string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;Assert(text.Contains("نام نمایشی اختصاصی") && !text.Contains("نام داخلی سبد") && text.Contains("وزن افت") && text.Contains("زمان چاپ (تهران)"),"Print identity or loss columns are incorrect.");
+                    string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;Assert(text.Contains("نام نمایشی اختصاصی") && !text.Contains("نام داخلی سبد") && !text.Contains("وزن افت") && !text.Contains("افت ٪") && !text.Contains("درصد افت") && !text.Contains("وزن سبد") && text.Contains("زمان چاپ (تهران)"),"Print identity or loss columns are incorrect.");
                     if(paper=="A4"){var smallPages=((IDocumentPaginatorSource)doc).DocumentPaginator;smallPages.ComputePageCount();Assert(smallPages.PageCount==1,"Standard one-row A4 invoice should fit in either orientation.");}
                     if(paper=="A4")Save(doc,"v010-"+orientation+".png");
                 }

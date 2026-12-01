@@ -19,6 +19,7 @@ namespace MazandashtInvoiceStudio
         }
         private void UpdateInvoiceHeader()
         {
+            TaxRateBox.Text=Number(invoice.Options.TaxEnabled?invoice.Options.TaxPercent:0);
             PanelDiscountLabel.Text=invoice.Options.DiscountMode=="percent"?"تخفیف ٪":"تخفیف مبلغی";
             bool purchase=invoice.Options.Kind=="purchase";
             InvoiceKindTabs.SelectedIndex=purchase?1:0;

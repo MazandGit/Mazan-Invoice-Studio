@@ -12,7 +12,7 @@ namespace MazandashtInvoiceStudio
         {if(invoice!=null && invoice.Status=="پیش‌نویس")return true;ArchiveStatus.Text="سند صادرشده فقط برای مشاهده و چاپ است؛ فاکتور جدید ایجاد کنید.";return false;}
         private void SetEditorState()
         {
-            bool edit=invoice.Status=="پیش‌نویس";InvoiceControls.IsEnabled=edit;InvoiceKindTabs.IsEnabled=edit;SaveDraftButton.IsEnabled=edit;AddProductButton.IsEnabled=edit;SimilarButton.IsEnabled=edit;RemoveLineButton.IsEnabled=edit;AddPaymentButton.IsEnabled=edit;LinesGrid.IsReadOnly=!edit;PaymentsGrid.IsReadOnly=!edit;CustomerCombo.IsEnabled=edit;KindCombo.IsEnabled=edit;CurrencyButton.IsEnabled=edit;FinanceInvoiceButton.IsEnabled=edit;IssueDateBox.IsReadOnly=!edit;NotesBox.IsReadOnly=!edit;IssuePrintButton.IsEnabled=edit;PrintButton.IsEnabled=!edit;
+            bool edit=invoice.Status=="پیش‌نویس";InvoiceControls.IsEnabled=edit;TotalsAdjustments.IsEnabled=edit;InvoiceKindTabs.IsEnabled=edit;SaveDraftButton.IsEnabled=edit;AddProductButton.IsEnabled=edit;SimilarButton.IsEnabled=edit;RemoveLineButton.IsEnabled=edit;AddPaymentButton.IsEnabled=edit;LinesGrid.IsReadOnly=!edit;PaymentsGrid.IsReadOnly=!edit;CustomerCombo.IsEnabled=edit;KindCombo.IsEnabled=edit;CurrencyButton.IsEnabled=edit;FinanceInvoiceButton.IsEnabled=edit;IssueDateBox.IsReadOnly=!edit;NotesBox.IsReadOnly=!edit;IssuePrintButton.IsEnabled=edit;PrintButton.IsEnabled=!edit;
         }
         private void IssueOnly_Click(object sender,RoutedEventArgs e)
         {

@@ -176,7 +176,7 @@ namespace MazandashtInvoiceStudio
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
             RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();LossSmoke.Run();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.Close();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.RunV011Smoke();ui.Close();
         }
 
         private static void RunPolicyMigrationRollback()

@@ -128,9 +128,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-          Copy-Item docs/V010_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V011_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
           Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
-          $setupName = "MazanInvoiceStudio-Setup-x64-0.10.0.exe"
+          $setupName = "MazanInvoiceStudio-Setup-x64-0.11.0.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing." }
           if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch $setupName -Quiet)) { throw "INSTALL.bat points to a different installer version." }
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
@@ -187,7 +187,7 @@ jobs:
             Run-Checked $app @("--self-test")
             $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
             Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-            if ((Get-Item $app).VersionInfo.FileVersion -ne "0.10.0.0") { throw "Upgrade did not install v0.8 executable." }
+            if ((Get-Item $app).VersionInfo.FileVersion -ne "0.11.0.0") { throw "Upgrade did not install v0.8 executable." }
             Run-Checked $app @($(if ($baseline.Name -in @("v080","v090")) { "--upgrade-check-v08" } else { "--upgrade-check" }))
             Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
             $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
@@ -199,7 +199,7 @@ jobs:
       - name: Write provenance for this exact commit
         shell: pwsh
         run: |
-          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.10.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.11.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
 
       - name: Upload smoke evidence
         if: always()

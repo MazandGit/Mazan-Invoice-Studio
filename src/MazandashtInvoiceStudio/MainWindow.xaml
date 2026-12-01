@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۰٫۱۰٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۰٫۱۱٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -60,7 +60,7 @@
               </Button>
               <Button x:Name="FullScreenButton" Content="تمام‌صفحه" ToolTip="F11" Click="FullScreen_Click" Padding="5,9" FontSize="11" Background="#203B47" Foreground="#F0F6F5" BorderThickness="0"/>
             </StackPanel>
-            <TextBlock DockPanel.Dock="Bottom" Text="۰٫۱۰٫۰" TextWrapping="Wrap" Foreground="#BBCDC8" Margin="6,12" FontSize="10"/>
+            <TextBlock DockPanel.Dock="Bottom" Text="۰٫۱۱٫۰" TextWrapping="Wrap" Foreground="#BBCDC8" Margin="6,12" FontSize="10"/>
           </DockPanel>
         </ScrollViewer>
       </Border>
@@ -257,6 +257,24 @@
                     <TextBlock x:Name="WeightSummary" Foreground="White" Margin="0,0,18,4"/>
                     <TextBlock x:Name="SubtotalSummary" FontWeight="Bold" FontSize="14" Foreground="White"/>
                   </WrapPanel>
+                  <StackPanel x:Name="TotalsAdjustments" Margin="0,8">
+                    <Border Background="White" CornerRadius="7" Padding="7" Margin="0,2">
+                      <WrapPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="PanelDiscountLabel" Text="تخفیف مبلغی" Foreground="#172536" VerticalAlignment="Center" Width="105"/>
+                        <TextBox x:Name="DiscountBox" Text="0" Width="100" FlowDirection="LeftToRight" TextChanged="TotalsInput_Changed"/>
+                        <TextBlock x:Name="DiscountAmountText" Foreground="#176B5B" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      </WrapPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="7" Padding="7" Margin="0,2">
+                      <WrapPanel>
+                        <TextBlock Text="ارزش افزوده ٪" Foreground="#172536" VerticalAlignment="Center" Width="105"/>
+                        <TextBox x:Name="TaxRateBox" Text="0" Width="65" FlowDirection="LeftToRight"/>
+                        <Button Content="اعمال" Click="ApplyInvoiceTax_Click" ToolTip="اعمال نرخ مالیات فقط به همین فاکتور"/>
+                        <TextBlock x:Name="TaxAmountText" Foreground="#172536" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      </WrapPanel>
+                    </Border>
+                    <TextBlock x:Name="TotalsAdjustmentError" Foreground="#FFD4D4" TextWrapping="Wrap"/>
+                  </StackPanel>
                   <WrapPanel>
                     <TextBlock x:Name="TotalSummary" Foreground="White" FontSize="22" FontWeight="Bold" Margin="0,0,18,4"/>
                     <TextBlock x:Name="PaidSummary" Foreground="White"/>
@@ -367,8 +385,7 @@
               <ComboBoxItem Content="رو به بالا" Tag="up"/>
               <ComboBoxItem Content="رو به پایین" Tag="down"/>
             </ComboBox>
-            <TextBlock x:Name="PanelDiscountLabel" Text="تخفیف" Margin="0,8,0,0"/>
-            <TextBox x:Name="DiscountBox" Text="0" TextChanged="TotalsInput_Changed"/>
+
             <TextBlock Text="هزینهٔ جانبی" Margin="0,8,0,0"/>
             <TextBox x:Name="ExtraCostBox" Text="0" TextChanged="TotalsInput_Changed"/>
             <Button x:Name="FinanceInvoiceButton" Content="مالیات و هزینه‌ها" Click="Finance_Click"/>
