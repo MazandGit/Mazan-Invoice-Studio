@@ -38,7 +38,7 @@ namespace MazandashtInvoiceStudio
             var refresh = new Button { Content = "بارگذاری مجدد", MinWidth = 112, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
             bar.Children.Add(add); bar.Children.Add(preview); bar.Children.Add(commit); bar.Children.Add(refresh);
             top.Children.Add(bar);
-            var message = Label("اطلاعات ثبت‌شده پس از ذخیره در فاکتورهای جدید قابل انتخاب هستند.");
+            var message = Label("پس از ثبت، اطلاعات در فاکتورهای جدید قابل انتخاب هستند. حذف ردیف از این جدول، رکورد قبلی را از دیتابیس پاک نمی‌کند؛ برای توقف انتخاب‌های جدید، وضعیت را غیرفعال کنید.");
             top.Children.Add(message);
             DockPanel.SetDock(top, Dock.Top);
             panel.Children.Add(top);
