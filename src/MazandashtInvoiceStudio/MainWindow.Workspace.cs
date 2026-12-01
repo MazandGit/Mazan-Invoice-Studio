@@ -315,10 +315,11 @@ namespace MazandashtInvoiceStudio
             p.Children.Add(Label("مازندشت برای پیوند دادن ثبت بار، محاسبه وزن، صدور صورتحساب و گزارش‌گیری طراحی شده است؛ میزی یکپارچه برای کار روزانه که اطلاعات پایه، سیاست‌های مالی و اسناد را در یک مسیر روشن کنار هم قرار می‌دهد."));
             p.Children.Add(Label("از خرید و فروش نقدی تا فروش امانی، این نرم‌افزار به اپراتور امکان می‌دهد روش محاسبه را آگاهانه انتخاب کند، اثر تخفیف و مالیات و هزینه‌ها را ببیند و اطلاعات هر سند را با شناسه پایدار نگه دارد. ورود گروهی، پیش‌نمایش ادغام، پشتیبان و خروجی‌های ساختاریافته، مسیر انتقال و بازبینی اطلاعات را منظم می‌کنند."));
             p.Children.Add(Label("هویت این محصول بر خوانایی، شفافیت حساب و کنترل کاربر بنا شده است. گزارش‌گیری و چاپ، ادامه همان داده ثبت‌شده‌اند؛ تنظیمات عمومی و استثناهای هر فاکتور نیز به‌صورت جدا نگهداری می‌شوند تا تصمیم‌های امروز، سابقه دیروز را تغییر ندهند."));
+            p.Children.Add(Label("در نسخه ۰٫۷، تعریف مستقل انواع مرکبات، سبدهای رنگ‌بندی‌شده و ترکیب محصول، همراه با ثبت گروهی و پیش‌نمایش، به میز کار افزوده شده است."));
             p.Children.Add(new TextBlock {Text="طراح و توسعه‌دهنده: مجید عیسی پور",FontSize=22,FontWeight=FontWeights.Bold,Margin=new Thickness(4,24,4,12)});
             p.Children.Add(Label("تماس و شبکه‌های اجتماعی"));
             p.Children.Add(new TextBlock {Text="09112265584   |   @majideisapour",FlowDirection=FlowDirection.LeftToRight,HorizontalAlignment=HorizontalAlignment.Right,FontSize=16,Margin=new Thickness(4,6,4,6)});
-            p.Children.Add(Label("نسخه ۰٫۶٫۰ — مازندشت"));
+            p.Children.Add(Label("نسخه ۰٫۷٫۰ — مازندشت"));
             var copy=new Button {Content="کپی اطلاعات تماس",HorizontalAlignment=HorizontalAlignment.Right};copy.Click+=(s,a)=>Clipboard.SetText("مجید عیسی پور\n09112265584\n@majideisapour");p.Children.Add(copy);ShowInline(p,"درباره نرم‌افزار و توسعه‌دهنده");
         }
     }
