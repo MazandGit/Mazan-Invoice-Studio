@@ -112,7 +112,8 @@ namespace MazandashtInvoiceStudio.Services
                             if(schema.Identity.Any(f=>!mapped.ContainsKey(f) || mapped[f].Length==0))throw new FormatException("ستون‌های کلید شناسایی را کامل نسبت دهید: "+string.Join("، ",schema.Identity.Select(k=>schema.Fields.First(f=>f.Key==k).Title)));
                             string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");
                             DataRow old=null;
-                            bool hasStableId=schema.Key!="CargoBaskets" && source.Table.Columns.Contains("Id") && source["Id"]!=DBNull.Value && !string.IsNullOrWhiteSpace(Text(source["Id"]));
+                            bool useStableIds=request.Data.ExtendedProperties.Contains("UseStableIds") && Convert.ToBoolean(request.Data.ExtendedProperties["UseStableIds"],CultureInfo.InvariantCulture);
+                            bool hasStableId=useStableIds && schema.Key!="CargoBaskets" && source.Table.Columns.Contains("Id") && source["Id"]!=DBNull.Value && !string.IsNullOrWhiteSpace(Text(source["Id"]));
                             if(hasStableId)
                             {
                                 int sourceId=Convert.ToInt32(source["Id"],CultureInfo.InvariantCulture);
