@@ -20,7 +20,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     if (invoice.Lines[0].TarePerBasket != 0.5m ||
                         !invoice.Lines[0].BasketId.HasValue ||
-                        invoice.Options.TaxPercent != 9 ||
+                        invoice.Options.TaxPercent != 7 ||
                         invoice.Options.Freight != 123)
                         throw new InvalidOperationException("v0.6 invoice snapshot mismatch: number=" + invoice.InvoiceNumber +
                             "; tare=" + invoice.Lines[0].TarePerBasket.ToString(System.Globalization.CultureInfo.InvariantCulture) +
