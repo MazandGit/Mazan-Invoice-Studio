@@ -123,15 +123,15 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement AppearanceEditor()
         {
             var p=new StackPanel {Margin=new Thickness(8)};var scale=Edit(Database.GetSetting("UiScale","100"));p.Children.Add(Label("اندازه نمایش ٪ (۶۵ تا ۱۵۰)؛ با توجه به صفحه نمایش دستی وارد کنید"));p.Children.Add(scale);
-            var row=Edit(Database.GetSetting("UiRowHeight","52"));p.Children.Add(Label("حداقل ارتفاع ردیف‌ها (۴۰ تا ۹۰)"));p.Children.Add(row);
+            var row=Edit(Database.GetSetting("UiRowHeight","34"));p.Children.Add(Label("حداقل ارتفاع ردیف‌ها (۲۸ تا ۹۰)"));p.Children.Add(row);
             var convert=Check("هنگام کلیک تومان/ریال، اعداد موجود با ضریب ۱۰ تبدیل شوند",Database.GetSetting("ConvertCurrencyValues","True")=="True");p.Children.Add(convert);
             var mono=Check("متن و جدول چاپ سیاه‌وسفید باشند؛ لوگو اصلی حفظ می‌شود",Database.GetSetting("PrintMonochrome","True")=="True");p.Children.Add(mono);
             var type=Choice(new[]{"ستون‌های فروش","ستون‌های خرید"},invoice.Options.Kind=="purchase"?1:0);p.Children.Add(type);
-            var column=Choice(new[]{"نوع بار","سبد","تعداد","وزن باسکول","وزن سبد","افت ٪","خالص","فی","مبلغ","شماره ردیف"});p.Children.Add(column);
+            var column=Choice(new[]{"نوع بار","سبد","تعداد","وزن باسکول","وزن سبد","افت ٪","خالص","فی","مبلغ","وزن افت"});p.Children.Add(column);
             TextBox font=Edit("Vazirmatn"),size=Edit("12"),color=Edit("#172536"),width=Edit("100");p.Children.Add(Label("نام فونت نصب‌شده"));p.Children.Add(font);p.Children.Add(Label("اندازه فونت ستون (۸ تا ۲۴)"));p.Children.Add(size);p.Children.Add(Label("رنگ ستون به صورت کد؛ مثال #176B5B"));p.Children.Add(color);p.Children.Add(Label("عرض نسبی ستون (۴۰ تا ۴۰۰)"));p.Children.Add(width);
             Action load=()=>{string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";font.Text=Database.GetSetting(key+"font","Vazirmatn");size.Text=Database.GetSetting(key+"size","12");color.Text=Database.GetSetting(key+"color","#172536");width.Text=Database.GetSetting(key+"width",column.SelectedIndex==9?"40":column.SelectedIndex<2?"160":"100");};type.SelectionChanged+=(s,e)=>load();column.SelectionChanged+=(s,e)=>load();load();
             var err=Label("");err.Foreground=Brushes.Firebrick;p.Children.Add(err);var save=new Button {Content="ذخیره ظاهر و ستون انتخابی"};p.Children.Add(save);
-            save.Click+=(s,e)=>{try{decimal z=Read(scale),h=Read(row),fs=Read(size),w=Read(width);if(z<65 || z>150 || h<40 || h>90 || fs<8 || fs>24 || w<40 || w>400)throw new ArgumentException("اندازه‌ها خارج از محدوده هستند.");if(string.IsNullOrWhiteSpace(font.Text) || font.Text.Trim()!="Vazirmatn" && !Fonts.SystemFontFamilies.Any(f=>string.Equals(f.Source,font.Text.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("نام یک فونت نصب‌شده را وارد کنید.");new BrushConverter().ConvertFromString(color.Text);string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";Database.SetSetting(key+"font",font.Text.Trim());Database.SetSetting(key+"size",Number(fs));Database.SetSetting(key+"color",color.Text.Trim());Database.SetSetting(key+"width",Number(w));Database.SetSetting("UiScale",Number(z));Database.SetSetting("UiRowHeight",Number(h));Database.SetSetting("ConvertCurrencyValues",(convert.IsChecked==true).ToString());Database.SetSetting("PrintMonochrome",(mono.IsChecked==true).ToString());ApplyAppearance();err.Text="تنظیمات ذخیره شد؛ برای ستون دیگر انتخاب و دوباره ذخیره کنید.";}catch(Exception ex){err.Text=ex.Message;}};
+            save.Click+=(s,e)=>{try{decimal z=Read(scale),h=Read(row),fs=Read(size),w=Read(width);if(z<65 || z>150 || h<28 || h>90 || fs<8 || fs>24 || w<40 || w>400)throw new ArgumentException("اندازه‌ها خارج از محدوده هستند.");if(string.IsNullOrWhiteSpace(font.Text) || font.Text.Trim()!="Vazirmatn" && !Fonts.SystemFontFamilies.Any(f=>string.Equals(f.Source,font.Text.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("نام یک فونت نصب‌شده را وارد کنید.");new BrushConverter().ConvertFromString(color.Text);string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";Database.SetSetting(key+"font",font.Text.Trim());Database.SetSetting(key+"size",Number(fs));Database.SetSetting(key+"color",color.Text.Trim());Database.SetSetting(key+"width",Number(w));Database.SetSetting("UiScale",Number(z));Database.SetSetting("UiRowHeight",Number(h));Database.SetSetting("ConvertCurrencyValues",(convert.IsChecked==true).ToString());Database.SetSetting("PrintMonochrome",(mono.IsChecked==true).ToString());ApplyAppearance();err.Text="تنظیمات ذخیره شد؛ برای ستون دیگر انتخاب و دوباره ذخیره کنید.";}catch(Exception ex){err.Text=ex.Message;}};
             return p;
         }
         private bool applyingAppearance,fittingWorkspace;
@@ -153,7 +153,7 @@ namespace MazandashtInvoiceStudio
             {
                 workspaceScale=AppearanceNumber("UiScale",100,65,150)/100d;
                 WorkspaceRoot.LayoutTransform=new ScaleTransform(workspaceScale,workspaceScale);
-                LinesGrid.MinRowHeight=AppearanceNumber("UiRowHeight",48,40,90);LinesGrid.RowHeight=double.NaN;
+                LinesGrid.MinRowHeight=AppearanceNumber("UiRowHeight",34,28,90);LinesGrid.RowHeight=double.NaN;
                 for(int i=0;i<LinesGrid.Columns.Count;i++)
                 {
                     string key="Column."+invoice.Options.Kind+"."+i+".";
@@ -163,7 +163,7 @@ namespace MazandashtInvoiceStudio
                     style.Setters.Add(new Setter(Control.ForegroundProperty,AppearanceBrush(Database.GetSetting(key+"color","#18283B"))));
                     var selected=new Trigger {Property=DataGridCell.IsSelectedProperty,Value=true};selected.Setters.Add(new Setter(Control.BackgroundProperty,AppearanceBrush("#DCEEE7")));selected.Setters.Add(new Setter(Control.ForegroundProperty,AppearanceBrush("#143D32")));style.Triggers.Add(selected);
                     LinesGrid.Columns[i].CellStyle=style;
-                    LinesGrid.Columns[i].Width=new DataGridLength(AppearanceNumber(key+"width",i==0?180:i==1?100:90,40,400),DataGridLengthUnitType.Star);
+                    LinesGrid.Columns[i].Width=new DataGridLength(AppearanceNumber(key+"width",i==0?150:i==1?75:70,40,400),DataGridLengthUnitType.Star);
                 }
                 Application.Current.Resources["GlassTop"]=Brushes.Transparent;
                 FitWorkspace();

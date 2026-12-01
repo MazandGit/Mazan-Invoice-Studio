@@ -8,6 +8,25 @@ namespace MazandashtInvoiceStudio.Core.Tests
     public class InvoiceCalculationEngineTests
     {
         [TestMethod]
+        public void ExactManualLossIsNotReconstructedFromRoundedDisplayPercentage()
+        {
+            var input=new InvoiceLineCalculationInput {GrossWeightKg=103m,BasketCount=6,TarePerBasketKg=.5m,LossPercent=1.2m,AbsoluteLossKg=1.234m,UnitPrice=1000m};
+            var result=InvoiceCalculationEngine.Calculate(input,0,WeightRoundingDirection.Nearest);
+            Assert.AreEqual(1.234m,result.LossWeightKg);Assert.AreEqual(98.766m,result.RawNetWeightKg);Assert.AreEqual(98766m,result.Amount);
+        }
+        [TestMethod]
+        public void ManualLossRejectsNegativeAndExcessWeight()
+        {
+            foreach(var value in new[]{-1m,101m})Assert.ThrowsException<ArgumentException>(()=>InvoiceCalculationEngine.Calculate(new InvoiceLineCalculationInput {GrossWeightKg=100m,AbsoluteLossKg=value},0,WeightRoundingDirection.Nearest));
+        }
+        [TestMethod]
+        public void ManualLossHonorsExistingWeightRoundingAndDecimalPolicy()
+        {
+            var result=InvoiceCalculationEngine.Calculate(new InvoiceLineCalculationInput {GrossWeightKg=100m,AbsoluteLossKg=1.234m,UnitPrice=10m,IncludeDecimals=false},0,WeightRoundingDirection.Nearest);
+            Assert.AreEqual(98.766m,result.RawNetWeightKg);Assert.AreEqual(98m,result.BillableNetWeightKg);Assert.AreEqual(980m,result.Amount);
+        }
+
+        [TestMethod]
         public void CalculatesBasketTareBeforeLoss()
         {
             var result = InvoiceCalculationEngine.Calculate(

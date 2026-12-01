@@ -18,6 +18,7 @@ namespace MazandashtInvoiceStudio.Core
         public int BasketCount { get; set; }
         public decimal TarePerBasketKg { get; set; }
         public decimal LossPercent { get; set; }
+        public decimal? AbsoluteLossKg { get; set; }
         public decimal UnitPrice { get; set; }
     }
 
@@ -61,6 +62,7 @@ namespace MazandashtInvoiceStudio.Core
             if (input.LossPercent < 0m || input.LossPercent > 100m) errors.Add("درصد افت باید بین صفر تا صد باشد.");
             if (input.UnitPrice < 0m) errors.Add("فی نمی‌تواند منفی باشد.");
             if (roundingStepKg < 0m) errors.Add("گام گرد کردن نمی‌تواند منفی باشد.");
+            if(input.AbsoluteLossKg.HasValue && (input.AbsoluteLossKg.Value<0 || input.AbsoluteLossKg.Value>Math.Max(0m,input.GrossWeightKg-input.BasketCount*input.TarePerBasketKg)))errors.Add("وزن افت باید بین صفر و وزن پس از کسر سبد باشد.");
             return errors;
         }
 
@@ -75,7 +77,7 @@ namespace MazandashtInvoiceStudio.Core
 
             decimal basketTare = checked(input.BasketCount * input.TarePerBasketKg);
             decimal beforeLoss = Math.Max(0m, input.GrossWeightKg - basketTare);
-            decimal lossWeight = checked(beforeLoss * input.LossPercent / 100m);
+            decimal lossWeight = input.AbsoluteLossKg ?? checked(beforeLoss * input.LossPercent / 100m);
             decimal rawNet = Math.Max(0m, beforeLoss - lossWeight);
             decimal billableNet = ApplyRounding(rawNet, roundingStepKg, roundingDirection);
             if(!input.IncludeDecimals)billableNet=decimal.Truncate(billableNet);

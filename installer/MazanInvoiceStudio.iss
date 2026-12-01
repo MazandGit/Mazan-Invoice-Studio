@@ -1,5 +1,5 @@
 #define MyAppName "مازندشت - میز کار صورتحساب"
-#define MyAppVersion "0.9.0"
+#define MyAppVersion "0.10.0"
 #define MyAppPublisher "مجید عیسی پور | مازندشت"
 #define MyAppExeName "MazandashtInvoiceStudio.exe"
 
@@ -25,7 +25,7 @@ SolidCompression=yes
 WizardStyle=modern
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=0.9.0.0
+VersionInfoVersion=0.10.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 

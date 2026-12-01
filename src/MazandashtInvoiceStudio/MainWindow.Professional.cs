@@ -43,7 +43,7 @@ namespace MazandashtInvoiceStudio
             if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is Basket basket))return;
             if(!line.CargoId.HasValue || !Catalog.IsAllowed(line.CargoId.Value,basket.Id))return;
             line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;
-            if(string.IsNullOrWhiteSpace(line.ProductName))line.ProductName=basket.ProductName;
+            line.ProductName=basket.ProductName;
             RefreshTotals();
         }
 

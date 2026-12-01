@@ -139,7 +139,7 @@
     <Style TargetType="{x:Type DataGrid}">
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-      <Setter Property="RowHeight" Value="52"/>
+      <Setter Property="RowHeight" Value="34"/>
       <Setter Property="CanUserAddRows" Value="False"/>
       <Setter Property="AutoGenerateColumns" Value="False"/>
       <Setter Property="AlternatingRowBackground" Value="#F7F9FA"/>
@@ -159,7 +159,7 @@
       <Setter Property="Background" Value="#E7F1EC"/>
       <Setter Property="Foreground" Value="#415365"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="8,10"/>
+      <Setter Property="Padding" Value="5,6"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
       <Setter Property="BorderBrush" Value="#DCE3E8"/>
     </Style>

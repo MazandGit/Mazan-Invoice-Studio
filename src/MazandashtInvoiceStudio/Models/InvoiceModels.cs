@@ -38,6 +38,7 @@ namespace MazandashtInvoiceStudio.Models
         private decimal grossWeight;
         private decimal tarePerBasket;
         private decimal lossPercent;
+        public decimal? AbsoluteLossKg {get;private set;}
         private decimal price;
         private decimal netWeight;
         private decimal billableNetWeight;
@@ -61,7 +62,7 @@ namespace MazandashtInvoiceStudio.Models
         public int BasketCount { get => basketCount; set { basketCount = value; Changed(); Recalculate(); } }
         public decimal GrossWeight { get => grossWeight; set { grossWeight = value; Changed(); Recalculate(); } }
         public decimal TarePerBasket { get => tarePerBasket; set { tarePerBasket = value; Changed(); Recalculate(); } }
-        public decimal LossPercent { get => lossPercent; set { lossPercent = value; Changed(); Recalculate(); } }
+        public decimal LossPercent { get => lossPercent; set { lossPercent = value; AbsoluteLossKg=null; Changed(); Recalculate(); } }
         public decimal Price { get => price; set { price = value; Changed(); Recalculate(); } }
         public decimal NetWeight { get => netWeight; private set { netWeight = value; Changed(); } }
         public decimal BillableNetWeight { get => billableNetWeight; private set { billableNetWeight = value; Changed(); } }
@@ -69,7 +70,19 @@ namespace MazandashtInvoiceStudio.Models
         public string CalculationError { get => calculationError; private set { calculationError = value ?? ""; Changed(); } }
         public decimal BasketTareTotal => BasketCount * TarePerBasket;
         public decimal WeightBeforeLoss => Math.Max(0m, GrossWeight - BasketTareTotal);
-        public decimal LossWeight => WeightBeforeLoss * LossPercent / 100m;
+        public decimal LossWeight
+        {
+            get=>AbsoluteLossKg ?? WeightBeforeLoss * LossPercent / 100m;
+            set
+            {
+                if(value<0 || value>WeightBeforeLoss)throw new ArgumentException("وزن افت باید بین صفر و وزن پس از کسر سبد باشد.");
+                AbsoluteLossKg=value;UpdateLinkedLoss();Changed(nameof(LossPercent));Recalculate();
+            }
+        }
+        private void UpdateLinkedLoss()
+        {
+            if(AbsoluteLossKg.HasValue){lossPercent=WeightBeforeLoss==0?0:Math.Round(AbsoluteLossKg.Value/WeightBeforeLoss*100m,1,MidpointRounding.AwayFromZero);Changed(nameof(LossPercent));}
+        }
 
         public void SetRounding(decimal unit, string direction, bool includeDecimals=true)
         {
@@ -88,12 +101,14 @@ namespace MazandashtInvoiceStudio.Models
 
         public void Recalculate()
         {
+            UpdateLinkedLoss();
             var input = new InvoiceLineCalculationInput
             {
                 GrossWeightKg = GrossWeight,
                 BasketCount = BasketCount,
                 TarePerBasketKg = TarePerBasket,
                 LossPercent = LossPercent,
+                AbsoluteLossKg = AbsoluteLossKg,
                 IncludeDecimals=calculateDecimals,
                 UnitPrice = Price
             };

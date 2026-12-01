@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۰٫۹٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۰٫۱۰٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -60,7 +60,7 @@
               </Button>
               <Button x:Name="FullScreenButton" Content="تمام‌صفحه" ToolTip="F11" Click="FullScreen_Click" Padding="5,9" FontSize="11" Background="#203B47" Foreground="#F0F6F5" BorderThickness="0"/>
             </StackPanel>
-            <TextBlock DockPanel.Dock="Bottom" Text="۰٫۹٫۰" TextWrapping="Wrap" Foreground="#BBCDC8" Margin="6,12" FontSize="10"/>
+            <TextBlock DockPanel.Dock="Bottom" Text="۰٫۱۰٫۰" TextWrapping="Wrap" Foreground="#BBCDC8" Margin="6,12" FontSize="10"/>
           </DockPanel>
         </ScrollViewer>
       </Border>
@@ -142,7 +142,7 @@
                 </StackPanel>
                 <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="False" EnableColumnVirtualization="False" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
                   <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="160">
+                    <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="130">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                           <TextBlock Text="{Binding ProductName}" Margin="6" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/>
@@ -201,6 +201,7 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1.2*" MinWidth="95"/>
+                    <DataGridTextColumn Header="وزن افت · کیلو" DisplayIndex="6" Binding="{Binding LossWeight,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".9*" MinWidth="70"/>
                   </DataGrid.Columns>
                   <DataGrid.RowDetailsTemplate>
                     <DataTemplate>

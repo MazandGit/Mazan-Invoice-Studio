@@ -24,6 +24,7 @@ namespace MazandashtInvoiceStudio.Services
 
         public static void Initialize()
         {
+            bool fresh=!File.Exists(DbPath);
             Directory.CreateDirectory(DataDirectory);
             if(File.Exists(DbPath))
             {
@@ -36,7 +37,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>8)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>9)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -147,6 +148,8 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             CatalogPresentationUpgrade.Migrate();
             SettlementUpgrade.Migrate();
             AccountService.Migrate();
+            LossUpgrade.Migrate();
+            if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
             Seed("IssuerSubtitle", "فاکتور فروش / خرید");
@@ -323,7 +326,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             {
                 if(!string.IsNullOrWhiteSpace(row.CalculationError))throw new InvalidOperationException(row.CalculationError);
                 if(row.CargoId.HasValue && (!row.BasketId.HasValue || !Catalog.IsAllowed(row.CargoId.Value,row.BasketId.Value)))throw new InvalidOperationException("سبد برای نوع بار مجاز نیست.");
-                calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {IncludeDecimals=invoice.Options.CalculateDecimals,GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
+                calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {IncludeDecimals=invoice.Options.CalculateDecimals,GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,AbsoluteLossKg=row.AbsoluteLossKg,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
             }
             Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.Financial.Extra+invoice.Financial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
 
@@ -390,8 +393,8 @@ VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone
                         throw new InvalidOperationException(line.CalculationError);
 
                     Execute(connection, transaction,
-                        @"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact,CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot)
-VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact,@cargoId,@basketId,@stepSnapshot,@directionSnapshot)",
+                        @"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact,CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact)
+VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact,@cargoId,@basketId,@stepSnapshot,@directionSnapshot,@absoluteLoss)",
                         ("@uid", invoice.Uid), ("@order", order++), ("@product", line.ProductName),
                         ("@basket", line.BasketName), ("@count", line.BasketCount), ("@gross", line.GrossWeight),
                         ("@tare", line.TarePerBasket), ("@loss", line.LossPercent), ("@net", line.NetWeight),
@@ -400,6 +403,7 @@ VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@pr
                         ("@lossExact", Exact(line.LossPercent)), ("@netExact", Exact(line.NetWeight)),
                         ("@billableExact", Exact(line.BillableNetWeight)), ("@priceExact", Exact(line.Price)),
                         ("@amountExact", Exact(line.Amount)), ("@cargoId", line.CargoId), ("@basketId",line.BasketId),
+                        ("@absoluteLoss",line.AbsoluteLossKg.HasValue?(object)Exact(line.AbsoluteLossKg.Value):DBNull.Value),
                         ("@stepSnapshot",Exact(line.RoundingStep)), ("@directionSnapshot",line.RoundingDirectionSnapshot));
                 }
 
@@ -500,7 +504,7 @@ COALESCE(LossPercentExact,CAST(LossPercent AS TEXT)),
 COALESCE(PriceExact,CAST(Price AS TEXT)),
 COALESCE(NetWeightExact,CAST(NetWeight AS TEXT)),
 COALESCE(BillableNetWeightExact,CAST(BillableNetWeight AS TEXT)),
-COALESCE(AmountExact,CAST(Amount AS TEXT)),CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot
+COALESCE(AmountExact,CAST(Amount AS TEXT)),CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact
 FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                     lines.Parameters.AddWithValue("@uid", uid);
                     using (var reader = lines.ExecuteReader())
@@ -519,6 +523,7 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                                 CargoId = reader.IsDBNull(10) ? (int?)null : reader.GetInt32(10),
                                 BasketId = reader.IsDBNull(11) ? (int?)null : reader.GetInt32(11)
                             };
+                            if(!reader.IsDBNull(14))line.LossWeight=ReadDecimal(reader,14);
                             line.SetRounding(reader.IsDBNull(12) ? invoice.RoundingUnit : ReadDecimal(reader,12),
                                 reader.IsDBNull(13) ? invoice.RoundingDirection : reader.GetString(13),invoice.Options.CalculateDecimals);
                             line.RestoreCalculatedValues(ReadDecimal(reader, 7), ReadDecimal(reader, 8), ReadDecimal(reader, 9));

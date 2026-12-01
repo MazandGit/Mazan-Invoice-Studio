@@ -63,6 +63,11 @@ namespace MazandashtInvoiceStudio
             if(CargoFilterChoice.Items.Count<2 || BasketFilterChoice.Items.Count<2)throw new InvalidOperationException("Citrus/basket lists are not available in the workspace.");
             if(InvoiceControls.PointToScreen(new Point(0,0)).X>=InvoiceWorkspace.PointToScreen(new Point(0,0)).X)
                 throw new InvalidOperationException("Per-invoice controls are not on the physical left.");
+            line.GrossWeight=100m;line.BasketCount=0;line.LossPercent=2.75m;
+            if(line.LossWeight!=2.75m)throw new InvalidOperationException("Percent-to-loss UI calculation failed.");
+            FocusLine(0,9);Pump();var weightEditor=FindChild<TextBox>(LinesGrid.Columns[9].GetCellContent(line));weightEditor.SelectAll();InputCharacter('1');InputDecimalKey();foreach(char digit in "234")InputCharacter(digit);RaiseKey(Key.Enter);Pump();
+            if(line.LossWeight!=1.234m || line.LossPercent!=1.2m || line.NetWeight!=98.766m)throw new InvalidOperationException("Real manual loss-weight input did not preserve exact weight and one-decimal percentage.");
+            line.LossPercent=2.75m;
             // Capture a representative business row after the typing assertions (the tiny decimal inputs above are not demo financial data).
             line.BasketCount=24;line.TarePerBasket=.625m;line.GrossWeight=420.5m;line.Price=45000m;line.LossPercent=2.75m;
             line.CargoId=Catalog.Loads().First(c=>c.Name=="پرتقال تامسون").Id;line.BasketId=Catalog.Baskets().First(b=>b.Name=="سبد آبی صادراتی").Id;line.BasketName="سبد آبی صادراتی";line.ProductName="تامسون ممتاز — سفارش مشتری";line.NotifyCatalogChanged();

@@ -23,6 +23,7 @@ namespace MazandashtInvoiceStudio
             base.OnStartup(e);
             try
             {
+                if(selfTest)Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG","1");
                 Database.Initialize();
                 if (selfTest)
                 {
@@ -174,7 +175,7 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Large invoice pagination lost the final item.");
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
-            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();
+            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();LossSmoke.Run();
             var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.Close();
         }
 

@@ -31,15 +31,23 @@
                 <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="ابعاد و تایپوگرافی چاپ" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <StackPanel Width="170"><TextBlock Text="جهت چاپ"/><ComboBox x:Name="OrientationCombo" SelectedValuePath="Tag"><ComboBoxItem Content="عمودی" Tag="Portrait"/><ComboBoxItem Content="افقی" Tag="Landscape"/></ComboBox></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="عرض سفارشی · mm"/><TextBox x:Name="PaperWidthBox"/></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="ارتفاع سفارشی · mm"/><TextBox x:Name="PaperHeightBox"/></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="فاصله بخش‌ها · mm"/><TextBox x:Name="SectionGapBox"/></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="فضای امضا · mm"/><TextBox x:Name="SignatureGapBox"/></StackPanel>
+                        </WrapPanel>
+                        <CheckBox x:Name="FitOnePageCheck" Content="فشرده‌سازی تمام محتوا در یک صفحه؛ بدون حذف ردیف یا پرداخت" Margin="4,8"/>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectionChanged="PaperCombo_SelectionChanged"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/></ComboBox>
-                                <TextBlock Text="اندازه قلم متن (۱۰ تا ۱۶)"/><TextBox x:Name="FontBox"/>
+                                <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectionChanged="PaperCombo_SelectionChanged"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/><ComboBoxItem Content="A3"/><ComboBoxItem Content="Letter"/><ComboBoxItem Content="Custom"/></ComboBox>
+                                <TextBlock Text="اندازه قلم متن (۸ تا ۱۶)"/><TextBox x:Name="FontBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <TextBlock Text="اندازه عنوان (۱۴ تا ۲۸)"/><TextBox x:Name="TitleFontBox"/>
-                                <TextBlock Text="فاصله داخلی ردیف (۲ تا ۸)"/><TextBox x:Name="PaddingBox"/>
+                                <TextBlock Text="فاصله داخلی ردیف (۰ تا ۸)"/><TextBox x:Name="PaddingBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>

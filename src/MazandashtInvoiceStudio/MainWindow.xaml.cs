@@ -410,13 +410,11 @@ namespace MazandashtInvoiceStudio
             if (!ValidateInvoice()) return;
             FlowDocument printDocument;
             try { printDocument=Document(); } catch(Exception ex) { UiNotice.Show(ex.Message,"کنترل چاپ تک‌صفحه‌ای");return; }
-            var dialog = new PrintDialog();
+            var dialog = new PrintDialog();PrintLayout.Configure(dialog);
             if (dialog.ShowDialog() != true) return;
 
             try
             {
-                dialog.PrintTicket.PageMediaSize=new System.Printing.PageMediaSize(Database.GetSetting("PrintPaper","A4")=="A5"?System.Printing.PageMediaSizeName.ISOA5:System.Printing.PageMediaSizeName.ISOA4);
-                dialog.PrintTicket.PageOrientation=System.Printing.PageOrientation.Portrait;
                 if(dialog.PrintableAreaWidth < printDocument.PageWidth-printDocument.PagePadding.Left-printDocument.PagePadding.Right ||
                    dialog.PrintableAreaHeight < printDocument.PageHeight-printDocument.PagePadding.Top-printDocument.PagePadding.Bottom)
                     throw new InvalidOperationException("فضای قابل چاپ چاپگر با قالب انتخابی سازگار نیست. کاغذ و حاشیه چاپگر را تنظیم کنید.");
