@@ -32,7 +32,16 @@ namespace MazandashtInvoiceStudio.Services
                     if(paper=="A4")Save(doc,"v010-"+orientation+".png");
                 }
                 Database.SetSetting("PrintPaper","A4");Database.SetSetting("PrintOrientation","Portrait");Database.SetSetting("PrintFitOnePage","True");
+                bool overflow=false;
+                for(int index=0;index<50;index++)
+                {
+                    var regular=InvoiceDocument.Build(invoice);var count=((IDocumentPaginatorSource)regular).DocumentPaginator;count.ComputePageCount();
+                    if(count.PageCount>1){overflow=true;break;}
+                    invoice.Lines.Add(new InvoiceLine {ProductName="ردیف فشرده "+index,GrossWeight=10m,Price=1000m});
+                }
+                Assert(overflow,"Compression fixture did not overflow a normal page.");
                 var fitted=InvoiceDocument.Printable(invoice);var pages=((IDocumentPaginatorSource)fitted).DocumentPaginator;pages.ComputePageCount();Assert(pages.PageCount==1,"Single-page layout failed.");
+                string content=new TextRange(fitted.ContentStart,fitted.ContentEnd).Text;foreach(var row in invoice.Lines)Assert(content.Contains(Core.PersianText.Digits(row.ProductName)),"Compression omitted an invoice row.");
                 Save(fitted,"v010-fit-one-page.png");
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(parent,"default-catalog-fixture"));Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG",null);Database.Initialize();
                 Assert(Catalog.Loads().Count>=10 && Catalog.Baskets().Count>=4 && Catalog.Products().Count>=2,"Fresh installation lacks editable default definitions.");

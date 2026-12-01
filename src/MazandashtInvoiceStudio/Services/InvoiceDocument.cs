@@ -216,7 +216,7 @@ namespace MazandashtInvoiceStudio.Services
             if(Flag("PrintFitOnePage",false) && paginator.PageCount>1)
             {
                 bool fitted=false;
-                for(double scale=.95;scale>=.59;scale-=.05)
+                for(double scale=.95;scale>=.74;scale-=.05)
                 {
                     var candidate=BuildAt(invoice,stamp);ScaleBlocks(candidate.Blocks,scale);candidate.FontSize*=scale;
                     var pages=((IDocumentPaginatorSource)candidate).DocumentPaginator;pages.ComputePageCount();

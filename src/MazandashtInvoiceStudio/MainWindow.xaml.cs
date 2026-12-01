@@ -160,6 +160,7 @@ namespace MazandashtInvoiceStudio
             TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
             PaidSummary.Text = PersianText.Digits("پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
+            CurrentLine_Changed(this,EventArgs.Empty);
             BalanceSummary.Text = InvoiceDocument.BalanceLabel(invoice)+": "+InvoiceDocument.Money(invoice,Math.Abs(invoice.Balance))+" "+invoice.Options.Currency;
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }

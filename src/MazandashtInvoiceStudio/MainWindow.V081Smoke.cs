@@ -67,6 +67,9 @@ namespace MazandashtInvoiceStudio
             if(line.LossWeight!=2.75m)throw new InvalidOperationException("Percent-to-loss UI calculation failed.");
             FocusLine(0,9);Pump();var weightEditor=FindChild<TextBox>(LinesGrid.Columns[9].GetCellContent(line));weightEditor.SelectAll();InputCharacter('1');InputDecimalKey();foreach(char digit in "234")InputCharacter(digit);RaiseKey(Key.Enter);Pump();
             if(line.LossWeight!=1.234m || line.LossPercent!=1.2m || line.NetWeight!=98.766m)throw new InvalidOperationException("Real manual loss-weight input did not preserve exact weight and one-decimal percentage.");
+            if(Read(PanelLossBox)!=1.2m)throw new InvalidOperationException("Pinned panel did not follow manual loss weight.");
+            PanelPriceBox.Focus();Pump();PanelPriceBox.Text="6000.5";ApplyRowControls_Click(this,new RoutedEventArgs());
+            if(line.LossWeight!=1.234m || line.Price!=6000.5m)throw new InvalidOperationException("Price-only panel edit changed exact manual loss weight.");
             line.LossPercent=2.75m;
             // Capture a representative business row after the typing assertions (the tiny decimal inputs above are not demo financial data).
             line.BasketCount=24;line.TarePerBasket=.625m;line.GrossWeight=420.5m;line.Price=45000m;line.LossPercent=2.75m;

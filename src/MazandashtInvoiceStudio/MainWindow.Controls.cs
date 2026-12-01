@@ -52,7 +52,7 @@ namespace MazandashtInvoiceStudio
                 var rows=all?invoice.Lines.Where(r=>!string.IsNullOrWhiteSpace(r.ProductName)).ToList():new[]{selected}.Where(r=>r!=null && invoice.Lines.Contains(r)).ToList();
                 if(rows.Count==0)throw new ArgumentException("یک ردیف انتخاب کنید.");
                 if(all && UiNotice.Show("فی و افت روی همهٔ ردیف‌های همین پیش‌نویس اعمال شوند؟","اعمال گروهی",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-                foreach(var row in rows){row.Price=price;if(row.LossPercent!=loss)row.LossPercent=loss;}
+                foreach(var row in rows){row.Price=price;if(row.LossPercent!=loss && (all || row.AbsoluteLossKg==null || loss!=controlsLoss))row.LossPercent=loss;}
                 RefreshTotals();PanelErrorText.Text="اعمال شد";
             }
             catch(Exception ex){PanelErrorText.Text=ex.Message;}
