@@ -24,7 +24,7 @@ namespace MazandashtInvoiceStudio.Models
         public decimal TareKg { get; set; }
         public decimal LossPercent { get; set; }
         public decimal Price { get; set; }
-        public string DisplayLabel => PersianText.Digits(Name + " · " + CargoName + " · " + BasketName + " · " + TareKg.ToString("0.###", CultureInfo.InvariantCulture) + " کیلوگرم");
+        public string DisplayLabel => Name;
     }
 
     public sealed class Basket

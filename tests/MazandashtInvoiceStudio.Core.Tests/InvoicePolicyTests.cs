@@ -24,7 +24,22 @@ namespace MazandashtInvoiceStudio.Core.Tests
         {var exact=InvoiceCalculationEngine.Calculate(new InvoiceLineCalculationInput {GrossWeightKg=10.9m,UnitPrice=2.9m},0,WeightRoundingDirection.Nearest);var truncated=InvoiceCalculationEngine.Calculate(new InvoiceLineCalculationInput {GrossWeightKg=10.9m,UnitPrice=2.9m,IncludeDecimals=false},0,WeightRoundingDirection.Nearest);Assert.AreEqual(31.61m,exact.Amount);Assert.AreEqual(20m,truncated.Amount);var f=InvoiceFinance.Calculate(new FinanceInput {Subtotal=20,TaxEnabled=true,TaxPercent=9,CalculateDecimals=false});Assert.AreEqual(1m,f.Tax);Assert.AreEqual(21m,f.Payable);}
         [TestMethod] public void LegacyDiscountAcrossExtraChargesKeepsOriginalPayable()
         {var f=InvoiceFinance.Calculate(new FinanceInput {Subtotal=100,Discount=150,Extra=100,TaxPercent=9,TaxEnabled=true});Assert.AreEqual(50m,f.Payable);Assert.AreEqual(0m,f.TaxBase);Assert.AreEqual(0m,f.Tax);}
+        [TestMethod] public void PercentageDiscountIsSubtractedAndZeroVatIsValid()
+        {var f=InvoiceFinance.Calculate(new FinanceInput {Subtotal=1000,DiscountMode="percent",DiscountPercent=10,TaxEnabled=true,TaxPercent=0});Assert.AreEqual(100m,f.Discount);Assert.AreEqual(0m,f.Tax);Assert.AreEqual(900m,f.Payable);}
         [TestMethod] public void InvalidOwnerModeAndTaxCannotSilentlyAffectTotals()
         {Assert.ThrowsException<ArgumentException>(()=>InvoiceFinance.Calculate(new FinanceInput {Subtotal=100,FreightTreatment="owner"}));Assert.ThrowsException<ArgumentException>(()=>InvoiceFinance.Calculate(new FinanceInput {Subtotal=100,TaxPercent=101}));}
+        [TestMethod] public void SignedBalanceNamesWhoOwesWhom()
+        {
+            Assert.AreEqual("تسویه", InvoiceFinance.CounterpartyBalanceLabel("sale", 0m));
+            Assert.AreEqual("تسویه", PersianText.Balance(0m));
+            Assert.AreEqual("بدهی خریدار به ما", InvoiceFinance.CounterpartyBalanceLabel("sale", 25m));
+            Assert.AreEqual("طلب خریدار از ما", InvoiceFinance.CounterpartyBalanceLabel("sale", -25m));
+            Assert.AreEqual("بدهی ما به فروشنده", InvoiceFinance.CounterpartyBalanceLabel("purchase", 25m));
+            Assert.AreEqual("طلب ما از فروشنده", InvoiceFinance.CounterpartyBalanceLabel("purchase", -25m));
+            Assert.AreEqual("بدهی ما به فروشنده Acme", InvoiceFinance.CounterpartyBalanceLabel("purchase", 25m, "ما", "Acme"));
+            Assert.AreEqual("بدهی خریدار Acme به فروشنده ما", InvoiceFinance.CounterpartyBalanceLabel("sale", 25m, "ما", "Acme"));
+            Assert.AreEqual("طلب خریدار Acme از فروشنده ما", InvoiceFinance.CounterpartyBalanceLabel("sale", -25m, "ما", "Acme"));
+            Assert.AreEqual("تسویه", InvoiceFinance.CounterpartyBalanceLabel("purchase", 0m, "ما", "Acme"));
+        }
     }
 }

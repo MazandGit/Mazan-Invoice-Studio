@@ -7,6 +7,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Microsoft.Win32;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -14,21 +17,69 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private bool fullScreen;private WindowState previousState;private ResizeMode previousResize;private WindowStyle previousStyle;
+        private int AnimationLevel
+        {
+            get
+            {
+                if(!int.TryParse(Database.GetSetting("AnimationLevel","1"),out int level))return 1;
+                return Math.Max(0,Math.Min(2,level));
+            }
+        }
+        private static TimeSpan AnimationDuration(int level)=>TimeSpan.FromMilliseconds(level==1?130:230);
+        private void AnimateInlinePanel()
+        {
+            int level=AnimationLevel;
+            InlinePanel.BeginAnimation(UIElement.OpacityProperty,null);
+            InlinePanel.RenderTransform=Transform.Identity;
+            InlinePanel.Opacity=1;
+            if(level==0)return;
+            var easing=new CubicEase {EasingMode=EasingMode.EaseOut};
+            InlinePanel.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0d,1d,AnimationDuration(level)){EasingFunction=easing});
+            if(level==2)
+            {
+                var slide=new TranslateTransform(0,0);InlinePanel.RenderTransform=slide;
+                slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(14d,0d,AnimationDuration(level)){EasingFunction=easing});
+            }
+        }
+        private void NavigationButton_MouseEnter(object sender,MouseEventArgs e)=>AnimateNavigationIcon(sender as Button,true);
+        private void NavigationButton_MouseLeave(object sender,MouseEventArgs e)=>AnimateNavigationIcon(sender as Button,false);
+        private void AnimateNavigationIcon(Button button,bool hovered)
+        {
+            var plate=button?.Content as Border;
+            var icon=plate?.Child as Image;
+            if(icon==null)return;
+            var scale=icon.RenderTransform as ScaleTransform;
+            if(scale==null){scale=new ScaleTransform(1,1);icon.RenderTransform=scale;}
+            int level=AnimationLevel;
+            double target=hovered?(level==1?1.06:1.14):1;
+            if(level==0)
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);scale.BeginAnimation(ScaleTransform.ScaleYProperty,null);
+                scale.ScaleX=1;scale.ScaleY=1;return;
+            }
+            var easing=new CubicEase {EasingMode=EasingMode.EaseOut};
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(target,AnimationDuration(level)){EasingFunction=easing});
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty,new DoubleAnimation(target,AnimationDuration(level)){EasingFunction=easing});
+        }
         private void FullScreen_Click(object sender,RoutedEventArgs e)
         {
-            if(!fullScreen){previousState=WindowState;previousResize=ResizeMode;previousStyle=WindowStyle;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;fullScreen=true;FullScreenButton.Content="بازگشت از تمام‌صفحه · F11";}
-            else{WindowState=WindowState.Normal;WindowStyle=previousStyle;ResizeMode=previousResize;WindowState=previousState;fullScreen=false;FullScreenButton.Content="تمام‌صفحه · F11";}
+            if(!fullScreen){previousState=WindowState;previousResize=ResizeMode;previousStyle=WindowStyle;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;fullScreen=true;FullScreenButton.ToolTip="بازگشت از تمام‌صفحه · F11";}
+            else{WindowState=WindowState.Normal;WindowStyle=previousStyle;ResizeMode=previousResize;WindowState=previousState;fullScreen=false;FullScreenButton.ToolTip="تمام‌صفحه · F11";}
         }
         private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>InlineClose_Click(sender,e);
         private static TabItem Tab(string title,object content)=>new TabItem {Header=title,Content=content,Padding=new Thickness(12,9,12,9)};
         private void ShowSettingsHub(int selected=0,int catalog=0)
         {
-            var tabs=new TabControl();var definitions=new TabControl();foreach(var schema in CatalogTransfer.Schemas)definitions.Items.Add(Tab(schema.Title,DefinitionEditor(schema)));definitions.SelectedIndex=catalog;
+            var tabs=new TabControl();var definitions=new TabControl();foreach(var schema in CatalogTransfer.Schemas)definitions.Items.Add(Tab(schema.Title,schema.Key=="Accounts" ? AccountEditor() : DefinitionEditor(schema)));definitions.SelectedIndex=catalog;
             definitions.SelectionChanged+=(sender,args)=>
             {
                 if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
             };
             tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
+        }
+        private FrameworkElement AccountEditor()
+        {
+            var editor=new CustomerManagerWindow();editor.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());return editor;
         }
         private void Transfer_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(4);
         private FrameworkElement DefinitionEditor(CatalogSchema schema)
@@ -336,11 +387,11 @@ namespace MazandashtInvoiceStudio
             p.Children.Add(Label("مازندشت برای پیوند دادن ثبت بار، محاسبه وزن، صدور صورتحساب و گزارش‌گیری طراحی شده است؛ میزی یکپارچه برای کار روزانه که اطلاعات پایه، سیاست‌های مالی و اسناد را در یک مسیر روشن کنار هم قرار می‌دهد."));
             p.Children.Add(Label("از خرید و فروش نقدی تا فروش امانی، این نرم‌افزار به اپراتور امکان می‌دهد روش محاسبه را آگاهانه انتخاب کند، اثر تخفیف و مالیات و هزینه‌ها را ببیند و اطلاعات هر سند را با شناسه پایدار نگه دارد. ورود گروهی، پیش‌نمایش ادغام، پشتیبان و خروجی‌های ساختاریافته، مسیر انتقال و بازبینی اطلاعات را منظم می‌کنند."));
             p.Children.Add(Label("هویت این محصول بر خوانایی، شفافیت حساب و کنترل کاربر بنا شده است. گزارش‌گیری و چاپ، ادامه همان داده ثبت‌شده‌اند؛ تنظیمات عمومی و استثناهای هر فاکتور نیز به‌صورت جدا نگهداری می‌شوند تا تصمیم‌های امروز، سابقه دیروز را تغییر ندهند."));
-            p.Children.Add(Label("در نسخه ۰٫۷، تعریف مستقل انواع مرکبات، سبدهای رنگ‌بندی‌شده و ترکیب محصول، همراه با ثبت گروهی و پیش‌نمایش، به میز کار افزوده شده است."));
+            p.Children.Add(Label("در نسخه ۱٫۰، فاکتور تازه به‌صورت پیش‌فرض خرید است؛ فاکتور فروش نیز با سربرگ و تنظیمات چاپ جداگانه در دسترس می‌ماند. نوار آیکونی ثابت است و سطح انیمیشن رابط از تنظیمات انتخاب می‌شود."));
             p.Children.Add(new TextBlock {Text="طراح و توسعه‌دهنده: مجید عیسی پور",FontSize=22,FontWeight=FontWeights.Bold,Margin=new Thickness(4,24,4,12)});
             p.Children.Add(Label("تماس و شبکه‌های اجتماعی"));
             p.Children.Add(new TextBlock {Text="09112265584   |   @majideisapour",FlowDirection=FlowDirection.LeftToRight,HorizontalAlignment=HorizontalAlignment.Right,FontSize=16,Margin=new Thickness(4,6,4,6)});
-            p.Children.Add(Label("نسخه ۰٫۷٫۰ — مازندشت"));
+            p.Children.Add(Label("نسخه ۱٫۰٫۰ — مازندشت"));
             var copy=new Button {Content="کپی اطلاعات تماس",HorizontalAlignment=HorizontalAlignment.Right};copy.Click+=(s,a)=>Clipboard.SetText("مجید عیسی پور\n09112265584\n@majideisapour");p.Children.Add(copy);ShowInline(p,"درباره نرم‌افزار و توسعه‌دهنده");
         }
     }

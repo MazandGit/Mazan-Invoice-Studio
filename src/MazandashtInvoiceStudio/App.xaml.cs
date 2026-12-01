@@ -15,16 +15,20 @@ namespace MazandashtInvoiceStudio
     {
         protected override void OnStartup(StartupEventArgs e)
         {
-            bool upgradeCheck=e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
+            bool upgradeFromV08=e.Args.Any(x=>string.Equals(x,"--upgrade-check-v08",StringComparison.OrdinalIgnoreCase));
+            bool upgradeCheck=upgradeFromV08 || e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
             bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
+            System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
+            RuntimeDiagnostics.Install(this,selfTest);
             base.OnStartup(e);
             try
             {
+                if(selfTest)Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG","1");
                 Database.Initialize();
                 if (selfTest)
                 {
                     ShutdownMode=ShutdownMode.OnExplicitShutdown;
-                    if(upgradeCheck)UpgradeCheck.Run();else RunSmokeTest();
+                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);else RunSmokeTest();
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
                     Shutdown(0);
@@ -32,6 +36,7 @@ namespace MazandashtInvoiceStudio
                 else
                 {
                     var mainWindow = new MainWindow();
+                    ShutdownMode=ShutdownMode.OnMainWindowClose;
                     MainWindow = mainWindow;
                     mainWindow.Show();
                 }
@@ -150,26 +155,28 @@ namespace MazandashtInvoiceStudio
             foreach(var paper in new[]{"A4","A5"})
             {
                 Database.SetSetting("PrintPaper",paper);
-                var single=InvoiceDocument.SinglePage(loaded);
+                var single=InvoiceDocument.Printable(loaded);
                 var viewer=new System.Windows.Controls.FlowDocumentPageViewer {Document=single};
                 viewer.Measure(new Size(1000,900));viewer.Arrange(new Rect(0,0,1000,900));viewer.UpdateLayout();
                 var text=new TextRange(single.ContentStart,single.ContentEnd).Text;
-                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("به‌تنهایی به معنی تسویه مالی نیست"))throw new InvalidOperationException("Persian print / receipt separation failed.");
+                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("امضای تحویل کالا به‌تنهایی"))throw new InvalidOperationException("Persian print / receipt separation failed.");
                 var pp=((IDocumentPaginatorSource)single).DocumentPaginator;pp.ComputePageCount();
                 var visual=pp.GetPage(0).Visual;
                 var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)single.PageWidth,(int)single.PageHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(visual);
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"invoice-"+paper+".png"))) {var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));png.Save(output);}
             }
             Database.SetSetting("PrintPaper","A4");
-            InvoiceDocument.SinglePage(loaded);
+            InvoiceDocument.Printable(loaded);
             var oversized=new Invoice { CustomerName="Overflow fixture" };
-            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow",GrossWeight=1,Price=1});
-            bool blocked=false;try {InvoiceDocument.SinglePage(oversized);}catch(InvalidOperationException){blocked=true;}
-            if(!blocked)throw new InvalidOperationException("Oversized single-page document was not rejected.");
+            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow"+i,GrossWeight=1,Price=1});
+            var oversizedDocument=InvoiceDocument.Printable(oversized);
+            var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
+            if(oversizedPages.PageCount<2 || !new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text.Contains("Overflow۹۹"))
+                throw new InvalidOperationException("Large invoice pagination lost the final item.");
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
-            RoleMigrationSmoke.Run();TransferSmoke.Run();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.Close();
+            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();LossSmoke.Run();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.RunV011Smoke();ui.Close();
         }
 
         private static void RunPolicyMigrationRollback()

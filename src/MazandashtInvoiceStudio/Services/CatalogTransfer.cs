@@ -45,6 +45,7 @@ namespace MazandashtInvoiceStudio.Services
                 if(value.Length!=7 || value[0]!='#' || value.Skip(1).Any(ch=>!Uri.IsHexDigit(ch)))throw new FormatException("رنگ باید در قالب #RRGGBB انتخاب شود.");
                 return value.ToUpperInvariant();
             }
+            if(f.Key=="NationalId")return AccountService.National(value);
             if(f.Key=="AccountNumber" || f.Key=="Phone")return Digits(value);
             if(f.Key=="PartyRole")
             {string v=value.ToLowerInvariant().Replace('ي','ی').Replace('ك','ک');if(v=="buyer")v="خریدار";if(v=="seller")v="فروشنده";if(v=="both")v="هر دو";if(v=="هردو")v="هر دو";if(!new[]{"خریدار","فروشنده","هر دو","نامشخص"}.Contains(v))throw new FormatException("نوع حساب: خریدار، فروشنده یا هر دو.");return v;}
@@ -108,6 +109,13 @@ namespace MazandashtInvoiceStudio.Services
                                 values["ProductName"]=values["CargoName"].Trim()+" - "+values["BasketName"].Trim();
                             if(schema.Key=="CargoBaskets" && values["ProductName"].Length>200)
                                 throw new FormatException("نام نمایشی محصول حداکثر ۲۰۰ نویسه باشد.");
+                            if(schema.Key=="Accounts" && (values["FirstName"].Length>0 || values["LastName"].Length>0))
+                            {
+                                if(values["FirstName"].Length==0 || values["LastName"].Length==0)throw new FormatException("نام و نام خانوادگی را با هم تکمیل کنید.");
+                                string full=values["FirstName"]+" "+values["LastName"];
+                                if(mapped.ContainsKey("Name") && values["Name"]!=full)throw new FormatException("نام صاحب حساب باید با نام و نام خانوادگی مطابقت داشته باشد.");
+                                values["Name"]=full;values["Phone"]=AccountService.Mobile(values["Phone"]);
+                            }
                             foreach(var f in schema.Fields)if(f.Required && string.IsNullOrWhiteSpace(values[f.Key]))throw new FormatException("مقدار الزامی: "+f.Title);
                             if(schema.Key=="Accounts" && old==null && values["PartyRole"]=="نامشخص")throw new FormatException("برای حساب جدید، نوع خریدار/فروشنده را انتخاب کنید.");
                             foreach(var f in schema.Fields)if(new[]{"IsActive","SortOrder","LossExact","PriceExact","ColorHex"}.Contains(f.Key) && values[f.Key].Length==0)throw new FormatException("این مقدار نمی‌تواند خالی باشد: "+f.Title);

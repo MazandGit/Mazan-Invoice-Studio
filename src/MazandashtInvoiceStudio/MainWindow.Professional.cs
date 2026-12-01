@@ -21,6 +21,10 @@ namespace MazandashtInvoiceStudio
         {
             CargoItems.Clear();
             foreach(var c in Catalog.Loads()) CargoItems.Add(c);
+            updatingCatalogFilters=true;
+            var cargo=Catalog.Loads();cargo.Insert(0,new CargoType {Id=0,Name="همهٔ مرکبات"});CargoFilterChoice.ItemsSource=cargo;CargoFilterChoice.SelectedIndex=0;
+            var baskets=Catalog.Baskets();baskets.Insert(0,new Basket {Id=0,Name="همهٔ سبدها"});BasketFilterChoice.ItemsSource=baskets;BasketFilterChoice.SelectedIndex=0;
+            updatingCatalogFilters=false;
             ProductCombo.ItemsSource=Catalog.Products();
             QuickBasketChoice.ItemsSource=Catalog.Baskets();
         }
@@ -39,7 +43,7 @@ namespace MazandashtInvoiceStudio
             if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is Basket basket))return;
             if(!line.CargoId.HasValue || !Catalog.IsAllowed(line.CargoId.Value,basket.Id))return;
             line.BasketId=basket.Id;line.BasketName=basket.Name;line.TarePerBasket=basket.TareKg;
-            if(!string.IsNullOrWhiteSpace(basket.ProductName))line.ProductName=basket.ProductName;
+            line.ProductName=basket.ProductName;
             RefreshTotals();
         }
 
@@ -66,6 +70,8 @@ namespace MazandashtInvoiceStudio
             { e.Handled=true;if(CommitGrid(LinesGrid)){AddLine_Click(this,new RoutedEventArgs());FocusLine(invoice.Lines.Count-1,2);}return; }
             if(grid==LinesGrid && e.Key==Key.Delete && mods==ModifierKeys.None && Ancestor<TextBox>(focused)==null && Ancestor<ComboBox>(focused)==null)
             { e.Handled=true;RemoveLine_Click(this,new RoutedEventArgs());return; }
+            if(e.Key==Key.Decimal && Ancestor<TextBox>(focused) is TextBox numberBox && (grid==LinesGrid || grid==PaymentsGrid || numberBox==PanelPriceBox || numberBox==PanelLossBox || numberBox==DiscountBox || numberBox==TaxRateBox || numberBox==ExtraCostBox || numberBox==QuickTare || numberBox==QuickLoss || numberBox==QuickPrice))
+            {int caret=numberBox.SelectionStart;numberBox.SelectedText=".";numberBox.Select(caret+1,0);e.Handled=true;return;}
             if(e.Key!=Key.Enter || (mods!=ModifierKeys.None && mods!=ModifierKeys.Shift))return;
             var combo=Ancestor<ComboBox>(focused);
             if(combo!=null && combo.IsDropDownOpen) { combo.IsDropDownOpen=false;e.Handled=true;return; }
@@ -127,7 +133,8 @@ namespace MazandashtInvoiceStudio
         private void OpenQuick(string mode)
         {
             if(mode!="customer" && mode!="cargo" && mode!="basket")throw new ArgumentOutOfRangeException(nameof(mode));
-            QuickRole.SelectedIndex=invoice.Options.Kind=="purchase"?1:0;
+            QuickRole.SelectedIndex=2;
+            QuickLastName.Text="";QuickNational.Text="";QuickNameLabel.Text=mode=="customer"?"نام *":"نام تعریف";
             quickMode=mode;editingCatalogId=null;
             QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف سریع نوع مرکبات و محصول":"تعریف سریع سبد";
             QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
@@ -171,9 +178,9 @@ namespace MazandashtInvoiceStudio
                 if(string.IsNullOrWhiteSpace(QuickName.Text))throw new ArgumentException("نام الزامی است.");
                 if(quickMode=="customer")
                 {
-                    if(string.IsNullOrWhiteSpace(QuickCode.Text))throw new ArgumentException("کد حساب الزامی است.");
-                    using(var c=Database.Open())using(var q=c.CreateCommand()) {q.CommandText="INSERT INTO Customers(Code,PartyRole,Name,Phone) VALUES(@c,@r,@n,@p)";q.Parameters.AddWithValue("@r",Convert.ToString((QuickRole.SelectedItem as ComboBoxItem)?.Content));q.Parameters.AddWithValue("@c",QuickCode.Text.Trim());q.Parameters.AddWithValue("@n",QuickName.Text.Trim());q.Parameters.AddWithValue("@p",QuickPhone.Text.Trim());q.ExecuteNonQuery();}
-                    LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==QuickCode.Text.Trim());
+                    var code=AccountService.Save(QuickName.Text,QuickLastName.Text,QuickPhone.Text,QuickNational.Text);
+                    LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==code);
+
                 }
                 else if(quickMode=="basket")Catalog.SaveBasket(QuickName.Text,QuickNumber(QuickTare),editingCatalogId);
                 else

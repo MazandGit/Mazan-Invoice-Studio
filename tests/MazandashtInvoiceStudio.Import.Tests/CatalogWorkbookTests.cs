@@ -19,6 +19,19 @@ namespace MazandashtInvoiceStudio.Import.Tests
         [TestCleanup] public void Cleanup() { Directory.Delete(directory, true); }
 
         [TestMethod]
+        public void StructuredAccountHeadersMapWithoutOverwritingLegacyFullName()
+        {
+            var table=new System.Data.DataTable();foreach(string column in new[]{"نام صاحب حساب","نام کوچک","نام خانوادگی","FirstName","NationalId","نشانی"})table.Columns.Add(column);
+            var request=CatalogWorkbook.Automatic("Accounts",table);
+            Assert.AreEqual("Name",request.Mapping["نام صاحب حساب"]);
+            Assert.AreEqual("FirstName",request.Mapping["نام کوچک"]);
+            Assert.AreEqual("FirstName",request.Mapping["FirstName"]);
+            Assert.AreEqual("LastName",request.Mapping["نام خانوادگی"]);
+            Assert.AreEqual("NationalId",request.Mapping["NationalId"]);
+            Assert.AreEqual("Address",request.Mapping["نشانی"]);
+        }
+
+        [TestMethod]
         public void TemplateContainsSixEmptyGroupsAndPersianGuide()
         {
             string path = FilePath("template.xlsx"); CatalogWorkbook.ExportTemplate(path);

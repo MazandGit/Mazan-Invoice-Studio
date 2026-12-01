@@ -1,0 +1,41 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Controls;
+using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Services;
+namespace MazandashtInvoiceStudio
+{
+    public partial class MainWindow
+    {
+        internal void RunV011Smoke()
+        {
+            invoice=new Invoice {InvoiceNumber="CUSTOMER-011",CustomerName="رضا احمدی",CustomerCode="TEST-011"};
+            var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=10m,Price=100m,LossPercent=2.75m};invoice.Lines.Add(line);LoadDraft(invoice);
+            DiscountBox.Text="۱۰۰";TaxRateBox.Text="۱۰";ApplyInvoiceTax_Click(this,new RoutedEventArgs());Pump();
+            if(invoice.Financial.Discount!=100m || invoice.Financial.Tax!=87.25m || invoice.Total!=959.75m)throw new InvalidOperationException("Visible discount/VAT rows did not calculate after discount.");
+            if(!DiscountAmountText.Text.Contains("۱۰۰") || string.IsNullOrEmpty(TaxAmountText.Text))throw new InvalidOperationException("Visible invoice adjustments have no computed values.");
+            TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());
+            foreach(string kind in new[]{"sale","purchase"})foreach(decimal paid in new[]{500m,1000m,872.5m})
+            {
+                invoice.Options.Kind=kind;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=paid,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
+                string expected=paid==872.5m?"تسویه":kind=="purchase"?(paid>872.5m?"بدهکار":"بستانکار"):(paid>872.5m?"بستانکار":"بدهکار");
+                if(InvoiceDocument.BalanceLabel(invoice)!=expected || (paid==872.5m && BalanceSummary.Text!="تسویه"))throw new InvalidOperationException("Counterparty balance direction or settled display is incorrect.");
+                var doc=InvoiceDocument.Printable(invoice);string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
+                if(text.Contains("وزن افت") || text.Contains("افت ٪") || text.Contains("درصد افت") || !text.Contains("اینجانب رضا احمدی") || !text.Contains("تخفیف") || !text.Contains("مالیات بر ارزش افزوده") || text.Contains("مانده صفر"))throw new InvalidOperationException("Customer print disclosure or named acknowledgement is incorrect.");
+                var items=doc.Blocks.OfType<Table>().Skip(2).First();if(items.Columns.Count!=7)throw new InvalidOperationException("Customer print must have seven visible item columns.");
+                if(kind=="sale" && !text.Contains("صحیح و سالم تحویل گرفتم") || kind=="purchase" && !text.Contains("کلیه ردیف‌ها و ملاحظات"))throw new InvalidOperationException("Named acknowledgement does not match the invoice kind.");
+            }
+            invoice.Options.Kind="sale";invoice.Options.ShowDecimals=false;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=872.25m,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
+            if(!BalanceSummary.Text.Contains("۰٫۲۵"))throw new InvalidOperationException("A fractional unpaid balance was displayed as zero when decimals were hidden.");
+            var fractional=InvoiceDocument.Printable(invoice);if(!new TextRange(fractional.ContentStart,fractional.ContentEnd).Text.Contains("۰٫۲۵"))throw new InvalidOperationException("Printed fractional debt was rounded to zero.");
+            invoice.Options.ShowDecimals=true;
+            invoice.Options.Kind="sale";invoice.Payments.Clear();TaxRateBox.Text="10";ApplyInvoiceTax_Click(this,new RoutedEventArgs());UpdatePolicyLabels();RefreshTotals();
+            InvoiceScroll.ScrollToBottom();Pump();SaveWorkspaceImage("v011-visible-adjustments.png");
+            if(line.LossPercent!=2.75m || !LinesGrid.Columns.Any(c=>Convert.ToString(c.Header).Contains("وزن افت")))throw new InvalidOperationException("Internal invoice-entry loss details were removed.");
+            invoice.Status="صادرشده";SetEditorState();if(TotalsAdjustments.IsEnabled)throw new InvalidOperationException("Issued invoice adjustment controls remained editable.");
+            invoice.Status="پیش‌نویس";SetEditorState();
+        }
+    }
+}
