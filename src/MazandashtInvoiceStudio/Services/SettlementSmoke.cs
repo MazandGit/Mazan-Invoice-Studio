@@ -45,9 +45,9 @@ namespace MazandashtInvoiceStudio.Services
                 // Verify a real v6 schema upgrade preserves prior paid amounts, including old cheques.
                 using(var c=Database.Open())using(var q=c.CreateCommand())
                 {
-                    q.CommandText="ALTER TABLE Payments DROP COLUMN ConfirmationState; DELETE FROM SchemaMigrations WHERE Version=7;";q.ExecuteNonQuery();
+                    q.CommandText="ALTER TABLE Payments DROP COLUMN ConfirmationState; ALTER TABLE Customers DROP COLUMN FirstName; ALTER TABLE Customers DROP COLUMN LastName; ALTER TABLE Customers DROP COLUMN NationalId; ALTER TABLE Customers DROP COLUMN Address; DROP TABLE AccountSequence; DELETE FROM SchemaMigrations WHERE Version>=7;";q.ExecuteNonQuery();
                 }
-                SettlementUpgrade.Migrate();stored=Database.LoadInvoiceByUid(invoice.Uid);
+                Database.Initialize();stored=Database.LoadInvoiceByUid(invoice.Uid);
                 Assert(stored.Paid==600m && stored.Payments.All(p=>p.ConfirmationState=="legacy"),"v7 migration reclassified historical paid amounts.");
                 int backups=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Length;
                 Database.Initialize();Assert(Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Length==backups,"v7 migration was not idempotent.");
