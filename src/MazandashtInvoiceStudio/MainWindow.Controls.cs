@@ -12,6 +12,8 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private bool updatingCatalogFilters;
+        private InvoiceLine controlsRow;
+        private decimal controlsPrice,controlsLoss,controlsTare;
         private void CargoCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,2);
         private void BasketCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,1);
         private void ProductCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,3);
@@ -27,6 +29,9 @@ namespace MazandashtInvoiceStudio
         private void CurrentLine_Changed(object sender,EventArgs e)
         {
             if(PanelPriceBox==null || !(LinesGrid.CurrentItem is InvoiceLine row))return;
+            if(ReferenceEquals(controlsRow,row) && InvoiceControls.IsKeyboardFocusWithin)return;
+            if(ReferenceEquals(controlsRow,row) && controlsPrice==row.Price && controlsLoss==row.LossPercent && controlsTare==row.TarePerBasket)return;
+            controlsRow=row;controlsPrice=row.Price;controlsLoss=row.LossPercent;controlsTare=row.TarePerBasket;
             PanelPriceBox.Text=PersianText.Digits(row.Price.ToString(CultureInfo.InvariantCulture));
             PanelLossBox.Text=PersianText.Digits(row.LossPercent.ToString(CultureInfo.InvariantCulture));
             PanelTareText.Text=PersianText.Digits(row.TarePerBasket.ToString("0.###",CultureInfo.InvariantCulture)+" کیلوگرم");
@@ -39,9 +44,11 @@ namespace MazandashtInvoiceStudio
             try
             {
                 decimal price=Read(PanelPriceBox),loss=Read(PanelLossBox);
+                var selected=LinesGrid.CurrentItem as InvoiceLine ?? LinesGrid.SelectedItem as InvoiceLine;
+                if(selected==null && controlsRow!=null && invoice.Lines.Contains(controlsRow))selected=controlsRow;
                 if(!CommitGrid(LinesGrid))throw new ArgumentException("ورودی ردیف را اصلاح کنید.");
                 if(price<0 || loss<0 || loss>100)throw new ArgumentException("فی نامنفی و افت بین صفر تا صد وارد کنید.");
-                var rows=all?invoice.Lines.Where(r=>!string.IsNullOrWhiteSpace(r.ProductName)).ToList():new[]{LinesGrid.CurrentItem as InvoiceLine}.Where(r=>r!=null).ToList();
+                var rows=all?invoice.Lines.Where(r=>!string.IsNullOrWhiteSpace(r.ProductName)).ToList():new[]{selected}.Where(r=>r!=null && invoice.Lines.Contains(r)).ToList();
                 if(rows.Count==0)throw new ArgumentException("یک ردیف انتخاب کنید.");
                 if(all && UiNotice.Show("فی و افت روی همهٔ ردیف‌های همین پیش‌نویس اعمال شوند؟","اعمال گروهی",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 foreach(var row in rows){row.Price=price;row.LossPercent=loss;}

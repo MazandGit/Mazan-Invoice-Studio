@@ -47,17 +47,20 @@ namespace MazandashtInvoiceStudio
             }
             while(invoice.Lines.Count>1)invoice.Lines.RemoveAt(invoice.Lines.Count-1);
             FocusLine(0,0);Pump();
-            PanelPriceBox.Focus();PanelPriceBox.SelectAll();foreach(char digit in "25000")InputCharacter(digit);InputDecimalKey();foreach(char digit in "75")InputCharacter(digit);
+            PanelPriceBox.Focus();Pump();PanelPriceBox.SelectAll();foreach(char digit in "25000")InputCharacter(digit);InputDecimalKey();foreach(char digit in "75")InputCharacter(digit);
             if(!PanelPriceBox.Text.Contains("."))throw new InvalidOperationException("Pinned panel lost the numeric keypad decimal separator.");
+            string typedPrice=PanelPriceBox.Text;
+            if(!Core.LocalizedNumberParser.TryParseDecimal(typedPrice,out decimal parsedPrice) || parsedPrice!=25000.75m)
+            {SaveWorkspaceImage("v081-input-failure.png");throw new InvalidOperationException("Pinned panel typing value was changed: "+typedPrice);}
             PanelLossBox.Text="۱٫۲۵";ApplyRowControls_Click(this,new RoutedEventArgs());
-            if(line.Price!=25000.75m || line.LossPercent!=1.25m)throw new InvalidOperationException("Pinned per-invoice controls did not apply exact decimal values.");
+            if(line.Price!=25000.75m || line.LossPercent!=1.25m){SaveWorkspaceImage("v081-input-failure.png");throw new InvalidOperationException("Pinned controls: price="+line.Price+";loss="+line.LossPercent+";typed="+typedPrice+";error="+PanelErrorText.Text);}
             if(CargoFilterChoice.Items.Count<2 || BasketFilterChoice.Items.Count<2)throw new InvalidOperationException("Citrus/basket lists are not available in the workspace.");
             if(InvoiceControls.PointToScreen(new Point(0,0)).X>=InvoiceWorkspace.PointToScreen(new Point(0,0)).X)
                 throw new InvalidOperationException("Per-invoice controls are not on the physical left.");
             // Capture a representative business row after the typing assertions (the tiny decimal inputs above are not demo financial data).
             line.BasketCount=24;line.TarePerBasket=.625m;line.GrossWeight=420.5m;line.Price=45000m;line.LossPercent=2.75m;
             line.CargoId=Catalog.Loads().First(c=>c.Name=="پرتقال تامسون").Id;line.BasketId=Catalog.Baskets().First(b=>b.Name=="سبد آبی صادراتی").Id;line.BasketName="سبد آبی صادراتی";line.ProductName="تامسون ممتاز — سفارش مشتری";line.NotifyCatalogChanged();
-            CurrentLine_Changed(this,EventArgs.Empty);RefreshTotals();
+            LinesGrid.Focus();Pump();CurrentLine_Changed(this,EventArgs.Empty);RefreshTotals();
             InvoiceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v081-workspace.png");
             for(int i=0;i<30;i++){Width=1120+(i%3)*80;Pump();}
             if(!IsVisible)throw new InvalidOperationException("Window closed while resizing the workspace.");
