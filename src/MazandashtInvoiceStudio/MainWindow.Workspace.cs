@@ -383,7 +383,7 @@ namespace MazandashtInvoiceStudio
 
             var bar=new WrapPanel();
             var open=new Button {Content="انتخاب فایل ورودی"};
-            var addCurrent=new Button {Content="افزودن جدول فعلی به بسته",IsEnabled=false,Background="#E7F1EE"};
+            var addCurrent=new Button {Content="افزودن جدول فعلی به بسته",IsEnabled=false,Background=(Brush)new BrushConverter().ConvertFromString("#E7F1EE")};
             var package=new Button {Content="بارگذاری بسته Excel چندشیتی"};
             var template=new Button {Content="دریافت قالب Excel"};
             var export=new Button {Content="خروجی گروه انتخابی"};
@@ -404,7 +404,7 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(Label("جداولی که قرار است با هم ثبت شوند"));root.Children.Add(queueGrid);root.Children.Add(queueBar);
 
             var run=new Button {Content="ساخت پیش‌نمایش همه جداول"};
-            var apply=new Button {Content="ثبت بسته با پشتیبان",IsEnabled=false,Background="#176B5B",Foreground=System.Windows.Media.Brushes.White};
+            var apply=new Button {Content="ثبت بسته با پشتیبان",IsEnabled=false,Background=(Brush)new BrushConverter().ConvertFromString("#176B5B"),Foreground=System.Windows.Media.Brushes.White};
             var actionRow=new WrapPanel();actionRow.Children.Add(run);actionRow.Children.Add(apply);root.Children.Add(actionRow);
             var message=Label("");root.Children.Add(message);
             var result=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,CanUserSortColumns=false,Height=220,Margin=new Thickness(0,5,0,8)};root.Children.Add(result);
