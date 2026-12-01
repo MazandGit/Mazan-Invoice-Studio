@@ -53,6 +53,14 @@ namespace MazandashtInvoiceStudio
             OpenQuick("customer");Pump();
             if(QuickPanel.Visibility!=Visibility.Visible || CustomerFields.Visibility!=Visibility.Visible)throw new InvalidOperationException("Inline quick panel not visible.");
             QuickPanel.Visibility=Visibility.Collapsed;
+            OpenQuick("basket");Pump();
+            if(QuickPanel.Visibility!=Visibility.Visible || BasketFields.Visibility!=Visibility.Visible || PhoneFields.Visibility!=Visibility.Collapsed)
+                throw new InvalidOperationException("Inline quick basket definition panel failed.");
+            QuickPanel.Visibility=Visibility.Collapsed;
+            OpenQuick("cargo");Pump();
+            if(QuickPanel.Visibility!=Visibility.Visible || CargoFields.Visibility!=Visibility.Visible || QuickBasketChoice.Items.Count==0)
+                throw new InvalidOperationException("Inline quick citrus/product definition panel failed.");
+            QuickPanel.Visibility=Visibility.Collapsed;
             RefreshTotals();Pump();
             var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
             bitmap.Render(this);
