@@ -286,7 +286,7 @@ WHERE CargoId=@cargo AND BasketId=@basket",
             }
         }
 
-        public static int SaveCargoWithBasket(string name, decimal loss, decimal price, int basketId)
+        public static int SaveCargoWithBasket(string name, decimal loss, decimal price, int basketId, int? cargoId = null)
         {
             if (string.IsNullOrWhiteSpace(name) || loss < 0 || loss > 100 || price < 0)
                 throw new ArgumentException("نام مرکبات، افت صفر تا صد و فی نامنفی الزامی است.");
@@ -304,15 +304,39 @@ WHERE CargoId=@cargo AND BasketId=@basket",
                 }
                 if (string.IsNullOrWhiteSpace(basketName))
                     throw new ArgumentException("سبد انتخابی فعال نیست؛ ابتدا سبد را تعریف یا فعال کنید.");
-                Exec(c, tx, "INSERT INTO CargoTypes(Name,LossExact,PriceExact,IsActive) VALUES(@n,@l,@p,1)",
-                    ("@n", name.Trim()), ("@l", Exact(loss)), ("@p", Exact(price)));
-                int cargoId = (int)c.LastInsertRowId;
+
+                if (cargoId.HasValue)
+                {
+                    Exec(c, tx, "UPDATE CargoTypes SET Name=@n,LossExact=@l,PriceExact=@p,IsActive=1 WHERE Id=@id",
+                        ("@n", name.Trim()), ("@l", Exact(loss)), ("@p", Exact(price)), ("@id", cargoId.Value));
+                    if (Convert.ToInt32(Scalar(c, tx, "SELECT changes()"), CultureInfo.InvariantCulture) != 1)
+                        throw new InvalidOperationException("نوع مرکبات برای ویرایش پیدا نشد.");
+                }
+                else
+                {
+                    Exec(c, tx, "INSERT INTO CargoTypes(Name,LossExact,PriceExact,IsActive) VALUES(@n,@l,@p,1)",
+                        ("@n", name.Trim()), ("@l", Exact(loss)), ("@p", Exact(price)));
+                    cargoId = (int)c.LastInsertRowId;
+                }
+
                 string productName = name.Trim() + " - " + basketName.Trim();
-                Exec(c, tx, "INSERT INTO CargoBaskets(CargoId,BasketId,ProductName,IsActive) VALUES(@c,@b,@name,1)",
-                    ("@c", cargoId), ("@b", basketId), ("@name", productName));
-                RecordChange(c, tx, "CARGO_AND_PRODUCT_SAVE", "CargoId=" + cargoId + ";BasketId=" + basketId + ";ProductName=" + productName);
+                Exec(c, tx, @"INSERT OR IGNORE INTO CargoBaskets(CargoId,BasketId,ProductName,IsActive)
+VALUES(@c,@b,@name,1)", ("@c", cargoId.Value), ("@b", basketId), ("@name", productName));
+                Exec(c, tx, @"UPDATE CargoBaskets SET ProductName=@name,IsActive=1 WHERE CargoId=@c AND BasketId=@b",
+                    ("@name", productName), ("@c", cargoId.Value), ("@b", basketId));
+                RecordChange(c, tx, "CARGO_AND_PRODUCT_SAVE", "CargoId=" + cargoId.Value + ";BasketId=" + basketId + ";ProductName=" + productName);
                 tx.Commit();
-                return cargoId;
+                return cargoId.Value;
+            }
+        }
+
+        private static object Scalar(SQLiteConnection c, SQLiteTransaction tx, string sql)
+        {
+            using (var q = c.CreateCommand())
+            {
+                q.Transaction = tx;
+                q.CommandText = sql;
+                return q.ExecuteScalar();
             }
         }
 
