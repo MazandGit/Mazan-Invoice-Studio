@@ -277,7 +277,17 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
                 var snapshotInvoice=new Invoice { InvoiceNumber=Database.ReserveNextInvoiceNumber(DateTime.Today),CustomerName="Catalog snapshot smoke",Status="پیش‌نویس" };
                 snapshotInvoice.Lines.Add(new InvoiceLine {ProductName=selected.ProductName,BasketName=selected.Name,CargoId=citrus,BasketId=coloredBasket,BasketCount=2,GrossWeight=20m,TarePerBasket=selected.TareKg,LossPercent=0m,Price=100m});
                 Database.SaveInvoice(snapshotInvoice);
-                Catalog.SaveBasket("Orange color smoke basket",0.9m,coloredBasket,"#30343B");
+                var basketEditorTable=CatalogTransfer.Load("Baskets");
+                basketEditorTable.ExtendedProperties["UseStableIds"]=true;
+                var basketEditorRow=basketEditorTable.Rows.Cast<System.Data.DataRow>().Single(row=>Convert.ToInt32(row["Id"],CultureInfo.InvariantCulture)==coloredBasket);
+                basketEditorRow["TareExact"]="0.9";
+                basketEditorRow["ColorHex"]="#30343B";
+                var basketEditPlan=CatalogTransfer.Prepare(new[]{CatalogTransfer.Automatic("Baskets",basketEditorTable,"replace")});
+                if(basketEditPlan.HasErrors)throw new InvalidOperationException("Stable-ID basket edit preview failed.");
+                CatalogTransfer.Commit(basketEditPlan);
+                var editedBasket=Catalog.BasketsForManagement().Single(basket=>basket.Id==coloredBasket);
+                if(editedBasket.TareKg!=0.9m || editedBasket.ColorHex!="#30343B")
+                    throw new InvalidOperationException("Basket weight/color edit did not update the existing basket record.");
                 var snapshotReload=Database.LoadInvoiceByUid(snapshotInvoice.Uid);
                 if(snapshotReload.Lines.Single().TarePerBasket!=0.75m)
                     throw new InvalidOperationException("Changing basket definition rewrote a saved invoice tare snapshot.");
