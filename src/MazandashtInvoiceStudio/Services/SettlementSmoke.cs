@@ -47,7 +47,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     q.CommandText="ALTER TABLE Payments DROP COLUMN ConfirmationState; DELETE FROM SchemaMigrations WHERE Version=7;";q.ExecuteNonQuery();
                 }
-                Database.Initialize();stored=Database.LoadInvoiceByUid(invoice.Uid);
+                SettlementUpgrade.Migrate();stored=Database.LoadInvoiceByUid(invoice.Uid);
                 Assert(stored.Paid==600m && stored.Payments.All(p=>p.ConfirmationState=="legacy"),"v7 migration reclassified historical paid amounts.");
                 int backups=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Length;
                 Database.Initialize();Assert(Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Length==backups,"v7 migration was not idempotent.");

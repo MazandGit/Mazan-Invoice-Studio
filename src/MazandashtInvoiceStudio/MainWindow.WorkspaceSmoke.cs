@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio
             if(tabs==null || tabs.Items.Count!=5 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
             if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");
+            ((CustomerManagerWindow)((TabItem)definitions.Items[0]).Content).RunAccountUiSmoke();Pump();SaveWorkspaceImage("v090-accounts.png");
             var basketPanel=(DockPanel)((TabItem)definitions.Items[1]).Content;
             var basketTop=(StackPanel)basketPanel.Children[0];
             var basketActions=basketTop.Children.OfType<WrapPanel>().First();

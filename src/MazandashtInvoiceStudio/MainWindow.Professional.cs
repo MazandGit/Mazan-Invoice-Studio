@@ -133,7 +133,8 @@ namespace MazandashtInvoiceStudio
         private void OpenQuick(string mode)
         {
             if(mode!="customer" && mode!="cargo" && mode!="basket")throw new ArgumentOutOfRangeException(nameof(mode));
-            QuickRole.SelectedIndex=invoice.Options.Kind=="purchase"?1:0;
+            QuickRole.SelectedIndex=2;
+            QuickLastName.Text="";QuickNational.Text="";QuickNameLabel.Text=mode=="customer"?"نام *":"نام تعریف";
             quickMode=mode;editingCatalogId=null;
             QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف سریع نوع مرکبات و محصول":"تعریف سریع سبد";
             QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
@@ -177,9 +178,9 @@ namespace MazandashtInvoiceStudio
                 if(string.IsNullOrWhiteSpace(QuickName.Text))throw new ArgumentException("نام الزامی است.");
                 if(quickMode=="customer")
                 {
-                    if(string.IsNullOrWhiteSpace(QuickCode.Text))throw new ArgumentException("کد حساب الزامی است.");
-                    using(var c=Database.Open())using(var q=c.CreateCommand()) {q.CommandText="INSERT INTO Customers(Code,PartyRole,Name,Phone) VALUES(@c,@r,@n,@p)";q.Parameters.AddWithValue("@r",Convert.ToString((QuickRole.SelectedItem as ComboBoxItem)?.Content));q.Parameters.AddWithValue("@c",QuickCode.Text.Trim());q.Parameters.AddWithValue("@n",QuickName.Text.Trim());q.Parameters.AddWithValue("@p",QuickPhone.Text.Trim());q.ExecuteNonQuery();}
-                    LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==QuickCode.Text.Trim());
+                    var code=AccountService.Save(QuickName.Text,QuickLastName.Text,QuickPhone.Text,QuickNational.Text);
+                    LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==code);
+
                 }
                 else if(quickMode=="basket")Catalog.SaveBasket(QuickName.Text,QuickNumber(QuickTare),editingCatalogId);
                 else
