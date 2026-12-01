@@ -5,7 +5,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MazandashtInvoiceStudio.Core;
@@ -154,7 +153,7 @@ namespace MazandashtInvoiceStudio.Services
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
             CompactSections(doc);
-            doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));return doc;
+            doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));ResolveLineHeights(doc.Blocks);return doc;
         }
         private static string SettlementParagraph(Invoice i)
         {
@@ -196,17 +195,18 @@ namespace MazandashtInvoiceStudio.Services
             string key="Column."+i.Options.Kind+"."+(column<0?9:column)+".";cell.FontFamily=AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"));cell.FontSize=Math.Max(8,Math.Min(24,Setting(key+"size",Setting("PrintFontSize",12))*(a5?.85:1)));if(!mono)cell.Foreground=(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"));
         }
         private static string Treatment(string v)=>v=="buyer"?"افزوده به خریدار":v=="owner"?"کسر از صاحب بار":"ثبت بدون اثر در حساب";
-        private sealed class PrintLeading : IValueConverter
+        private static void ResolveLineHeights(BlockCollection blocks)
         {
-            public object Convert(object value,Type targetType,object parameter,CultureInfo culture)=>Math.Max(12,System.Convert.ToDouble(value,CultureInfo.InvariantCulture)*1.45);
-            public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;
+            foreach(Block block in blocks)
+            {
+                if(block is Paragraph paragraph)paragraph.LineHeight=Math.Max(12,paragraph.FontSize*1.45);
+                else if(block is Table table)foreach(var group in table.RowGroups)foreach(var row in group.Rows)foreach(var cell in row.Cells)ResolveLineHeights(cell.Blocks);
+            }
         }
-        private static readonly PrintLeading Leading=new PrintLeading();
         private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)
         {
             var p=new Paragraph(new Run(PersianText.Digits(text??""))) {FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment,LineStackingStrategy=LineStackingStrategy.BlockLineHeight};
-            // Bundled Persian fonts have generous default metrics. Keep readable leading tied to the actual inherited/custom font size.
-            p.SetBinding(Block.LineHeightProperty,new Binding("FontSize") {Source=p,Converter=Leading});
+            // Final line heights are resolved after all cells inherit their print font sizes.
             return p;
         }
         private static Table Table(params double[] widths){var t=new Table {CellSpacing=0};foreach(double w in widths)t.Columns.Add(new TableColumn {Width=new GridLength(w)});t.RowGroups.Add(new TableRowGroup());return t;}
@@ -223,7 +223,7 @@ namespace MazandashtInvoiceStudio.Services
                 bool fitted=false;
                 for(double scale=.95;scale>=.74;scale-=.05)
                 {
-                    var candidate=BuildAt(invoice,stamp);ScaleBlocks(candidate.Blocks,scale);candidate.FontSize*=scale;
+                    var candidate=BuildAt(invoice,stamp);ScaleBlocks(candidate.Blocks,scale);candidate.FontSize*=scale;ResolveLineHeights(candidate.Blocks);
                     var pages=((IDocumentPaginatorSource)candidate).DocumentPaginator;pages.ComputePageCount();
                     if(pages.PageCount==1){document=candidate;fitted=true;break;}
                 }
