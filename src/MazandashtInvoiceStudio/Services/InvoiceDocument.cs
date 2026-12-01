@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MazandashtInvoiceStudio.Core;
@@ -154,7 +155,19 @@ namespace MazandashtInvoiceStudio.Services
             string key="Column."+i.Options.Kind+"."+(column<0?9:column)+".";cell.FontFamily=AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"));cell.FontSize=Math.Max(8,Math.Min(24,Setting(key+"size",Setting("PrintFontSize",12))*(a5?.85:1)));if(!mono)cell.Foreground=(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"));
         }
         private static string Treatment(string v)=>v=="buyer"?"افزوده به خریدار":v=="owner"?"کسر از صاحب بار":"ثبت بدون اثر در حساب";
-        private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)=>new Paragraph(new Run(PersianText.Digits(text??""))){FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment};
+        private sealed class PrintLeading : IValueConverter
+        {
+            public object Convert(object value,Type targetType,object parameter,CultureInfo culture)=>Math.Max(12,System.Convert.ToDouble(value,CultureInfo.InvariantCulture)*1.45);
+            public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)=>Binding.DoNothing;
+        }
+        private static readonly PrintLeading Leading=new PrintLeading();
+        private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)
+        {
+            var p=new Paragraph(new Run(PersianText.Digits(text??""))) {FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment,LineStackingStrategy=LineStackingStrategy.BlockLineHeight};
+            // Bundled Persian fonts have generous default metrics. Keep readable leading tied to the actual inherited/custom font size.
+            p.SetBinding(Block.LineHeightProperty,new Binding("FontSize") {Source=p,Converter=Leading});
+            return p;
+        }
         private static Table Table(params double[] widths){var t=new Table {CellSpacing=0};foreach(double w in widths)t.Columns.Add(new TableColumn {Width=new GridLength(w)});t.RowGroups.Add(new TableRowGroup());return t;}
         private static TableCell Cell(TableRow row,string text,bool strong,double padding)
         {var paragraph=P(text,12,strong,TextAlignment.Center);paragraph.ClearValue(TextElement.FontSizeProperty);var c=new TableCell(paragraph){Padding=new Thickness(padding),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.35),Background=strong?Brushes.LightGray:Brushes.White};row.Cells.Add(c);return c;}

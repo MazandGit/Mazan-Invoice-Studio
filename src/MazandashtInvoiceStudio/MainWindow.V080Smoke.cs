@@ -50,13 +50,13 @@ namespace MazandashtInvoiceStudio
                     if(!text.Contains("۲٫۷۵٪") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای پرداخت‌کننده") || !text.Contains("امضای خریدار"))
                         throw new InvalidOperationException("Print omitted fractional loss, cheque dates, or distinct signature sections.");
                     var paginator=((IDocumentPaginatorSource)doc).DocumentPaginator;paginator.ComputePageCount();
-                    if(paper=="A4" && paginator.PageCount!=1)throw new InvalidOperationException("A standard one-item/two-payment A4 invoice should fit with both signature sections on one page.");
                     for(int page=0;page<paginator.PageCount;page++)
                     {
                         var bitmap=new RenderTargetBitmap((int)doc.PageWidth,(int)doc.PageHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(paginator.GetPage(page).Visual);
                         using(var output=File.Create(Path.Combine(Database.DataDirectory,"v080-"+kind+"-"+paper+"-page"+(page+1)+".png")))
                         {var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));encoder.Save(output);}
                     }
+                    if(paper=="A4" && paginator.PageCount!=1)throw new InvalidOperationException("A standard one-item/two-payment A4 invoice should fit with both signature sections on one page; actual pages: "+paginator.PageCount);
                 }
             }
             WorkspaceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v080-purchase-workspace.png");

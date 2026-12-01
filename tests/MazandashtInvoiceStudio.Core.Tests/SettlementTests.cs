@@ -38,6 +38,17 @@ namespace MazandashtInvoiceStudio.Core.Tests
             p.ChequeNumber="001";Assert.ThrowsException<ArgumentException>(()=>p.Validate());
             p.DueDate=DateTime.Today;p.Validate();
         }
+        [TestMethod] public void HistoricalZeroRowDoesNotBlockReadingOrReprinting()
+        {
+            var p=new SettlementPayment {Method="",Amount=0m,PaymentDate=null,ConfirmationState="legacy"};
+            p.Validate();Assert.AreEqual(0m,p.EffectiveAmount(true));
+        }
+        [TestMethod] public void EditingHistoricalFinancialFieldsRequiresFreshConfirmation()
+        {
+            var p=new SettlementPayment {Amount=100m,ConfirmationState="legacy"};p.Amount=200m;
+            Assert.IsFalse(p.IsConfirmed);Assert.AreEqual(0m,p.EffectiveAmount(true));
+            p.ConfirmationState="legacy";p.Bank="بانک اصلاح‌شده";Assert.IsFalse(p.IsConfirmed);
+        }
         [TestMethod] public void SwitchingToChequeClearsAssumedCashDateAndConfirmation()
         {
             var p=new SettlementPayment {Amount=10m,PaymentDate=DateTime.Today,IsConfirmed=true};p.Method="چک مدت‌دار";

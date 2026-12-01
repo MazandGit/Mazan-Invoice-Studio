@@ -8,23 +8,24 @@ namespace MazandashtInvoiceStudio.Core
     {
         private string method = "نقدی", state = "confirmed";
         private decimal amount;
+        private string bank,trackingCode,chequeNumber;
         private DateTime? paymentDate = DateTime.Today, dueDate;
         public string Method
         {
             get => method;
             set
             {
-                bool wasCheque = IsCheque; method = value ?? "";
+                bool wasCheque = IsCheque; string next=value??"";if(method!=next)ReviewLegacyChange();method=next;
                 if (IsCheque && !wasCheque) { state = "pending"; paymentDate = null; }
                 Changed(); Changed(nameof(IsCheque)); Changed(nameof(ConfirmationState)); Changed(nameof(IsConfirmed)); Changed(nameof(PaymentDate)); Changed(nameof(StateLabel));
             }
         }
-        public decimal Amount { get => amount; set { amount = value; Changed(); } }
-        public DateTime? PaymentDate { get => paymentDate; set { paymentDate = value; Changed(); } }
-        public DateTime? DueDate { get => dueDate; set { dueDate = value; Changed(); } }
-        public string Bank { get; set; }
-        public string TrackingCode { get; set; }
-        public string ChequeNumber { get; set; }
+        public decimal Amount { get => amount; set { if(amount!=value)ReviewLegacyChange();amount = value; Changed(); } }
+        public DateTime? PaymentDate { get => paymentDate; set { if(paymentDate!=value)ReviewLegacyChange();paymentDate = value; Changed(); } }
+        public DateTime? DueDate { get => dueDate; set { if(dueDate!=value)ReviewLegacyChange();dueDate = value; Changed(); } }
+        public string Bank { get => bank;set {if(bank!=value)ReviewLegacyChange();bank=value;Changed();} }
+        public string TrackingCode { get => trackingCode;set {if(trackingCode!=value)ReviewLegacyChange();trackingCode=value;Changed();} }
+        public string ChequeNumber { get => chequeNumber;set {if(chequeNumber!=value)ReviewLegacyChange();chequeNumber=value;Changed();} }
         public string Notes { get; set; }
         public bool IsCheque => Method.Contains("چک") || Method.IndexOf("cheque", StringComparison.OrdinalIgnoreCase) >= 0;
         public string ConfirmationState
@@ -41,15 +42,16 @@ namespace MazandashtInvoiceStudio.Core
         public decimal EffectiveAmount(bool calculateDecimals) => IsConfirmed ? (calculateDecimals ? Amount : decimal.Truncate(Amount)) : 0m;
         public void Validate()
         {
+            // Untouched historical zero/blank rows also keep their original treatment.
+            if (state == "legacy") return;
             if (Amount <= 0m) throw new ArgumentException("مبلغ پرداخت باید مثبت باشد.");
             if (string.IsNullOrWhiteSpace(Method)) throw new ArgumentException("روش پرداخت را انتخاب کنید.");
-            // Legacy rows retain their historical accounting treatment until explicitly reviewed.
-            if (state == "legacy") return;
             if (IsCheque && (string.IsNullOrWhiteSpace(ChequeNumber) || !DueDate.HasValue))
                 throw new ArgumentException("برای چک، شماره و تاریخ سررسید را وارد کنید.");
             if (IsConfirmed && !PaymentDate.HasValue) throw new ArgumentException("برای تأیید پرداخت یا وصول، تاریخ واقعی آن را وارد کنید.");
             if (IsConfirmed && PaymentDate.Value.Date > DateTime.Today) throw new ArgumentException("تاریخ پرداخت تأییدشده نمی‌تواند در آینده باشد؛ سررسید را جدا ثبت کنید.");
         }
+        private void ReviewLegacyChange() { if(state=="legacy")ConfirmationState="pending"; }
         public event PropertyChangedEventHandler PropertyChanged;
         private void Changed([CallerMemberName] string property = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
