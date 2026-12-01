@@ -7,7 +7,7 @@
     <Grid Margin="12">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Background="White" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-            <StackPanel>
+            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto"><StackPanel>
                 <TextBlock Text="تعریف و ویرایش طرف حساب" FontSize="18" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,10"/>
                 <TextBlock Text="کد حساب"/><TextBox x:Name="CodeBox" IsReadOnly="True" Text="پس از ثبت، خودکار اختصاص می‌یابد"/>
                 <UniformGrid Columns="2">
@@ -29,7 +29,7 @@
                     <Button Content="ثبت / ذخیره تغییرات" Background="#176B5B" Foreground="White" Click="Save_Click"/>
                     <Button Content="شخص جدید" Click="New_Click"/>
                 </WrapPanel>
-            </StackPanel>
+            </StackPanel></ScrollViewer>
         </Border>
         <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="12">
             <DataGrid x:Name="GridCustomers" AutoGenerateColumns="True" IsReadOnly="True"

@@ -33,6 +33,12 @@ namespace MazandashtInvoiceStudio
         }
         internal void RunV081Smoke()
         {
+            OpenQuick("customer");QuickName.Text="ثبت";QuickLastName.Text="سریع آزمون";QuickPhone.Text="۰۹۱۲۷۷۷۶۶۵۵";QuickNational.Text="";
+            QuickSave_Click(this,new RoutedEventArgs());Pump();
+            if(QuickPanel.Visibility!=Visibility.Collapsed || !(CustomerCombo.SelectedItem is Customer created) || !created.Code.StartsWith("P-") || created.Name!="ثبت سریع آزمون")throw new InvalidOperationException("Quick account registration did not save four-field input with automatic code.");
+            ProductCombo.ApplyTemplate();ProductCombo.IsDropDownOpen=true;Pump();
+            if(!(ProductCombo.Template.FindName("PART_Popup",ProductCombo) is System.Windows.Controls.Primitives.Popup dropdown) || !dropdown.IsOpen)throw new InvalidOperationException("Styled product dropdown did not open.");
+            ProductCombo.IsDropDownOpen=false;Pump();
             invoice=new Invoice {InvoiceNumber="DECIMAL-081",CustomerName="طرف حساب آزمون"};
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=100m,Price=1000m};invoice.Lines.Add(line);LoadDraft(invoice);Activate();
             foreach(var item in new[]{new {Column=5,Start='2',End="75",Value=2.75m},new {Column=3,Start='4',End="125",Value=4.125m},new {Column=7,Start='8',End="50",Value=8.50m}})
