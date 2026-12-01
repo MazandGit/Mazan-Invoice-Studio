@@ -90,6 +90,16 @@ jobs:
           if (!(Test-Path $pass)) { throw "Smoke test did not write its PASS marker." }
           Get-Content $pass
 
+      - name: Upload serialized print previews for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MazandashtInvoiceStudio-print-preview
+          path: |
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.xps
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
+          if-no-files-found: warn
+
       - name: Verify five-minute normal idle startup and responsiveness
         shell: pwsh
         run: |
@@ -212,6 +222,7 @@ jobs:
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.txt
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.xps
             ${{ runner.temp }}/MazanInvoiceStudio-Upgrade-*/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*failure.txt
           if-no-files-found: warn

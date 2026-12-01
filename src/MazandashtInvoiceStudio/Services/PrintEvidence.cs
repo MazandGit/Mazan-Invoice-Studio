@@ -31,6 +31,7 @@ namespace MazandashtInvoiceStudio.Services
                     var image=new RenderTargetBitmap((int)Math.Ceiling(page.Size.Width),(int)Math.Ceiling(page.Size.Height),96,96,PixelFormats.Pbgra32);image.Render(page.Visual);
                     using(var output=File.Create(Path.Combine(Database.DataDirectory,name))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));encoder.Save(output);}
                 }
+                File.Copy(temporary,Path.Combine(Database.DataDirectory,Path.ChangeExtension(name,".xps")),true);
             }
             finally {if(File.Exists(temporary))File.Delete(temporary);}
         }
