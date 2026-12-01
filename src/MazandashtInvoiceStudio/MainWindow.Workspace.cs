@@ -200,8 +200,15 @@ namespace MazandashtInvoiceStudio
                 if (schema.Key != "CargoBaskets" || args.Column.SortMemberPath != "BasketId" || args.EditAction != DataGridEditAction.Commit) return;
                 var row = args.Row.Item as DataRowView;
                 var editor = args.EditingElement as ComboBox;
+                if (row == null || row.Row.RowState == DataRowState.Deleted) return;
                 var basket = editor == null ? null : editor.SelectedItem as MazandashtInvoiceStudio.Models.Basket;
-                if (row == null || basket == null || row.Row.RowState == DataRowState.Deleted) return;
+                int basketId;
+                if (basket != null) basketId = basket.Id;
+                else if (editor != null && editor.SelectedValue != null) basketId = Convert.ToInt32(editor.SelectedValue, System.Globalization.CultureInfo.InvariantCulture);
+                else if (row["BasketId"] != DBNull.Value) basketId = Convert.ToInt32(row["BasketId"], System.Globalization.CultureInfo.InvariantCulture);
+                else return;
+                if (basket == null) basket = Catalog.BasketsForManagement().FirstOrDefault(item => item.Id == basketId);
+                if (basket == null) return;
                 // The selected Basket object is authoritative; persist its ID, name and tare together.
                 row["BasketId"] = basket.Id;
                 row["BasketName"] = basket.Name;
