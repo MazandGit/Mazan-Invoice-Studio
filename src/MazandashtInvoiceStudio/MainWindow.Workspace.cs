@@ -199,15 +199,13 @@ namespace MazandashtInvoiceStudio
             {
                 if (schema.Key != "CargoBaskets" || args.Column.SortMemberPath != "BasketId" || args.EditAction != DataGridEditAction.Commit) return;
                 var row = args.Row.Item as DataRowView;
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (row == null || row.Row.RowState == DataRowState.Deleted || row["BasketId"] == DBNull.Value) return;
-                    int basketId = Convert.ToInt32(row["BasketId"], System.Globalization.CultureInfo.InvariantCulture);
-                    var basket = Catalog.Baskets().FirstOrDefault(item => item.Id == basketId);
-                    if (basket == null) return;
-                    row["BasketName"] = basket.Name;
-                    row["TareExact"] = basket.TareKg.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
-                }), System.Windows.Threading.DispatcherPriority.Background);
+                var editor = args.EditingElement as ComboBox;
+                var basket = editor == null ? null : editor.SelectedItem as MazandashtInvoiceStudio.Models.Basket;
+                if (row == null || basket == null || row.Row.RowState == DataRowState.Deleted) return;
+                // The selected Basket object is authoritative; persist its ID, name and tare together.
+                row["BasketId"] = basket.Id;
+                row["BasketName"] = basket.Name;
+                row["TareExact"] = basket.TareKg.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
             };
 
             add.Click += (sender, args) =>
