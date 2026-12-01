@@ -13,6 +13,20 @@ namespace MazandashtInvoiceStudio.Models
         public override string ToString() => Name;
     }
 
+    public sealed class CatalogProduct
+    {
+        public int CargoId { get; set; }
+        public int BasketId { get; set; }
+        public string Name { get; set; }
+        public string CargoName { get; set; }
+        public string BasketName { get; set; }
+        public string ColorHex { get; set; }
+        public decimal TareKg { get; set; }
+        public decimal LossPercent { get; set; }
+        public decimal Price { get; set; }
+        public string DisplayLabel => PersianText.Digits(Name + " · " + CargoName + " · " + BasketName + " · " + TareKg.ToString("0.###", CultureInfo.InvariantCulture) + " کیلوگرم");
+    }
+
     public sealed class Basket
     {
         public int Id { get; set; }

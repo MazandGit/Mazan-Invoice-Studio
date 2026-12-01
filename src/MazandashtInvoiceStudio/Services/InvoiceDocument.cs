@@ -30,17 +30,20 @@ namespace MazandashtInvoiceStudio.Services
             bool a5=Database.GetSetting("PrintPaper","A4")=="A5",mono=Flag("PrintMonochrome");
             double width=a5?559.37:793.7,height=a5?793.7:1122.5,margin=Math.Max(8,Math.Min(22,Setting("PrintMarginMm",12)))*96/25.4;
             double usable=width-2*margin-2,fs=Math.Max(9,Math.Min(18,Setting("PrintFontSize",12)))*(a5?.85:1),padding=a5?2:Math.Max(2,Math.Min(8,Setting("PrintRowPadding",4)));
+            double titleSize=Math.Max(14,Math.Min(28,Setting("PrintTitleFontSize",19)))*(a5?.85:1);
             var doc=new FlowDocument {PageWidth=width,PageHeight=height,PagePadding=new Thickness(margin),ColumnWidth=10000,FontFamily=new FontFamily("Tahoma"),FontSize=fs,Foreground=Brushes.Black,Background=Brushes.White,FlowDirection=FlowDirection.RightToLeft};
             string kind=i.Options.Kind=="purchase"?"فاکتور خرید":"فاکتور فروش",mode=i.Options.Kind=="sale"?(i.Options.SaleMode=="consignment"?"فروش امانی":"فروش نقدی / عادی"):"خرید کالا";
             var header=Table(usable*.28,usable*.45,usable*.27);var hr=new TableRow();header.RowGroups[0].Rows.Add(hr);
             var identity=new StackPanel {HorizontalAlignment=HorizontalAlignment.Center};identity.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Logo_MazanDasht.png")),Width=a5?75:100,Height=a5?53:68,Stretch=Stretch.Uniform});
             var imageCell=new TableCell(new BlockUIContainer(identity)){Padding=new Thickness(2)};hr.Cells.Add(imageCell);
-            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,fs+7,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(kind+" — "+mode,fs+2,true,TextAlignment.Center));hr.Cells.Add(brand);
+            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(kind+" — "+mode,fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
+            if(!string.IsNullOrWhiteSpace(subtitle) && subtitle!="فاکتور فروش / خرید")brand.Blocks.Add(P(subtitle,fs-1,false,TextAlignment.Center));
+            hr.Cells.Add(brand);
             var meta=new TableCell();meta.Blocks.Add(P("شماره: "+i.InvoiceNumber,fs-1,true));meta.Blocks.Add(P("تاریخ: "+JalaliDate.Format(i.IssueDate),fs,true));meta.Blocks.Add(P("واحد مبالغ: "+i.Options.Currency,fs-1,true));hr.Cells.Add(meta);doc.Blocks.Add(header);
             var parties=Table(usable*.5,usable*.5);var pr=new TableRow();parties.RowGroups[0].Rows.Add(pr);
             string ourRole=i.Options.Kind=="purchase"?"خریدار":"فروشنده",partyRole=i.Options.Kind=="purchase"?"فروشنده":"خریدار";
             Cell(pr,ourRole+": "+i.Options.IssuerName+"\n"+i.Options.IssuerDetails,true,padding);
-            Cell(pr,partyRole+": "+i.CustomerName+"    کد: "+i.CustomerCode+(string.IsNullOrWhiteSpace(i.CustomerPhone)?"":"\nتلفن: "+i.CustomerPhone)+(string.IsNullOrWhiteSpace(i.Options.PartyDetails)?"":"\n"+i.Options.PartyDetails),true,padding);doc.Blocks.Add(parties);
+            Cell(pr,partyRole+": "+i.CustomerName+"    کد: "+i.CustomerCode+(!Flag("PrintShowCustomerPhone") || string.IsNullOrWhiteSpace(i.CustomerPhone)?"":"\nتلفن: "+i.CustomerPhone)+(string.IsNullOrWhiteSpace(i.Options.PartyDetails)?"":"\n"+i.Options.PartyDetails),true,padding);doc.Blocks.Add(parties);
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
                 new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName+(string.IsNullOrWhiteSpace(l.BasketName)?"":" — "+l.BasketName)} };
@@ -49,16 +52,25 @@ namespace MazandashtInvoiceStudio.Services
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>Money(i,l.BillableNetWeight)});
             if(Flag("PrintShowUnitPrice"))columns.Add(new Column {Title="فی",Style=7,Width=90,Value=l=>Money(i,i.Options.CalculateDecimals?l.Price:decimal.Truncate(l.Price))});
             if(Flag("PrintShowAmount"))columns.Add(new Column {Title="مبلغ ردیف",Style=8,Width=110,Value=l=>Money(i,l.Amount)});
-            foreach(var c in columns)c.Width=Setting("Column."+i.Options.Kind+"."+(c.Style<0?9:c.Style)+".width",c.Width);
+            var defaultWidths=new double[]{42,180,65,90,90,90,110};
+            string paperWidths=Database.GetSetting(a5?"PrintColumnWidthsA5":"PrintColumnWidthsA4","");
+            var widths=PrintColumnLayout.Parse(paperWidths,defaultWidths);
+            foreach(var c in columns)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
             var items=Table(columns.Select(c=>usable*c.Width/columns.Sum(x=>x.Width)).ToArray());items.Margin=new Thickness(0,8,0,0);var ih=new TableRow();items.RowGroups[0].Rows.Add(ih);
-            foreach(var c in columns)Style(Cell(ih,c.Title,true,padding),i,c.Style,a5,mono);
+            foreach(var c in columns)
+            {
+                var cell=Cell(ih,c.Title,true,padding);Style(cell,i,c.Style,a5,mono);
+                cell.Background=mono?Brushes.LightGray:(Brush)new BrushConverter().ConvertFromString("#176B5B");
+                cell.Foreground=mono?Brushes.Black:Brushes.White;
+            }
             int index=0;foreach(var line in i.Lines.Where(l=>!string.IsNullOrWhiteSpace(l.ProductName)))
             {
                 var r=new TableRow();items.RowGroups[0].Rows.Add(r);++index;
                 foreach(var c in columns)
                 {
-                    var cell=Cell(r,c.Style==-1?index.ToString(CultureInfo.InvariantCulture):c.Value(line),false,padding);
+                    var cell=Cell(r,c.Style==-1?PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)):c.Value(line),false,padding);
                     Style(cell,i,c.Style,a5,mono);
+                    if(index%2==0)cell.Background=(Brush)new BrushConverter().ConvertFromString(mono?"#F5F5F5":"#F0F6F3");
                 }
             }
             var sum=new TableRow();items.RowGroups[0].Rows.Add(sum);
@@ -104,7 +116,7 @@ namespace MazandashtInvoiceStudio.Services
         private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)=>new Paragraph(new Run(PersianText.Digits(text??""))){FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment};
         private static Table Table(params double[] widths){var t=new Table {CellSpacing=0};foreach(double w in widths)t.Columns.Add(new TableColumn {Width=new GridLength(w)});t.RowGroups.Add(new TableRowGroup());return t;}
         private static TableCell Cell(TableRow row,string text,bool strong,double padding)
-        {var paragraph=P(text,12,strong,TextAlignment.Center);paragraph.ClearValue(TextElement.FontSizeProperty);var c=new TableCell(paragraph){Padding=new Thickness(padding),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(strong?.7:.35),Background=strong?Brushes.LightGray:Brushes.White};row.Cells.Add(c);return c;}
+        {var paragraph=P(text,12,strong,TextAlignment.Center);paragraph.ClearValue(TextElement.FontSizeProperty);var c=new TableCell(paragraph){Padding=new Thickness(padding),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.35),Background=strong?Brushes.LightGray:Brushes.White};row.Cells.Add(c);return c;}
         public static FlowDocument SinglePage(Invoice invoice){var d=Build(invoice);var p=((IDocumentPaginatorSource)d).DocumentPaginator;p.ComputePageCount();if(p.PageCount!=1)throw new InvalidOperationException("فاکتور در یک صفحه جا نمی‌شود؛ A4 انتخاب کنید یا اندازه فونت/تعداد اقلام/متن را کاهش دهید. هیچ بخشی حذف نشده است.");return d;}
     }
 }

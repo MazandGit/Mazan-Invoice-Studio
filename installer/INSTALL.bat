@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-set "SETUP=%~dp0MazanInvoiceStudio-Setup-x64-0.7.0.exe"
+set "SETUP=%~dp0MazanInvoiceStudio-Setup-x64-0.7.1.exe"
 
 echo.
 echo  MAZAN INVOICE STUDIO - INSTALLER

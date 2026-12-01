@@ -61,6 +61,20 @@ namespace MazandashtInvoiceStudio
             if(QuickPanel.Visibility!=Visibility.Visible || CargoFields.Visibility!=Visibility.Visible || QuickBasketChoice.Items.Count==0)
                 throw new InvalidOperationException("Inline quick citrus/product definition panel failed.");
             QuickPanel.Visibility=Visibility.Collapsed;
+            int namedBasket=Catalog.SaveBasket("Named quick-add basket",0.625m);
+            Catalog.SaveProductCombination(c,namedBasket,"محصول انتخابی آزمون");ReloadCatalog();
+            int beforeAdd=invoice.Lines.Count;
+            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket);
+            AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
+            var namedLine=invoice.Lines.Last();
+            if(invoice.Lines.Count!=beforeAdd+1 || namedLine.ProductName!="محصول انتخابی آزمون" || namedLine.BasketId!=namedBasket || namedLine.TarePerBasket!=0.625m)
+                throw new InvalidOperationException("Quick-add did not preserve the explicitly selected named product and basket.");
+            invoice.Lines.Remove(namedLine);
+            Products_Click(this,new RoutedEventArgs());Pump();
+            var productHub=(TabControl)InlineContent.Content;
+            var productTabs=(TabControl)((TabItem)productHub.Items[0]).Content;
+            if(productTabs.SelectedIndex!=3)throw new InvalidOperationException("Product management button opened the legacy quick cargo form.");
+            InlineClose_Click(this,new RoutedEventArgs());
             RefreshTotals();Pump();
             var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
             bitmap.Render(this);

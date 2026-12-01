@@ -189,6 +189,30 @@ FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
             return result;
         }
 
+        public static List<CatalogProduct> Products()
+        {
+            var result = new List<CatalogProduct>();
+            using (var c = Database.Open())
+            using (var q = c.CreateCommand())
+            {
+                q.CommandText = @"SELECT ct.Id,b.Id,cb.ProductName,ct.Name,b.Name,b.TareExact,b.ColorHex,ct.LossExact,ct.PriceExact
+FROM CargoBaskets cb JOIN CargoTypes ct ON ct.Id=cb.CargoId JOIN Baskets b ON b.Id=cb.BasketId
+WHERE cb.IsActive=1 AND ct.IsActive=1 AND b.IsActive=1 ORDER BY cb.ProductName,ct.Name,b.Name,b.Id";
+                using (var r = q.ExecuteReader())
+                {
+                    while (r.Read()) result.Add(new CatalogProduct
+                    {
+                        CargoId=r.GetInt32(0), BasketId=r.GetInt32(1), Name=r.GetString(2),
+                        CargoName=r.GetString(3), BasketName=r.GetString(4),
+                        TareKg=decimal.Parse(r.GetString(5),CultureInfo.InvariantCulture), ColorHex=r.GetString(6),
+                        LossPercent=decimal.Parse(r.GetString(7),CultureInfo.InvariantCulture),
+                        Price=decimal.Parse(r.GetString(8),CultureInfo.InvariantCulture)
+                    });
+                }
+            }
+            return result;
+        }
+
         public static int SaveCargo(string name, decimal loss, decimal price, int? id = null, bool isActive = true)
         {
             if (string.IsNullOrWhiteSpace(name) || loss < 0 || loss > 100 || price < 0)

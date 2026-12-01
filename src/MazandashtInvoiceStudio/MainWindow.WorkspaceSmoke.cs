@@ -28,12 +28,20 @@ namespace MazandashtInvoiceStudio
             int basketRows=basketGrid.Items.Count;
             addBasket.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             if(basketGrid.Items.Count!=basketRows+1)throw new InvalidOperationException("Add basket row button did not create an editable row.");
+            int refreshCargo=Catalog.SaveCargo("Tab refresh citrus",0m,0m);
+            int refreshBasket=Catalog.SaveBasket("Tab refresh basket",0.375m);
             definitions.SelectedIndex=3;Pump();
             var productPanel=(DockPanel)((TabItem)definitions.Items[3]).Content;
             var productGrid=((Grid)productPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
             if(!productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="سبد انتخابی" && column is DataGridComboBoxColumn) ||
                !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="وزن خالی سبد" && column.IsReadOnly))
                 throw new InvalidOperationException("Product editor does not select a registered basket or derive its tare as read-only.");
+            var cargoColumn=productGrid.Columns.OfType<DataGridComboBoxColumn>().Single(column=>Convert.ToString(column.Header)=="نوع مرکبات");
+            var basketColumn=productGrid.Columns.OfType<DataGridComboBoxColumn>().Single(column=>Convert.ToString(column.Header)=="سبد انتخابی");
+            if(!cargoColumn.ItemsSource.Cast<Models.CargoType>().Any(item=>item.Id==refreshCargo) || !basketColumn.ItemsSource.Cast<Models.Basket>().Any(item=>item.Id==refreshBasket))
+                throw new InvalidOperationException("Switching tabs did not refresh newly registered cargo/basket choices.");
+            definitions.SelectedIndex=1;Pump();
+            if(basketGrid.Items.Count!=basketRows+1)throw new InvalidOperationException("Switching tabs discarded an unsaved definition row.");
             var defaults=(StackPanel)FinanceEditor(true);var rate=defaults.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent"));var enabled=defaults.Children.OfType<CheckBox>().First(x=>Equals(x.Tag,"TaxEnabled"));decimal originalTax=invoice.Options.TaxPercent;
             rate.Text="13";enabled.IsChecked=true;defaults.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             if(NewPolicy().TaxPercent!=13 || invoice.Options.TaxPercent!=originalTax)throw new InvalidOperationException("Default policy changed current invoice.");
