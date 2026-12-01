@@ -48,6 +48,7 @@ namespace MazandashtInvoiceStudio
             split.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             var table = new DataTable();
             foreach (var field in schema.Fields) table.Columns.Add(field.Key);
+            table.Columns.Add("Id", typeof(int)); // Stable row identity for edits; excluded from import/export mapping.
             if (schema.Key == "CargoBaskets") table.Columns.Add("BasketId", typeof(int));
 
             var grid = new DataGrid
@@ -177,6 +178,7 @@ namespace MazandashtInvoiceStudio
                     var values = schema.Fields.Select(field => Convert.ToString(source[field.Key], System.Globalization.CultureInfo.InvariantCulture)).Cast<object>().ToArray();
                     var row = table.NewRow();
                     for (int i = 0; i < schema.Fields.Length; i++) row[schema.Fields[i].Key] = values[i] ?? "";
+                    row["Id"] = source["Id"] == DBNull.Value ? (object)DBNull.Value : Convert.ToInt32(source["Id"], System.Globalization.CultureInfo.InvariantCulture);
                     if (schema.Key == "CargoBaskets")
                     {
                         var basket = Catalog.BasketsForManagement().FirstOrDefault(item =>
@@ -218,6 +220,7 @@ namespace MazandashtInvoiceStudio
             add.Click += (sender, args) =>
             {
                 var row = table.NewRow();
+                row["Id"] = DBNull.Value;
                 foreach (var field in schema.Fields)
                 {
                     if (field.Key == "ColorHex") row[field.Key] = "#FFFFFF";
