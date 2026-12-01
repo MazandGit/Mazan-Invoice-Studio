@@ -88,7 +88,20 @@ namespace MazandashtInvoiceStudio.Services
                 foreach(var request in requests)
                 {
                     var schema=Schema(request.Entity);if(!new[]{"merge","replace","new"}.Contains(request.Policy))throw new ArgumentException("سیاست ادغام نامعتبر است.");
-                    var existing=new Dictionary<string,DataRow>();foreach(DataRow r in Load(c,null,schema).Rows){var v=schema.Fields.ToDictionary(f=>f.Key,f=>Normalize(f,Text(r[f.Key])));string key=Key(schema,v);if(existing.ContainsKey(key))throw new InvalidOperationException("تعریف تکراری با کلید یکسان در "+schema.Title+" وجود دارد؛ پیش از ادغام آن را بازبینی کنید.");existing[key]=r;}
+                    var existing=new Dictionary<string,DataRow>();
+                    var existingById=new Dictionary<int,DataRow>();
+                    foreach(DataRow r in Load(c,null,schema).Rows)
+                    {
+                        var v=schema.Fields.ToDictionary(f=>f.Key,f=>Normalize(f,Text(r[f.Key])));
+                        string key=Key(schema,v);
+                        if(existing.ContainsKey(key))throw new InvalidOperationException("تعریف تکراری با کلید یکسان در "+schema.Title+" وجود دارد؛ پیش از ادغام آن را بازبینی کنید.");
+                        existing[key]=r;
+                        if(r.Table.Columns.Contains("Id") && r["Id"]!=DBNull.Value)
+                        {
+                            int recordId=Convert.ToInt32(r["Id"],CultureInfo.InvariantCulture);
+                            if(!existingById.ContainsKey(recordId))existingById[recordId]=r;
+                        }
+                    }
                     if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count || request.Mapping.Values.Any(f=>!schema.Fields.Any(x=>x.Key==f)))throw new ArgumentException("هر ستون مقصد فقط یک‌بار انتخاب شود.");
                     int rowIndex=0;foreach(DataRow source in request.Data.Rows.Cast<DataRow>().Where(r=>r.RowState!=DataRowState.Deleted))
                     {
@@ -97,7 +110,17 @@ namespace MazandashtInvoiceStudio.Services
                         {
                             var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=Text(source[map.Key]);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
                             if(schema.Identity.Any(f=>!mapped.ContainsKey(f) || mapped[f].Length==0))throw new FormatException("ستون‌های کلید شناسایی را کامل نسبت دهید: "+string.Join("، ",schema.Identity.Select(k=>schema.Fields.First(f=>f.Key==k).Title)));
-                            string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");existing.TryGetValue(key,out DataRow old);
+                            string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");
+                            DataRow old=null;
+                            bool hasStableId=schema.Key!="CargoBaskets" && source.Table.Columns.Contains("Id") && source["Id"]!=DBNull.Value && !string.IsNullOrWhiteSpace(Text(source["Id"]));
+                            if(hasStableId)
+                            {
+                                int sourceId=Convert.ToInt32(source["Id"],CultureInfo.InvariantCulture);
+                                existingById.TryGetValue(sourceId,out old);
+                            }
+                            if(old==null)existing.TryGetValue(key,out old);
+                            if(old!=null && existing.TryGetValue(key,out DataRow keyOwner) && Convert.ToInt32(keyOwner["Id"],CultureInfo.InvariantCulture)!=Convert.ToInt32(old["Id"],CultureInfo.InvariantCulture))
+                                throw new FormatException("این نام یا ترکیب به رکورد دیگری تعلق دارد؛ کلید تکراری است.");
                             var values=schema.Fields.ToDictionary(f=>f.Key,f=>old==null?(f.Key=="IsActive"?"1":f.Key=="ColorHex"?"#D8E1E8":f.Key=="LossExact" || f.Key=="PriceExact" || f.Key=="SortOrder"?"0":""):Normalize(f,Text(old[f.Key])));
                             if(old==null || request.Policy!="new")foreach(var v in mapped)if(old==null || request.Policy=="replace" || v.Value.Length>0){if(old==null && v.Value.Length==0 && !schema.Fields.First(f=>f.Key==v.Key).Required)continue;values[v.Key]=v.Value;}
                             if(schema.Key=="CargoBaskets" && string.IsNullOrWhiteSpace(values["ProductName"]))
