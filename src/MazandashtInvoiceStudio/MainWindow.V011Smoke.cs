@@ -27,6 +27,10 @@ namespace MazandashtInvoiceStudio
                 var items=doc.Blocks.OfType<Table>().Skip(2).First();if(items.Columns.Count!=7)throw new InvalidOperationException("Customer print must have seven visible item columns.");
                 if(kind=="sale" && !text.Contains("صحیح و سالم تحویل گرفتم") || kind=="purchase" && !text.Contains("کلیه ردیف‌ها و ملاحظات"))throw new InvalidOperationException("Named acknowledgement does not match the invoice kind.");
             }
+            invoice.Options.Kind="sale";invoice.Options.ShowDecimals=false;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=872.25m,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
+            if(!BalanceSummary.Text.Contains("۰٫۲۵"))throw new InvalidOperationException("A fractional unpaid balance was displayed as zero when decimals were hidden.");
+            var fractional=InvoiceDocument.Printable(invoice);if(!new TextRange(fractional.ContentStart,fractional.ContentEnd).Text.Contains("۰٫۲۵"))throw new InvalidOperationException("Printed fractional debt was rounded to zero.");
+            invoice.Options.ShowDecimals=true;
             invoice.Options.Kind="sale";invoice.Payments.Clear();TaxRateBox.Text="10";ApplyInvoiceTax_Click(this,new RoutedEventArgs());UpdatePolicyLabels();RefreshTotals();
             InvoiceScroll.ScrollToBottom();Pump();SaveWorkspaceImage("v011-visible-adjustments.png");
             if(line.LossPercent!=2.75m || !LinesGrid.Columns.Any(c=>Convert.ToString(c.Header).Contains("وزن افت")))throw new InvalidOperationException("Internal invoice-entry loss details were removed.");

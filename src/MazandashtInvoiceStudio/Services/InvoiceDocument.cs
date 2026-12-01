@@ -90,7 +90,7 @@ namespace MazandashtInvoiceStudio.Services
             }
             doc.Blocks.Add(items);
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
-            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,Money(i,value)+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
+            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,(label=="بدهکار" || label=="بستانکار"?BalanceAmount(i):Money(i,value))+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
             total("کل صورت‌حساب","",f.Subtotal,true);total("تخفیف","",f.Discount,false);
             total("مالیات بر ارزش افزوده",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
             if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
@@ -161,7 +161,7 @@ namespace MazandashtInvoiceStudio.Services
             decimal pending=i.Payments.Where(p=>p.ConfirmationState=="pending").Sum(p=>p.Amount);
             bool legacy=i.Payments.Any(p=>p.ConfirmationState=="legacy");
             string state=ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
-            string summary=i.Balance==0?"وضعیت حساب: تسویه.":"مانده حساب "+i.CustomerName+": "+state+" به مبلغ "+Money(i,Math.Abs(i.Balance))+" "+i.Options.Currency+".";
+            string summary=i.Balance==0?"وضعیت حساب: تسویه.":"مانده حساب "+i.CustomerName+": "+state+" به مبلغ "+BalanceAmount(i)+" "+i.Options.Currency+".";
             if(legacy)summary+=" تأیید تسویه قطعی منوط به تطبیق پرداخت‌های ثبت قدیمی با اسناد مثبته است.";
             if(pending>0)summary+=" مبلغ "+Money(i,pending)+" "+i.Options.Currency+" اسناد وصول‌نشده در وجوه قطعی منظور نشده است؛ تعیین تکلیف این اسناد مستقل از مانده حساب الزامی است.";
             if(i.Balance!=0)summary+=state=="بدهکار"?" اینجانب "+i.CustomerName+"، بدهکاری مندرج را قبول داشته و متعهد به پرداخت برابر شرایط مورد توافق می‌باشم.":" اینجانب "+i.CustomerName+"، بستانکاری مندرج را بر مبنای اطلاعات ثبت‌شده این سند تأیید می‌نمایم.";
@@ -187,8 +187,9 @@ namespace MazandashtInvoiceStudio.Services
                 else if(b is BlockUIContainer ui && ui.Child is StackPanel stack)foreach(var image in stack.Children.OfType<Image>()){image.Width*=scale;image.Height*=scale;}
             }
         }
+        private static string BalanceAmount(Invoice i)=>!i.Options.ShowDecimals && i.Balance!=0 && Math.Round(Math.Abs(i.Balance),0,MidpointRounding.AwayFromZero)==0?ExactWeight(Math.Abs(i.Balance)):Money(i,Math.Abs(i.Balance));
         public static string BalanceLabel(Invoice i)=>ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
-        public static string BalanceSummaryText(Invoice i)=>i.Balance==0?"تسویه":BalanceLabel(i)+": "+Money(i,Math.Abs(i.Balance))+" "+i.Options.Currency;
+        public static string BalanceSummaryText(Invoice i)=>i.Balance==0?"تسویه":BalanceLabel(i)+": "+BalanceAmount(i)+" "+i.Options.Currency;
 
         private static void Style(TableCell cell,Invoice i,int column,bool a5,bool mono)
         {
