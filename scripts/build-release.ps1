@@ -23,5 +23,6 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
     $hash = Get-FileHash $_.FullName -Algorithm SHA256
     "$($hash.Hash)  $($_.Name)" | Set-Content -LiteralPath ($_.FullName + '.sha256') -Encoding ascii
 }
-Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force`n$commit = git rev-parse HEAD
+Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
+$commit = git rev-parse HEAD
 @{commit=$commit;version='0.7.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
