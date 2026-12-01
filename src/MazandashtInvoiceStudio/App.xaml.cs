@@ -163,9 +163,11 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PrintPaper","A4");
             InvoiceDocument.Printable(loaded);
             var oversized=new Invoice { CustomerName="Overflow fixture" };
-            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow",GrossWeight=1,Price=1});
-            bool blocked=false;try {InvoiceDocument.Printable(oversized);}catch(InvalidOperationException){blocked=true;}
-            if(!blocked)throw new InvalidOperationException("Oversized single-page document was not rejected.");
+            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow"+i,GrossWeight=1,Price=1});
+            var oversizedDocument=InvoiceDocument.Printable(oversized);
+            var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
+            if(oversizedPages.PageCount<2 || !new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text.Contains("Overflow۹۹"))
+                throw new InvalidOperationException("Large invoice pagination lost the final item.");
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
             RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();

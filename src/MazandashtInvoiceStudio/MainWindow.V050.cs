@@ -140,6 +140,7 @@ namespace MazandashtInvoiceStudio
             if(invoice==null)return;
             double z=double.Parse(Database.GetSetting("UiScale","100"),CultureInfo.InvariantCulture)/100d;WorkspaceRoot.LayoutTransform=new ScaleTransform(z,z);
             WorkspaceRoot.Width=Math.Max(1000,Math.Floor((WorkspaceScroll.ViewportWidth>0?WorkspaceScroll.ViewportWidth:Width)/z));WorkspaceRoot.Height=Math.Max(700,Math.Floor((WorkspaceScroll.ViewportHeight>0?WorkspaceScroll.ViewportHeight:Height)/z));
+            LinesGrid.Columns[4].Visibility=WorkspaceRoot.Width<1280?Visibility.Collapsed:Visibility.Visible;
             LinesGrid.RowHeight=Math.Max(52,double.Parse(Database.GetSetting("UiRowHeight","52"),CultureInfo.InvariantCulture));
             for(int i=0;i<LinesGrid.Columns.Count;i++)
             {

@@ -49,7 +49,7 @@ namespace MazandashtInvoiceStudio.Services
             Cell(pr,purchase?party:issuer,true,padding);Cell(pr,purchase?issuer:party,true,padding);doc.Blocks.Add(parties);
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
-                new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName+(string.IsNullOrWhiteSpace(l.BasketName)?"":"\nسبد: "+l.BasketName)+(Flag("PrintShowLossPercent")?" · افت: "+PersianText.Digits(l.LossPercent.ToString("0.############################",CultureInfo.InvariantCulture))+"٪":"")} };
+                new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName+(string.IsNullOrWhiteSpace(l.BasketName)?"":"\nسبد: "+l.BasketName)+(Flag("PrintShowLossPercent")?" · افت: "+PersianText.Digits(l.LossPercent.ToString("0.############################",CultureInfo.InvariantCulture).Replace('.','٫'))+"٪":"")} };
             if(Flag("PrintShowBasketCount"))columns.Add(new Column {Title="تعداد سبد",Style=2,Width=65,Value=l=>Money(i,l.BasketCount)});
             if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>Money(i,l.GrossWeight)});
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>Money(i,l.BillableNetWeight)});
@@ -131,12 +131,21 @@ namespace MazandashtInvoiceStudio.Services
                 goods.Blocks.Add(P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true));
                 goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind),fs-2,false));
                 goods.Blocks.Add(P(ReceiptWording.GoodsCaveat,fs-2,false));
-                goods.Blocks.Add(P("مغایرت / توضیح: ........................................\nنام، سمت و تاریخ: ........................................\nامضای خریدار / تحویل‌گیرنده: ............................\nامضای فروشنده / تحویل‌دهنده: ..........................",fs-1,false));
+                goods.Blocks.Add(P("فاکتور: "+i.InvoiceNumber+" · نسخه مالی: "+i.SettlementRevision,fs-2,true));
+                goods.Blocks.Add(P("مغایرت / توضیح: ........................................\nنام، سمت و تاریخ: ........................................",fs-1,false));
+                foreach(string signer in new[]{"خریدار / تحویل‌گیرنده","فروشنده / تحویل‌دهنده"})
+                {
+                    var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,5,0,24);goods.Blocks.Add(space);
+                }
                 row.Cells.Add(goods);
                 var financial=new TableCell {Padding=new Thickness(10),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
                 financial.Blocks.Add(P("تأیید جداگانهٔ پرداخت‌ها و دریافت‌ها",fs-1,true));
                 financial.Blocks.Add(P(i.Options.ShowPayments && Flag("PrintShowPayments")?ReceiptWording.Payments:"جزئیات پرداخت در این نسخه چاپ نشده است؛ تأیید پرداخت یا تسویه باید در رسید مالی جداگانه انجام شود.",fs-2,false));
-                financial.Blocks.Add(P("نام و تاریخ تأیید: ........................................\nامضای پرداخت‌کننده: ......................................\nامضای دریافت‌کننده: ......................................",fs-1,false));
+                financial.Blocks.Add(P("نام و تاریخ تأیید: ........................................",fs-1,false));
+                foreach(string signer in new[]{"پرداخت‌کننده","دریافت‌کننده"})
+                {
+                    var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,5,0,24);financial.Blocks.Add(space);
+                }
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
             doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));return doc;

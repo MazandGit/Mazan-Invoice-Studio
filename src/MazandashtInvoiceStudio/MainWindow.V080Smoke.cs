@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio
     {
         internal void RunV080Smoke()
         {
-            if(!new Typeface(AppTypography.Resolve(),FontStyles.Normal,FontWeights.Normal,FontStretches.Normal).TryGetGlyphTypeface(out var glyph) || !glyph.CharacterToGlyphMap.ContainsKey('م'))
+            if(!new Typeface(AppTypography.Resolve(),FontStyles.Normal,FontWeights.Normal,FontStretches.Normal).TryGetGlyphTypeface(out var glyph) || !glyph.CharacterToGlyphMap.ContainsKey('م') || glyph.FontUri.ToString().IndexOf("vazirmatn",StringComparison.OrdinalIgnoreCase)<0)
                 throw new InvalidOperationException("Bundled Persian typeface could not be resolved.");
             InlineClose_Click(this,new RoutedEventArgs());
             invoice=new Invoice {InvoiceNumber="LAYOUT-080",CustomerName="طرف حساب آزمایشی",CustomerCode="۰۰۰۷",CustomerPhone="۰۹۱۱۰۰۰۰۰۰۰"};

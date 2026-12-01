@@ -59,9 +59,9 @@ namespace MazandashtInvoiceStudio
             if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("خریدار: مازندشت"))throw new InvalidOperationException("Purchase party roles failed.");
             ExcelArchive.Upsert(invoice);
             using(var book=new ClosedXML.Excel.XLWorkbook(ExcelArchive.EffectivePath)) {if(!book.Worksheets.Contains("خرید") || book.Worksheet("فاکتورها").Cell(1,27).GetString()!="مالیات")throw new InvalidOperationException("Extended Excel archive missing purchase/tax fields.");}
-            if(LinesGrid.Columns.Any(c=>c.ActualWidth<35))throw new InvalidOperationException("Column layout collapsed under workspace scaling.");
+            if(LinesGrid.Columns.Any(c=>c.Visibility==Visibility.Visible && c.ActualWidth<35))throw new InvalidOperationException("Column layout collapsed under workspace scaling.");
             SavePrint(purchase,"v05-purchase-A5.png");Database.SetSetting("PrintPaper","A4");
-            Database.SetSetting("UiScale","80");ApplyAppearance();Pump();if(Math.Abs(((ScaleTransform)WorkspaceRoot.LayoutTransform).ScaleX-.8)>.001 || LinesGrid.Columns.Any(c=>c.ActualWidth<35))throw new InvalidOperationException("Manual UI scaling failed.");Database.SetSetting("UiScale","100");ApplyAppearance();Pump();
+            Database.SetSetting("UiScale","80");ApplyAppearance();Pump();if(Math.Abs(((ScaleTransform)WorkspaceRoot.LayoutTransform).ScaleX-.8)>.001 || LinesGrid.Columns.Any(c=>c.Visibility==Visibility.Visible && c.ActualWidth<35))throw new InvalidOperationException("Manual UI scaling failed.");Database.SetSetting("UiScale","100");ApplyAppearance();Pump();
             Settings_Click(this,new RoutedEventArgs());Pump();
             if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(w=>w.IsVisible)!=1)throw new InvalidOperationException("Settings opened an extra visible window.");
             InlineClose_Click(this,new RoutedEventArgs());Finance_Click(this,new RoutedEventArgs());Pump();
