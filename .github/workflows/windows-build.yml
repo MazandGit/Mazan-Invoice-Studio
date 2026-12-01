@@ -83,7 +83,13 @@ jobs:
           $process.Refresh()
           if ($process.ExitCode -ne 0) {
             $failure = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test-failure.txt"
-            if (Test-Path $failure) { Get-Content $failure }
+            if (Test-Path $failure) {
+              $details = Get-Content -Raw $failure
+              Get-Content $failure
+              $annotation = (($details -replace '[\r\n]+', ' | ').Trim() -replace '%', '%25')
+              if ($annotation.Length -gt 8000) { $annotation = $annotation.Substring(0, 8000) + '…' }
+              Write-Output "::error title=Application smoke failure::$annotation"
+            }
             throw "Application end-to-end smoke test failed with exit code $($process.ExitCode)"
           }
           $pass = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test.log"
