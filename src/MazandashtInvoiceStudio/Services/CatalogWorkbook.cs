@@ -38,7 +38,7 @@ namespace MazandashtInvoiceStudio.Services
             foreach(var row in rows.Skip(header?1:0)){if(row.Length>columns)throw new FormatException("تعداد ستون‌ها ناسازگار است.");var values=new object[columns];for(int c=0;c<columns;c++)values[c]=c<row.Length?row[c]:"";if(values.Any(v=>!string.IsNullOrWhiteSpace(Text(v))))table.Rows.Add(values);}return table;
         }
         public static ImportRequest Automatic(string entity,DataTable table,string policy="merge")
-        {var r=new ImportRequest {Entity=entity,Data=table,Policy=policy};foreach(DataColumn col in table.Columns){var f=Schema(entity).Fields.FirstOrDefault(x=>CatalogImportNames.Matches(col.ColumnName,x.Key,x.Title) || x.Key==CatalogImportNames.Field(entity,col.ColumnName));if(f!=null)r.Mapping[col.ColumnName]=f.Key;}return r;}
+        {var r=new ImportRequest {Entity=entity,Data=table,Policy=policy};foreach(DataColumn col in table.Columns){var fields=Schema(entity).Fields;var f=fields.FirstOrDefault(x=>CatalogImportNames.Matches(col.ColumnName,x.Key,x.Title)) ?? fields.FirstOrDefault(x=>x.Key==CatalogImportNames.Field(entity,col.ColumnName));if(f!=null)r.Mapping[col.ColumnName]=f.Key;}return r;}
         public static List<ImportRequest> ReadPackage(string path,string policy)
         {
             var result=new List<ImportRequest>();var entities=new HashSet<string>();

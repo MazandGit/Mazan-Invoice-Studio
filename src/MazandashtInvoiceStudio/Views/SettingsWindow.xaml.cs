@@ -14,6 +14,8 @@ namespace MazandashtInvoiceStudio
         public SettingsWindow()
         {
             InitializeComponent();
+            SaleTitleBox.Text=Database.GetSetting("SalePrintTitle","فاکتور فروش");
+            PurchaseTitleBox.Text=Database.GetSetting("PurchasePrintTitle","فاکتور خرید");
             IssuerBox.Text = Database.GetSetting("IssuerName", "مازندشت");
             SloganBox.Text=Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب");
             SubtitleBox.Text = Database.GetSetting("IssuerSubtitle", "فاکتور فروش / خرید");
@@ -22,9 +24,12 @@ namespace MazandashtInvoiceStudio
             PhoneBox.Text = Database.GetSetting("IssuerPhone", "");
             FooterBox.Text = Database.GetSetting("FooterText", "");
             ArchiveBox.Text = Database.GetSetting("ArchivePath", "");
+            OrientationCombo.SelectedValue=Database.GetSetting("PrintOrientation","Portrait");
+            PaperWidthBox.Text=Database.GetSetting("PrintWidthMm","210");PaperHeightBox.Text=Database.GetSetting("PrintHeightMm","297");
+            SectionGapBox.Text=Database.GetSetting("PrintSectionGapMm","2");SignatureGapBox.Text=Database.GetSetting("PrintSignatureGapMm","12");FitOnePageCheck.IsChecked=ReadBool("PrintFitOnePage",false);
             FontBox.Text = Database.GetSetting("PrintFontSize", "10");
             TitleFontBox.Text = Database.GetSetting("PrintTitleFontSize", "19");
-            PaddingBox.Text = Database.GetSetting("PrintRowPadding", "5");
+            PaddingBox.Text = Database.GetSetting("PrintRowPadding", "2");
             MarginBox.Text = Database.GetSetting("PrintMarginMm", "12");
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
             Select(CurrencyCombo, Database.GetSetting("CurrencyUnit", "تومان"));
@@ -114,10 +119,12 @@ namespace MazandashtInvoiceStudio
             decimal titleFont;
             decimal padding;
             decimal margin;
+            decimal pw,ph,sg,sign;
+            if(!TryNumber(PaperWidthBox,"عرض کاغذ",out pw)||!TryNumber(PaperHeightBox,"ارتفاع کاغذ",out ph)||pw<80||pw>500||ph<80||ph>700||!TryNumber(SectionGapBox,"فاصله بخش",out sg)||sg<0||sg>12||!TryNumber(SignatureGapBox,"فضای امضا",out sign)||sign<5||sign>30){UiNotice.Show("ابعاد کاغذ، فاصله بخش‌ها یا فضای امضا معتبر نیست.");return;}
             string columnWidths;
-            if (!TryNumber(FontBox, "اندازه قلم", out font) || font < 10m || font > 16m ||
+            if (!TryNumber(FontBox, "اندازه قلم", out font) || font < 8m || font > 16m ||
                 !TryNumber(TitleFontBox, "اندازه عنوان", out titleFont) || titleFont < 14m || titleFont > 28m ||
-                !TryNumber(PaddingBox, "فاصله ردیف", out padding) || padding < 2m || padding > 8m ||
+                !TryNumber(PaddingBox, "فاصله ردیف", out padding) || padding < 0m || padding > 8m ||
                 !TryNumber(MarginBox, "حاشیه صفحه", out margin) || margin < 8m || margin > 22m ||
                 !TryColumnWidths(out columnWidths))
             {
@@ -133,6 +140,8 @@ namespace MazandashtInvoiceStudio
             }
 
             bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
+            Database.SetSetting("SalePrintTitle",SaleTitleBox.Text.Trim());
+            Database.SetSetting("PurchasePrintTitle",PurchaseTitleBox.Text.Trim());
             Database.SetSetting("IssuerSlogan",SloganBox.Text.Trim());
             Database.SetSetting("IssuerName", IssuerBox.Text.Trim());
             Database.SetSetting("IssuerSubtitle", SubtitleBox.Text.Trim());
@@ -141,6 +150,8 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("IssuerPhone", PhoneBox.Text.Trim());
             Database.SetSetting("FooterText", FooterBox.Text.Trim());
             Database.SetSetting("ArchivePath", ArchiveBox.Text.Trim());
+            Database.SetSetting("PrintOrientation",Convert.ToString(OrientationCombo.SelectedValue));
+            Database.SetSetting("PrintWidthMm",pw.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintHeightMm",ph.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintSectionGapMm",sg.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintSignatureGapMm",sign.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintFitOnePage",(FitOnePageCheck.IsChecked==true).ToString());
             Database.SetSetting("PrintFontSize", font.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintTitleFontSize", titleFont.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintRowPadding", padding.ToString(CultureInfo.InvariantCulture));

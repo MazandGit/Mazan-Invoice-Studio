@@ -17,7 +17,7 @@ namespace MazandashtInvoiceStudio.Services
                     q.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                     version = Convert.ToInt32(q.ExecuteScalar(), CultureInfo.InvariantCulture);
                 }
-                if (version > 6)
+                if (version > 9)
                     throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if (version >= 6) return;
             }

@@ -3,24 +3,33 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio"
         Caption="مدیریت اشخاص"
         FlowDirection="RightToLeft"
-        Background="#F4F6F8" FontFamily="Segoe UI">
-    <Grid Margin="20">
+        Background="#F4F6F8" Foreground="#172536" FontFamily="{StaticResource AppFont}">
+    <Grid Margin="12">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Background="White" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-            <StackPanel>
+            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto"><StackPanel>
                 <TextBlock Text="تعریف و ویرایش طرف حساب" FontSize="18" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,10"/>
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0"><TextBlock Text="کد شخص"/><TextBox x:Name="CodeBox"/></StackPanel>
-                    <StackPanel Grid.Column="1"><TextBlock Text="نوع حساب"/><ComboBox x:Name="RoleCombo" SelectedIndex="0"><ComboBoxItem Content="خریدار"/><ComboBoxItem Content="فروشنده"/><ComboBoxItem Content="هر دو"/><ComboBoxItem Content="نامشخص"/></ComboBox></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="نام شخص / مجموعه"/><TextBox x:Name="NameBox"/></StackPanel>
-                    <StackPanel Grid.Column="3"><TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/></StackPanel>
-                </Grid>
-                <TextBlock Text="مشخصات تکمیلی: نشانی، کدپستی، شناسه ملی/اقتصادی و سایر موارد"/><TextBox x:Name="DetailsBox" Height="70" AcceptsReturn="True" TextWrapping="Wrap"/>
+                <TextBlock Text="کد حساب"/><TextBox x:Name="CodeBox" IsReadOnly="True" Text="پس از ثبت، خودکار اختصاص می‌یابد"/>
+                <UniformGrid Columns="2">
+                    <StackPanel><TextBlock Text="نام *"/><TextBox x:Name="NameBox"/></StackPanel>
+                    <StackPanel><TextBlock Text="نام خانوادگی *"/><TextBox x:Name="LastNameBox"/></StackPanel>
+                    <StackPanel><TextBlock Text="شماره موبایل *"/><TextBox x:Name="PhoneBox" FlowDirection="LeftToRight" MaxLength="20"/></StackPanel>
+                    <StackPanel><TextBlock Text="کد ملی · اختیاری"/><TextBox x:Name="NationalBox" FlowDirection="LeftToRight" MaxLength="10"/></StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="LegacyNameText" Foreground="#526762" TextWrapping="Wrap"/>
+                <Expander Header="جزئیات حساب · نشانی و اطلاعات تکمیلی" Margin="0,8">
+                    <StackPanel>
+                        <TextBlock Text="نوع حساب"/><ComboBox x:Name="RoleCombo" SelectedIndex="2"><ComboBoxItem Content="خریدار"/><ComboBoxItem Content="فروشنده"/><ComboBoxItem Content="هر دو"/><ComboBoxItem Content="نامشخص"/></ComboBox>
+                        <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox" Height="52" AcceptsReturn="True" TextWrapping="Wrap"/>
+                        <TextBlock Text="کدپستی، اطلاعات بانکی و سایر جزئیات"/><TextBox x:Name="DetailsBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Expander>
+                <TextBlock x:Name="ErrorText" Foreground="#B42318" TextWrapping="Wrap"/>
                 <WrapPanel HorizontalAlignment="Left" Margin="0,8,0,0">
                     <Button Content="ثبت / ذخیره تغییرات" Background="#176B5B" Foreground="White" Click="Save_Click"/>
                     <Button Content="شخص جدید" Click="New_Click"/>
                 </WrapPanel>
-            </StackPanel>
+            </StackPanel></ScrollViewer>
         </Border>
         <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="12">
             <DataGrid x:Name="GridCustomers" AutoGenerateColumns="True" IsReadOnly="True"

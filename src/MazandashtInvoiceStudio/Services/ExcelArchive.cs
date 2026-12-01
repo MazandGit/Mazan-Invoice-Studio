@@ -144,7 +144,7 @@ namespace MazandashtInvoiceStudio.Services
             var payments = GetSheet(workbook, "پرداخت‌ها", new[]
             {
                 "شناسه یکتا","شماره فاکتور","ردیف","روش پرداخت","مبلغ","تاریخ و ساعت",
-                "بانک","کد پیگیری","شماره چک","سررسید","توضیحات"
+                "بانک","کد پیگیری","شماره چک","سررسید","توضیحات","وضعیت تأیید"
             });
             RemoveRowsByUid(payments, invoice.Uid, 1);
             row = NextRow(payments);
@@ -154,11 +154,11 @@ namespace MazandashtInvoiceStudio.Services
                 WriteRow(payments, row++, new object[]
                 {
                     invoice.Uid, invoice.InvoiceNumber, i + 1, payment.Method, payment.Amount,
-                    JalaliDate.Format(payment.PaymentDate), payment.Bank, payment.TrackingCode, payment.ChequeNumber,
-                    payment.DueDate.HasValue?JalaliDate.Format(payment.DueDate.Value):"", payment.Notes
+                    payment.PaymentDate.HasValue?JalaliDate.Format(payment.PaymentDate.Value):"", payment.Bank, payment.TrackingCode, payment.ChequeNumber,
+                    payment.DueDate.HasValue?JalaliDate.Format(payment.DueDate.Value):"", payment.Notes, payment.StateLabel
                 });
             }
-            FormatDetailSheet(payments, 11);
+            FormatDetailSheet(payments, 12);
         }
 
         private static IXLWorksheet GetSheet(XLWorkbook workbook, string name, string[] headers)

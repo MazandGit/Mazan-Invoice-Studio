@@ -17,7 +17,6 @@ namespace MazandashtInvoiceStudio
         private readonly ObservableCollection<Customer> customers = new ObservableCollection<Customer>();
         private readonly ObservableCollection<Product> products = new ObservableCollection<Product>();
         private Invoice invoice;
-        private bool loadingInvoiceForm;
 
         public MainWindow()
         {
@@ -76,31 +75,24 @@ namespace MazandashtInvoiceStudio
 
         private void NewInvoice()
         {
-            invoice = new Invoice { InvoiceNumber = NextNumber(),Options=NewPolicy() };
+            invoice = new Invoice { InvoiceNumber = NextNumber(),Options=NewPolicy("purchase") };
             invoice.Lines.Add(new InvoiceLine());
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
+            foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDateBox.Text = PersianText.Digits(JalaliDate.Format(DateTime.Today));
             UpdatePolicyLabels();ApplyAppearance();
-            loadingInvoiceForm=true;
-            try
-            {
-                CustomerCombo.SelectedItem = null;
-                CustomerCombo.Text = "";
-                DiscountModeCombo.SelectedIndex=invoice.Options.DiscountMode=="percent"?1:0;
-                DiscountBox.Text = Number(invoice.Options.DiscountValue);
-                TaxEnabledCheck.IsChecked=invoice.Options.TaxEnabled;
-                TaxPercentBox.Text=Number(invoice.Options.TaxPercent);
-                ExtraCostBox.Text = Number(invoice.Options.DefaultExtra);
-                NotesBox.Text = "";
-                RoundingCombo.SelectedIndex = invoice.Options.WeightStep==1?1:invoice.Options.WeightStep==2?2:invoice.Options.WeightStep==5?3:0;
-                RoundingDirectionCombo.SelectedIndex=invoice.Options.WeightDirection=="up"?1:invoice.Options.WeightDirection=="down"?2:0;
-            }
-            finally{loadingInvoiceForm=false;}
+            CustomerCombo.SelectedItem = null;
+            CustomerCombo.Text = "";
+            DiscountBox.Text = Number(invoice.Options.DiscountValue);
+            ExtraCostBox.Text = Number(invoice.Options.DefaultExtra);
+            NotesBox.Text = "";
+            RoundingCombo.SelectedIndex = invoice.Options.WeightStep==1?1:invoice.Options.WeightStep==2?2:invoice.Options.WeightStep==5?3:0;
+            RoundingDirectionCombo.SelectedIndex=invoice.Options.WeightDirection=="up"?1:invoice.Options.WeightDirection=="down"?2:0;
             StatusText.Text = "پیش‌نویس";
             RefreshTotals();SetEditorState();
         }
@@ -158,24 +150,20 @@ namespace MazandashtInvoiceStudio
             try
             {
             ApplyCalc();
-            invoice.Options.DiscountMode=DiscountModeCombo.SelectedIndex==1?"percent":"amount";
-            invoice.Options.TaxEnabled=TaxEnabledCheck.IsChecked==true;
-            bool taxRateValid=LocalizedNumberParser.TryParseDecimal(TaxPercentBox.Text,out decimal taxRate) && taxRate>=0m && taxRate<=100m;
-            invoice.Options.TaxPercent=taxRateValid?taxRate:0m;
             invoice.DiscountAmount = EffectiveDiscount();
             invoice.ExtraCost = Parse(ExtraCostBox);
             for(int index=0;index<LinesGrid.Items.Count;index++){if(LinesGrid.ItemContainerGenerator.ContainerFromIndex(index) is DataGridRow row)row.Header=PersianText.Digits((index+1).ToString(CultureInfo.InvariantCulture));}
             var finance=invoice.Financial;
-            string discountTitle=invoice.Options.Kind=="purchase"?"تخفیف خرید":"تخفیف فروش";
-            string discountMode=invoice.Options.DiscountMode=="percent"?" ("+Number(invoice.Options.DiscountValue)+"٪)":"";
-            DiscountSummary.Text=PersianText.Digits(discountTitle+": "+(finance.Discount>0m?"−":"")+Number(finance.Discount)+" "+invoice.Options.Currency+discountMode);
-            TaxSummary.Text=PersianText.Digits(!taxRateValid?"نرخ مالیات نامعتبر است؛ مقداری بین صفر تا صد وارد کنید.":invoice.Options.TaxEnabled?"مالیات بر ارزش افزوده ("+Number(invoice.Options.TaxPercent)+"٪): "+Number(finance.Tax)+" "+invoice.Options.Currency:"مالیات بر ارزش افزوده: غیرفعال")+" • تعدیل گردکردن: "+PersianText.Digits(Number(finance.RoundingDifference))+(invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
+            DiscountAmountText.Text="کسر: "+InvoiceDocument.Money(invoice,finance.Discount)+" "+invoice.Options.Currency;
+            TaxAmountText.Text=InvoiceDocument.Money(invoice,finance.Tax)+" "+invoice.Options.Currency;
+            TaxSummary.Text=(finance.RoundingDifference==0?"":PersianText.Digits("تعدیل گردکردن: "+Number(finance.RoundingDifference)))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
             SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
             TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            PaidSummary.Text = PersianText.Digits("پرداخت: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
+            PaidSummary.Text = PersianText.Digits("پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
-            BalanceSummary.Text = InvoiceDocument.BalanceText(invoice);
+            CurrentLine_Changed(this,EventArgs.Empty);
+            BalanceSummary.Text = InvoiceDocument.BalanceSummaryText(invoice);
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }
 
@@ -202,9 +190,6 @@ namespace MazandashtInvoiceStudio
                 invoice.CustomerPhone = "";
                 invoice.CustomerName = CustomerCombo.Text.Trim();
             }
-            invoice.Options.DiscountMode=DiscountModeCombo.SelectedIndex==1?"percent":"amount";
-            invoice.Options.TaxEnabled=TaxEnabledCheck.IsChecked==true;
-            invoice.Options.TaxPercent=Parse(TaxPercentBox);
             invoice.DiscountAmount = EffectiveDiscount();
             invoice.ExtraCost = Parse(ExtraCostBox);
             invoice.Notes = NotesBox.Text;
@@ -214,15 +199,14 @@ namespace MazandashtInvoiceStudio
         private bool ValidateInvoice()
         {
             if(invoice.Options.KindUnconfirmed){ArchiveStatus.Text="برای سند قدیمی، نوع خرید یا فروش را صریحاً انتخاب کنید.";KindCombo.Focus();return false;}
+            decimal stagedTax;
+            if(!TryParse(TaxRateBox,"ارزش افزوده",out stagedTax))return false;
+            if(stagedTax<0 || stagedTax>100){TotalsAdjustmentError.Text="نرخ ارزش افزوده باید بین صفر تا صد باشد.";TaxRateBox.Focus();return false;}
+            if(stagedTax!=(invoice.Options.TaxEnabled?invoice.Options.TaxPercent:0)){TotalsAdjustmentError.Text="نرخ ارزش افزوده را با دکمه اعمال ثبت کنید.";TaxRateBox.Focus();return false;}
             decimal discount;
             decimal extra;
-            decimal taxRate;
             if (!TryParse(DiscountBox, "تخفیف", out discount)) return false;
             if (!TryParse(ExtraCostBox, "هزینه اضافی", out extra)) return false;
-            if (!TryParse(TaxPercentBox, "نرخ مالیات بر ارزش افزوده", out taxRate)) return false;
-            if (taxRate < 0m || taxRate > 100m) { UiNotice.Show("نرخ مالیات بر ارزش افزوده باید بین صفر تا صد درصد باشد.");TaxPercentBox.Focus();TaxPercentBox.SelectAll();return false; }
-            invoice.Options.TaxEnabled=TaxEnabledCheck.IsChecked==true;invoice.Options.TaxPercent=taxRate;
-            if(DiscountModeCombo.SelectedIndex>=0)invoice.Options.DiscountMode=DiscountModeCombo.SelectedIndex==1?"percent":"amount";
             if(invoice.Options.DiscountMode=="percent" && discount>100){UiNotice.Show("درصد تخفیف باید بین صفر تا صد باشد.");return false;}
             if (discount < 0m || extra < 0m)
             {
@@ -276,16 +260,8 @@ namespace MazandashtInvoiceStudio
                 DiscountBox.Focus();
                 return false;
             }
-            if (invoice.Payments.Any(x => x.Amount < 0m))
-            {
-                UiNotice.Show("مبلغ پرداخت نمی‌تواند منفی باشد.");
-                return false;
-            }
-            if (invoice.Payments.Any(x => x.Method == "چک" && string.IsNullOrWhiteSpace(x.ChequeNumber)))
-            {
-                UiNotice.Show("برای پرداخت چکی، شماره چک را وارد کنید.");
-                return false;
-            }
+            try { foreach(var payment in invoice.Payments)payment.Validate(); }
+            catch(Exception ex) { UiNotice.Show(ex.Message,"پرداخت نامعتبر"); PaymentsExpander.IsExpanded=true; return false; }
             return true;
         }
 
@@ -367,13 +343,19 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();
         }
 
-        private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)=>RefreshTotals();
+        private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if(e.OldItems!=null)foreach(Payment payment in e.OldItems)payment.PropertyChanged-=PaymentValueChanged;
+            if(e.NewItems!=null)foreach(Payment payment in e.NewItems)payment.PropertyChanged+=PaymentValueChanged;
+            RefreshTotals();
+        }
+        private void PaymentValueChanged(object sender,System.ComponentModel.PropertyChangedEventArgs e)=>RefreshTotals();
 
         private void AddPayment_Click(object sender, RoutedEventArgs e)
         {
             if(!CanEditInvoice())return;
             PaymentsExpander.IsExpanded=true;
-            invoice.Payments.Add(new Payment { Method = "نقدی", PaymentDate = DateTime.Now });
+            invoice.Payments.Add(new Payment { Method = "نقدی", PaymentDate = null, IsConfirmed=false });
 
             RefreshTotals();
         }
@@ -392,27 +374,12 @@ namespace MazandashtInvoiceStudio
 
         private void TotalsInput_Changed(object sender, TextChangedEventArgs e)
         {
-            if (invoice != null && !loadingInvoiceForm) RefreshTotals();
-        }
-
-        private void DiscountMode_Changed(object sender,SelectionChangedEventArgs e)
-        {
-            if(invoice!=null && !loadingInvoiceForm)RefreshTotals();
-        }
-
-        private void TaxEnabled_Changed(object sender,RoutedEventArgs e)
-        {
-            if(invoice!=null && !loadingInvoiceForm)RefreshTotals();
-        }
-
-        private void TaxPercent_Changed(object sender,TextChangedEventArgs e)
-        {
-            if(invoice!=null && !loadingInvoiceForm)RefreshTotals();
+            if (invoice != null) RefreshTotals();
         }
 
         private void Rounding_Changed(object sender, SelectionChangedEventArgs e)
         {
-            if (invoice != null && !loadingInvoiceForm)
+            if (invoice != null)
             {
                 RefreshTotals();
                 LinesGrid.Items.Refresh();
@@ -427,7 +394,7 @@ namespace MazandashtInvoiceStudio
         private FlowDocument Document()
         {
             PullForm();
-            return InvoiceDocument.SinglePage(invoice);
+            return InvoiceDocument.Printable(invoice);
         }
 
         private void Preview_Click(object sender, RoutedEventArgs e)
@@ -440,7 +407,7 @@ namespace MazandashtInvoiceStudio
                 Height = 900,
                 MinHeight=500
             };
-            try { window.Content = new FlowDocumentPageViewer { Document = invoice.Status=="پیش‌نویس"?Document():InvoiceDocument.SinglePage(Database.LoadInvoiceByUid(invoice.Uid)),Height=Math.Max(500,ActualHeight-140),MinWidth=600,Zoom=85 }; }
+            try { window.Content = new FlowDocumentPageViewer { Document = invoice.Status=="پیش‌نویس"?Document():InvoiceDocument.Printable(Database.LoadInvoiceByUid(invoice.Uid)),Height=Math.Max(500,ActualHeight-140),MinWidth=600,Zoom=85 }; }
             catch(Exception ex) { UiNotice.Show(ex.Message,"پیش‌نمایش چاپ");return; }
             ShowInlineWindow(window);
         }
@@ -450,13 +417,13 @@ namespace MazandashtInvoiceStudio
             if (!ValidateInvoice()) return;
             FlowDocument printDocument;
             try { printDocument=Document(); } catch(Exception ex) { UiNotice.Show(ex.Message,"کنترل چاپ تک‌صفحه‌ای");return; }
-            var dialog = new PrintDialog();
-            if (dialog.ShowDialog() != true) return;
-
             try
             {
-                dialog.PrintTicket.PageMediaSize=new System.Printing.PageMediaSize(Database.GetSetting("PrintPaper","A4")=="A5"?System.Printing.PageMediaSizeName.ISOA5:System.Printing.PageMediaSizeName.ISOA4);
-                dialog.PrintTicket.PageOrientation=System.Printing.PageOrientation.Portrait;
+            var dialog = new PrintDialog();PrintLayout.Configure(dialog);
+            if (dialog.ShowDialog() != true) return;
+            printDocument=Document();
+
+                PrintLayout.Validate(dialog,printDocument);
                 if(dialog.PrintableAreaWidth < printDocument.PageWidth-printDocument.PagePadding.Left-printDocument.PagePadding.Right ||
                    dialog.PrintableAreaHeight < printDocument.PageHeight-printDocument.PagePadding.Top-printDocument.PagePadding.Bottom)
                     throw new InvalidOperationException("فضای قابل چاپ چاپگر با قالب انتخابی سازگار نیست. کاغذ و حاشیه چاپگر را تنظیم کنید.");
@@ -497,30 +464,22 @@ namespace MazandashtInvoiceStudio
             invoice = loaded;
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
+            foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;
-
-            loadingInvoiceForm=true;
-            try
-            {
-                InvoiceNumberBox.Text = invoice.InvoiceNumber;
-                IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
-                UpdatePolicyLabels();ApplyAppearance();
-                CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
-                if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;
-                DiscountModeCombo.SelectedIndex=invoice.Options.DiscountMode=="percent"?1:0;
-                DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
-                TaxEnabledCheck.IsChecked=invoice.Options.TaxEnabled;
-                TaxPercentBox.Text=Number(invoice.Options.TaxPercent);
-                ExtraCostBox.Text = invoice.ExtraCost.ToString(CultureInfo.InvariantCulture);
-                NotesBox.Text = invoice.Notes ?? "";
-                RoundingCombo.SelectedItem = RoundingCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
-                    Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));
-                RoundingDirectionCombo.SelectedItem = RoundingDirectionCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
-                    Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == (invoice.RoundingDirection ?? "nearest"));
-            }
-            finally{loadingInvoiceForm=false;}
+            InvoiceNumberBox.Text = invoice.InvoiceNumber;
+            IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
+            UpdatePolicyLabels();ApplyAppearance();
+            CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
+            if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;
+            DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
+            ExtraCostBox.Text = invoice.ExtraCost.ToString(CultureInfo.InvariantCulture);
+            NotesBox.Text = invoice.Notes ?? "";
+            RoundingCombo.SelectedItem = RoundingCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
+                Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));
+            RoundingDirectionCombo.SelectedItem = RoundingDirectionCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
+                Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == (invoice.RoundingDirection ?? "nearest"));
             StatusText.Text = invoice.Status;SetEditorState();
             ApplyCalc();
             RefreshTotals();

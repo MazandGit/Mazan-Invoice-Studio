@@ -20,14 +20,14 @@ namespace MazandashtInvoiceStudio
             int c=Catalog.SaveCargo("UI smoke cargo",2m,1000m);
             Catalog.AllowBasket(c,b);ReloadCatalog();
             var first=invoice.Lines[0];
+            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             FocusLine(0,0);Pump();
-            var cargoEditor=FindChild<ComboBox>(LinesGrid.Columns[0].GetCellContent(first));
-            if(cargoEditor==null || !cargoEditor.IsKeyboardFocusWithin)throw new InvalidOperationException("Cargo editor did not receive keyboard focus.");
-            cargoEditor.SelectedItem=CargoItems.First(x=>x.Id==c);Pump();RaiseKey(Key.Enter);Pump();
-            var basketEditor=FindChild<ComboBox>(LinesGrid.Columns[1].GetCellContent(first));
-            if(basketEditor==null || !basketEditor.IsKeyboardFocusWithin)throw new InvalidOperationException("Basket editor did not receive keyboard focus.");
-            basketEditor.SelectedItem=((System.Collections.Generic.IEnumerable<Basket>)basketEditor.ItemsSource).First(x=>x.Id==b);Pump();RaiseKey(Key.Enter);Pump();
-            if(first.CargoId!=c || first.BasketId!=b || first.TarePerBasket!=0.5m || first.LossPercent!=2m || first.Price!=1000m)throw new InvalidOperationException("Keyboard catalog selection did not populate snapshots.");
+            var nameEditor=FindChild<TextBox>(LinesGrid.Columns[0].GetCellContent(first));
+            if(nameEditor==null || !nameEditor.IsKeyboardFocusWithin)throw new InvalidOperationException("Display-name editor did not receive focus.");
+            nameEditor.Text="تامسون ممتاز — نام دلخواه کاربر";RaiseKey(Key.Enter);Pump();
+            if(first.ProductName!="تامسون ممتاز — نام دلخواه کاربر" || first.CargoId!=c || first.BasketId!=b || first.TarePerBasket!=0.5m)
+                throw new InvalidOperationException("User display name changed catalog identity or was not saved.");
             first.BasketCount=10;first.GrossWeight=100;
             FocusLine(0,2);Pump();
             RaiseKey(Key.Enter);Pump();

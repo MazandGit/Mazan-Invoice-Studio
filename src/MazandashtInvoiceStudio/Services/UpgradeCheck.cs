@@ -5,7 +5,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal static class UpgradeCheck
     {
-        internal static void Run()
+        internal static void Run(bool fromV08=false)
         {
             var table = Database.LoadInvoices();
             if (table.Rows.Count != 3)
@@ -40,6 +40,12 @@ namespace MazandashtInvoiceStudio.Services
                     throw new InvalidOperationException("Upgrade guessed historical catalog references.");
             }
 
+            foreach(System.Data.DataRow row in table.Rows)
+            {
+                var old=Database.LoadInvoiceByUid(Convert.ToString(row["شناسه یکتا"]));
+                if(old.Payments.Any(payment=>payment.ConfirmationState!=(fromV08?"confirmed":"legacy")))throw new InvalidOperationException("Upgrade invented confirmation for an old payment.");
+            }
+            if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Any())throw new InvalidOperationException("Settlement migration backup is missing.");
             var smokeCargo = Catalog.Loads().FirstOrDefault(item => item.Name == "UI smoke cargo");
             var product = smokeCargo == null ? null : Catalog.Baskets(smokeCargo.Id).FirstOrDefault();
             bool v6Backup = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeCatalogProducts-v6-*.db").Length > 0;
@@ -48,7 +54,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("Upgrade did not preserve v0.6 invoices and migrate basket color/product definitions.");
 
             File.WriteAllText(Path.Combine(Database.DataDirectory, "upgrade-test.log"),
-                "PASS v0.6 to v0.7; invoices, exact decimals, catalog products, basket color, snapshots and v6 backup preserved");
+                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots and v6/v7 backups and legacy settlement preserved");
         }
     }
 }

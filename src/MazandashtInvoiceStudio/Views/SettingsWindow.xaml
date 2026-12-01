@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio"
         Caption="تنظیمات نرم‌افزار"
         FlowDirection="RightToLeft"
-        Background="#F4F6F8" FontFamily="Segoe UI">
+        Background="#F4F6F8" FontFamily="{StaticResource AppFont}">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
@@ -18,7 +18,9 @@
                         <TextBlock Text="مشخصات صادرکننده" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
                         <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/>
                         <TextBlock Text="شعار کوتاه سربرگ"/><TextBox x:Name="SloganBox"/>
-                        <TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
+                        <TextBlock Text="عنوان تکمیلی مشترک"/><TextBox x:Name="SubtitleBox"/>
+                        <TextBlock Text="عنوان سربرگ فروش"/><TextBox x:Name="SaleTitleBox"/>
+                        <TextBlock Text="عنوان سربرگ خرید"/><TextBox x:Name="PurchaseTitleBox"/>
                         <TextBlock Text="مشخصات تکمیلی مجموعه: شناسه‌ها، شماره ثبت، کدپستی و سایر اطلاعات"/><TextBox x:Name="IssuerDetailsBox" Height="85" AcceptsReturn="True" TextWrapping="Wrap"/>
                         <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/>
                         <TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/>
@@ -29,15 +31,23 @@
                 <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
                     <StackPanel>
                         <TextBlock Text="ابعاد و تایپوگرافی چاپ" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <StackPanel Width="170"><TextBlock Text="جهت چاپ"/><ComboBox x:Name="OrientationCombo" SelectedValuePath="Tag"><ComboBoxItem Content="عمودی" Tag="Portrait"/><ComboBoxItem Content="افقی" Tag="Landscape"/></ComboBox></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="عرض سفارشی · mm"/><TextBox x:Name="PaperWidthBox"/></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="ارتفاع سفارشی · mm"/><TextBox x:Name="PaperHeightBox"/></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="فاصله بخش‌ها · mm"/><TextBox x:Name="SectionGapBox"/></StackPanel>
+                            <StackPanel Width="125"><TextBlock Text="فضای امضا · mm"/><TextBox x:Name="SignatureGapBox"/></StackPanel>
+                        </WrapPanel>
+                        <CheckBox x:Name="FitOnePageCheck" Content="فشرده‌سازی تمام محتوا در یک صفحه؛ بدون حذف ردیف یا پرداخت" Margin="4,8"/>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectionChanged="PaperCombo_SelectionChanged"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/></ComboBox>
-                                <TextBlock Text="اندازه قلم متن (۱۰ تا ۱۶)"/><TextBox x:Name="FontBox"/>
+                                <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectionChanged="PaperCombo_SelectionChanged"><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/><ComboBoxItem Content="A3"/><ComboBoxItem Content="Letter"/><ComboBoxItem Content="Custom"/></ComboBox>
+                                <TextBlock Text="اندازه قلم متن (۸ تا ۱۶)"/><TextBox x:Name="FontBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <TextBlock Text="اندازه عنوان (۱۴ تا ۲۸)"/><TextBox x:Name="TitleFontBox"/>
-                                <TextBlock Text="فاصله داخلی ردیف (۲ تا ۸)"/><TextBox x:Name="PaddingBox"/>
+                                <TextBlock Text="فاصله داخلی ردیف (۰ تا ۸)"/><TextBox x:Name="PaddingBox"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>
@@ -47,7 +57,7 @@
                         <TextBlock Text="نسبت عرض ستون‌ها — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
                                    Margin="0,10,0,0" Foreground="#415365"/>
                         <TextBox x:Name="ColumnWidthsBox"/>
-                        <TextBlock Text="عرض‌های چاپ مستقل از عرض ستون‌های میز کار هستند؛ متناسب با پهنای کاغذ تنظیم می‌شوند و برای A4 و A5 جداگانه ذخیره می‌شوند. پیش از صدور، پیش‌نمایش تک‌صفحه‌ای را بررسی کنید."
+                        <TextBlock Text="عرض‌های چاپ مستقل از عرض ستون‌های میز کار هستند؛ متناسب با پهنای کاغذ تنظیم می‌شوند و برای A4 و A5 جداگانه ذخیره می‌شوند. پیش از صدور، پیش‌نمایش صفحات را بررسی کنید."
                                    FontSize="11" Foreground="#6B7788" TextWrapping="Wrap" Margin="2,3,0,8"/>
                         <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
                         <WrapPanel>
@@ -60,7 +70,7 @@
                             <CheckBox x:Name="ShowNotesCheck" Content="توضیحات" Margin="6"/>
                             <CheckBox x:Name="ShowSignaturesCheck" Content="محل امضا" Margin="6"/>
                         </WrapPanel>
-                        <TextBlock Text="وزن سبد و درصد افت صرفاً محاسبات داخلی هستند و در فاکتور چاپی نمایش داده نمی‌شوند."
+                        <TextBlock Text="جزئیات وزن و محاسبات داخلی فقط در صفحه ثبت فاکتور نمایش داده می‌شوند."
                                    Foreground="#176B5B" FontSize="11" Margin="2,5,0,0"/>
                     </StackPanel>
                 </Border>
