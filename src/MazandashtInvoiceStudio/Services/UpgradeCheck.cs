@@ -5,7 +5,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal static class UpgradeCheck
     {
-        internal static void Run()
+        internal static void Run(bool fromV08=false)
         {
             var table = Database.LoadInvoices();
             if (table.Rows.Count != 3)
@@ -43,7 +43,7 @@ namespace MazandashtInvoiceStudio.Services
             foreach(System.Data.DataRow row in table.Rows)
             {
                 var old=Database.LoadInvoiceByUid(Convert.ToString(row["شناسه یکتا"]));
-                if(old.Payments.Any(payment=>payment.ConfirmationState!="legacy"))throw new InvalidOperationException("Upgrade invented confirmation for an old payment.");
+                if(old.Payments.Any(payment=>payment.ConfirmationState!=(fromV08?"confirmed":"legacy")))throw new InvalidOperationException("Upgrade invented confirmation for an old payment.");
             }
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Any())throw new InvalidOperationException("Settlement migration backup is missing.");
             var smokeCargo = Catalog.Loads().FirstOrDefault(item => item.Name == "UI smoke cargo");

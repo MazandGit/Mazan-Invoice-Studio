@@ -15,8 +15,11 @@ namespace MazandashtInvoiceStudio
     {
         protected override void OnStartup(StartupEventArgs e)
         {
-            bool upgradeCheck=e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
+            bool upgradeFromV08=e.Args.Any(x=>string.Equals(x,"--upgrade-check-v08",StringComparison.OrdinalIgnoreCase));
+            bool upgradeCheck=upgradeFromV08 || e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
             bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
+            System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
+            RuntimeDiagnostics.Install(this,selfTest);
             base.OnStartup(e);
             try
             {
@@ -24,7 +27,7 @@ namespace MazandashtInvoiceStudio
                 if (selfTest)
                 {
                     ShutdownMode=ShutdownMode.OnExplicitShutdown;
-                    if(upgradeCheck)UpgradeCheck.Run();else RunSmokeTest();
+                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);else RunSmokeTest();
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
                     Shutdown(0);
@@ -32,6 +35,7 @@ namespace MazandashtInvoiceStudio
                 else
                 {
                     var mainWindow = new MainWindow();
+                    ShutdownMode=ShutdownMode.OnMainWindowClose;
                     MainWindow = mainWindow;
                     mainWindow.Show();
                 }
@@ -171,7 +175,7 @@ namespace MazandashtInvoiceStudio
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
             RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.Close();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.Close();
         }
 
         private static void RunPolicyMigrationRollback()

@@ -135,23 +135,60 @@ namespace MazandashtInvoiceStudio
             save.Click+=(s,e)=>{try{decimal z=Read(scale),h=Read(row),fs=Read(size),w=Read(width);if(z<65 || z>150 || h<28 || h>90 || fs<8 || fs>24 || w<40 || w>400)throw new ArgumentException("اندازه‌ها خارج از محدوده هستند.");if(string.IsNullOrWhiteSpace(font.Text) || font.Text.Trim()!="Vazirmatn" && !Fonts.SystemFontFamilies.Any(f=>string.Equals(f.Source,font.Text.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("نام یک فونت نصب‌شده را وارد کنید.");new BrushConverter().ConvertFromString(color.Text);string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";Database.SetSetting(key+"font",font.Text.Trim());Database.SetSetting(key+"size",Number(fs));Database.SetSetting(key+"color",color.Text.Trim());Database.SetSetting(key+"width",Number(w));Database.SetSetting("UiScale",Number(z));Database.SetSetting("UiRowHeight",Number(h));Database.SetSetting("GlassButtons",(glass.IsChecked==true).ToString());Database.SetSetting("ConvertCurrencyValues",(convert.IsChecked==true).ToString());Database.SetSetting("PrintMonochrome",(mono.IsChecked==true).ToString());ApplyAppearance();err.Text="تنظیمات ذخیره شد؛ برای ستون دیگر انتخاب و دوباره ذخیره کنید.";}catch(Exception ex){err.Text=ex.Message;}};
             return p;
         }
+        private bool applyingAppearance,fittingWorkspace;
+        private double workspaceScale=1;
+        private static double AppearanceNumber(string key,double fallback,double min,double max)
+        {
+            if(!double.TryParse(Database.GetSetting(key,""),NumberStyles.Float,CultureInfo.InvariantCulture,out double value) || double.IsNaN(value) || double.IsInfinity(value))return fallback;
+            return Math.Max(min,Math.Min(max,value));
+        }
+        private static Brush AppearanceBrush(string value)
+        {
+            try{return (Brush)new BrushConverter().ConvertFromString(value);}catch{return Brushes.Black;}
+        }
         private void ApplyAppearance()
         {
-            if(invoice==null)return;
-            double z=double.Parse(Database.GetSetting("UiScale","100"),CultureInfo.InvariantCulture)/100d;WorkspaceRoot.LayoutTransform=new ScaleTransform(z,z);
-            WorkspaceRoot.Width=Math.Max(1000,Math.Floor((WorkspaceScroll.ViewportWidth>0?WorkspaceScroll.ViewportWidth:Width)/z));InlinePanel.MaxHeight=Math.Max(600,(WorkspaceScroll.ViewportHeight>0?WorkspaceScroll.ViewportHeight:Height)/z-20);WorkspaceRoot.Height=double.NaN;WorkspaceRoot.MinHeight=Math.Max(700,Math.Floor((WorkspaceScroll.ViewportHeight>0?WorkspaceScroll.ViewportHeight:Height)/z));
-            LinesGrid.Columns[4].Visibility=WorkspaceRoot.Width<1280?Visibility.Collapsed:Visibility.Visible;
-            LinesGrid.RowHeight=Math.Max(52,double.Parse(Database.GetSetting("UiRowHeight","52"),CultureInfo.InvariantCulture));
-            for(int i=0;i<LinesGrid.Columns.Count;i++)
+            if(invoice==null || applyingAppearance)return;
+            applyingAppearance=true;
+            try
             {
-                string key="Column."+invoice.Options.Kind+"."+i+".";var style=new Style(typeof(DataGridCell));style.Setters.Add(new Setter(Control.FontFamilyProperty,AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"))));style.Setters.Add(new Setter(Control.FontSizeProperty,double.Parse(Database.GetSetting(key+"size","12"),CultureInfo.InvariantCulture)));style.Setters.Add(new Setter(Control.ForegroundProperty,(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"))));LinesGrid.Columns[i].CellStyle=style;
-                var hs=new Style(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader),Application.Current.TryFindResource(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader)) as Style);hs.Setters.Add(new Setter(Control.FontFamilyProperty,AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"))));hs.Setters.Add(new Setter(Control.FontSizeProperty,double.Parse(Database.GetSetting(key+"size","12"),CultureInfo.InvariantCulture)));hs.Setters.Add(new Setter(Control.ForegroundProperty,(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"))));LinesGrid.Columns[i].HeaderStyle=hs;LinesGrid.Columns[i].Width=new DataGridLength(double.Parse(Database.GetSetting(key+"width",i<2?"160":"100"),CultureInfo.InvariantCulture),DataGridLengthUnitType.Star);
+                workspaceScale=AppearanceNumber("UiScale",100,65,150)/100d;
+                WorkspaceRoot.LayoutTransform=new ScaleTransform(workspaceScale,workspaceScale);
+                LinesGrid.RowHeight=AppearanceNumber("UiRowHeight",48,40,90);
+                for(int i=0;i<LinesGrid.Columns.Count;i++)
+                {
+                    string key="Column."+invoice.Options.Kind+"."+i+".";
+                    var style=new Style(typeof(DataGridCell),Application.Current.TryFindResource(typeof(DataGridCell)) as Style);
+                    style.Setters.Add(new Setter(Control.FontFamilyProperty,AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"))));
+                    style.Setters.Add(new Setter(Control.FontSizeProperty,AppearanceNumber(key+"size",12,8,24)));
+                    style.Setters.Add(new Setter(Control.ForegroundProperty,AppearanceBrush(Database.GetSetting(key+"color","#18283B"))));
+                    var selected=new Trigger {Property=DataGridCell.IsSelectedProperty,Value=true};selected.Setters.Add(new Setter(Control.BackgroundProperty,AppearanceBrush("#DCEEE7")));selected.Setters.Add(new Setter(Control.ForegroundProperty,AppearanceBrush("#143D32")));style.Triggers.Add(selected);
+                    LinesGrid.Columns[i].CellStyle=style;
+                    LinesGrid.Columns[i].Width=new DataGridLength(AppearanceNumber(key+"width",i==0?180:i==1?100:90,40,400),DataGridLengthUnitType.Star);
+                }
+                Application.Current.Resources["GlassTop"]=Brushes.Transparent;
+                FitWorkspace();
             }
-            string rk="Column."+invoice.Options.Kind+".9.";var rs=new Style(typeof(System.Windows.Controls.Primitives.DataGridRowHeader));rs.Setters.Add(new Setter(Control.FontFamilyProperty,AppTypography.Resolve(Database.GetSetting(rk+"font","Vazirmatn"))));rs.Setters.Add(new Setter(Control.FontSizeProperty,double.Parse(Database.GetSetting(rk+"size","12"),CultureInfo.InvariantCulture)));rs.Setters.Add(new Setter(Control.ForegroundProperty,(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(rk+"color","#172536"))));LinesGrid.RowHeaderStyle=rs;LinesGrid.RowHeaderWidth=double.Parse(Database.GetSetting(rk+"width","34"),CultureInfo.InvariantCulture);
-            Application.Current.Resources["GlassTop"]=Database.GetSetting("GlassButtons","True")=="True"?(Brush)new LinearGradientBrush(Color.FromArgb(32,255,255,255),Color.FromArgb(3,255,255,255),90):Brushes.Transparent;
+            finally {applyingAppearance=false;}
         }
-        private void Workspace_ScrollChanged(object sender,ScrollChangedEventArgs e){if(invoice!=null && (e.ViewportWidthChange!=0 || e.ViewportHeightChange!=0))ApplyAppearance();}
-        private void Workspace_SizeChanged(object sender,SizeChangedEventArgs e){if(invoice!=null)ApplyAppearance();}
+        private void FitWorkspace()
+        {
+            if(fittingWorkspace || invoice==null)return;
+            fittingWorkspace=true;
+            try
+            {
+                double width=Math.Max(1080,Math.Floor((WorkspaceScroll.ViewportWidth>0?WorkspaceScroll.ViewportWidth:ActualWidth)/workspaceScale));
+                double height=Math.Max(420,Math.Floor((WorkspaceScroll.ViewportHeight>0?WorkspaceScroll.ViewportHeight:ActualHeight)/workspaceScale));
+                if(double.IsNaN(WorkspaceRoot.Width) || Math.Abs(WorkspaceRoot.Width-width)>1)WorkspaceRoot.Width=width;
+                if(double.IsNaN(WorkspaceRoot.Height) || Math.Abs(WorkspaceRoot.Height-height)>1)WorkspaceRoot.Height=height;
+                WorkspaceRoot.MinHeight=420;InlinePanel.MaxHeight=height-20;
+                LinesGrid.Columns[4].Visibility=width<1400?Visibility.Collapsed:Visibility.Visible;
+            }
+            finally {fittingWorkspace=false;}
+        }
+        private void Workspace_ScrollChanged(object sender,ScrollChangedEventArgs e)
+        {if(e.Source==WorkspaceScroll && (Math.Abs(e.ViewportWidthChange)>1 || Math.Abs(e.ViewportHeightChange)>1))FitWorkspace();}
+        private void Workspace_SizeChanged(object sender,SizeChangedEventArgs e)=>FitWorkspace();
         private void Date_LostFocus(object sender,RoutedEventArgs e)
         {
             if(invoice==null)return;

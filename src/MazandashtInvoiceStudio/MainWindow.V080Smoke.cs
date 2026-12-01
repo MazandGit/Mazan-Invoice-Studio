@@ -31,14 +31,14 @@ namespace MazandashtInvoiceStudio
             invoice.Payments.Add(new Payment {Method="چک",Amount=1000000m,ChequeNumber="۰۰۱۲۳۴",Bank="بانک نمونه",DueDate=DateTime.Today.AddDays(30)});
             invoice.Payments.Add(new Payment {Method="انتقال بانکی",Amount=500000m,PaymentDate=DateTime.Today,IsConfirmed=true,TrackingCode="۰۰۷۸۹"});
             NotesBox.Text="اقلام، وزن و شرایط پرداخت پیش از امضا بررسی شوند.";invoice.Notes=NotesBox.Text;
-            CustomerCombo.Text=invoice.CustomerName;PaymentsExpander.IsExpanded=true;
+            CustomerCombo.Text=invoice.CustomerName;PaymentsExpander.IsExpanded=false;
             InvoiceKindTabs.SelectedIndex=0;RefreshTotals();Pump();
             if(LinesGrid.ActualWidth<InvoiceWorkspace.ActualWidth*.85)throw new InvalidOperationException("Invoice rows are squeezed beside the product toolbar instead of filling the card.");
-            WorkspaceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v080-sale-workspace.png");
-            WorkspaceScroll.ScrollToBottom();Pump();
-            var totalsPosition=TotalSummary.TransformToAncestor(WorkspaceScroll).Transform(new Point(0,0));
-            if(totalsPosition.Y<0 || totalsPosition.Y+TotalSummary.ActualHeight>WorkspaceScroll.ActualHeight+5)throw new InvalidOperationException("Totals cannot be reached with the workspace scroll bar.");
-            SaveWorkspaceImage("v080-payments-and-totals.png");WorkspaceScroll.ScrollToTop();Pump();
+            InvoiceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v080-sale-workspace.png");
+            InvoiceScroll.ScrollToBottom();Pump();
+            var totalsPosition=TotalSummary.TransformToAncestor(InvoiceScroll).Transform(new Point(0,0));
+            if(totalsPosition.Y<0 || totalsPosition.Y+TotalSummary.ActualHeight>InvoiceScroll.ActualHeight+5)throw new InvalidOperationException("Totals cannot be reached with the workspace scroll bar.");
+            SaveWorkspaceImage("v080-payments-and-totals.png");InvoiceScroll.ScrollToTop();Pump();
             foreach(string kind in new[]{"sale","purchase"})
             {
                 InvoiceKindTabs.SelectedIndex=kind=="purchase"?1:0;Pump();
@@ -59,7 +59,7 @@ namespace MazandashtInvoiceStudio
                     if(paper=="A4" && paginator.PageCount!=1)throw new InvalidOperationException("A standard one-item/two-payment A4 invoice should fit with both signature sections on one page; actual pages: "+paginator.PageCount);
                 }
             }
-            WorkspaceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v080-purchase-workspace.png");
+            InvoiceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v080-purchase-workspace.png");
             Database.SetSetting("PrintPaper","A4");
             // Enough rows to exercise real pagination and retain the signature text after the final row.
             for(int index=0;index<35;index++)invoice.Lines.Add(new InvoiceLine {ProductName="محصول آزمایشی چندصفحه‌ای "+index,BasketName="سبد",GrossWeight=10m,Price=100m});

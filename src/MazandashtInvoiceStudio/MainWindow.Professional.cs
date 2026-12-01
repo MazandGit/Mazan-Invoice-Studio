@@ -21,6 +21,10 @@ namespace MazandashtInvoiceStudio
         {
             CargoItems.Clear();
             foreach(var c in Catalog.Loads()) CargoItems.Add(c);
+            updatingCatalogFilters=true;
+            var cargo=Catalog.Loads();cargo.Insert(0,new CargoType {Id=0,Name="همهٔ مرکبات"});CargoFilterChoice.ItemsSource=cargo;CargoFilterChoice.SelectedIndex=0;
+            var baskets=Catalog.Baskets();baskets.Insert(0,new Basket {Id=0,Name="همهٔ سبدها"});BasketFilterChoice.ItemsSource=baskets;BasketFilterChoice.SelectedIndex=0;
+            updatingCatalogFilters=false;
             ProductCombo.ItemsSource=Catalog.Products();
             QuickBasketChoice.ItemsSource=Catalog.Baskets();
         }
@@ -66,6 +70,8 @@ namespace MazandashtInvoiceStudio
             { e.Handled=true;if(CommitGrid(LinesGrid)){AddLine_Click(this,new RoutedEventArgs());FocusLine(invoice.Lines.Count-1,2);}return; }
             if(grid==LinesGrid && e.Key==Key.Delete && mods==ModifierKeys.None && Ancestor<TextBox>(focused)==null && Ancestor<ComboBox>(focused)==null)
             { e.Handled=true;RemoveLine_Click(this,new RoutedEventArgs());return; }
+            if(e.Key==Key.Decimal && Ancestor<TextBox>(focused) is TextBox numberBox && (grid==LinesGrid || grid==PaymentsGrid))
+            {int caret=numberBox.SelectionStart;numberBox.SelectedText=".";numberBox.Select(caret+1,0);e.Handled=true;return;}
             if(e.Key!=Key.Enter || (mods!=ModifierKeys.None && mods!=ModifierKeys.Shift))return;
             var combo=Ancestor<ComboBox>(focused);
             if(combo!=null && combo.IsDropDownOpen) { combo.IsDropDownOpen=false;e.Handled=true;return; }

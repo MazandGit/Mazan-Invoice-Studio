@@ -90,6 +90,29 @@ jobs:
           if (!(Test-Path $pass)) { throw "Smoke test did not write its PASS marker." }
           Get-Content $pass
 
+      - name: Verify five-minute normal idle startup and responsiveness
+        shell: pwsh
+        run: |
+          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Idle"
+          $app = Resolve-Path "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
+          $idle = Start-Process -FilePath $app -PassThru
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $peak = 0L
+          while ($clock.Elapsed.TotalSeconds -lt 300) {
+            Start-Sleep -Seconds 5
+            $idle.Refresh()
+            if ($idle.HasExited) { throw "Normal idle application exited unexpectedly: $($idle.ExitCode)" }
+            if (!$idle.Responding) { $idle.Kill(); throw "Normal idle application stopped responding." }
+            $peak = [Math]::Max($peak, $idle.WorkingSet64)
+            if ($peak -gt 1GB) { $idle.Kill(); throw "Idle working set exceeded 1 GB." }
+          }
+          $closed = $idle.CloseMainWindow()
+          if (!$closed -or !$idle.WaitForExit(15000)) { $idle.Kill(); throw "Normal close failed after idle test." }
+          $idle.Refresh()
+          if ($idle.ExitCode -ne 0) { throw "Idle application ended with an error." }
+          if (Get-ChildItem (Join-Path $env:MAZAN_INVOICE_DATA_DIR "Diagnostics") -Filter "*crash*.log") { throw "Crash diagnostics were recorded." }
+          @{ elapsed_seconds=$clock.Elapsed.TotalSeconds; peak_working_set_bytes=$peak; responsive=$true; normal_exit=$true } | ConvertTo-Json | Set-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "idle-stability.json")
+
       - name: Install Inno Setup 6
         shell: pwsh
         run: choco install innosetup --version=6.7.1 --allow-downgrade --yes --no-progress
@@ -104,8 +127,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-          Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
-          $setupName = "MazanInvoiceStudio-Setup-x64-0.8.0.exe"
+          Copy-Item docs/V081_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          $setupName = "MazanInvoiceStudio-Setup-x64-0.8.1.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing." }
           if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch $setupName -Quiet)) { throw "INSTALL.bat points to a different installer version." }
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
@@ -128,7 +151,7 @@ jobs:
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
 
-      - name: Upgrade v0.6 and v0.7.1 installations and preserve their databases
+      - name: Upgrade v0.6, v0.7.1 and v0.8 installations and preserve their databases
         shell: pwsh
         run: |
           function Run-Checked($file, $arguments) {
@@ -143,7 +166,8 @@ jobs:
           }
           $baselines = @(
             @{ Name="v06"; Commit="39d3ef798e5890b747230fc927870582af5c450d" },
-            @{ Name="v071"; Commit="0aee9597653ab66008504e5a16e0b3627e2bbb72" }
+            @{ Name="v071"; Commit="0aee9597653ab66008504e5a16e0b3627e2bbb72" },
+            @{ Name="v080"; Commit="44350cf6ecfaae846ddc67176a5929a6962b826b" }
           )
           foreach ($baseline in $baselines) {
             $previous = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-" + $baseline.Name)
@@ -160,8 +184,8 @@ jobs:
             Run-Checked $app @("--self-test")
             $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
             Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-            if ((Get-Item $app).VersionInfo.FileVersion -ne "0.8.0.0") { throw "Upgrade did not install v0.8 executable." }
-            Run-Checked $app @("--upgrade-check")
+            if ((Get-Item $app).VersionInfo.FileVersion -ne "0.8.1.0") { throw "Upgrade did not install v0.8 executable." }
+            Run-Checked $app @($(if ($baseline.Name -eq "v080") { "--upgrade-check-v08" } else { "--upgrade-check" }))
             Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
             $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
             $before = (Get-FileHash $database -Algorithm SHA256).Hash
@@ -172,7 +196,7 @@ jobs:
       - name: Write provenance for this exact commit
         shell: pwsh
         run: |
-          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.8.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.8.1"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
 
       - name: Upload smoke evidence
         if: always()
@@ -180,6 +204,8 @@ jobs:
         with:
           name: MazandashtInvoiceStudio-smoke-evidence
           path: |
+            ${{ runner.temp }}/MazanInvoiceStudio-Idle/idle-stability.json
+            ${{ runner.temp }}/MazanInvoiceStudio-Idle/Diagnostics/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.txt
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
