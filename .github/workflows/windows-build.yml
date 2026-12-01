@@ -104,8 +104,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-          Copy-Item docs/V071_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
-          $setupName = "MazanInvoiceStudio-Setup-x64-0.7.1.exe"
+          Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          $setupName = "MazanInvoiceStudio-Setup-x64-0.8.0.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing." }
           if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch $setupName -Quiet)) { throw "INSTALL.bat points to a different installer version." }
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
@@ -128,19 +128,9 @@ jobs:
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
 
-      - name: Upgrade real v0.6 installation and preserve its database
+      - name: Upgrade v0.6 and v0.7.1 installations and preserve their databases
         shell: pwsh
         run: |
-          $previous = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-v06"
-          git worktree add --detach $previous 39d3ef798e5890b747230fc927870582af5c450d
-          if ($LASTEXITCODE -ne 0) { throw "Previous source checkout failed." }
-          & msbuild (Join-Path $previous "src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln") /t:Restore,Build /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
-          if ($LASTEXITCODE -ne 0) { throw "Previous WPF build failed." }
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" (Join-Path $previous "installer/MazanInvoiceStudio.iss")
-          if ($LASTEXITCODE -ne 0) { throw "Previous installer build failed." }
-          $oldSetup = Get-ChildItem (Join-Path $previous "artifacts/installer") -Filter *.exe | Select-Object -First 1
-          $app = Join-Path $env:ProgramFiles "Mazan Invoice Studio/MazandashtInvoiceStudio.exe"
-          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Upgrade"
           function Run-Checked($file, $arguments) {
             $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru -WindowStyle Hidden
             if (!$p.WaitForExit(180000)) { $p.Kill(); throw "Upgrade process timed out: $file" }
@@ -151,22 +141,38 @@ jobs:
               throw "Upgrade process failed: $file / $($p.ExitCode)"
             }
           }
-          Run-Checked $oldSetup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-          Run-Checked $app @("--self-test")
-          $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
-          Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-          if ((Get-Item $app).VersionInfo.FileVersion -ne "0.7.1.0") { throw "Upgrade did not install v0.7 executable." }
-          Run-Checked $app @("--upgrade-check")
-          Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
-          $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
-          $before = (Get-FileHash $database -Algorithm SHA256).Hash
-          Run-Checked (Join-Path $env:ProgramFiles "Mazan Invoice Studio/unins000.exe") @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-          if (!(Test-Path $database) -or (Get-FileHash $database -Algorithm SHA256).Hash -ne $before) { throw "Uninstall changed user database." }
+          $baselines = @(
+            @{ Name="v06"; Commit="39d3ef798e5890b747230fc927870582af5c450d" },
+            @{ Name="v071"; Commit="0aee9597653ab66008504e5a16e0b3627e2bbb72" }
+          )
+          foreach ($baseline in $baselines) {
+            $previous = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-" + $baseline.Name)
+            git worktree add --detach $previous $baseline.Commit
+            if ($LASTEXITCODE -ne 0) { throw "Previous source checkout failed." }
+            & msbuild (Join-Path $previous "src/MazandashtInvoiceStudio/MazandashtInvoiceStudio.sln") /t:Restore,Build /p:Configuration=Release /p:Platform="Any CPU" /v:minimal
+            if ($LASTEXITCODE -ne 0) { throw "Previous WPF build failed." }
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" (Join-Path $previous "installer/MazanInvoiceStudio.iss")
+            if ($LASTEXITCODE -ne 0) { throw "Previous installer build failed." }
+            $oldSetup = Get-ChildItem (Join-Path $previous "artifacts/installer") -Filter *.exe | Select-Object -First 1
+            $app = Join-Path $env:ProgramFiles "Mazan Invoice Studio/MazandashtInvoiceStudio.exe"
+            $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Upgrade-" + $baseline.Name)
+            Run-Checked $oldSetup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
+            Run-Checked $app @("--self-test")
+            $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
+            Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
+            if ((Get-Item $app).VersionInfo.FileVersion -ne "0.8.0.0") { throw "Upgrade did not install v0.8 executable." }
+            Run-Checked $app @("--upgrade-check")
+            Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
+            $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
+            $before = (Get-FileHash $database -Algorithm SHA256).Hash
+            Run-Checked (Join-Path $env:ProgramFiles "Mazan Invoice Studio/unins000.exe") @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
+            if (!(Test-Path $database) -or (Get-FileHash $database -Algorithm SHA256).Hash -ne $before) { throw "Uninstall changed user database." }
+          }
 
       - name: Write provenance for this exact commit
         shell: pwsh
         run: |
-          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.7.1"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="0.8.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
 
       - name: Upload smoke evidence
         if: always()
@@ -177,7 +183,7 @@ jobs:
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.txt
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
-            ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*.log
+            ${{ runner.temp }}/MazanInvoiceStudio-Upgrade-*/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*failure.txt
           if-no-files-found: warn
 

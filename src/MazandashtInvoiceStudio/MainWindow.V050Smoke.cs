@@ -34,7 +34,7 @@ namespace MazandashtInvoiceStudio
             foreach(string paper in new[]{"A4","A5"})
             {
                 Database.SetSetting("PrintPaper",paper);
-                var document=InvoiceDocument.SinglePage(invoice);string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
+                var document=InvoiceDocument.Printable(invoice);string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
                 if(text.Contains("ریز پرداخت‌ها") || text.Contains("دریافت از خریدار"))throw new InvalidOperationException("Hidden payments leaked into print.");
                 if(!text.Contains("مالیات بر ارزش افزوده") || !text.Contains("جمع ستون‌ها") || !text.Contains("صورت صاحب بار"))throw new InvalidOperationException("Professional invoice sections missing.");
                 SavePrint(document,"v05-sale-"+paper+".png");
@@ -55,7 +55,7 @@ namespace MazandashtInvoiceStudio
             invoice.CustomerPhone=previousPhone;
             Database.SetSetting("PrintShowCustomerPhone","True");Database.SetSetting("PrintTitleFontSize","19");
             KindCombo.SelectedIndex=1;invoice.Options.SaleMode="cash";UpdatePolicyLabels();
-            var purchase=InvoiceDocument.SinglePage(invoice);string purchaseText=new TextRange(purchase.ContentStart,purchase.ContentEnd).Text;
+            var purchase=InvoiceDocument.Printable(invoice);string purchaseText=new TextRange(purchase.ContentStart,purchase.ContentEnd).Text;
             if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("خریدار: مازندشت"))throw new InvalidOperationException("Purchase party roles failed.");
             ExcelArchive.Upsert(invoice);
             using(var book=new ClosedXML.Excel.XLWorkbook(ExcelArchive.EffectivePath)) {if(!book.Worksheets.Contains("خرید") || book.Worksheet("فاکتورها").Cell(1,27).GetString()!="مالیات")throw new InvalidOperationException("Extended Excel archive missing purchase/tax fields.");}
@@ -70,7 +70,7 @@ namespace MazandashtInvoiceStudio
             if(InlinePanel.Visibility!=Visibility.Visible)throw new InvalidOperationException("Appearance inline panel failed.");
             InlineClose_Click(this,new RoutedEventArgs());KindCombo.SelectedIndex=0;RefreshTotals();Pump();
             Database.SetSetting("Column.sale.8.font","Tahoma");Database.SetSetting("Column.sale.8.size","14");Database.SetSetting("Column.sale.8.color","#176B5B");Database.SetSetting("PrintMonochrome","False");ApplyAppearance();
-            var styled=InvoiceDocument.SinglePage(invoice);var amountCell=styled.Blocks.OfType<Table>().Skip(2).First().RowGroups[0].Rows[1].Cells.Last();
+            var styled=InvoiceDocument.Printable(invoice);var amountCell=styled.Blocks.OfType<Table>().Skip(2).First().RowGroups[0].Rows[1].Cells.Last();
             if(amountCell.FontSize!=14 || ((SolidColorBrush)amountCell.Foreground).Color!=(Color)ColorConverter.ConvertFromString("#176B5B"))throw new InvalidOperationException("Per-kind column typography/color failed.");
             SavePrint(styled,"v05-configured-column-A4.png");Database.SetSetting("Column.sale.8.size","12");Database.SetSetting("Column.sale.8.color","#172536");Database.SetSetting("PrintMonochrome","True");ApplyAppearance();Pump();
             Preview_Click(this,new RoutedEventArgs());Pump();if(InlinePanel.Visibility!=Visibility.Visible || !(InlineContent.Content is System.Windows.Controls.FlowDocumentPageViewer))throw new InvalidOperationException("Actual inline preview failed.");InlineClose_Click(this,new RoutedEventArgs());

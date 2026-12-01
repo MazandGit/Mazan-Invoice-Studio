@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio"
         Caption="تنظیمات نرم‌افزار"
         FlowDirection="RightToLeft"
-        Background="#F4F6F8" FontFamily="Segoe UI">
+        Background="#F4F6F8" FontFamily="{StaticResource AppFont}">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
@@ -18,7 +18,9 @@
                         <TextBlock Text="مشخصات صادرکننده" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,12"/>
                         <TextBlock Text="نام مجموعه"/><TextBox x:Name="IssuerBox"/>
                         <TextBlock Text="شعار کوتاه سربرگ"/><TextBox x:Name="SloganBox"/>
-                        <TextBlock Text="عنوان فاکتور"/><TextBox x:Name="SubtitleBox"/>
+                        <TextBlock Text="عنوان تکمیلی مشترک"/><TextBox x:Name="SubtitleBox"/>
+                        <TextBlock Text="عنوان سربرگ فروش"/><TextBox x:Name="SaleTitleBox"/>
+                        <TextBlock Text="عنوان سربرگ خرید"/><TextBox x:Name="PurchaseTitleBox"/>
                         <TextBlock Text="مشخصات تکمیلی مجموعه: شناسه‌ها، شماره ثبت، کدپستی و سایر اطلاعات"/><TextBox x:Name="IssuerDetailsBox" Height="85" AcceptsReturn="True" TextWrapping="Wrap"/>
                         <TextBlock Text="نشانی"/><TextBox x:Name="AddressBox"/>
                         <TextBlock Text="تلفن"/><TextBox x:Name="PhoneBox"/>
@@ -47,10 +49,11 @@
                         <TextBlock Text="نسبت عرض ستون‌ها — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
                                    Margin="0,10,0,0" Foreground="#415365"/>
                         <TextBox x:Name="ColumnWidthsBox"/>
-                        <TextBlock Text="عرض‌های چاپ مستقل از عرض ستون‌های میز کار هستند؛ متناسب با پهنای کاغذ تنظیم می‌شوند و برای A4 و A5 جداگانه ذخیره می‌شوند. پیش از صدور، پیش‌نمایش تک‌صفحه‌ای را بررسی کنید."
+                        <TextBlock Text="عرض‌های چاپ مستقل از عرض ستون‌های میز کار هستند؛ متناسب با پهنای کاغذ تنظیم می‌شوند و برای A4 و A5 جداگانه ذخیره می‌شوند. پیش از صدور، پیش‌نمایش صفحات را بررسی کنید."
                                    FontSize="11" Foreground="#6B7788" TextWrapping="Wrap" Margin="2,3,0,8"/>
                         <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
                         <WrapPanel>
+                            <CheckBox x:Name="ShowLossCheck" Content="افت اعشاری در شرح کالا" Margin="6"/>
                             <CheckBox x:Name="ShowBasketCountCheck" Content="تعداد سبد" Margin="6"/>
                             <CheckBox x:Name="ShowGrossWeightCheck" Content="وزن باسکول" Margin="6"/>
                             <CheckBox x:Name="ShowUnitPriceCheck" Content="فی" Margin="6"/>
@@ -60,7 +63,7 @@
                             <CheckBox x:Name="ShowNotesCheck" Content="توضیحات" Margin="6"/>
                             <CheckBox x:Name="ShowSignaturesCheck" Content="محل امضا" Margin="6"/>
                         </WrapPanel>
-                        <TextBlock Text="وزن سبد و درصد افت صرفاً محاسبات داخلی هستند و در فاکتور چاپی نمایش داده نمی‌شوند."
+                        <TextBlock Text="وزن خالی سبد داخلی است؛ درصد افت با دقت اعشاری می‌تواند در شرح کالا چاپ شود."
                                    Foreground="#176B5B" FontSize="11" Margin="2,5,0,0"/>
                     </StackPanel>
                 </Border>

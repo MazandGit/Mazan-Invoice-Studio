@@ -82,6 +82,7 @@ namespace MazandashtInvoiceStudio
             PaymentsGrid.ItemsSource = invoice.Payments;
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
+            foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDateBox.Text = PersianText.Digits(JalaliDate.Format(DateTime.Today));
             UpdatePolicyLabels();ApplyAppearance();
@@ -153,11 +154,11 @@ namespace MazandashtInvoiceStudio
             invoice.ExtraCost = Parse(ExtraCostBox);
             for(int index=0;index<LinesGrid.Items.Count;index++){if(LinesGrid.ItemContainerGenerator.ContainerFromIndex(index) is DataGridRow row)row.Header=PersianText.Digits((index+1).ToString(CultureInfo.InvariantCulture));}
             var finance=invoice.Financial;
-            TaxSummary.Text=PersianText.Digits("تخفیف: "+Number(finance.Discount)+" • مالیات ("+Number(invoice.Options.TaxPercent)+"٪): "+Number(finance.Tax)+" • تعدیل گردکردن: "+Number(finance.RoundingDifference))+(invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
+            TaxSummary.Text=PersianText.Digits("تخفیف: "+Number(finance.Discount)+" • مالیات ("+Number(invoice.Options.TaxPercent)+"٪): "+Number(finance.Tax)+" • تعدیل گردکردن: "+Number(finance.RoundingDifference))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
             SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
             TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            PaidSummary.Text = PersianText.Digits("پرداخت: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
+            PaidSummary.Text = PersianText.Digits("پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
             BalanceSummary.Text = InvoiceDocument.BalanceLabel(invoice)+": "+InvoiceDocument.Money(invoice,Math.Abs(invoice.Balance))+" "+invoice.Options.Currency;
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
@@ -252,16 +253,8 @@ namespace MazandashtInvoiceStudio
                 DiscountBox.Focus();
                 return false;
             }
-            if (invoice.Payments.Any(x => x.Amount < 0m))
-            {
-                UiNotice.Show("مبلغ پرداخت نمی‌تواند منفی باشد.");
-                return false;
-            }
-            if (invoice.Payments.Any(x => x.Method == "چک" && string.IsNullOrWhiteSpace(x.ChequeNumber)))
-            {
-                UiNotice.Show("برای پرداخت چکی، شماره چک را وارد کنید.");
-                return false;
-            }
+            try { foreach(var payment in invoice.Payments)payment.Validate(); }
+            catch(Exception ex) { UiNotice.Show(ex.Message,"پرداخت نامعتبر"); PaymentsExpander.IsExpanded=true; return false; }
             return true;
         }
 
@@ -343,13 +336,19 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();
         }
 
-        private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)=>RefreshTotals();
+        private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if(e.OldItems!=null)foreach(Payment payment in e.OldItems)payment.PropertyChanged-=PaymentValueChanged;
+            if(e.NewItems!=null)foreach(Payment payment in e.NewItems)payment.PropertyChanged+=PaymentValueChanged;
+            RefreshTotals();
+        }
+        private void PaymentValueChanged(object sender,System.ComponentModel.PropertyChangedEventArgs e)=>RefreshTotals();
 
         private void AddPayment_Click(object sender, RoutedEventArgs e)
         {
             if(!CanEditInvoice())return;
             PaymentsExpander.IsExpanded=true;
-            invoice.Payments.Add(new Payment { Method = "نقدی", PaymentDate = DateTime.Now });
+            invoice.Payments.Add(new Payment { Method = "نقدی", PaymentDate = null, IsConfirmed=false });
 
             RefreshTotals();
         }
@@ -388,7 +387,7 @@ namespace MazandashtInvoiceStudio
         private FlowDocument Document()
         {
             PullForm();
-            return InvoiceDocument.SinglePage(invoice);
+            return InvoiceDocument.Printable(invoice);
         }
 
         private void Preview_Click(object sender, RoutedEventArgs e)
@@ -401,7 +400,7 @@ namespace MazandashtInvoiceStudio
                 Height = 900,
                 MinHeight=500
             };
-            try { window.Content = new FlowDocumentPageViewer { Document = invoice.Status=="پیش‌نویس"?Document():InvoiceDocument.SinglePage(Database.LoadInvoiceByUid(invoice.Uid)),Height=Math.Max(500,ActualHeight-140),MinWidth=600,Zoom=85 }; }
+            try { window.Content = new FlowDocumentPageViewer { Document = invoice.Status=="پیش‌نویس"?Document():InvoiceDocument.Printable(Database.LoadInvoiceByUid(invoice.Uid)),Height=Math.Max(500,ActualHeight-140),MinWidth=600,Zoom=85 }; }
             catch(Exception ex) { UiNotice.Show(ex.Message,"پیش‌نمایش چاپ");return; }
             ShowInlineWindow(window);
         }
@@ -458,6 +457,7 @@ namespace MazandashtInvoiceStudio
             invoice = loaded;
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
+            foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;

@@ -140,21 +140,12 @@ namespace MazandashtInvoiceStudio.Models
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
-    public class Payment
-    {
-        public string Method { get; set; } = "نقدی";
-        public decimal Amount { get; set; }
-        public DateTime PaymentDate { get; set; } = DateTime.Now;
-        public string Bank { get; set; }
-        public string TrackingCode { get; set; }
-        public string ChequeNumber { get; set; }
-        public DateTime? DueDate { get; set; }
-        public string Notes { get; set; }
-    }
+    public class Payment : SettlementPayment { }
 
     public class Invoice
     {
         public InvoiceOptions Options {get;set;}=new InvoiceOptions();
+        public long SettlementRevision { get; set; }
         public string Uid { get; set; } = Guid.NewGuid().ToString("N");
         public string InvoiceNumber { get; set; }
         public DateTime IssueDate { get; set; } = DateTime.Today;
@@ -174,7 +165,7 @@ namespace MazandashtInvoiceStudio.Models
         public decimal Subtotal { get { decimal value = 0m; foreach (var line in Lines) value += line.Amount; return value; } }
         public FinanceResult Financial => InvoiceFinance.Calculate(new FinanceInput { Subtotal=Subtotal,Discount=DiscountAmount,DiscountMode=Options.DiscountMode,DiscountPercent=Options.DiscountValue,Extra=ExtraCost,ExtraTreatment=Options.ExtraTreatment,Freight=Options.Freight,TaxEnabled=Options.TaxEnabled,TaxPercent=Options.TaxPercent,TaxOnCharges=Options.TaxOnCharges,CommissionPercent=Options.CommissionPercent,Consignment=Options.Kind=="sale" && Options.SaleMode=="consignment",FreightTreatment=Options.FreightTreatment,RoundStep=Options.MoneyRoundStep,RoundDirection=Options.MoneyRoundDirection,CalculateDecimals=Options.CalculateDecimals,Paid=Paid });
         public decimal Total => Financial.Payable;
-        public decimal Paid { get { decimal value = 0m; foreach (var payment in Payments) value += Options.CalculateDecimals?payment.Amount:decimal.Truncate(payment.Amount); return value; } }
+        public decimal Paid { get { decimal value = 0m; foreach (var payment in Payments) value += payment.EffectiveAmount(Options.CalculateDecimals); return value; } }
         public decimal Balance => Financial.Balance;
         public decimal NetWeight { get { decimal value = 0m; foreach (var line in Lines) value += line.BillableNetWeight; return value; } }
         public decimal RawNetWeight { get { decimal value = 0m; foreach (var line in Lines) value += line.NetWeight; return value; } }

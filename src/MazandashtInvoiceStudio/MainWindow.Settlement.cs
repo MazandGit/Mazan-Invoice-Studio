@@ -1,0 +1,58 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Services;
+
+namespace MazandashtInvoiceStudio
+{
+    public partial class MainWindow
+    {
+        private void Settlement_Click(object sender,RoutedEventArgs args)
+        {
+            if(invoice.Status=="پیش‌نویس") { PaymentsExpander.IsExpanded=true; PaymentsGrid.Focus(); return; }
+            try
+            {
+                var session=PaymentSettlementService.Load(invoice.Uid);
+                var panel=new StackPanel {Margin=new Thickness(12)};
+                panel.Children.Add(Label("ثبت پرداخت، وصول چک و اصلاح وضعیت تسویه؛ اقلام و مبالغ فاکتور صادرشده تغییر نمی‌کنند. تاریخ سررسید تعهد است و تاریخ پرداخت/وصول، تاریخ واقعی انجام آن است."));
+                var grid=new DataGrid {ItemsSource=session.Invoice.Payments,AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=240,RowHeight=48};
+                grid.Columns.Add(new DataGridComboBoxColumn {Header="روش",ItemsSource=PaymentMethods.Items,SelectedItemBinding=new Binding("Method"),Width=100});
+                grid.Columns.Add(new DataGridTextColumn {Header="مبلغ",Binding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true},Width=120});
+                grid.Columns.Add(new DataGridTextColumn {Header="شماره چک",Binding=new Binding("ChequeNumber"),Width=120});
+                grid.Columns.Add(new DataGridTextColumn {Header="بانک",Binding=new Binding("Bank"),Width=100});
+                grid.Columns.Add(DateColumn("سررسید چک","DueDate"));
+                grid.Columns.Add(DateColumn("تاریخ پرداخت / وصول","PaymentDate"));
+                grid.Columns.Add(new DataGridCheckBoxColumn {Header="تأیید پرداخت / وصول",Binding=new Binding("IsConfirmed") {UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},Width=100});
+                grid.Columns.Add(new DataGridTextColumn {Header="وضعیت",Binding=new Binding("StateLabel"),IsReadOnly=true,Width=170});
+                grid.Columns.Add(new DataGridTextColumn {Header="پیگیری",Binding=new Binding("TrackingCode"),Width=100});
+                panel.Children.Add(grid);
+                var message=Label("");panel.Children.Add(message);
+                var actions=new WrapPanel();var add=new Button {Content="افزودن پرداخت / چک"};var save=new Button {Content="ثبت تغییرات تسویه"};actions.Children.Add(add);actions.Children.Add(save);panel.Children.Add(actions);
+                add.Click+=(s,e)=>session.Invoice.Payments.Add(new Payment {IsConfirmed=false,PaymentDate=null});
+                save.Click+=(s,e)=>
+                {
+                    try
+                    {
+                        if(!CommitGrid(grid))throw new ArgumentException("مقادیر نامعتبر جدول را اصلاح کنید.");
+                        foreach(var p in session.Invoice.Payments)p.Validate();
+                        if(UiNotice.Show("تغییرات پرداخت و وصول ثبت شوند؟ فقط پرداخت‌های تأییدشده در مانده لحاظ می‌شوند. تغییرات همراه با نسخه پشتیبان و سابقه ثبت می‌شوند.","تأیید ثبت تسویه",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                        PaymentSettlementService.Save(session);
+                        var saved=Database.LoadInvoiceByUid(invoice.Uid);invoice=saved;LoadDraft(saved);
+                        try{ExcelArchive.Upsert(saved);}catch(Exception ex){ArchiveStatus.Text="تسویه ذخیره شد؛ آرشیو Excel: "+ex.Message;}
+                        InlineClose_Click(s,e);RefreshTotals();
+                    }
+                    catch(Exception ex){message.Text=ex.Message;}
+                };
+                ShowInline(panel,"پرداخت‌ها و وصول چک — "+invoice.InvoiceNumber);
+            }
+            catch(Exception ex){UiNotice.Show(ex.Message,"پنل تسویه باز نشد");}
+        }
+        private static DataGridTextColumn DateColumn(string title,string property) => new DataGridTextColumn
+        {
+            Header=title,Binding=new Binding(property) {Converter=new JalaliDateConverter(),ValidatesOnExceptions=true},Width=130
+        };
+    }
+}

@@ -36,7 +36,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>6)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>7)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -145,6 +145,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             InvoiceUpgrade.Migrate();
             WorkspaceUpgrade.Migrate();
             CatalogPresentationUpgrade.Migrate();
+            SettlementUpgrade.Migrate();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
             Seed("IssuerSubtitle", "فاکتور فروش / خرید");
@@ -313,6 +314,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
             if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
             if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber)) throw new InvalidOperationException("شماره فاکتور الزامی است.");
+            foreach(var payment in invoice.Payments)payment.Validate();
             invoice.ApplyRounding();
             var checkedFinancial=invoice.Financial;
             var calculations=new System.Collections.Generic.List<Core.InvoiceLineCalculationResult>();
@@ -404,13 +406,13 @@ VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@pr
                 foreach (var payment in invoice.Payments)
                 {
                     Execute(connection, transaction,
-                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,AmountExact)
-VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExact)",
+                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,AmountExact,ConfirmationState)
+VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExact,@confirmation)",
                         ("@uid", invoice.Uid), ("@method", payment.Method), ("@amount", payment.Amount),
-                        ("@date", payment.PaymentDate.ToString("s", CultureInfo.InvariantCulture)), ("@bank", payment.Bank),
+                        ("@date", payment.PaymentDate?.ToString("s", CultureInfo.InvariantCulture)), ("@bank", payment.Bank),
                         ("@tracking", payment.TrackingCode), ("@cheque", payment.ChequeNumber),
                         ("@due", payment.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@notes", payment.Notes),
-                        ("@amountExact", Exact(payment.Amount)));
+                        ("@amountExact", Exact(payment.Amount)), ("@confirmation",payment.ConfirmationState));
                 }
 
                 Execute(connection, transaction,
@@ -526,7 +528,7 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
 
                 using (var payments = connection.CreateCommand())
                 {
-                    payments.CommandText = @"SELECT Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes
+                    payments.CommandText = @"SELECT Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,ConfirmationState
 FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                     payments.Parameters.AddWithValue("@uid", uid);
                     using (var reader = payments.ExecuteReader())
@@ -537,16 +539,22 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                             {
                                 Method = reader.IsDBNull(0) ? "" : reader.GetString(0),
                                 Amount = ReadDecimal(reader, 1),
-                                PaymentDate = DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
+                                PaymentDate = reader.IsDBNull(2) ? (DateTime?)null : DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
                                 Bank = reader.IsDBNull(3) ? "" : reader.GetString(3),
                                 TrackingCode = reader.IsDBNull(4) ? "" : reader.GetString(4),
                                 ChequeNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
                                 DueDate = reader.IsDBNull(6) ? (DateTime?)null : DateTime.ParseExact(reader.GetString(6), "yyyy-MM-dd", CultureInfo.InvariantCulture),
-                                Notes = reader.IsDBNull(7) ? "" : reader.GetString(7)
+                                Notes = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                                ConfirmationState = reader.GetString(8)
                             });
                         }
                     }
                 }
+            }
+            using(var c=Open())using(var q=c.CreateCommand())
+            {
+                q.CommandText="SELECT COALESCE(MAX(Id),0) FROM InvoiceHistory WHERE InvoiceUid=@uid AND Event='SETTLEMENT_UPDATE'";
+                q.Parameters.AddWithValue("@uid",uid);invoice.SettlementRevision=Convert.ToInt64(q.ExecuteScalar(),CultureInfo.InvariantCulture);
             }
             return invoice;
         }

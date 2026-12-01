@@ -8,12 +8,12 @@
     <Prefer32Bit>false</Prefer32Bit>
     <Nullable>disable</Nullable>
     <AssemblyName>MazandashtInvoiceStudio</AssemblyName>
-    <Version>0.7.1</Version>
+    <Version>0.8.0</Version>
     <Company>مجید عیسی پور - مازندشت</Company>
     <Authors>مجید عیسی پور</Authors>
     <Description>میز کار تخصصی ثبت، صدور و گزارش‌گیری صورتحساب مازندشت</Description>
-    <AssemblyVersion>0.7.1.0</AssemblyVersion>
-    <FileVersion>0.7.1.0</FileVersion>
+    <AssemblyVersion>0.8.0.0</AssemblyVersion>
+    <FileVersion>0.8.0.0</FileVersion>
     <RootNamespace>MazandashtInvoiceStudio</RootNamespace>
     <ApplicationIcon />
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
@@ -27,7 +27,7 @@
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
     <PackageReference Include="ClosedXML" Version="0.102.3" />
   </ItemGroup>
-  <ItemGroup><Resource Include="Assets\Logo_MazanDasht.png" /></ItemGroup>
+  <ItemGroup><Resource Include="Assets\Logo_MazanDasht.png" /><Resource Include="Assets\Fonts\*.ttf" /><Content Include="Assets\Fonts\OFL.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MazandashtInvoiceStudio.Core\MazandashtInvoiceStudio.Core.csproj" />
   </ItemGroup>

@@ -150,26 +150,26 @@ namespace MazandashtInvoiceStudio
             foreach(var paper in new[]{"A4","A5"})
             {
                 Database.SetSetting("PrintPaper",paper);
-                var single=InvoiceDocument.SinglePage(loaded);
+                var single=InvoiceDocument.Printable(loaded);
                 var viewer=new System.Windows.Controls.FlowDocumentPageViewer {Document=single};
                 viewer.Measure(new Size(1000,900));viewer.Arrange(new Rect(0,0,1000,900));viewer.UpdateLayout();
                 var text=new TextRange(single.ContentStart,single.ContentEnd).Text;
-                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("به‌تنهایی به معنی تسویه مالی نیست"))throw new InvalidOperationException("Persian print / receipt separation failed.");
+                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("امضای تحویل کالا به‌تنهایی"))throw new InvalidOperationException("Persian print / receipt separation failed.");
                 var pp=((IDocumentPaginatorSource)single).DocumentPaginator;pp.ComputePageCount();
                 var visual=pp.GetPage(0).Visual;
                 var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)single.PageWidth,(int)single.PageHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(visual);
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"invoice-"+paper+".png"))) {var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));png.Save(output);}
             }
             Database.SetSetting("PrintPaper","A4");
-            InvoiceDocument.SinglePage(loaded);
+            InvoiceDocument.Printable(loaded);
             var oversized=new Invoice { CustomerName="Overflow fixture" };
             for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow",GrossWeight=1,Price=1});
-            bool blocked=false;try {InvoiceDocument.SinglePage(oversized);}catch(InvalidOperationException){blocked=true;}
+            bool blocked=false;try {InvoiceDocument.Printable(oversized);}catch(InvalidOperationException){blocked=true;}
             if(!blocked)throw new InvalidOperationException("Oversized single-page document was not rejected.");
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
-            RoleMigrationSmoke.Run();TransferSmoke.Run();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.Close();
+            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.Close();
         }
 
         private static void RunPolicyMigrationRollback()
