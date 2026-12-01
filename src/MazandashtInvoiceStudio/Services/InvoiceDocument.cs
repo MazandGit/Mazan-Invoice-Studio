@@ -161,9 +161,12 @@ namespace MazandashtInvoiceStudio.Services
         }
         private static string SettlementParagraph(Invoice i)
         {
-            decimal pending=i.Payments.Where(p=>!p.IsConfirmed).Sum(p=>p.Amount);
+            decimal pending=i.Payments.Where(p=>p.ConfirmationState=="pending").Sum(p=>p.Amount);
+            bool legacy=i.Payments.Any(p=>p.ConfirmationState=="legacy");
             string summary=i.Balance==0?"مانده وجه قطعی این سند صفر است.":BalanceLabel(i)+": "+Money(i,Math.Abs(i.Balance))+" "+i.Options.Currency+" است.";
-            if(pending>0)return summary+" مبلغ "+Money(i,pending)+" "+i.Options.Currency+" اسناد وصول‌نشده در تسویه قطعی منظور نشده و تعهد آن تا وصول باقی است.";
+            if(legacy)summary+=" تأیید تسویه قطعی منوط به تطبیق پرداخت‌های ثبت قدیمی با اسناد مثبته است.";
+            if(pending>0)return summary+" مبلغ "+Money(i,pending)+" "+i.Options.Currency+" اسناد وصول‌نشده در وجوه قطعی منظور نشده است؛ تعیین تکلیف این اسناد مستقل از مانده حساب الزامی است.";
+            if(legacy)return summary;
             return i.Balance==0?"این سند بر مبنای پرداخت‌ها و دریافت‌های قطعی ثبت‌شده تسویه شده است؛ مانده حساب این سند صفر است.":summary+" پرداخت مانده برابر شرایط مورد توافق بر عهده بدهکار است.";
         }
         private static void CompactSections(FlowDocument doc)
@@ -185,7 +188,7 @@ namespace MazandashtInvoiceStudio.Services
                 else if(b is BlockUIContainer ui && ui.Child is StackPanel stack)foreach(var image in stack.Children.OfType<Image>()){image.Width*=scale;image.Height*=scale;}
             }
         }
-        public static string BalanceLabel(Invoice i)=>i.Balance==0?"تسویه — مانده صفر":i.Options.Kind=="purchase"?(i.Balance>0?"بدهی ما به فروشنده":"طلب ما از فروشنده"):(i.Balance>0?"بدهی خریدار":"بستانکاری خریدار");
+        public static string BalanceLabel(Invoice i)=>i.Balance==0?(i.Payments.Any(p=>p.ConfirmationState=="legacy")?"مانده ثبت‌شده صفر؛ نیازمند تطبیق":"تسویه — مانده صفر"):i.Options.Kind=="purchase"?(i.Balance>0?"بدهی ما به فروشنده":"طلب ما از فروشنده"):(i.Balance>0?"بدهی خریدار":"بستانکاری خریدار");
         private static void Style(TableCell cell,Invoice i,int column,bool a5,bool mono)
         {
             string key="Column."+i.Options.Kind+"."+(column<0?9:column)+".";cell.FontFamily=AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"));cell.FontSize=Math.Max(8,Math.Min(24,Setting(key+"size",Setting("PrintFontSize",12))*(a5?.85:1)));if(!mono)cell.Foreground=(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"));

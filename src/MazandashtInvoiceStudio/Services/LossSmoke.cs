@@ -22,6 +22,13 @@ namespace MazandashtInvoiceStudio.Services
                 Database.SaveInvoice(invoice);var loaded=Database.LoadInvoiceByUid(invoice.Uid);Assert(loaded.Lines[0].LossWeight==1.234m && loaded.Lines[0].Amount==98766m,"Manual loss snapshot did not persist.");
                 loaded.Lines[0].LossPercent=3m;Assert(loaded.Lines[0].AbsoluteLossKg==null && loaded.Lines[0].LossWeight==3m,"Percentage editing did not reset manual weight mode.");
                 bool rejected=false;try{line.LossWeight=101m;}catch(ArgumentException){rejected=true;}Assert(rejected && line.LossWeight==1.234m,"Invalid loss weight mutated the line.");
+                invoice.Payments.Add(new Payment {Method="نقدی",Amount=invoice.Total,ConfirmationState="legacy"});
+                var legacyDoc=InvoiceDocument.Build(invoice);string legacyText=new TextRange(legacyDoc.ContentStart,legacyDoc.ContentEnd).Text;
+                Assert(legacyText.Contains("تأیید تسویه قطعی منوط به تطبیق") && !InvoiceDocument.BalanceLabel(invoice).Contains("تسویه —"),"Legacy zero balance was falsely certified as final settlement.");
+                invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=invoice.Total,PaymentDate=DateTime.Today,IsConfirmed=true});invoice.Payments.Add(new Payment {Method="چک",Amount=500m,DueDate=DateTime.Today.AddDays(10)});
+                var pendingDoc=InvoiceDocument.Build(invoice);string pendingText=new TextRange(pendingDoc.ContentStart,pendingDoc.ContentEnd).Text;
+                Assert(pendingText.Contains("تعیین تکلیف این اسناد مستقل از مانده") && !pendingText.Contains("این سند بر مبنای پرداخت‌ها و دریافت‌های قطعی ثبت‌شده تسویه شده است"),"Pending instrument received an unconditional settlement statement.");
+                invoice.Payments.Clear();
                 MigrationChecks();
                 Assert(PrintLayout.Stamp(new DateTimeOffset(2026,12,1,0,0,0,TimeSpan.Zero)).EndsWith("۰۳:۳۰:۰۰"),"Print timestamp is not Tehran time.");
                 foreach(var orientation in new[]{"Portrait","Landscape"})foreach(var paper in new[]{"A4","A5","A3","Letter","Custom"})
