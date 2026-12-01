@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -144,6 +145,15 @@ namespace MazandashtInvoiceStudio
             invoice.ApplyRounding();
         }
 
+        private void RefreshVisibleLineHeaders()
+        {
+            var presenter=FindChild<DataGridRowsPresenter>(LinesGrid);
+            if(presenter==null)return;
+            for(int index=0;index<presenter.Children.Count;index++)
+                if(presenter.Children[index] is DataGridRow row)
+                    row.Header=PersianText.Digits((row.GetIndex()+1).ToString(CultureInfo.InvariantCulture));
+        }
+
         private void RefreshTotals()
         {
             if (invoice == null) return;
@@ -152,7 +162,7 @@ namespace MazandashtInvoiceStudio
             ApplyCalc();
             invoice.DiscountAmount = EffectiveDiscount();
             invoice.ExtraCost = Parse(ExtraCostBox);
-            for(int index=0;index<LinesGrid.Items.Count;index++){if(LinesGrid.ItemContainerGenerator.ContainerFromIndex(index) is DataGridRow row)row.Header=PersianText.Digits((index+1).ToString(CultureInfo.InvariantCulture));}
+            RefreshVisibleLineHeaders();
             var finance=invoice.Financial;
             DiscountAmountText.Text="کسر: "+InvoiceDocument.Money(invoice,finance.Discount)+" "+invoice.Options.Currency;
             TaxAmountText.Text=InvoiceDocument.Money(invoice,finance.Tax)+" "+invoice.Options.Currency;

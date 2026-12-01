@@ -129,7 +129,7 @@
                     <Button x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
                   </WrapPanel>
                 </StackPanel>
-                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="False" EnableColumnVirtualization="False" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
+                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
                   <DataGrid.Columns>
                     <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="130">
                       <DataGridTemplateColumn.CellTemplate>

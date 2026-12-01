@@ -17,8 +17,25 @@ namespace MazandashtInvoiceStudio.Services
         {
             public string Title;public int Style;public double Width;public Func<InvoiceLine,string> Value;
         }
+        private sealed class PrintColumnStyle
+        {
+            public FontFamily FontFamily;public double FontSize;public Brush Foreground;
+        }
+        private static readonly Brush PurchaseAccent=FrozenBrush(40,79,120);
+        private static readonly Brush SaleAccent=FrozenBrush(23,107,91);
+        private static readonly Brush PurchaseTint=FrozenBrush(240,246,252);
+        private static readonly Brush SaleTint=FrozenBrush(239,247,243);
+        private static readonly Brush FinanceTint=FrozenBrush(246,248,250);
+        private static readonly Brush MutedText=FrozenBrush(81,101,119);
+        private static readonly Brush NeutralBorder=FrozenBrush(202,213,222);
+        private static readonly Brush ColorAlternateRow=FrozenBrush(240,246,243);
+        private static readonly Brush MonoAlternateRow=FrozenBrush(245,245,245);
+        private static Brush FrozenBrush(byte red,byte green,byte blue)
+        {var brush=new SolidColorBrush(Color.FromRgb(red,green,blue));brush.Freeze();return brush;}
         private static bool Flag(string key,bool fallback=true)=>bool.TryParse(Database.GetSetting(key,fallback.ToString()),out bool x)?x:fallback;
         private static double Setting(string key,double fallback)=>double.TryParse(Database.GetSetting(key,fallback.ToString(CultureInfo.InvariantCulture)),NumberStyles.Any,CultureInfo.InvariantCulture,out double x)?x:fallback;
+        private static Brush ResolveBrush(string value,Brush fallback)
+        {try{var brush=(Brush)new BrushConverter().ConvertFromString(value);if(brush.CanFreeze)brush.Freeze();return brush;}catch{return fallback;}}
         public static string Money(Invoice i,decimal value)
         {
             if(!i.Options.ShowDecimals)value=Math.Round(value,0,MidpointRounding.AwayFromZero);
@@ -32,7 +49,8 @@ namespace MazandashtInvoiceStudio.Services
             bool a5=Database.GetSetting("PrintPaper","A4")=="A5",mono=Flag("PrintMonochrome");
             var paper=PrintLayout.Paper();
             double width=paper.Width,height=paper.Height,margin=Math.Max(8,Math.Min(22,Setting("PrintMarginMm",12)))*96/25.4;
-            double usable=width-2*margin-2,fs=Math.Max(8,Math.Min(18,Setting("PrintFontSize",12)))*(a5?.85:1),padding=Math.Max(0,Math.Min(8,Setting("PrintRowPadding",2)));
+            double printFontSize=Setting("PrintFontSize",12);
+            double usable=width-2*margin-2,fs=Math.Max(8,Math.Min(18,printFontSize))*(a5?.85:1),padding=Math.Max(0,Math.Min(8,Setting("PrintRowPadding",2)));
             double titleSize=Math.Max(14,Math.Min(28,Setting("PrintTitleFontSize",19)))*(a5?.85:1);
             var doc=new FlowDocument {PageWidth=width,PageHeight=height,PagePadding=new Thickness(margin),ColumnWidth=10000,FontFamily=AppTypography.Resolve(),FontSize=fs,Foreground=Brushes.Black,Background=Brushes.White,FlowDirection=FlowDirection.RightToLeft};
             string kind=i.Options.Kind=="purchase"?"فاکتور خرید":"فاکتور فروش",mode=i.Options.Kind=="sale"?(i.Options.SaleMode=="consignment"?"فروش امانی":"فروش نقدی / عادی"):"خرید کالا";
@@ -64,11 +82,13 @@ namespace MazandashtInvoiceStudio.Services
             string paperWidths=Database.GetSetting(a5?"PrintColumnWidthsA5":"PrintColumnWidthsA4","");
             var widths=PrintColumnLayout.Parse(paperWidths,defaultWidths);
             foreach(var c in columns)if(c.Style<10)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
+            // Resolve each column's persisted font, size and color once per document, not once per printed cell.
+            var columnStyles=columns.ToDictionary(c=>c.Style,c=>BuildColumnStyle(i,c.Style,a5,mono,printFontSize));
             var items=Table(columns.Select(c=>usable*c.Width/columns.Sum(x=>x.Width)).ToArray());items.Margin=new Thickness(0,8,0,0);var ih=new TableRow();items.RowGroups[0].Rows.Add(ih);
             foreach(var c in columns)
             {
-                var cell=Cell(ih,c.Title,true,padding);Style(cell,i,c.Style,a5,mono);
-                cell.Background=mono?Brushes.LightGray:(Brush)new BrushConverter().ConvertFromString(purchase?"#284F78":"#176B5B");
+                var cell=Cell(ih,c.Title,true,padding);ApplyColumnStyle(cell,columnStyles[c.Style]);
+                cell.Background=mono?Brushes.LightGray:(purchase?PurchaseAccent:SaleAccent);
                 cell.Foreground=mono?Brushes.Black:Brushes.White;
             }
             int index=0;foreach(var line in i.Lines.Where(l=>!string.IsNullOrWhiteSpace(l.ProductName)))
@@ -77,15 +97,15 @@ namespace MazandashtInvoiceStudio.Services
                 foreach(var c in columns)
                 {
                     var cell=Cell(r,c.Style==-1?PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)):c.Value(line),false,padding);
-                    Style(cell,i,c.Style,a5,mono);
-                    if(index%2==0)cell.Background=(Brush)new BrushConverter().ConvertFromString(mono?"#F5F5F5":"#F0F6F3");
+                    ApplyColumnStyle(cell,columnStyles[c.Style]);
+                    if(index%2==0)cell.Background=mono?MonoAlternateRow:ColorAlternateRow;
                 }
             }
             var sum=new TableRow();items.RowGroups[0].Rows.Add(sum);
             foreach(var c in columns)
             {
                 string value=c.Style==-1?"جمع":c.Style==0?"جمع ستون‌ها":c.Style==2?Money(i,i.Lines.Sum(l=>l.BasketCount)):c.Style==3?ExactWeight(i.Lines.Sum(l=>l.GrossWeight)):c.Style==6?ExactWeight(i.NetWeight):c.Style==8?Money(i,i.Subtotal):"—";
-                Style(Cell(sum,value,true,padding),i,c.Style,a5,mono);
+                var totalCell=Cell(sum,value,true,padding);ApplyColumnStyle(totalCell,columnStyles[c.Style]);
             }
             doc.Blocks.Add(items);
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
@@ -124,17 +144,21 @@ namespace MazandashtInvoiceStudio.Services
                 if(pending>0)doc.Blocks.Add(P("اسناد در انتظار پرداخت / وصول: "+Money(i,pending)+" "+i.Options.Currency+" — در پرداخت قطعی لحاظ نشده‌اند.",fs-1,true));
 
             }
-            if(i.Options.ShowPayments && Flag("PrintShowPayments"))doc.Blocks.Add(P(SettlementParagraph(i),fs-1,true));
+            if(i.Options.ShowPayments && Flag("PrintShowPayments"))
+            {
+                var statement=P(SettlementParagraph(i),fs-1,false,TextAlignment.Justify);statement.Margin=new Thickness(1,5,1,4);doc.Blocks.Add(statement);
+            }
             if(!i.Options.ShowDecimals || !i.Options.CalculateDecimals)doc.Blocks.Add(P(i.Options.CalculateDecimals?"اعشار فقط در نمایش پنهان است؛ محاسبات با دقت کامل انجام شده‌اند.":"وزن صورتحساب، فی و مبالغ طبق تنظیمات اعشار ثبت‌شده در سند محاسبه شده‌اند.",fs-2,false));
             if(!string.IsNullOrWhiteSpace(i.Notes) && Flag("PrintShowNotes"))doc.Blocks.Add(P("توضیحات: "+i.Notes,fs-1,false));
             if(Flag("PrintShowSignatures"))
             {
                 var consent=Table(usable*.50,usable*.50);consent.Margin=new Thickness(0,12,0,8);
                 var row=new TableRow();consent.RowGroups[0].Rows.Add(row);
-                var goods=new TableCell {Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
-                goods.Blocks.Add(P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true));
-                goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind,i.CustomerName),fs-2,false));
-                goods.Blocks.Add(P(ReceiptWording.GoodsCaveat,fs-2,false));
+                var accent=purchase?PurchaseAccent:SaleAccent;
+                var goods=new TableCell {Padding=new Thickness(7),BorderBrush=accent,BorderThickness=new Thickness(1),Background=purchase?PurchaseTint:SaleTint};
+                var goodsTitle=P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true,TextAlignment.Center);goodsTitle.Foreground=accent;goodsTitle.Margin=new Thickness(0,0,0,4);goods.Blocks.Add(goodsTitle);
+                var goodsStatement=P(ReceiptWording.Goods(i.Options.Kind,i.CustomerName),fs-2,false);goodsStatement.Margin=new Thickness(0,2,0,4);goods.Blocks.Add(goodsStatement);
+                var goodsCaveat=P(ReceiptWording.GoodsCaveat,fs-2,false);goodsCaveat.Foreground=MutedText;goodsCaveat.Margin=new Thickness(0,1,0,3);goods.Blocks.Add(goodsCaveat);
                 goods.Blocks.Add(P("فاکتور: "+i.InvoiceNumber+" · نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,true));
                 goods.Blocks.Add(P("نام و نام خانوادگی / سمت: ........................................",fs-1,false));
                 foreach(string signer in new[]{i.CustomerName})
@@ -142,9 +166,9 @@ namespace MazandashtInvoiceStudio.Services
                     var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);goods.Blocks.Add(space);
                 }
                 row.Cells.Add(goods);
-                var financial=new TableCell {Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
-                financial.Blocks.Add(P("تأیید جداگانهٔ پرداخت‌ها و دریافت‌ها",fs-1,true));
-                financial.Blocks.Add(P(i.Options.ShowPayments && Flag("PrintShowPayments")?ReceiptWording.PaymentsFor(i.CustomerName):"جزئیات پرداخت در این نسخه چاپ نشده است؛ تأیید پرداخت یا تسویه باید در رسید مالی جداگانه انجام شود.",fs-2,false));
+                var financial=new TableCell {Padding=new Thickness(7),BorderBrush=NeutralBorder,BorderThickness=new Thickness(1),Background=FinanceTint};
+                var financialTitle=P("تأیید جداگانهٔ پرداخت‌ها و دریافت‌ها",fs-1,true,TextAlignment.Center);financialTitle.Foreground=accent;financialTitle.Margin=new Thickness(0,0,0,4);financial.Blocks.Add(financialTitle);
+                var financialStatement=P(i.Options.ShowPayments && Flag("PrintShowPayments")?ReceiptWording.PaymentsFor(i.CustomerName):"جزئیات پرداخت در این نسخه چاپ نشده است؛ تأیید پرداخت یا تسویه باید در رسید مالی جداگانه انجام شود.",fs-2,false);financialStatement.Margin=new Thickness(0,2,0,4);financial.Blocks.Add(financialStatement);
                 financial.Blocks.Add(P("نام و تاریخ تأیید: ........................................",fs-1,false));
                 foreach(string signer in new[]{"پرداخت‌کننده","دریافت‌کننده"})
                 {
@@ -190,9 +214,19 @@ namespace MazandashtInvoiceStudio.Services
         public static string BalanceLabel(Invoice i)=>ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
         public static string BalanceSummaryText(Invoice i)=>i.Balance==0?"تسویه":BalanceLabel(i)+": "+BalanceAmount(i)+" "+i.Options.Currency;
 
-        private static void Style(TableCell cell,Invoice i,int column,bool a5,bool mono)
+        private static PrintColumnStyle BuildColumnStyle(Invoice invoice,int column,bool a5,bool mono,double defaultFontSize)
         {
-            string key="Column."+i.Options.Kind+"."+(column<0?9:column)+".";cell.FontFamily=AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn"));cell.FontSize=Math.Max(8,Math.Min(24,Setting(key+"size",Setting("PrintFontSize",12))*(a5?.85:1)));if(!mono)cell.Foreground=(Brush)new BrushConverter().ConvertFromString(Database.GetSetting(key+"color","#172536"));
+            string key="Column."+invoice.Options.Kind+"."+(column<0?9:column)+".";
+            return new PrintColumnStyle
+            {
+                FontFamily=AppTypography.Resolve(Database.GetSetting(key+"font","Vazirmatn")),
+                FontSize=Math.Max(8,Math.Min(24,Setting(key+"size",defaultFontSize)*(a5?.85:1))),
+                Foreground=mono?null:ResolveBrush(Database.GetSetting(key+"color","#172536"),Brushes.Black)
+            };
+        }
+        private static void ApplyColumnStyle(TableCell cell,PrintColumnStyle style)
+        {
+            cell.FontFamily=style.FontFamily;cell.FontSize=style.FontSize;if(style.Foreground!=null)cell.Foreground=style.Foreground;
         }
         private static string Treatment(string v)=>v=="buyer"?"افزوده به خریدار":v=="owner"?"کسر از صاحب بار":"ثبت بدون اثر در حساب";
         private static void ResolveLineHeights(BlockCollection blocks)
