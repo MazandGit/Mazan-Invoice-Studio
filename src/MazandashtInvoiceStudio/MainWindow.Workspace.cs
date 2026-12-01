@@ -28,22 +28,263 @@ namespace MazandashtInvoiceStudio
         private void Transfer_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(4);
         private FrameworkElement DefinitionEditor(CatalogSchema schema)
         {
-            var panel=new DockPanel {Margin=new Thickness(8)};var top=new StackPanel();top.Children.Add(Label("ثبت چند ردیف و ویرایش گروهی؛ کلید شناسایی ثابت می‌ماند. ابتدا پیش‌نمایش و سپس ثبت گروهی را انتخاب کنید. حذف ردیف این جدول، رکورد موجود را حذف نمی‌کند."));
-            var bar=new WrapPanel();var preview=new Button {Content="بررسی و پیش‌نمایش"};var commit=new Button {Content="ثبت گروهی",IsEnabled=false};var refresh=new Button {Content="بارگذاری مجدد"};bar.Children.Add(preview);bar.Children.Add(commit);bar.Children.Add(refresh);top.Children.Add(bar);var message=Label("");top.Children.Add(message);DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
-            var split=new Grid();split.RowDefinitions.Add(new RowDefinition {Height=new GridLength(2,GridUnitType.Star)});split.RowDefinitions.Add(new RowDefinition {Height=new GridLength(1,GridUnitType.Star)});
-            var table=new DataTable();foreach(var f in schema.Fields)table.Columns.Add(f.Key);var grid=new DataGrid {AutoGenerateColumns=false,CanUserAddRows=true,CanUserDeleteRows=true,MinHeight=220,Margin=new Thickness(0,8,0,8)};
-            foreach(var f in schema.Fields)
+            var panel = new DockPanel { Margin = new Thickness(8) };
+            var top = new StackPanel();
+            top.Children.Add(Label("برای هر تعریف، «افزودن ردیف» را بزنید؛ پس از تکمیل چند ردیف، «بررسی و پیش‌نمایش» و سپس «ثبت اطلاعات» را انتخاب کنید. ثبت نهایی با نسخه پشتیبان و در یک تراکنش انجام می‌شود."));
+            var bar = new WrapPanel();
+            var add = new Button { Name = "AddDefinitionRowButton", Content = "＋ افزودن ردیف", MinWidth = 118, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
+            var preview = new Button { Content = "بررسی و پیش‌نمایش", MinWidth = 132, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
+            var commit = new Button { Name = "DefinitionCommitButton", Content = "ثبت اطلاعات", MinWidth = 112, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7), IsEnabled = false };
+            var refresh = new Button { Content = "بارگذاری مجدد", MinWidth = 112, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
+            bar.Children.Add(add); bar.Children.Add(preview); bar.Children.Add(commit); bar.Children.Add(refresh);
+            top.Children.Add(bar);
+            var message = Label("اطلاعات ثبت‌شده پس از ذخیره در فاکتورهای جدید قابل انتخاب هستند.");
+            top.Children.Add(message);
+            DockPanel.SetDock(top, Dock.Top);
+            panel.Children.Add(top);
+
+            var split = new Grid();
+            split.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+            split.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            var table = new DataTable();
+            foreach (var field in schema.Fields) table.Columns.Add(field.Key);
+            if (schema.Key == "CargoBaskets") table.Columns.Add("BasketId", typeof(int));
+
+            var grid = new DataGrid
             {
-                if(f.Key=="PartyRole")grid.Columns.Add(new DataGridComboBoxColumn {Header=f.Title,ItemsSource=new[]{"خریدار","فروشنده","هر دو","نامشخص"},SelectedItemBinding=new System.Windows.Data.Binding(f.Key){UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},Width=new DataGridLength(1,DataGridLengthUnitType.Star)});
-                else grid.Columns.Add(new DataGridTextColumn {Header=f.Title,Binding=new System.Windows.Data.Binding(f.Key){UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},Width=new DataGridLength(f.Key=="Details"?2:1,DataGridLengthUnitType.Star)});
+                Name = "DefinitionGrid",
+                AutoGenerateColumns = false,
+                CanUserAddRows = false,
+                CanUserDeleteRows = true,
+                MinHeight = 220,
+                Margin = new Thickness(0, 8, 0, 8),
+                RowHeight = 38,
+                HeadersVisibility = DataGridHeadersVisibility.Column
+            };
+
+            var colorOptions = new[]
+            {
+                new { Name = "سفید", Hex = "#FFFFFF" },
+                new { Name = "طوسی روشن", Hex = "#D8D8D8" },
+                new { Name = "طوسی", Hex = "#858585" },
+                new { Name = "مشکی", Hex = "#30343B" },
+                new { Name = "آبی", Hex = "#3478B8" },
+                new { Name = "سبز", Hex = "#39845A" },
+                new { Name = "قرمز", Hex = "#B94747" },
+                new { Name = "زرد", Hex = "#E8C84A" },
+                new { Name = "نارنجی", Hex = "#E58A36" },
+                new { Name = "کد دلخواه", Hex = "#D8E1E8" }
+            };
+            var statusOptions = new[]
+            {
+                new { Name = "فعال", Value = "1" },
+                new { Name = "غیرفعال", Value = "0" }
+            };
+
+            foreach (var field in schema.Fields)
+            {
+                if (field.Key == "PartyRole")
+                {
+                    grid.Columns.Add(new DataGridComboBoxColumn
+                    {
+                        Header = field.Title,
+                        ItemsSource = new[] { "خریدار", "فروشنده", "هر دو", "نامشخص" },
+                        SelectedItemBinding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+                    });
+                }
+                else if (field.Key == "ColorHex")
+                {
+                    grid.Columns.Add(new DataGridComboBoxColumn
+                    {
+                        Header = field.Title,
+                        ItemsSource = colorOptions,
+                        DisplayMemberPath = "Name",
+                        SelectedValuePath = "Hex",
+                        SelectedValueBinding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+                    });
+                }
+                else if (field.Key == "IsActive")
+                {
+                    grid.Columns.Add(new DataGridComboBoxColumn
+                    {
+                        Header = field.Title,
+                        ItemsSource = statusOptions,
+                        DisplayMemberPath = "Name",
+                        SelectedValuePath = "Value",
+                        SelectedValueBinding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        Width = new DataGridLength(0.8, DataGridLengthUnitType.Star)
+                    });
+                }
+                else if (field.Key == "CargoName" && schema.Key == "CargoBaskets")
+                {
+                    grid.Columns.Add(new DataGridComboBoxColumn
+                    {
+                        Header = field.Title,
+                        ItemsSource = Catalog.Loads(),
+                        DisplayMemberPath = "Name",
+                        SelectedValuePath = "Name",
+                        SelectedValueBinding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        Width = new DataGridLength(1.2, DataGridLengthUnitType.Star)
+                    });
+                }
+                else if (field.Key == "BasketName" && schema.Key == "CargoBaskets")
+                {
+                    grid.Columns.Add(new DataGridComboBoxColumn
+                    {
+                        Header = field.Title,
+                        ItemsSource = Catalog.Baskets(),
+                        DisplayMemberPath = "DisplayLabel",
+                        SelectedValuePath = "Id",
+                        SelectedValueBinding = new System.Windows.Data.Binding("BasketId") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        SortMemberPath = "BasketId",
+                        Width = new DataGridLength(1.5, DataGridLengthUnitType.Star)
+                    });
+                }
+                else
+                {
+                    bool derivedTare = field.Key == "TareExact" && schema.Key == "CargoBaskets";
+                    grid.Columns.Add(new DataGridTextColumn
+                    {
+                        Header = field.Title,
+                        Binding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        IsReadOnly = derivedTare,
+                        Width = new DataGridLength(field.Key == "Details" || field.Key == "ProductName" ? 2 : 1, DataGridLengthUnitType.Star)
+                    });
+                }
             }
-            var result=new DataGrid {IsReadOnly=true,AutoGenerateColumns=true,MinHeight=140};Grid.SetRow(result,1);split.Children.Add(grid);split.Children.Add(result);panel.Children.Add(split);ImportPlan plan=null;
-            Action load=()=>{table.Clear();foreach(DataRow row in CatalogTransfer.Load(schema.Key).Rows){var values=schema.Fields.Select(f=>Convert.ToString(row[f.Key])).Cast<object>().ToArray();table.Rows.Add(values);}grid.ItemsSource=table.DefaultView;plan=null;commit.IsEnabled=false;result.ItemsSource=null;};
-            table.RowChanged+=(s,e)=>{plan=null;commit.IsEnabled=false;};table.RowDeleted+=(s,e)=>{plan=null;commit.IsEnabled=false;};load();
-            preview.Click+=(s,e)=>{try{grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);plan=CatalogTransfer.Prepare(new[]{CatalogTransfer.Automatic(schema.Key,table,"replace")});result.ItemsSource=plan.Preview.DefaultView;commit.IsEnabled=!plan.HasErrors && plan.Changes.Count>0;message.Text=Summary(plan);}catch(Exception ex){message.Text=ex.Message;}};
-            commit.Click+=async(s,e)=>{if(plan==null)return;commit.IsEnabled=false;grid.IsEnabled=false;preview.IsEnabled=false;refresh.IsEnabled=false;var approved=plan;try{string backup=await Task.Run(()=>CatalogTransfer.Commit(approved));message.Text="ثبت گروهی انجام شد. پشتیبان: "+backup;LoadCustomers();ReloadCatalog();load();}catch(Exception ex){message.Text=ex.Message;}finally{grid.IsEnabled=true;preview.IsEnabled=true;refresh.IsEnabled=true;}};
-            refresh.Click+=(s,e)=>load();return panel;
+
+            var result = new DataGrid { IsReadOnly = true, AutoGenerateColumns = true, MinHeight = 140 };
+            Grid.SetRow(result, 1);
+            split.Children.Add(grid);
+            split.Children.Add(result);
+            panel.Children.Add(split);
+            ImportPlan plan = null;
+
+            Action invalidate = () =>
+            {
+                plan = null;
+                commit.IsEnabled = false;
+                result.ItemsSource = null;
+            };
+
+            Action load = () =>
+            {
+                table.Clear();
+                foreach (DataRow source in CatalogTransfer.Load(schema.Key).Rows)
+                {
+                    var values = schema.Fields.Select(field => Convert.ToString(source[field.Key], System.Globalization.CultureInfo.InvariantCulture)).Cast<object>().ToArray();
+                    var row = table.NewRow();
+                    for (int i = 0; i < schema.Fields.Length; i++) row[schema.Fields[i].Key] = values[i] ?? "";
+                    if (schema.Key == "CargoBaskets")
+                    {
+                        var basket = Catalog.Baskets().FirstOrDefault(item =>
+                            item.Name == Convert.ToString(source["BasketName"]) &&
+                            item.TareKg.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture) ==
+                            Convert.ToString(source["TareExact"], System.Globalization.CultureInfo.InvariantCulture));
+                        row["BasketId"] = basket == null ? (object)DBNull.Value : basket.Id;
+                    }
+                    table.Rows.Add(row);
+                }
+                grid.ItemsSource = table.DefaultView;
+                invalidate();
+                message.Text = "اطلاعات ثبت‌شده بارگذاری شد. برای تعریف جدید، افزودن ردیف را انتخاب کنید.";
+            };
+
+            table.RowChanged += (sender, args) => invalidate();
+            table.RowDeleted += (sender, args) => invalidate();
+
+            grid.CellEditEnding += (sender, args) =>
+            {
+                if (schema.Key != "CargoBaskets" || args.Column.SortMemberPath != "BasketId" || args.EditAction != DataGridEditAction.Commit) return;
+                var row = args.Row.Item as DataRowView;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (row == null || row.Row.RowState == DataRowState.Deleted || row["BasketId"] == DBNull.Value) return;
+                    int basketId = Convert.ToInt32(row["BasketId"], System.Globalization.CultureInfo.InvariantCulture);
+                    var basket = Catalog.Baskets().FirstOrDefault(item => item.Id == basketId);
+                    if (basket == null) return;
+                    row["BasketName"] = basket.Name;
+                    row["TareExact"] = basket.TareKg.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
+                }), System.Windows.Threading.DispatcherPriority.Background);
+            };
+
+            add.Click += (sender, args) =>
+            {
+                var row = table.NewRow();
+                foreach (var field in schema.Fields)
+                {
+                    if (field.Key == "ColorHex") row[field.Key] = "#FFFFFF";
+                    else if (field.Key == "IsActive") row[field.Key] = "1";
+                    else if (field.Key == "PartyRole") row[field.Key] = "خریدار";
+                    else if (field.Key == "LossExact" || field.Key == "PriceExact" || field.Key == "SortOrder") row[field.Key] = "0";
+                    else if (field.Key == "TareExact" && schema.Key != "CargoBaskets") row[field.Key] = "0";
+                    else row[field.Key] = "";
+                }
+                if (schema.Key == "CargoBaskets") row["BasketId"] = DBNull.Value;
+                table.Rows.Add(row);
+                var view = table.DefaultView[table.Rows.Count - 1];
+                grid.SelectedItem = view;
+                grid.ScrollIntoView(view);
+                var first = grid.Columns.FirstOrDefault(column => !column.IsReadOnly && column.Visibility == Visibility.Visible);
+                if (first != null)
+                {
+                    grid.CurrentCell = new DataGridCellInfo(view, first);
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        grid.Focus();
+                        grid.BeginEdit();
+                    }), System.Windows.Threading.DispatcherPriority.Input);
+                }
+            };
+
+            preview.Click += (sender, args) =>
+            {
+                try
+                {
+                    grid.CommitEdit(DataGridEditingUnit.Cell, true);
+                    grid.CommitEdit(DataGridEditingUnit.Row, true);
+                    plan = CatalogTransfer.Prepare(new[] { CatalogTransfer.Automatic(schema.Key, table, "replace") });
+                    result.ItemsSource = plan.Preview.DefaultView;
+                    commit.IsEnabled = !plan.HasErrors && plan.Changes.Count > 0;
+                    message.Text = Summary(plan);
+                }
+                catch (Exception ex) { message.Text = "پیش‌نمایش ساخته نشد: " + ex.Message; }
+            };
+
+            commit.Click += async (sender, args) =>
+            {
+                if (plan == null) return;
+                commit.IsEnabled = false;
+                grid.IsEnabled = false;
+                add.IsEnabled = false;
+                preview.IsEnabled = false;
+                refresh.IsEnabled = false;
+                var approved = plan;
+                try
+                {
+                    string backup = await Task.Run(() => CatalogTransfer.Commit(approved));
+                    message.Text = "ثبت اطلاعات با موفقیت انجام شد. نسخه پشتیبان: " + backup;
+                    LoadCustomers();
+                    ReloadCatalog();
+                    load();
+                }
+                catch (Exception ex) { message.Text = "ثبت انجام نشد: " + ex.Message; }
+                finally
+                {
+                    grid.IsEnabled = true;
+                    add.IsEnabled = true;
+                    preview.IsEnabled = true;
+                    refresh.IsEnabled = true;
+                }
+            };
+
+            refresh.Click += (sender, args) => load();
+            load();
+            return panel;
         }
+
         private static string Summary(ImportPlan p)=>"جدید: "+p.Added+" | ادغام: "+p.Updated+" | بدون تغییر: "+p.Unchanged+(p.HasErrors?" — خطاها را پیش از ثبت اصلاح کنید.":" — آماده ثبت با نسخه پشتیبان.");
         private FrameworkElement TransferEditor()
         {
