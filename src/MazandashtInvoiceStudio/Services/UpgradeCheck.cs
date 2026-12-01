@@ -22,7 +22,12 @@ namespace MazandashtInvoiceStudio.Services
                         !invoice.Lines[0].BasketId.HasValue ||
                         invoice.Options.TaxPercent != 9 ||
                         invoice.Options.Freight != 123)
-                        throw new InvalidOperationException("v0.6 catalog or invoice policy snapshot was lost.");
+                        throw new InvalidOperationException("v0.6 invoice snapshot mismatch: number=" + invoice.InvoiceNumber +
+                            "; tare=" + invoice.Lines[0].TarePerBasket.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                            "; basketId=" + (invoice.Lines[0].BasketId.HasValue ? invoice.Lines[0].BasketId.Value.ToString() : "null") +
+                            "; tax=" + invoice.Options.TaxPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                            "; freight=" + invoice.Options.Freight.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                            "; lines=" + invoice.Lines.Count);
                     continue;
                 }
                 if (invoice.Lines.Count != 1)
