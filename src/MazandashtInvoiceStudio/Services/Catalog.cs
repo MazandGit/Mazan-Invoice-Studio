@@ -193,6 +193,7 @@ FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
         {
             if (string.IsNullOrWhiteSpace(name) || loss < 0 || loss > 100 || price < 0)
                 throw new ArgumentException("نام مرکبات، افت صفر تا صد و فی نامنفی الزامی است.");
+            DatabaseBackupService.CreateBackup();
             using (var c = Database.Open())
             using (var tx = c.BeginTransaction())
             {
@@ -202,16 +203,33 @@ FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
                         : "INSERT INTO CargoTypes(Name,LossExact,PriceExact,IsActive) VALUES(@n,@l,@p,@active)",
                     ("@n", name.Trim()), ("@l", Exact(loss)), ("@p", Exact(price)), ("@active", isActive ? 1 : 0), ("@id", id));
                 int result = id ?? (int)c.LastInsertRowId;
+                RecordChange(c, tx, "CARGO_SAVE", "CargoId=" + result + ";Name=" + name.Trim());
                 tx.Commit();
                 return result;
             }
         }
 
-        public static int SaveBasket(string name, decimal tare, int? id = null, string colorHex = "#D8E1E8", bool isActive = true)
+        public static int SaveBasket(string name, decimal tare, int? id = null, string colorHex = null, bool isActive = true)
         {
             if (string.IsNullOrWhiteSpace(name) || tare < 0)
                 throw new ArgumentException("نام و وزن نامنفی سبد الزامی است.");
+            if (string.IsNullOrWhiteSpace(colorHex))
+            {
+                colorHex = "#D8E1E8";
+                if (id.HasValue)
+                {
+                    using (var read = Database.Open())
+                    using (var q = read.CreateCommand())
+                    {
+                        q.CommandText = "SELECT ColorHex FROM Baskets WHERE Id=@id";
+                        q.Parameters.AddWithValue("@id", id.Value);
+                        var existingColor = q.ExecuteScalar();
+                        if (existingColor != null && existingColor != DBNull.Value) colorHex = Convert.ToString(existingColor, CultureInfo.InvariantCulture);
+                    }
+                }
+            }
             colorHex = NormalizeColor(colorHex);
+            DatabaseBackupService.CreateBackup();
             using (var c = Database.Open())
             using (var tx = c.BeginTransaction())
             {
@@ -221,6 +239,7 @@ FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
                         : "INSERT INTO Baskets(Name,TareExact,ColorHex,IsActive) VALUES(@n,@t,@color,@active)",
                     ("@n", name.Trim()), ("@t", Exact(tare)), ("@color", colorHex), ("@active", isActive ? 1 : 0), ("@id", id));
                 int result = id ?? (int)c.LastInsertRowId;
+                RecordChange(c, tx, "BASKET_SAVE", "BasketId=" + result + ";Name=" + name.Trim() + ";Tare=" + Exact(tare) + ";Color=" + colorHex);
                 tx.Commit();
                 return result;
             }
@@ -228,6 +247,7 @@ FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
 
         public static void SaveProductCombination(int cargoId, int basketId, string productName, bool isActive = true)
         {
+            DatabaseBackupService.CreateBackup();
             using (var c = Database.Open())
             using (var tx = c.BeginTransaction(IsolationLevel.Serializable))
             {
@@ -261,7 +281,38 @@ VALUES(@cargo,@basket,@name,@active)",
                 Exec(c, tx, @"UPDATE CargoBaskets SET ProductName=@name,IsActive=@active
 WHERE CargoId=@cargo AND BasketId=@basket",
                     ("@name", displayName), ("@active", isActive ? 1 : 0), ("@cargo", cargoId), ("@basket", basketId));
+                RecordChange(c, tx, "PRODUCT_COMBINATION_SAVE", "CargoId=" + cargoId + ";BasketId=" + basketId + ";Name=" + displayName + ";Active=" + (isActive ? "1" : "0"));
                 tx.Commit();
+            }
+        }
+
+        public static int SaveCargoWithBasket(string name, decimal loss, decimal price, int basketId)
+        {
+            if (string.IsNullOrWhiteSpace(name) || loss < 0 || loss > 100 || price < 0)
+                throw new ArgumentException("نام مرکبات، افت صفر تا صد و فی نامنفی الزامی است.");
+            DatabaseBackupService.CreateBackup();
+            using (var c = Database.Open())
+            using (var tx = c.BeginTransaction(IsolationLevel.Serializable))
+            {
+                string basketName;
+                using (var lookup = c.CreateCommand())
+                {
+                    lookup.Transaction = tx;
+                    lookup.CommandText = "SELECT Name FROM Baskets WHERE Id=@id AND IsActive=1";
+                    lookup.Parameters.AddWithValue("@id", basketId);
+                    basketName = Convert.ToString(lookup.ExecuteScalar(), CultureInfo.InvariantCulture);
+                }
+                if (string.IsNullOrWhiteSpace(basketName))
+                    throw new ArgumentException("سبد انتخابی فعال نیست؛ ابتدا سبد را تعریف یا فعال کنید.");
+                Exec(c, tx, "INSERT INTO CargoTypes(Name,LossExact,PriceExact,IsActive) VALUES(@n,@l,@p,1)",
+                    ("@n", name.Trim()), ("@l", Exact(loss)), ("@p", Exact(price)));
+                int cargoId = (int)c.LastInsertRowId;
+                string productName = name.Trim() + " - " + basketName.Trim();
+                Exec(c, tx, "INSERT INTO CargoBaskets(CargoId,BasketId,ProductName,IsActive) VALUES(@c,@b,@name,1)",
+                    ("@c", cargoId), ("@b", basketId), ("@name", productName));
+                RecordChange(c, tx, "CARGO_AND_PRODUCT_SAVE", "CargoId=" + cargoId + ";BasketId=" + basketId + ";ProductName=" + productName);
+                tx.Commit();
+                return cargoId;
             }
         }
 
@@ -292,6 +343,12 @@ WHERE cb.CargoId=@c AND cb.BasketId=@b AND cb.IsActive=1 AND ct.IsActive=1 AND b
             for (int i = 1; i < value.Length; i++)
                 if (!Uri.IsHexDigit(value[i])) throw new ArgumentException("کد رنگ معتبر نیست.");
             return value;
+        }
+
+        private static void RecordChange(SQLiteConnection c, SQLiteTransaction tx, string eventName, string details)
+        {
+            Exec(c, tx, "INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(NULL,@event,@details,@date)",
+                ("@event", eventName), ("@details", details), ("@date", DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture)));
         }
 
         private static string Exact(decimal x) => x.ToString(CultureInfo.InvariantCulture);
