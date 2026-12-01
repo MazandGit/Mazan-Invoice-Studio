@@ -15,6 +15,25 @@ namespace MazandashtInvoiceStudio
         {
             ShowSettingsHub();Pump();var tabs=InlineContent.Content as TabControl;
             if(tabs==null || tabs.Items.Count!=5 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows.");
+            var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
+            if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");
+            var basketPanel=(DockPanel)((TabItem)definitions.Items[1]).Content;
+            var basketTop=(StackPanel)basketPanel.Children[0];
+            var basketActions=basketTop.Children.OfType<WrapPanel>().First();
+            var addBasket=basketActions.Children.OfType<Button>().FirstOrDefault(button=>button.Name=="AddDefinitionRowButton");
+            var registerBasket=basketActions.Children.OfType<Button>().FirstOrDefault(button=>button.Name=="DefinitionCommitButton");
+            var basketGrid=((Grid)basketPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
+            if(addBasket==null || registerBasket==null || !basketGrid.Columns.Any(column=>Convert.ToString(column.Header)=="رنگ سبد"))
+                throw new InvalidOperationException("Basket editor is missing explicit add/register controls or color selector.");
+            int basketRows=basketGrid.Items.Count;
+            addBasket.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            if(basketGrid.Items.Count!=basketRows+1)throw new InvalidOperationException("Add basket row button did not create an editable row.");
+            definitions.SelectedIndex=3;Pump();
+            var productPanel=(DockPanel)((TabItem)definitions.Items[3]).Content;
+            var productGrid=((Grid)productPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
+            if(!productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="سبد انتخابی" && column is DataGridComboBoxColumn) ||
+               !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="وزن خالی سبد" && column.IsReadOnly))
+                throw new InvalidOperationException("Product editor does not select a registered basket or derive its tare as read-only.");
             var defaults=(StackPanel)FinanceEditor(true);var rate=defaults.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent"));var enabled=defaults.Children.OfType<CheckBox>().First(x=>Equals(x.Tag,"TaxEnabled"));decimal originalTax=invoice.Options.TaxPercent;
             rate.Text="13";enabled.IsChecked=true;defaults.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             if(NewPolicy().TaxPercent!=13 || invoice.Options.TaxPercent!=originalTax)throw new InvalidOperationException("Default policy changed current invoice.");
