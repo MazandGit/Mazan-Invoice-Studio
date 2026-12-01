@@ -105,6 +105,56 @@ SELECT c.Id,b.Id FROM CargoTypes c,Baskets b WHERE c.Name=@n AND b.Name=@b AND b
             return result;
         }
 
+        public static List<CargoType> LoadsForManagement()
+        {
+            var result = new List<CargoType>();
+            using (var c = Database.Open())
+            using (var q = c.CreateCommand())
+            {
+                q.CommandText = "SELECT Id,Name,LossExact,PriceExact,IsActive FROM CargoTypes ORDER BY Name,Id";
+                using (var r = q.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        result.Add(new CargoType
+                        {
+                            Id = r.GetInt32(0),
+                            Name = r.GetString(1),
+                            LossPercent = decimal.Parse(r.GetString(2), CultureInfo.InvariantCulture),
+                            Price = decimal.Parse(r.GetString(3), CultureInfo.InvariantCulture),
+                            IsActive = Convert.ToInt32(r[4], CultureInfo.InvariantCulture) == 1
+                        });
+                    }
+                }
+            }
+            return result;
+        }
+
+        public static List<Basket> BasketsForManagement()
+        {
+            var result = new List<Basket>();
+            using (var c = Database.Open())
+            using (var q = c.CreateCommand())
+            {
+                q.CommandText = "SELECT Id,Name,TareExact,ColorHex,IsActive FROM Baskets ORDER BY Name,TareExact,Id";
+                using (var r = q.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        result.Add(new Basket
+                        {
+                            Id = r.GetInt32(0),
+                            Name = r.GetString(1),
+                            TareKg = decimal.Parse(r.GetString(2), CultureInfo.InvariantCulture),
+                            ColorHex = r.IsDBNull(3) ? "#D8E1E8" : r.GetString(3),
+                            IsActive = Convert.ToInt32(r[4], CultureInfo.InvariantCulture) == 1
+                        });
+                    }
+                }
+            }
+            return result;
+        }
+
         public static List<Basket> Baskets(int? cargoId = null)
         {
             var result = new List<Basket>();
