@@ -102,6 +102,8 @@ namespace MazandashtInvoiceStudio.Services
                             if(old==null || request.Policy!="new")foreach(var v in mapped)if(old==null || request.Policy=="replace" || v.Value.Length>0){if(old==null && v.Value.Length==0 && !schema.Fields.First(f=>f.Key==v.Key).Required)continue;values[v.Key]=v.Value;}
                             if(schema.Key=="CargoBaskets" && string.IsNullOrWhiteSpace(values["ProductName"]))
                                 values["ProductName"]=values["CargoName"].Trim()+" - "+values["BasketName"].Trim();
+                            if(schema.Key=="CargoBaskets" && values["ProductName"].Length>200)
+                                throw new FormatException("نام نمایشی محصول حداکثر ۲۰۰ نویسه باشد.");
                             foreach(var f in schema.Fields)if(f.Required && string.IsNullOrWhiteSpace(values[f.Key]))throw new FormatException("مقدار الزامی: "+f.Title);
                             if(schema.Key=="Accounts" && old==null && values["PartyRole"]=="نامشخص")throw new FormatException("برای حساب جدید، نوع خریدار/فروشنده را انتخاب کنید.");
                             foreach(var f in schema.Fields)if(new[]{"IsActive","SortOrder","LossExact","PriceExact","ColorHex"}.Contains(f.Key) && values[f.Key].Length==0)throw new FormatException("این مقدار نمی‌تواند خالی باشد: "+f.Title);
