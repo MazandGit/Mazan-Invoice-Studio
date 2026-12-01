@@ -122,7 +122,7 @@ namespace MazandashtInvoiceStudio
                     grid.Columns.Add(new DataGridComboBoxColumn
                     {
                         Header = field.Title,
-                        ItemsSource = Catalog.Loads(),
+                        ItemsSource = Catalog.LoadsForManagement(),
                         DisplayMemberPath = "Name",
                         SelectedValuePath = "Name",
                         SelectedValueBinding = new System.Windows.Data.Binding(field.Key) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
@@ -134,7 +134,7 @@ namespace MazandashtInvoiceStudio
                     grid.Columns.Add(new DataGridComboBoxColumn
                     {
                         Header = field.Title,
-                        ItemsSource = Catalog.Baskets(),
+                        ItemsSource = Catalog.BasketsForManagement(),
                         DisplayMemberPath = "DisplayLabel",
                         SelectedValuePath = "Id",
                         SelectedValueBinding = new System.Windows.Data.Binding("BasketId") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
@@ -179,7 +179,7 @@ namespace MazandashtInvoiceStudio
                     for (int i = 0; i < schema.Fields.Length; i++) row[schema.Fields[i].Key] = values[i] ?? "";
                     if (schema.Key == "CargoBaskets")
                     {
-                        var basket = Catalog.Baskets().FirstOrDefault(item =>
+                        var basket = Catalog.BasketsForManagement().FirstOrDefault(item =>
                             item.Name == Convert.ToString(source["BasketName"]) &&
                             item.TareKg.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture) ==
                             Convert.ToString(source["TareExact"], System.Globalization.CultureInfo.InvariantCulture));
