@@ -22,11 +22,11 @@ namespace MazandashtInvoiceStudio
         }
         private void ShowInlineWindow(WorkspaceView window)
         {
-            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();};
+            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{StopInlineAnimation();InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();};
             ShowInline(content,window.Caption);inlineSourceWindow=window;
         }
         private void InlineClose_Click(object sender,RoutedEventArgs e)
-        {InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();}
+        {StopInlineAnimation();InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();}
         private static TextBlock Label(string text)=>new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,9,4,3)};
         private static TextBox Edit(string value,double height=34)=>new TextBox {Text=value??"",MinHeight=height,AcceptsReturn=height>50,TextWrapping=height>50?TextWrapping.Wrap:TextWrapping.NoWrap};
         private static ComboBox Choice(string[] labels,int index=0)

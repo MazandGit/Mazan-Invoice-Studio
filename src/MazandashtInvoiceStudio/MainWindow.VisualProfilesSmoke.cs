@@ -44,7 +44,7 @@ namespace MazandashtInvoiceStudio
                         using(var process=Process.GetCurrentProcess())peak=Math.Max(peak,process.WorkingSet64);
                     }
                     AnimateInlinePanel();if(InlinePanel.HasAnimatedProperties!=(level>0))throw new InvalidOperationException("Panel did not follow profile animation budget.");
-                    StopInlineAnimation();if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
+                    InlineClose_Click(this,new RoutedEventArgs());if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
                     clock.Stop();records.Add("{\"level\":"+level+",\"fps_limit\":"+VisualProfilePolicy.FramesPerSecond(level)+",\"baseline_working_set_bytes\":"+baseline+",\"peak_working_set_bytes\":"+peak+",\"interaction_ms\":"+clock.ElapsedMilliseconds+",\"closed_popup_released\":true}");
                 }
                 Appearance_Click(this,new RoutedEventArgs());Pump();var panel=InlineContent.Content as StackPanel;
