@@ -72,6 +72,7 @@ namespace MazandashtInvoiceStudio.Core.Tests
             StringAssert.Contains(ReceiptWording.Goods("sale","رضا احمدی"),"اینجانب رضا احمدی");
             StringAssert.Contains(ReceiptWording.Goods("sale","رضا احمدی"),"صحیح و سالم تحویل گرفتم");
             StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی"),"کلیه ردیف‌ها و ملاحظات");
+            StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی","شرکت نمونه"),"تحویل کالا به شرکت نمونه");
             Assert.IsFalse(ReceiptWording.Goods("purchase","رضا احمدی").Contains("وزن افت"));
             StringAssert.Contains(ReceiptWording.Payments,"به‌تنهایی به معنای وصول یا تسویه نیست");
             StringAssert.Contains(ReceiptWording.GoodsCaveat,"به‌تنهایی تأیید دریافت وجه یا تسویه");

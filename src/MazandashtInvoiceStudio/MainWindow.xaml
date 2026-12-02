@@ -1,59 +1,73 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۰٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۴٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
   </Window.Resources>
   <ScrollViewer x:Name="WorkspaceScroll" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
     <Grid x:Name="WorkspaceRoot" MinWidth="960" MinHeight="650">
+      <Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="76"/>
+        <ColumnDefinition Width="64"/>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="218"/>
       </Grid.ColumnDefinitions>
-      <Border x:Name="NavigationRail" Grid.Column="0" Width="76" Background="#142A35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
+      <Border x:Name="NavigationRail" Grid.Column="0" Grid.RowSpan="2" Width="64" Background="#103F35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="3,7">
-          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۰٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Border DockPanel.Dock="Top" Height="112" IsHitTestVisible="False"/>
+          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۴٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
+          <ScrollViewer x:Name="NavigationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center">
-              <Border Width="48" Height="42" Margin="0,2,0,8" Background="#1B313C" BorderBrush="#38515D" BorderThickness="1" CornerRadius="12" ToolTip="مازندشت">
-                <Image Source="Assets/Logo_MazanDasht.png" Width="40" Height="34" Stretch="Uniform"/>
-              </Border>
-              <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میز کار فاکتور" ToolTip="میز کار فاکتور" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInvoice}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میزکار و داشبورد" ToolTip="میزکار و داشبورد" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconHome}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="NewInvoiceNavButton" Click="NewInvoice_Click" AutomationProperties.Name="فاکتور جدید · Ctrl+N" ToolTip="فاکتور جدید · Ctrl+N" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="NewInvoiceNavButton" Click="NewInvoice_Click" AutomationProperties.Name="فاکتور جدید · Ctrl+N" ToolTip="فاکتور جدید · Ctrl+N" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconAdd}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="ArchiveNavButton" Click="Archive_Click" AutomationProperties.Name="آرشیو و گزارش‌ها" ToolTip="آرشیو و گزارش‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="ArchiveNavButton" Click="Archive_Click" AutomationProperties.Name="آرشیو و گزارش‌ها" ToolTip="آرشیو و گزارش‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconArchive}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="JournalNavButton" Click="Journal_Click" AutomationProperties.Name="دفتر روزنامه و پرداخت‌ها" ToolTip="دفتر روزنامه و پرداخت‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconJournal}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              </Button>
+              <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconProduct}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="BasketNavButton" Click="BasketCatalog_Click" AutomationProperties.Name="مدیریت سبدها" ToolTip="سبدها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="BasketNavButton" Click="BasketCatalog_Click" AutomationProperties.Name="مدیریت سبدها" ToolTip="سبدها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="CargoNavButton" Click="CargoCatalog_Click" AutomationProperties.Name="مدیریت انواع بار" ToolTip="انواع بار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="CargoNavButton" Click="CargoCatalog_Click" AutomationProperties.Name="مدیریت انواع بار" ToolTip="انواع بار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconCitrus}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Separator Margin="10,5" Background="#435963"/>
-              <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconImport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="FullScreenButton" AutomationProperties.Name="تمام‌صفحه · F11" ToolTip="تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="FullScreenButton" AutomationProperties.Name="تمام‌صفحه · F11" ToolTip="تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconFullscreen}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
       </Border>
-      <ScrollViewer x:Name="InvoiceScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Grid Grid.Column="1" Grid.ColumnSpan="2" Margin="70,12,70,12">
+        <DockPanel VerticalAlignment="Center">
+          <Border DockPanel.Dock="Left" Background="#E0EBE4" CornerRadius="14" Padding="14,7" VerticalAlignment="Center"><TextBlock x:Name="PageCaption" Text="میزکار" Foreground="#315A47" FontWeight="SemiBold"/></Border>
+          <StackPanel><TextBlock x:Name="BrandTitle" Text="مازندشت" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>
+        </DockPanel>
+      </Grid>
+      <ScrollViewer x:Name="DashboardScroll" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ContentControl x:Name="DashboardHost"/></ScrollViewer>
+      <Grid Grid.ColumnSpan="3" Grid.RowSpan="2" FlowDirection="LeftToRight" Panel.ZIndex="30" IsHitTestVisible="False">
+        <Border x:Name="BrandBadge" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,16,0">
+          <Image Source="Assets/Logo_MazanDasht.png" Width="80" Height="68" Stretch="Uniform"/>
+        </Border>
+      </Grid>
+      <ScrollViewer x:Name="InvoiceScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid x:Name="InvoiceWorkspace" Margin="12,10">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -101,6 +115,7 @@
               <StackPanel Grid.Column="2">
                 <TextBlock Text="تاریخ"/>
                 <TextBox x:Name="IssueDateBox" FlowDirection="LeftToRight" LostFocus="Date_LostFocus" ToolTip="شمسی؛ 0508، 14050508، 1405/05/08 یا 5/8" MinHeight="32"/>
+                <TextBlock x:Name="IssueDateError" Foreground="#A52A2A" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed"/>
               </StackPanel>
               <StackPanel Grid.Column="3">
                 <ComboBox x:Name="KindCombo" SelectedIndex="0" SelectionChanged="Kind_Changed" Visibility="Collapsed">
@@ -129,7 +144,7 @@
                     <Button x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
                   </WrapPanel>
                 </StackPanel>
-                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="False" EnableColumnVirtualization="False" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
+                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
                   <DataGrid.Columns>
                     <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="130">
                       <DataGridTemplateColumn.CellTemplate>
@@ -155,7 +170,12 @@
                         </DataTemplate>
                       </DataGridTemplateColumn.CellEditingTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="تعداد" SortMemberPath="BasketCount" Binding="{Binding BasketCount,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".65*" MinWidth="50">
+                    <DataGridTextColumn Header="تعداد" SortMemberPath="BasketCount" Width=".65*" MinWidth="50">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="BasketCount" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule IsInteger="True"/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -163,7 +183,12 @@
                         </Style>
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="وزن باسکول · کیلو" Binding="{Binding GrossWeight,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width="1.1*" MinWidth="80">
+                    <DataGridTextColumn Header="وزن باسکول · کیلو" Width="1.1*" MinWidth="80">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="GrossWeight" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -172,7 +197,12 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="وزن سبد" Binding="{Binding TarePerBasket,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width=".7*" MinWidth="60"/>
-                    <DataGridTextColumn Header="افت ٪ · اعشاری" Binding="{Binding LossPercent,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".65*" MinWidth="60">
+                    <DataGridTextColumn Header="افت ٪ · اعشاری" Width=".65*" MinWidth="60">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="LossPercent" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -181,7 +211,12 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="خالص صورتحساب" Binding="{Binding BillableNetWeight,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1*" MinWidth="80"/>
-                    <DataGridTextColumn Header="فی" Binding="{Binding Price,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width="1*" MinWidth="80">
+                    <DataGridTextColumn Header="فی" Width="1*" MinWidth="80">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="Price" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -190,7 +225,13 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1.2*" MinWidth="95"/>
-                    <DataGridTextColumn Header="وزن افت · کیلو" DisplayIndex="6" Binding="{Binding LossWeight,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".9*" MinWidth="70"/>
+                    <DataGridTextColumn Header="وزن افت · کیلو" DisplayIndex="6" Width=".9*" MinWidth="70">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="LossWeight" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
+                    </DataGridTextColumn>
                   </DataGrid.Columns>
                   <DataGrid.RowDetailsTemplate>
                     <DataTemplate>
@@ -217,12 +258,30 @@
                   <DataGrid x:Name="PaymentsGrid" Height="180" AutoGenerateColumns="False" CanUserDeleteRows="True" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
                     <DataGrid.Columns>
                       <DataGridComboBoxColumn Header="روش" SelectedItemBinding="{Binding Method,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:PaymentMethods.Items}}" MinWidth="80"/>
-                      <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width="*" MinWidth="80"/>
-                      <DataGridTextColumn Header="تاریخ پرداخت / وصول" Binding="{Binding PaymentDate,Converter={StaticResource JalaliConverter},ValidatesOnExceptions=True}" Width="1.3*" MinWidth="80"/>
+                      <DataGridTextColumn Header="مبلغ" Width="*" MinWidth="80">
+                        <DataGridTextColumn.Binding>
+                          <Binding Path="Amount" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                            <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                          </Binding>
+                        </DataGridTextColumn.Binding>
+                      </DataGridTextColumn>
+                      <DataGridTextColumn Header="تاریخ پرداخت / وصول" Width="1.3*" MinWidth="80">
+                        <DataGridTextColumn.Binding>
+                          <Binding Path="PaymentDate" Converter="{StaticResource JalaliConverter}" ValidatesOnExceptions="True">
+                            <Binding.ValidationRules><local:JalaliDateValidationRule/></Binding.ValidationRules>
+                          </Binding>
+                        </DataGridTextColumn.Binding>
+                      </DataGridTextColumn>
                       <DataGridComboBoxColumn Header="بانک" SelectedItemBinding="{Binding Bank,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:BankMethods.Items}}" MinWidth="80"/>
                       <DataGridTextColumn Header="کد پیگیری" Binding="{Binding TrackingCode}" Width="*" MinWidth="80"/>
                       <DataGridTextColumn Header="شماره چک" Binding="{Binding ChequeNumber}" Width="*" MinWidth="80"/>
-                      <DataGridTextColumn Header="سررسید چک" Binding="{Binding DueDate,Converter={StaticResource JalaliConverter},ValidatesOnExceptions=True}" Width="*" MinWidth="80"/>
+                      <DataGridTextColumn Header="سررسید چک" Width="*" MinWidth="80">
+                        <DataGridTextColumn.Binding>
+                          <Binding Path="DueDate" Converter="{StaticResource JalaliConverter}" ValidatesOnExceptions="True">
+                            <Binding.ValidationRules><local:JalaliDateValidationRule/></Binding.ValidationRules>
+                          </Binding>
+                        </DataGridTextColumn.Binding>
+                      </DataGridTextColumn>
                       <DataGridTextColumn Header="توضیحات" Binding="{Binding Notes}" Width="*" MinWidth="80"/>
                       <DataGridCheckBoxColumn Header="تأیید پرداخت / وصول" IsThreeState="True" Binding="{Binding ConfirmationChoice,UpdateSourceTrigger=PropertyChanged}" Width="120" MinWidth="80"/>
                       <DataGridTextColumn Header="وضعیت" Binding="{Binding StateLabel}" IsReadOnly="True" Width="180" MinWidth="80"/>
@@ -281,10 +340,7 @@
           </DockPanel>
         </Grid>
       </ScrollViewer>
-      <Border x:Name="QuickPanel" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxHeight="620" CornerRadius="12" Width="420" Background="White" BorderBrush="#176B5B" BorderThickness="2" Padding="22" Margin="12" Panel.ZIndex="10">
-        <Border.Effect>
-          <DropShadowEffect BlurRadius="24" ShadowDepth="5" Opacity="0.22"/>
-        </Border.Effect>
+      <Border x:Name="QuickPanel" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxHeight="620" CornerRadius="12" Width="420" Background="White" BorderBrush="#176B5B" BorderThickness="2" Padding="22" Margin="12" Panel.ZIndex="10">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <DockPanel>
@@ -323,18 +379,18 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-      <Border x:Name="InlinePanel" Grid.Column="1" Visibility="Collapsed" Background="#FAFFFFFF" BorderBrush="#176B5B" BorderThickness="2" Padding="14" Margin="8" Panel.ZIndex="20" Grid.ColumnSpan="2">
+      <Border x:Name="InlinePanel" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Background="#FAFFFFFF" BorderBrush="#176B5B" BorderThickness="2" Padding="14" Margin="8" Panel.ZIndex="20" Grid.ColumnSpan="2">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top">
             <Button Content="بستن پنل" DockPanel.Dock="Left" Click="InlineClose_Click"/>
             <TextBlock x:Name="InlineTitle" FontSize="20" FontWeight="Bold" Margin="8"/>
           </DockPanel>
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ScrollViewer x:Name="InlineScroll" VerticalScrollBarVisibility="Auto">
             <ContentControl x:Name="InlineContent"/>
           </ScrollViewer>
         </DockPanel>
       </Border>
-      <Grid x:Name="NoticeLayer" Grid.ColumnSpan="3" Visibility="Collapsed" Background="#88000000" Panel.ZIndex="100">
+      <Grid x:Name="NoticeLayer" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" Background="#88000000" Panel.ZIndex="100">
         <Border Background="White" BorderBrush="#176B5B" BorderThickness="2" Padding="24" CornerRadius="10" MaxWidth="620" HorizontalAlignment="Center" VerticalAlignment="Center">
           <StackPanel>
             <TextBlock x:Name="NoticeTitle" FontSize="20" FontWeight="Bold"/>
@@ -343,7 +399,7 @@
           </StackPanel>
         </Border>
       </Grid>
-      <Border x:Name="InvoiceControls" Grid.Column="2" Background="White" CornerRadius="14" Padding="12" Margin="0,10,10,10" BorderBrush="#DFE6EC" BorderThickness="1">
+      <Border x:Name="InvoiceControls" Grid.Row="1" Grid.Column="2" Background="White" CornerRadius="14" Padding="12" Margin="0,10,10,10" BorderBrush="#DFE6EC" BorderThickness="1">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel x:Name="ControlFields">
             <TextBlock Text="کنترل فاکتور" FontWeight="Bold" FontSize="16" Margin="2,0,0,12"/>

@@ -3,6 +3,8 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Controls;
+using System.Windows.Data;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -11,22 +13,53 @@ namespace MazandashtInvoiceStudio
     {
         internal void RunV011Smoke()
         {
-            invoice=new Invoice {InvoiceNumber="CUSTOMER-011",CustomerName="رضا احمدی",CustomerCode="TEST-011"};
+            Database.SetSetting("PrintShowSignatures","True");Database.SetSetting("PrintShowPayments","True");
+            invoice=new Invoice {InvoiceNumber="CUSTOMER-011",CustomerName="رضا احمدی",CustomerCode="TEST-011"};invoice.Options.ShowPayments=true;
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=10m,Price=100m,LossPercent=2.75m};invoice.Lines.Add(line);LoadDraft(invoice);
             DiscountBox.Text="۱۰۰";TaxRateBox.Text="۱۰";ApplyInvoiceTax_Click(this,new RoutedEventArgs());Pump();
             if(invoice.Financial.Discount!=100m || invoice.Financial.Tax!=87.25m || invoice.Total!=959.75m)throw new InvalidOperationException("Visible discount/VAT rows did not calculate after discount.");
             if(!DiscountAmountText.Text.Contains("۱۰۰") || string.IsNullOrEmpty(TaxAmountText.Text))throw new InvalidOperationException("Visible invoice adjustments have no computed values.");
             TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());
+            DateTime issueDateBefore=invoice.IssueDate;
+            IssueDateBox.Text="۱۴۰۰/۱۲/۳۰";Date_LostFocus(this,new RoutedEventArgs());
+            if(invoice.IssueDate!=issueDateBefore || IssueDateError.Visibility!=Visibility.Visible)throw new InvalidOperationException("An invalid invoice date was not kept editable with a visible correction prompt.");
+            if(ValidateInvoice() || invoice.IssueDate!=issueDateBefore || IssueDateBox.Text!="۱۴۰۰/۱۲/۳۰")throw new InvalidOperationException("An invalid invoice date was saved or cleared instead of blocking save and preserving the correction field.");
+            IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(issueDateBefore));Date_LostFocus(this,new RoutedEventArgs());
+            if(IssueDateError.Visibility!=Visibility.Collapsed || invoice.IssueDate!=issueDateBefore)throw new InvalidOperationException("Correcting an invalid invoice date did not clear its validation state.");
             foreach(string kind in new[]{"sale","purchase"})foreach(decimal paid in new[]{500m,1000m,872.5m})
             {
                 invoice.Options.Kind=kind;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=paid,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
                 string expected=paid==872.5m?"تسویه":kind=="purchase"?(paid>872.5m?"بدهکار":"بستانکار"):(paid>872.5m?"بستانکار":"بدهکار");
                 if(InvoiceDocument.BalanceLabel(invoice)!=expected || (paid==872.5m && BalanceSummary.Text!="تسویه"))throw new InvalidOperationException("Counterparty balance direction or settled display is incorrect.");
                 var doc=InvoiceDocument.Printable(invoice);string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
+                if(doc.FlowDirection!=FlowDirection.RightToLeft)throw new InvalidOperationException("Customer print lost its right-to-left direction.");
                 if(text.Contains("وزن افت") || text.Contains("افت ٪") || text.Contains("درصد افت") || !text.Contains("اینجانب رضا احمدی") || !text.Contains("تخفیف") || !text.Contains("مالیات بر ارزش افزوده") || text.Contains("مانده صفر"))throw new InvalidOperationException("Customer print disclosure or named acknowledgement is incorrect.");
                 var items=doc.Blocks.OfType<Table>().Skip(2).First();if(items.Columns.Count!=7)throw new InvalidOperationException("Customer print must have seven visible item columns.");
                 if(kind=="sale" && !text.Contains("صحیح و سالم تحویل گرفتم") || kind=="purchase" && !text.Contains("کلیه ردیف‌ها و ملاحظات"))throw new InvalidOperationException("Named acknowledgement does not match the invoice kind.");
+                var signatureTable=doc.Blocks.OfType<Table>().Last();var signatureRow=signatureTable.RowGroups[0].Rows[0];
+                var goodsParagraphs=signatureRow.Cells[0].Blocks.OfType<Paragraph>().ToArray();var financeParagraphs=signatureRow.Cells[1].Blocks.OfType<Paragraph>().ToArray();
+                if(goodsParagraphs.Length<3 || financeParagraphs.Length<2 || goodsParagraphs[1].TextAlignment!=TextAlignment.Right || goodsParagraphs[2].TextAlignment!=TextAlignment.Right || financeParagraphs[1].TextAlignment!=TextAlignment.Right)
+                    throw new InvalidOperationException("Unrelated receipt paragraphs must retain their right alignment.");
+                var commitment=doc.Blocks.OfType<Paragraph>().FirstOrDefault(p=>new TextRange(p.ContentStart,p.ContentEnd).Text.Contains("متعهد به پرداخت"));
+                if((kind=="sale" && paid==500m || kind=="purchase" && paid==1000m) && (commitment==null || commitment.TextAlignment!=TextAlignment.Justify))
+                    throw new InvalidOperationException("The outstanding-balance commitment paragraph is not justified.");
+                var amountWords=doc.Blocks.OfType<Paragraph>().FirstOrDefault(p=>new TextRange(p.ContentStart,p.ContentEnd).Text.Contains("به حروف:"));
+                if(amountWords==null || amountWords.TextAlignment!=TextAlignment.Right)
+                    throw new InvalidOperationException("Aligning the commitment unexpectedly changed the amount-in-words paragraph.");
             }
+            PaymentsExpander.IsExpanded=true;Pump();InvoiceScroll.ScrollToBottom();Pump();
+            var paymentToValidate=invoice.Payments.Single();DateTime? originalPaymentDate=paymentToValidate.PaymentDate;
+            var paymentDateColumn=PaymentsGrid.Columns[2];PaymentsGrid.SelectedItem=paymentToValidate;PaymentsGrid.CurrentCell=new DataGridCellInfo(paymentToValidate,paymentDateColumn);PaymentsGrid.ScrollIntoView(paymentToValidate,paymentDateColumn);Pump();
+            PaymentsGrid.Focus();PaymentsGrid.BeginEdit();Pump();
+            var paymentDateEditor=FindChild<TextBox>(paymentDateColumn.GetCellContent(paymentToValidate));
+            if(paymentDateEditor==null)throw new InvalidOperationException("Payment date cell did not enter edit mode.");
+            paymentDateEditor.Text="۱۴۰۰/۱۲/۳۰";
+            if(CommitGrid(PaymentsGrid) || !Validation.GetHasError(paymentDateEditor) || paymentToValidate.PaymentDate!=originalPaymentDate)
+                throw new InvalidOperationException("An invalid payment date escaped validation or changed the saved value.");
+            paymentDateEditor.Text=PersianText.Digits(JalaliDate.Format(originalPaymentDate.Value));
+            if(!CommitGrid(PaymentsGrid) || Validation.GetHasError(paymentDateEditor) || paymentToValidate.PaymentDate!=originalPaymentDate)
+                throw new InvalidOperationException("Correcting a payment date did not allow editing to continue.");
+            PaymentsExpander.IsExpanded=false;
             invoice.Options.Kind="sale";invoice.Options.ShowDecimals=false;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=872.25m,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
             if(!BalanceSummary.Text.Contains("۰٫۲۵"))throw new InvalidOperationException("A fractional unpaid balance was displayed as zero when decimals were hidden.");
             var fractional=InvoiceDocument.Printable(invoice);if(!new TextRange(fractional.ContentStart,fractional.ContentEnd).Text.Contains("۰٫۲۵"))throw new InvalidOperationException("Printed fractional debt was rounded to zero.");

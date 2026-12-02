@@ -33,6 +33,8 @@ namespace MazandashtInvoiceStudio
         }
         internal void RunV081Smoke()
         {
+            if(!LinesGrid.EnableRowVirtualization || !VirtualizingPanel.GetIsVirtualizing(LinesGrid) || VirtualizingPanel.GetVirtualizationMode(LinesGrid)!=VirtualizationMode.Recycling)throw new InvalidOperationException("Invoice rows must use WPF recycling virtualization for large invoices.");
+            if(!ReferenceEquals(AppTypography.Resolve(),AppTypography.Resolve()))throw new InvalidOperationException("The embedded font family was not reused from the typography cache.");
             OpenQuick("customer");QuickName.Text="ثبت";QuickLastName.Text="سریع آزمون";QuickPhone.Text="۰۹۱۲۷۷۷۶۶۵۵";QuickNational.Text="";
             QuickSave_Click(this,new RoutedEventArgs());Pump();
             if(QuickPanel.Visibility!=Visibility.Collapsed || !(CustomerCombo.SelectedItem is Customer created) || !created.Code.StartsWith("P-") || created.Name!="ثبت سریع آزمون")throw new InvalidOperationException("Quick account registration did not save four-field input with automatic code.");
@@ -41,9 +43,22 @@ namespace MazandashtInvoiceStudio
             ProductCombo.IsDropDownOpen=false;Pump();
             invoice=new Invoice {InvoiceNumber="DECIMAL-081",CustomerName="طرف حساب آزمون"};
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=100m,Price=1000m};invoice.Lines.Add(line);LoadDraft(invoice);Activate();
+            FocusLine(0,5);Pump();var invalidNumberEditor=FindChild<TextBox>(LinesGrid.Columns[5].GetCellContent(line));
+            invalidNumberEditor.Text="این عدد نیست";
+            if(CommitGrid(LinesGrid) || !Validation.GetHasError(invalidNumberEditor) || line.LossPercent!=0m)
+                throw new InvalidOperationException("Invalid numeric input escaped validation or mutated the invoice line.");
+            invalidNumberEditor.Text="۰";
+            if(!CommitGrid(LinesGrid) || Validation.GetHasError(invalidNumberEditor) || line.LossPercent!=0m)
+                throw new InvalidOperationException("Correcting an invalid number did not resume grid editing.");
             foreach(var item in new[]{new {Column=5,Start='2',End="75",Value=2.75m},new {Column=3,Start='4',End="125",Value=4.125m},new {Column=7,Start='8',End="50",Value=8.50m}})
             {
-                FocusLine(0,item.Column);Pump();var editor=FindChild<TextBox>(LinesGrid.Columns[item.Column].GetCellContent(line));
+                FocusLine(0,item.Column);Pump();
+                if(item.Column==5)
+                {
+                    var visibleRow=LinesGrid.ItemContainerGenerator.ContainerFromIndex(0) as DataGridRow;
+                    if(visibleRow==null || Convert.ToString(visibleRow.Header)!="۱")throw new InvalidOperationException("Virtualized invoice row numbering did not retain the visible row header.");
+                }
+                var editor=FindChild<TextBox>(LinesGrid.Columns[item.Column].GetCellContent(line));
                 editor.SelectAll();InputCharacter(item.Start);InputDecimalKey();
                 if(!editor.Text.Contains("."))throw new InvalidOperationException("Decimal separator disappeared while typing before commit.");
                 foreach(char ch in item.End)InputCharacter(ch);

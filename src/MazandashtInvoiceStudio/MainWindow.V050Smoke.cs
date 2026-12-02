@@ -71,7 +71,7 @@ namespace MazandashtInvoiceStudio
             SavePrint(purchase,"v05-purchase-A5.png");Database.SetSetting("PrintPaper","A4");
             Database.SetSetting("UiScale","80");ApplyAppearance();Pump();if(Math.Abs(((ScaleTransform)WorkspaceRoot.LayoutTransform).ScaleX-.8)>.001 || LinesGrid.Columns.Any(c=>c.Visibility==Visibility.Visible && c.ActualWidth<35))throw new InvalidOperationException("Manual UI scaling failed.");Database.SetSetting("UiScale","100");ApplyAppearance();Pump();
             SettingsNavButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));Pump();
-            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(w=>w.IsVisible)!=1 || NavigationRail.Width!=76 || WorkspaceRoot.ColumnDefinitions[0].Width.Value!=76 || SettingsNavButton.ContextMenu!=null)throw new InvalidOperationException("Settings navigation expanded or opened a dropdown instead of using the fixed rail.");
+            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(w=>w.IsVisible)!=1 || NavigationRail.Width!=64 || WorkspaceRoot.ColumnDefinitions[0].Width.Value!=64 || SettingsNavButton.ContextMenu!=null)throw new InvalidOperationException("Settings navigation expanded or opened a dropdown instead of using the fixed rail.");
             InlineClose_Click(this,new RoutedEventArgs());Finance_Click(this,new RoutedEventArgs());Pump();
             if(InlinePanel.Visibility!=Visibility.Visible)throw new InvalidOperationException("Finance inline panel failed.");
             InlineClose_Click(this,new RoutedEventArgs());Appearance_Click(this,new RoutedEventArgs());Pump();
