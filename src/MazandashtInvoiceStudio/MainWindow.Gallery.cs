@@ -82,8 +82,8 @@ namespace MazandashtInvoiceStudio
                 Settlement_Click(this,new RoutedEventArgs());CaptureGallery("03-settlement","تسویه و تأیید پرداخت / وصول چک",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
                 foreach(string kind in new[]{"purchase","sale"})
                 {
-                    NewInvoice(kind);ShowInvoiceEditor();var product=Catalog.Products().First();ProductCombo.SelectedItem=product;AddSelectedProduct_Click(this,new RoutedEventArgs());
-                    var line=invoice.Lines.First();line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;invoice.CustomerName="طرف حساب آزمایشی";CustomerCombo.Text=invoice.CustomerName;
+                    NewInvoice(kind);ShowInvoiceEditor();var product=ProductCombo.Items.Cast<CatalogProduct>().First();ProductCombo.SelectedItem=product;AddSelectedProduct_Click(this,new RoutedEventArgs());CommitGrid(LinesGrid);
+                    var line=invoice.Lines.First();if(string.IsNullOrWhiteSpace(line.ProductName)||!line.BasketId.HasValue)throw new InvalidOperationException("Gallery entry sample did not select a registered product and basket.");line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;var account=customers.FirstOrDefault(c=>c.PartyRole=="هر دو")??customers.First();CustomerCombo.SelectedItem=account;invoice.Options.PartyDetails=account.Details;
                     DiscountBox.Text="1000";TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());RefreshTotals();PaymentsExpander.IsExpanded=false;CommitGrid(LinesGrid);
                     CaptureGallery("04-entry-"+kind,kind=="purchase"?"ثبت فاکتور خرید با جزئیات وزن":"ثبت فاکتور فروش با جزئیات وزن",InvoiceScroll);
                     LinesGrid.ScrollIntoView(line,LinesGrid.Columns[9]);Pump();CaptureGallery("04-weight-columns-"+kind,"ستون‌های افت، خالص و فی در ثبت "+(kind=="purchase"?"خرید":"فروش"),InvoiceScroll);

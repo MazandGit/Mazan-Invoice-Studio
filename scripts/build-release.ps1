@@ -31,6 +31,8 @@ $gallery = Join-Path $env:MAZAN_INVOICE_DATA_DIR "Screenshots"
 if (!(Test-Path (Join-Path $gallery "manifest.json"))) { throw 'Required screenshots are missing.' }
 Compress-Archive -Path "$gallery/*" -DestinationPath artifacts/installer/MazanInvoiceStudio-Screenshots-1.3.0.zip -Force
 Copy-Item docs/V130_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
+Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
 Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
 $commit = git rev-parse HEAD
 @{commit=$commit;version='1.3.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
