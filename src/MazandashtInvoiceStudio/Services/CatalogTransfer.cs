@@ -177,7 +177,7 @@ namespace MazandashtInvoiceStudio.Services
             return backup;
         }
         public static string[] Worksheets(string path) => CatalogWorkbook.Worksheets(path);
-        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true) => CatalogWorkbook.Read(path,sheet,delimiter,encoding,header);
+        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true,int skipRows=0) => CatalogWorkbook.Read(path,sheet,delimiter,encoding,header,skipRows);
         public static ImportRequest Automatic(string entity,DataTable table,string policy="merge") => CatalogWorkbook.Automatic(entity,table,policy);
         public static List<ImportRequest> ReadPackage(string path,string policy) => CatalogWorkbook.ReadPackage(path,policy);
         public static void ExportTemplate(string path) => CatalogWorkbook.ExportTemplate(path);

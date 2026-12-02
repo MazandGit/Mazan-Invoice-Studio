@@ -27,7 +27,17 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
 }
 Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
 Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-Copy-Item docs/V100_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+$gallery = Join-Path $env:MAZAN_INVOICE_DATA_DIR "Screenshots"
+foreach ($required in @('manifest.json', 'guide.html', 'index.html')) {
+    if (!(Test-Path (Join-Path $gallery $required))) { throw "Required screenshot package file is missing: $required" }
+}
+Compress-Archive -Path "$gallery/*" -DestinationPath artifacts/installer/MazanInvoiceStudio-Screenshots-1.4.0.zip -Force
+$galleryPackage = 'artifacts/installer/MazanInvoiceStudio-Screenshots-1.4.0.zip'
+$galleryHash = Get-FileHash $galleryPackage -Algorithm SHA256
+"$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Set-Content -LiteralPath ($galleryPackage + '.sha256') -Encoding ascii
+Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
+Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
 Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
 $commit = git rev-parse HEAD
-@{commit=$commit;version='1.0.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+@{commit=$commit;version='1.4.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json

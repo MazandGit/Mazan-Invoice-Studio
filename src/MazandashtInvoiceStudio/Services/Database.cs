@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>9)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>10)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -151,6 +151,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             SettlementUpgrade.Migrate();
             AccountService.Migrate();
             LossUpgrade.Migrate();
+            FinancialImport.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -315,7 +316,9 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             }
         }
 
-        public static void SaveInvoice(Invoice invoice)
+        public static void SaveInvoice(Invoice invoice) => SaveInvoice(invoice,null,null);
+
+        internal static void SaveInvoice(Invoice invoice, SQLiteConnection suppliedConnection, SQLiteTransaction suppliedTransaction)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
             if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
@@ -332,9 +335,18 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             }
             Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.Financial.Extra+invoice.Financial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
 
-            using (var connection = Open())
-            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            bool owns = suppliedConnection == null;
+            var connection = suppliedConnection ?? Open();
+            var transaction = suppliedTransaction ?? connection.BeginTransaction(IsolationLevel.Serializable);
+            try
             {
+                using(var revision=connection.CreateCommand())
+                {
+                    revision.Transaction=transaction;revision.CommandText="SELECT COALESCE(MAX(Id),0) FROM InvoiceHistory WHERE InvoiceUid=@uid AND Event='SETTLEMENT_UPDATE'";
+                    revision.Parameters.AddWithValue("@uid",invoice.Uid);
+                    if(Convert.ToInt64(revision.ExecuteScalar(),CultureInfo.InvariantCulture)!=invoice.SettlementRevision)
+                        throw new InvalidOperationException("پرداخت‌های این سند تغییر کرده‌اند؛ سند را دوباره از آرشیو باز کنید تا پرداخت‌های جدید حفظ شوند.");
+                }
                 string storedNumber = null;
                 using (var current = connection.CreateCommand())
                 {
@@ -425,8 +437,9 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExa
                 Execute(connection, transaction,
                     "INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'SAVE',@details,@now)",
                     ("@uid", invoice.Uid), ("@details", invoice.Status), ("@now", now));
-                transaction.Commit();
+                if(owns)transaction.Commit();
             }
+            finally { if(owns){transaction.Dispose();connection.Dispose();} }
         }
 
         private static string Exact(decimal value) => value.ToString(CultureInfo.InvariantCulture);
@@ -616,7 +629,7 @@ COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines";
                 }
                 using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments";
+                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments WHERE ConfirmationState<>'pending'";
                     using(var reader=command.ExecuteReader())while(reader.Read())
                     {
                         if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;

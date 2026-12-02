@@ -19,6 +19,48 @@ namespace MazandashtInvoiceStudio.Import.Tests
         [TestCleanup] public void Cleanup() { Directory.Delete(directory, true); }
 
         [TestMethod]
+        public void ExcelDateCellsUseUnambiguousGregorianValueAfterMapping()
+        {
+            string path=FilePath("date.xlsx");using(var book=new XLWorkbook()){var ws=book.AddWorksheet("Dates");ws.Cell(1,1).Value="تاریخ مبدا";ws.Cell(2,1).Value=new DateTime(2026,3,21);ws.Cell(2,1).Style.DateFormat.Format="d-m-yy";book.SaveAs(path);}
+            var source=CatalogWorkbook.Read(path);var mapped=CatalogWorkbook.MappedData(source,new System.Collections.Generic.Dictionary<string,string>{{"تاریخ مبدا","IssueDate"}});
+            Assert.AreEqual("2026-03-21",mapped.Rows[0][0]);
+        }
+
+        [TestMethod]
+        public void ArbitraryHeadersUseRawNumbersOnlyAfterNumericMapping()
+        {
+            string path=FilePath("arbitrary.xlsx");
+            using(var book=new XLWorkbook())
+            {
+                var ws=book.AddWorksheet("روز اول");ws.Cell(1,1).Value="گزارش روزانه";
+                ws.Cell(2,1).Value="شناسه خارجی";ws.Cell(2,2).Value="وزن ظرف من";
+                ws.Cell(3,1).Value=7;ws.Cell(3,1).Style.NumberFormat.Format="0000";
+                ws.Cell(3,2).Value=0.625;ws.Cell(3,2).Style.NumberFormat.Format="0.0";book.SaveAs(path);
+            }
+            var source=CatalogWorkbook.Read(path,"روز اول",skipRows:1);
+            var mapping=new System.Collections.Generic.Dictionary<string,string>{{"شناسه خارجی","Code"},{"وزن ظرف من","TareExact"}};
+            var mapped=CatalogWorkbook.MappedData(source,mapping);
+            Assert.AreEqual("0007",mapped.Rows[0][0]);Assert.AreEqual("0.625",mapped.Rows[0][1]);
+            Assert.AreNotEqual("0.625",source.Rows[0][1],"Preview formatting should remain unchanged.");
+        }
+
+        [TestMethod]
+        public void HtmlTableSelectionDoesNotCombineUnrelatedSchemas()
+        {
+            string path=FilePath("tables.html");File.WriteAllText(path,"<html><table><tr><th>سبد</th></tr><tr><td>یک</td></tr></table><table><tr><th>مرکبات</th><th>فی</th></tr><tr><td>دو</td><td>12.75</td></tr></table></html>");
+            Assert.AreEqual(2,CatalogWorkbook.Worksheets(path).Length);
+            var table=CatalogWorkbook.Read(path,"جدول 2");Assert.AreEqual(2,table.Columns.Count);Assert.AreEqual(1,table.Rows.Count);Assert.AreEqual("دو",table.Rows[0][0]);Assert.AreEqual("12.75",table.Rows[0][1]);
+        }
+
+        [TestMethod]
+        public void CsvSkipRowsAndHeaderlessImportPreserveQuotedFields()
+        {
+            string path=FilePath("skip.csv");File.WriteAllText(path,"گزارش\r\n\"نام، با ویرگول\",0.625\r\nدوم,1.25");
+            var table=CatalogWorkbook.Read(path,header:false,skipRows:1);Assert.AreEqual(2,table.Rows.Count);Assert.AreEqual("نام، با ویرگول",table.Rows[0][0]);Assert.AreEqual("0.625",table.Rows[0][1]);
+            Assert.ThrowsException<FormatException>(()=>CatalogWorkbook.Read(path,skipRows:-1));
+        }
+
+        [TestMethod]
         public void StructuredAccountHeadersMapWithoutOverwritingLegacyFullName()
         {
             var table=new System.Data.DataTable();foreach(string column in new[]{"نام صاحب حساب","نام کوچک","نام خانوادگی","FirstName","NationalId","نشانی"})table.Columns.Add(column);

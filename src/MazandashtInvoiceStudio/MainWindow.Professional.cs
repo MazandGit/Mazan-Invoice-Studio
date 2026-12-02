@@ -53,14 +53,15 @@ namespace MazandashtInvoiceStudio
         }
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
+            if(e.Key==Key.Escape && navigationFlyout?.IsOpen==true){CloseNavigation();e.Handled=true;return;}
             if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
             if(invoice==null)return;
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control)
             {
-                if(e.Key==Key.S) { e.Handled=true;SaveDraft_Click(this,new RoutedEventArgs());return; }
-                if(e.Key==Key.P) { e.Handled=true;Preview_Click(this,new RoutedEventArgs());return; }
+                if(e.Key==Key.S && !dashboardActive && InlinePanel.Visibility!=Visibility.Visible) { e.Handled=true;SaveDraft_Click(this,new RoutedEventArgs());return; }
+                if(e.Key==Key.P && !dashboardActive && InlinePanel.Visibility!=Visibility.Visible) { e.Handled=true;Preview_Click(this,new RoutedEventArgs());return; }
                 if(e.Key==Key.N) { e.Handled=true;NewInvoice_Click(this,new RoutedEventArgs());return; }
             }
             if(e.Key==Key.Escape && QuickPanel.Visibility==Visibility.Visible) { QuickPanel.Visibility=Visibility.Collapsed;e.Handled=true;return; }

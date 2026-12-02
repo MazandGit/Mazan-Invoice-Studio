@@ -4,8 +4,8 @@
 - Product: Mazan Invoice Studio (مازندشت)
 - Repository: `MazandGit/Mazan-Invoice-Studio`
 - Default branch: `main`
-- Current development line: `feature/v0.7-catalog-registration`
-- Application: Persian, RTL, offline-first Windows desktop invoicing and sorting-business accounting.
+- Active development line: read the current Arena branch/status and repository history; this file does not pin a feature branch.
+- Application: Persian, RTL, offline-first Windows desktop invoicing and operational records/settlement for sorting businesses.
 - Treat SQLite as the authoritative operational store. Excel is a secondary archive/export, not the accounting source of truth.
 
 ## Stack and compatibility constraints
@@ -32,7 +32,7 @@
 - PowerShell build/test/package script: `scripts/build-release.ps1`
 - Core tests: `tests/MazandashtInvoiceStudio.Core.Tests/MazandashtInvoiceStudio.Core.Tests.csproj`
 - CI workflow: `.github/workflows/windows-build.yml`
-- Required CI stages include WPF Release build, Core tests, application self-test, x64 installer creation, install/uninstall smoke, v0.6-to-v0.7 upgrade/data-preservation smoke, provenance, and artifact upload.
+- Consult the current workflow for required CI stages; it includes Windows WPF build, Core and import tests, application self-test, screenshot provenance, idle responsiveness, x64 installer creation, install/uninstall and legacy-upgrade/data-preservation smoke, and artifact upload.
 - Run the full Windows workflow for release validation. A successful local compile alone is not a release sign-off.
 - Never claim physical printer testing or testing on the owner's machine unless it was actually performed.
 
@@ -45,7 +45,7 @@
 - Maintain the existing distinction between invoice, receipt/acceptance of goods, payment, and balance.
 - Do not change currency units, rounding policy, or historical calculation semantics without an explicit migration plan and regression tests.
 
-## Catalog model (v0.7)
+## Catalog model (introduced in v0.7; still foundational)
 - `CargoTypes`: citrus/cargo type, default loss, default price, active state.
 - `Baskets`: basket identity, exact empty tare in kg, color HEX, active state.
 - `CargoBaskets`: allowed product combination, editable display name, active state.

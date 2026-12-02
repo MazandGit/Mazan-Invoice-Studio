@@ -96,6 +96,28 @@ jobs:
           if (!(Test-Path $pass)) { throw "Smoke test did not write its PASS marker." }
           Get-Content $pass
 
+      - name: Package complete screenshot gallery for this exact installer
+        shell: pwsh
+        run: |
+          $gallery = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Smoke/Screenshots"
+          $manifest = Get-Content (Join-Path $gallery "manifest.json") -Raw | ConvertFrom-Json
+          $appVersion = (Get-Item "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe").VersionInfo.ProductVersion.Split('+')[0]
+          if (!(Test-Path (Join-Path $gallery "guide.html")) -or !(Test-Path (Join-Path $gallery "index.html"))) { throw "The Persian screenshot guide or complete gallery is missing." }
+          if ($manifest.Commit -ne $env:GITHUB_SHA -or $manifest.Version -ne $appVersion -or !$manifest.SyntheticData -or $manifest.Images.Count -lt 25) { throw "Screenshot provenance or coverage does not match this installer." }
+          foreach ($picture in $manifest.Images) {
+            $path = Join-Path $gallery $picture.File
+            if (!(Test-Path $path) -or (Get-FileHash $path -Algorithm SHA256).Hash -ne $picture.Sha256) { throw "Screenshot missing or hash mismatch: $($picture.File)" }
+          }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Compress-Archive -Path "$gallery/*" -DestinationPath "artifacts/MazanInvoiceStudio-Screenshots-$appVersion.zip" -Force
+
+      - name: Upload complete page and print screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: MazandashtInvoiceStudio-Screenshots
+          path: artifacts/MazanInvoiceStudio-Screenshots-*.zip
+          if-no-files-found: error
+
       - name: Upload serialized print previews for inspection
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,6 +125,7 @@ jobs:
           name: MazandashtInvoiceStudio-print-preview
           path: |
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.xps
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/visual-profiles-evidence.json
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
           if-no-files-found: warn
 
@@ -143,11 +166,17 @@ jobs:
           if (!(Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
           & $compiler installer/MazanInvoiceStudio.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          Copy-Item artifacts/MazanInvoiceStudio-Screenshots-1.4.0.zip artifacts/installer/ -Force
+          $galleryPackage = "artifacts/installer/MazanInvoiceStudio-Screenshots-1.4.0.zip"
+          $galleryHash = Get-FileHash $galleryPackage -Algorithm SHA256
+          "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Out-File -FilePath "${galleryPackage}.sha256" -Encoding ascii
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-          Copy-Item docs/V100_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
+          Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
           Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
-          $setupName = "MazanInvoiceStudio-Setup-x64-1.0.0.exe"
+          $setupName = "MazanInvoiceStudio-Setup-x64-1.4.0.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing." }
           if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch $setupName -Quiet)) { throw "INSTALL.bat points to a different installer version." }
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
@@ -204,7 +233,7 @@ jobs:
             Run-Checked $app @("--self-test")
             $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
             Run-Checked $setup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
-            if ((Get-Item $app).VersionInfo.FileVersion -ne "1.0.0.0") { throw "Upgrade did not install v1.0.0 executable." }
+            if ((Get-Item $app).VersionInfo.FileVersion -ne "1.4.0.0") { throw "Upgrade did not install v1.4.0 executable." }
             Run-Checked $app @($(if ($baseline.Name -in @("v080","v090")) { "--upgrade-check-v08" } else { "--upgrade-check" }))
             Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "upgrade-test.log")
             $database = Join-Path $env:MAZAN_INVOICE_DATA_DIR "invoices.db"
@@ -216,7 +245,7 @@ jobs:
       - name: Write provenance for this exact commit
         shell: pwsh
         run: |
-          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="1.0.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+          @{ commit=$env:GITHUB_SHA; run=$env:GITHUB_RUN_ID; version="1.4.0"; target="net48-x64" } | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
 
       - name: Upload smoke evidence
         if: always()
@@ -230,6 +259,7 @@ jobs:
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.txt
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
             ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.xps
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/visual-profiles-evidence.json
             ${{ runner.temp }}/MazanInvoiceStudio-Upgrade-*/*.log
             ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*failure.txt
           if-no-files-found: warn

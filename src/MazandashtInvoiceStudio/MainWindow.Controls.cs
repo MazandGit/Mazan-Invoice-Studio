@@ -59,7 +59,7 @@ namespace MazandashtInvoiceStudio
         }
         private void PaymentsPane_Changed(object s,RoutedEventArgs e)
         {
-            if(InvoiceRowsCard!=null)InvoiceRowsCard.Visibility=PaymentsExpander.IsExpanded?Visibility.Collapsed:Visibility.Visible;
+            if(InvoiceRowsCard!=null)InvoiceRowsCard.Visibility=Visibility.Visible;
         }
     }
 }
