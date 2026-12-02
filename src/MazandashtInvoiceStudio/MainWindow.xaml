@@ -54,7 +54,7 @@
           </ScrollViewer>
         </DockPanel>
       </Border>
-      <Grid Grid.Column="1" Grid.ColumnSpan="2" Margin="18,12,70,12">
+      <Grid Grid.Column="1" Grid.ColumnSpan="2" Margin="70,12,70,12">
         <DockPanel VerticalAlignment="Center">
           <Border DockPanel.Dock="Left" Background="#E0EBE4" CornerRadius="14" Padding="14,7" VerticalAlignment="Center"><TextBlock x:Name="PageCaption" Text="میزکار" Foreground="#315A47" FontWeight="SemiBold"/></Border>
           <StackPanel><TextBlock x:Name="BrandTitle" Text="مازندشت" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>

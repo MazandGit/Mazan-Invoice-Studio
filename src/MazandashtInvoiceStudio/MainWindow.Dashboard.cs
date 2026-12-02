@@ -14,6 +14,7 @@ namespace MazandashtInvoiceStudio
         private bool dashboardActive,returnToDashboard,dashboardClosed;
         private int dashboardGeneration;
         private Task dashboardLoading=Task.CompletedTask;
+        private readonly System.Threading.SemaphoreSlim dashboardReadGate=new System.Threading.SemaphoreSlim(1,1);
         private ComboBox dashboardCurrency,dashboardPeriod;
         private TextBlock dashboardMessage;
         private WrapPanel dashboardCards;
@@ -26,6 +27,7 @@ namespace MazandashtInvoiceStudio
         }
         private void ShowDashboardCore()
         {
+            QuickPanel.Visibility=Visibility.Collapsed;
             EnsureDashboard();dashboardActive=true;returnToDashboard=true;
             InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
             DashboardScroll.Visibility=Visibility.Visible;DashboardHost.Visibility=Visibility.Visible;PageCaption.Text="میزکار";RefreshBrand();
@@ -103,7 +105,14 @@ namespace MazandashtInvoiceStudio
             DateTime? end=range<2?today:(DateTime?)null;dashboardMessage.Text="در حال بازخوانی…";
             try
             {
-                var result=await Task.Run(()=>DashboardData.Build(OperationalLedger.Read(true,true),currency,start,end));
+                DashboardData result;
+                await dashboardReadGate.WaitAsync();
+                try
+                {
+                    if(dashboardClosed||version!=dashboardGeneration)return;
+                    result=await Task.Run(()=>DashboardData.Build(OperationalLedger.Read(true,true),currency,start,end));
+                }
+                finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
                 dashboardData=result;dashboardCards.Children.Clear();
                 foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currency},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency}})

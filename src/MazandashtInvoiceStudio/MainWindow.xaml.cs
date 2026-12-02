@@ -533,12 +533,6 @@ namespace MazandashtInvoiceStudio
                 string uid = Convert.ToString(selected["شناسه یکتا"]);
                 try
                 {
-                    var loaded = Database.LoadInvoiceByUid(uid);
-                    if (loaded == null)
-                    {
-                        UiNotice.Show("فاکتور موردنظر پیدا نشد.");
-                        return;
-                    }
                     if(OpenStoredInvoice(uid))window.Close();
                 }
                 catch (Exception ex) { UiNotice.Show("بازیابی پیش‌نویس ناموفق بود: " + ex.Message); }
