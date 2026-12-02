@@ -54,7 +54,12 @@ namespace MazandashtInvoiceStudio
                 stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(queued.Items.Count!=1)throw new InvalidOperationException("Import staging duplicated the same source sheet or failed to stage it.");
                 schema.SelectedIndex=2;finance.Children.OfType<ComboBox>().Single(c=>c.Name=="FinancialImportSheet").SelectedIndex=1;
-                WaitForImport(()=>finance.IsEnabled);stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitForImport(()=>finance.IsEnabled);
+                var sourceGrid=finance.Children.OfType<DataGrid>().First();var numberColumn=sourceGrid.Columns.Single(c=>Convert.ToString(c.Header)=="InvoiceNumber");
+                sourceGrid.ScrollIntoView(sourceGrid.Items[0],numberColumn);Pump();
+                var codeCell=numberColumn.GetCellContent(sourceGrid.Items[0]) as TextBlock;
+                if(codeCell==null||codeCell.FlowDirection!=FlowDirection.LeftToRight||codeCell.Text!="UI-FI-110")throw new InvalidOperationException("RTL import preview reversed the Latin document identifier.");
+                stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(queued.Items.Count!=2)throw new InvalidOperationException("Arbitrarily named invoice and payment sheets did not stage together.");
                 var preview=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportPreview");
                 var commit=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportCommit");

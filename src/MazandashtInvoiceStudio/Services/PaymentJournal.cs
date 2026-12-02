@@ -66,7 +66,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         private static decimal Decimal(object value)=>value==DBNull.Value?0m:decimal.Parse(Convert.ToString(value,CultureInfo.InvariantCulture),NumberStyles.Float,CultureInfo.InvariantCulture);
         private static string Date(DateTime value)
-        {var p=new PersianCalendar();return p.GetYear(value).ToString("0000")+"/"+p.GetMonth(value).ToString("00")+"/"+p.GetDayOfMonth(value).ToString("00");}
+        {var p=new PersianCalendar();return MazandashtInvoiceStudio.Core.PersianText.Digits(p.GetYear(value).ToString("0000")+"/"+p.GetMonth(value).ToString("00")+"/"+p.GetDayOfMonth(value).ToString("00"));}
         private static void Add(DataTable table,Invoice invoice,DateTime date,string kind,string text,decimal amount,bool debit,decimal pending,string status)
         {table.Rows.Add(Date(date),invoice.InvoiceNumber,invoice.CustomerCode,invoice.CustomerName,kind,text,invoice.Options.Currency,status,invoice.Uid,debit?amount:0m,debit?0m:amount,pending,date.Date);}
     }

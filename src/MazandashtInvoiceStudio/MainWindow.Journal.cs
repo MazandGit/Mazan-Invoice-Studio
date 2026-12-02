@@ -9,6 +9,7 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private static string JournalMoney(decimal amount)=>MazandashtInvoiceStudio.Core.PersianText.Digits(amount.ToString("#,0.############################",CultureInfo.InvariantCulture));
         private System.Threading.Tasks.Task journalLoading;
         private void Journal_Click(object sender,RoutedEventArgs e)
         {
@@ -18,6 +19,7 @@ namespace MazandashtInvoiceStudio
             foreach(var element in new FrameworkElement[]{search,unit,new TextBlock{Text="از",VerticalAlignment=VerticalAlignment.Center},from,new TextBlock{Text="تا",VerticalAlignment=VerticalAlignment.Center},to,drafts,refresh,open,import})bar.Children.Add(element);
             top.Children.Add(bar);var totals=Label("");top.Children.Add(totals);DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
             var grid=new DataGrid{IsReadOnly=true,AutoGenerateColumns=true,CanUserAddRows=false,SelectionMode=DataGridSelectionMode.Single};
+            grid.AutoGeneratingColumn+=ReadableTableColumn;
             grid.AutoGeneratingColumn+=(s,args)=>{if(args.PropertyName=="شناسه سند"||args.PropertyName=="تاریخ مرتب‌سازی")args.Cancel=true;};panel.Children.Add(grid);
             int requestVersion=0;
             Func<System.Threading.Tasks.Task> load=async()=>
@@ -33,7 +35,7 @@ namespace MazandashtInvoiceStudio
                     filtered.DefaultView.Sort="[تاریخ مرتب‌سازی] DESC";grid.ItemsSource=filtered.DefaultView;
                     decimal debit=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]),credit=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]),pending=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["مبلغ در انتظار"]);
                     int unknown=filtered.Rows.Cast<DataRow>().Count(r=>Convert.ToString(r["وضعیت"])=="نیازمند تعیین نوع");
-                    totals.Text=(unknown>0?unknown+" سند با نوع نامشخص از جمع خارج است | ":"")+filtered.Rows.Count+" رویداد | بدهکار: "+debit.ToString("N2")+" | بستانکار: "+credit.ToString("N2")+" | "+(debit==credit?"تسویه":(debit>credit?"مانده بدهکار: ":"مانده بستانکار: ")+Math.Abs(debit-credit).ToString("N2"))+" "+currency+" | در انتظار: "+pending.ToString("N2");
+                    totals.Text=(unknown>0?unknown+" سند با نوع نامشخص از جمع خارج است | ":"")+filtered.Rows.Count+" رویداد | بدهکار: "+JournalMoney(debit)+" | بستانکار: "+JournalMoney(credit)+" | "+(debit==credit?"تسویه":(debit>credit?"مانده بدهکار: ":"مانده بستانکار: ")+JournalMoney(Math.Abs(debit-credit)))+" "+currency+" | در انتظار: "+JournalMoney(pending);
                 }
                 catch(Exception ex){grid.ItemsSource=null;totals.Text=ex.Message;}
                 finally{refresh.IsEnabled=true;}
