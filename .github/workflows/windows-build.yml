@@ -127,7 +127,8 @@ jobs:
           if (!$closed -or !$idle.WaitForExit(15000)) { $idle.Kill(); throw "Normal close failed after idle test." }
           $idle.Refresh()
           if ($idle.ExitCode -ne 0) { throw "Idle application ended with an error." }
-          if (Get-ChildItem (Join-Path $env:MAZAN_INVOICE_DATA_DIR "Diagnostics") -Filter "*crash*.log") { throw "Crash diagnostics were recorded." }
+          $diagnostics = Get-ChildItem (Join-Path $env:MAZAN_INVOICE_DATA_DIR "Diagnostics") -File
+          if ($diagnostics | Where-Object { $_.Name -like "*crash*.log" -or $_.Name -like "*ui-error*.log" }) { throw "Crash or unhandled UI-error diagnostics were recorded." }
           @{ elapsed_seconds=$clock.Elapsed.TotalSeconds; peak_working_set_bytes=$peak; responsive=$true; normal_exit=$true } | ConvertTo-Json | Set-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR "idle-stability.json")
 
       - name: Install Inno Setup 6

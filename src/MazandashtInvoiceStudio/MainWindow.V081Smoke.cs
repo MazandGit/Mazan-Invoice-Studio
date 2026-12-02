@@ -43,6 +43,13 @@ namespace MazandashtInvoiceStudio
             ProductCombo.IsDropDownOpen=false;Pump();
             invoice=new Invoice {InvoiceNumber="DECIMAL-081",CustomerName="طرف حساب آزمون"};
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=100m,Price=1000m};invoice.Lines.Add(line);LoadDraft(invoice);Activate();
+            FocusLine(0,5);Pump();var invalidNumberEditor=FindChild<TextBox>(LinesGrid.Columns[5].GetCellContent(line));
+            invalidNumberEditor.Text="این عدد نیست";
+            if(CommitGrid(LinesGrid) || !Validation.GetHasError(invalidNumberEditor) || line.LossPercent!=0m)
+                throw new InvalidOperationException("Invalid numeric input escaped validation or mutated the invoice line.");
+            invalidNumberEditor.Text="۰";
+            if(!CommitGrid(LinesGrid) || Validation.GetHasError(invalidNumberEditor) || line.LossPercent!=0m)
+                throw new InvalidOperationException("Correcting an invalid number did not resume grid editing.");
             foreach(var item in new[]{new {Column=5,Start='2',End="75",Value=2.75m},new {Column=3,Start='4',End="125",Value=4.125m},new {Column=7,Start='8',End="50",Value=8.50m}})
             {
                 FocusLine(0,item.Column);Pump();

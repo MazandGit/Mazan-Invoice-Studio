@@ -29,12 +29,27 @@ namespace MazandashtInvoiceStudio
             app.Exit+=(s,e)=>Record("exit-"+e.ApplicationExitCode);
             app.DispatcherUnhandledException+=(s,e)=>
             {
-                string path=Record("ui-crash",e.Exception);
-                if(Interlocked.Exchange(ref reporting,1)!=0)return;
+                var error=e.Exception;
+                string path=Record("ui-error",error);
                 e.Handled=true;
-                if(testing){try{File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-failure.txt"),e.Exception.ToString());}catch{}app.Shutdown(1);return;}
-                MessageBox.Show("برنامه با خطا روبه‌رو شد و برای جلوگیری از ادامهٔ عملیات نامطمئن بسته می‌شود.\nاطلاعات ثبت‌شده در پایگاه داده باقی است؛ تغییرات ذخیره‌نشده ممکن است باقی نمانده باشند.\nگزارش خطا:\n"+path,"خطای برنامه",MessageBoxButton.OK,MessageBoxImage.Error);
-                app.Shutdown(1);
+                if(testing)
+                {
+                    try{File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-failure.txt"),error.ToString());}catch{}
+                    app.Shutdown(1);
+                    return;
+                }
+                if(Interlocked.Exchange(ref reporting,1)!=0)return;
+                app.Dispatcher.BeginInvoke(new Action(()=>
+                {
+                    try
+                    {
+                        string message="عملیات جاری با خطا متوقف شد؛ نرم‌افزار بسته نمی‌شود. مقدار یا بخش مشخص‌شده را اصلاح کنید و دوباره ادامه دهید.\nاگر خطا پس از ذخیره یا صدور رخ داده، وضعیت سند را در آرشیو بررسی کنید. اطلاعات ذخیره‌شده در پایگاه داده باقی است؛ تغییرات ذخیره‌نشده ممکن است ثبت نشده باشند.\n\nجزئیات خطا:\n"+error.Message+"\nگزارش فنی:\n"+path;
+                        if(app.MainWindow!=null && app.MainWindow.IsVisible)MessageBox.Show(app.MainWindow,message,"عملیات انجام نشد",MessageBoxButton.OK,MessageBoxImage.Warning);
+                        else MessageBox.Show(message,"عملیات انجام نشد",MessageBoxButton.OK,MessageBoxImage.Warning);
+                    }
+                    catch { }
+                    finally {Interlocked.Exchange(ref reporting,0);}
+                }),DispatcherPriority.Normal);
             };
             AppDomain.CurrentDomain.UnhandledException+=(s,e)=>
             {

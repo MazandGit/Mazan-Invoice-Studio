@@ -86,6 +86,7 @@ namespace MazandashtInvoiceStudio
             foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDateBox.Text = PersianText.Digits(JalaliDate.Format(DateTime.Today));
+            ClearIssueDateError();
             UpdatePolicyLabels();ApplyAppearance();
             CustomerCombo.SelectedItem = null;
             CustomerCombo.Text = "";
@@ -177,6 +178,38 @@ namespace MazandashtInvoiceStudio
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }
 
+        private void ShowIssueDateError(string message)
+        {
+            IssueDateBox.BorderBrush=System.Windows.Media.Brushes.Firebrick;
+            IssueDateBox.BorderThickness=new Thickness(1.5);
+            IssueDateBox.ToolTip=message;
+            IssueDateError.Text=message;
+            IssueDateError.Visibility=Visibility.Visible;
+        }
+
+        private void ClearIssueDateError()
+        {
+            IssueDateBox.ClearValue(Control.BorderBrushProperty);
+            IssueDateBox.ClearValue(Control.BorderThicknessProperty);
+            IssueDateBox.ToolTip="شمسی؛ 0508، 14050508، 1405/05/08 یا 5/8";
+            IssueDateError.Text="";
+            IssueDateError.Visibility=Visibility.Collapsed;
+        }
+
+        private bool TryReadIssueDate(out DateTime value)
+        {
+            if(JalaliDate.TryParse(IssueDateBox.Text,invoice.IssueDate,out value))
+            {
+                ClearIssueDateError();
+                return true;
+            }
+            const string message="تاریخ شمسی معتبر وارد کنید؛ نمونه: ۱۴۰۵/۰۵/۰۸ یا ۰۵۰۸. ثبت یا صدور تا اصلاح تاریخ انجام نمی‌شود.";
+            ShowIssueDateError(message);
+            IssueDateBox.Focus();
+            IssueDateBox.SelectAll();
+            return false;
+        }
+
         private void PullForm()
         {
             LinesGrid.CommitEdit(DataGridEditingUnit.Cell, true);
@@ -184,7 +217,8 @@ namespace MazandashtInvoiceStudio
             PaymentsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
             PaymentsGrid.CommitEdit(DataGridEditingUnit.Row, true);
             invoice.InvoiceNumber = InvoiceNumberBox.Text.Trim();
-            if(JalaliDate.TryParse(IssueDateBox.Text,invoice.IssueDate,out DateTime date))invoice.IssueDate=date;
+            if(!TryReadIssueDate(out DateTime date))throw new InvalidOperationException("تاریخ شمسی فاکتور نامعتبر است؛ مقدار را اصلاح کنید.");
+            invoice.IssueDate=date;
             if (CustomerCombo.SelectedItem is Customer customer)
             {
                 invoice.CustomerId = customer.Id;
@@ -209,6 +243,7 @@ namespace MazandashtInvoiceStudio
         private bool ValidateInvoice()
         {
             if(invoice.Options.KindUnconfirmed){ArchiveStatus.Text="برای سند قدیمی، نوع خرید یا فروش را صریحاً انتخاب کنید.";KindCombo.Focus();return false;}
+            if(!TryReadIssueDate(out _))return false;
             decimal stagedTax;
             if(!TryParse(TaxRateBox,"ارزش افزوده",out stagedTax))return false;
             if(stagedTax<0 || stagedTax>100){TotalsAdjustmentError.Text="نرخ ارزش افزوده باید بین صفر تا صد باشد.";TaxRateBox.Focus();return false;}
@@ -224,8 +259,7 @@ namespace MazandashtInvoiceStudio
                 return false;
             }
 
-            if (!CommitGrid(LinesGrid) || !CommitGrid(PaymentsGrid)) { ArchiveStatus.Text="ورودی نامعتبر را اصلاح کنید."; return false; }
-            if(!JalaliDate.TryParse(IssueDateBox.Text,invoice.IssueDate,out DateTime validatedDate)){ArchiveStatus.Text="تاریخ شمسی معتبر وارد کنید.";IssueDateBox.Focus();return false;}
+            if (!CommitGrid(LinesGrid) || !CommitGrid(PaymentsGrid)) { ArchiveStatus.Text="مقدار مشخص‌شده را اصلاح کنید؛ ثبت یا صدور انجام نشد."; return false; }
             PullForm();
             discount=invoice.DiscountAmount;
             try{var checkedTotal=invoice.Financial;}catch(Exception ex){UiNotice.Show(ex.Message);return false;}
@@ -480,6 +514,7 @@ namespace MazandashtInvoiceStudio
             PaymentsGrid.ItemsSource = invoice.Payments;
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
+            ClearIssueDateError();
             UpdatePolicyLabels();ApplyAppearance();
             CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
             if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;

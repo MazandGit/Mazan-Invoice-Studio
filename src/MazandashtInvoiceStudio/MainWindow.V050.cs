@@ -192,8 +192,14 @@ namespace MazandashtInvoiceStudio
         private void Date_LostFocus(object sender,RoutedEventArgs e)
         {
             if(invoice==null)return;
-            if(JalaliDate.TryParse(IssueDateBox.Text,invoice.IssueDate,out DateTime value)){invoice.IssueDate=value;IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(value));ArchiveStatus.Text="تاریخ شمسی معتبر";}
-            else ArchiveStatus.Text="تاریخ نامعتبر؛ مثال ۰۵۰۸ یا ۱۴۰۵/۰۵/۰۸. تاریخ قبلی حفظ شده است.";
+            if(JalaliDate.TryParse(IssueDateBox.Text,invoice.IssueDate,out DateTime value))
+            {
+                invoice.IssueDate=value;
+                IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(value));
+                ClearIssueDateError();
+                ArchiveStatus.Text="تاریخ شمسی معتبر";
+            }
+            else ShowIssueDateError("تاریخ نامعتبر است؛ مثال ۰۵۰۸ یا ۱۴۰۵/۰۵/۰۸. مقدار را اصلاح کنید؛ تاریخ قبلی حفظ شده است.");
         }
         private void Line_LoadingRow(object sender,DataGridRowEventArgs e)=>e.Row.Header=PersianText.Digits((e.Row.GetIndex()+1).ToString(CultureInfo.InvariantCulture));
     }

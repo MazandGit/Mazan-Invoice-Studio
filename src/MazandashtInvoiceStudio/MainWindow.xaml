@@ -101,6 +101,7 @@
               <StackPanel Grid.Column="2">
                 <TextBlock Text="تاریخ"/>
                 <TextBox x:Name="IssueDateBox" FlowDirection="LeftToRight" LostFocus="Date_LostFocus" ToolTip="شمسی؛ 0508، 14050508، 1405/05/08 یا 5/8" MinHeight="32"/>
+                <TextBlock x:Name="IssueDateError" Foreground="#A52A2A" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed"/>
               </StackPanel>
               <StackPanel Grid.Column="3">
                 <ComboBox x:Name="KindCombo" SelectedIndex="0" SelectionChanged="Kind_Changed" Visibility="Collapsed">
@@ -155,7 +156,12 @@
                         </DataTemplate>
                       </DataGridTemplateColumn.CellEditingTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="تعداد" SortMemberPath="BasketCount" Binding="{Binding BasketCount,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".65*" MinWidth="50">
+                    <DataGridTextColumn Header="تعداد" SortMemberPath="BasketCount" Width=".65*" MinWidth="50">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="BasketCount" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule IsInteger="True"/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -163,7 +169,12 @@
                         </Style>
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="وزن باسکول · کیلو" Binding="{Binding GrossWeight,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width="1.1*" MinWidth="80">
+                    <DataGridTextColumn Header="وزن باسکول · کیلو" Width="1.1*" MinWidth="80">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="GrossWeight" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -172,7 +183,12 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="وزن سبد" Binding="{Binding TarePerBasket,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width=".7*" MinWidth="60"/>
-                    <DataGridTextColumn Header="افت ٪ · اعشاری" Binding="{Binding LossPercent,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".65*" MinWidth="60">
+                    <DataGridTextColumn Header="افت ٪ · اعشاری" Width=".65*" MinWidth="60">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="LossPercent" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -181,7 +197,12 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="خالص صورتحساب" Binding="{Binding BillableNetWeight,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1*" MinWidth="80"/>
-                    <DataGridTextColumn Header="فی" Binding="{Binding Price,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width="1*" MinWidth="80">
+                    <DataGridTextColumn Header="فی" Width="1*" MinWidth="80">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="Price" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
                       <DataGridTextColumn.EditingElementStyle>
                         <Style TargetType="TextBox">
                           <Setter Property="FlowDirection" Value="LeftToRight"/>
@@ -190,7 +211,13 @@
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1.2*" MinWidth="95"/>
-                    <DataGridTextColumn Header="وزن افت · کیلو" DisplayIndex="6" Binding="{Binding LossWeight,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width=".9*" MinWidth="70"/>
+                    <DataGridTextColumn Header="وزن افت · کیلو" DisplayIndex="6" Width=".9*" MinWidth="70">
+                      <DataGridTextColumn.Binding>
+                        <Binding Path="LossWeight" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                        </Binding>
+                      </DataGridTextColumn.Binding>
+                    </DataGridTextColumn>
                   </DataGrid.Columns>
                   <DataGrid.RowDetailsTemplate>
                     <DataTemplate>
@@ -217,12 +244,30 @@
                   <DataGrid x:Name="PaymentsGrid" Height="180" AutoGenerateColumns="False" CanUserDeleteRows="True" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
                     <DataGrid.Columns>
                       <DataGridComboBoxColumn Header="روش" SelectedItemBinding="{Binding Method,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:PaymentMethods.Items}}" MinWidth="80"/>
-                      <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource NumberConverter},UpdateSourceTrigger=LostFocus,ValidatesOnExceptions=True}" Width="*" MinWidth="80"/>
-                      <DataGridTextColumn Header="تاریخ پرداخت / وصول" Binding="{Binding PaymentDate,Converter={StaticResource JalaliConverter},ValidatesOnExceptions=True}" Width="1.3*" MinWidth="80"/>
+                      <DataGridTextColumn Header="مبلغ" Width="*" MinWidth="80">
+                        <DataGridTextColumn.Binding>
+                          <Binding Path="Amount" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                            <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
+                          </Binding>
+                        </DataGridTextColumn.Binding>
+                      </DataGridTextColumn>
+                      <DataGridTextColumn Header="تاریخ پرداخت / وصول" Width="1.3*" MinWidth="80">
+                        <DataGridTextColumn.Binding>
+                          <Binding Path="PaymentDate" Converter="{StaticResource JalaliConverter}" ValidatesOnExceptions="True">
+                            <Binding.ValidationRules><local:JalaliDateValidationRule/></Binding.ValidationRules>
+                          </Binding>
+                        </DataGridTextColumn.Binding>
+                      </DataGridTextColumn>
                       <DataGridComboBoxColumn Header="بانک" SelectedItemBinding="{Binding Bank,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:BankMethods.Items}}" MinWidth="80"/>
                       <DataGridTextColumn Header="کد پیگیری" Binding="{Binding TrackingCode}" Width="*" MinWidth="80"/>
                       <DataGridTextColumn Header="شماره چک" Binding="{Binding ChequeNumber}" Width="*" MinWidth="80"/>
-                      <DataGridTextColumn Header="سررسید چک" Binding="{Binding DueDate,Converter={StaticResource JalaliConverter},ValidatesOnExceptions=True}" Width="*" MinWidth="80"/>
+                      <DataGridTextColumn Header="سررسید چک" Width="*" MinWidth="80">
+                        <DataGridTextColumn.Binding>
+                          <Binding Path="DueDate" Converter="{StaticResource JalaliConverter}" ValidatesOnExceptions="True">
+                            <Binding.ValidationRules><local:JalaliDateValidationRule/></Binding.ValidationRules>
+                          </Binding>
+                        </DataGridTextColumn.Binding>
+                      </DataGridTextColumn>
                       <DataGridTextColumn Header="توضیحات" Binding="{Binding Notes}" Width="*" MinWidth="80"/>
                       <DataGridCheckBoxColumn Header="تأیید پرداخت / وصول" IsThreeState="True" Binding="{Binding ConfirmationChoice,UpdateSourceTrigger=PropertyChanged}" Width="120" MinWidth="80"/>
                       <DataGridTextColumn Header="وضعیت" Binding="{Binding StateLabel}" IsReadOnly="True" Width="180" MinWidth="80"/>

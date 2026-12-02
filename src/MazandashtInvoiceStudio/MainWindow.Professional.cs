@@ -117,9 +117,38 @@ namespace MazandashtInvoiceStudio
             var combo=FindChild<ComboBox>(content);if(combo!=null){combo.Focus();return;}
             var text=FindChild<TextBox>(content);if(text!=null){text.Focus();text.SelectAll();}
         }
-        private static bool CommitGrid(DataGrid grid)
+        private bool CommitGrid(DataGrid grid)
         {
-            return grid.CommitEdit(DataGridEditingUnit.Cell,true) && grid.CommitEdit(DataGridEditingUnit.Row,true);
+            try
+            {
+                if(grid.CommitEdit(DataGridEditingUnit.Cell,true) && grid.CommitEdit(DataGridEditingUnit.Row,true))return true;
+                var invalid=FindValidationError(grid);
+                string detail=invalid==null?"":Validation.GetErrors(invalid).FirstOrDefault()?.ErrorContent?.ToString();
+                ArchiveStatus.Text=(string.IsNullOrWhiteSpace(detail)?"مقدار واردشده معتبر نیست.":detail)+" اصلاح کنید؛ ثبت یا صدور انجام نشد.";
+                if(invalid is TextBox text){text.Focus();text.SelectAll();}
+                else if(invalid is UIElement element)element.Focus();
+                else FocusEditor(grid);
+                return false;
+            }
+            catch(Exception ex)
+            {
+                RuntimeDiagnostics.Record("grid-input",ex);
+                ArchiveStatus.Text="ورودی جدول ثبت نشد: "+ex.Message+" مقدار را اصلاح کنید و دوباره تلاش کنید.";
+                try{FocusEditor(grid);}catch{}
+                return false;
+            }
+        }
+
+        private static DependencyObject FindValidationError(DependencyObject node)
+        {
+            if(node==null)return null;
+            if(Validation.GetHasError(node))return node;
+            for(int index=0;index<VisualTreeHelper.GetChildrenCount(node);index++)
+            {
+                var child=FindValidationError(VisualTreeHelper.GetChild(node,index));
+                if(child!=null)return child;
+            }
+            return null;
         }
         private void FocusLine(int row,int column)
         {

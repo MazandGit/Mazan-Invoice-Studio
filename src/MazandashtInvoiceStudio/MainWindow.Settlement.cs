@@ -20,7 +20,9 @@ namespace MazandashtInvoiceStudio
                 panel.Children.Add(Label("ثبت پرداخت، وصول چک و اصلاح وضعیت تسویه؛ اقلام و مبالغ فاکتور صادرشده تغییر نمی‌کنند. تاریخ سررسید تعهد است و تاریخ پرداخت/وصول، تاریخ واقعی انجام آن است."));
                 var grid=new DataGrid {ItemsSource=session.Invoice.Payments,AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=240,RowHeight=48};
                 grid.Columns.Add(new DataGridComboBoxColumn {Header="روش",ItemsSource=PaymentMethods.Items,SelectedItemBinding=new Binding("Method"),Width=100});
-                grid.Columns.Add(new DataGridTextColumn {Header="مبلغ",Binding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true},Width=120});
+                var amountBinding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true};
+                amountBinding.ValidationRules.Add(new LocalizedNumberValidationRule());
+                grid.Columns.Add(new DataGridTextColumn {Header="مبلغ",Binding=amountBinding,Width=120});
                 grid.Columns.Add(new DataGridTextColumn {Header="شماره چک",Binding=new Binding("ChequeNumber"),Width=120});
                 grid.Columns.Add(new DataGridTextColumn {Header="بانک",Binding=new Binding("Bank"),Width=100});
                 grid.Columns.Add(DateColumn("سررسید چک","DueDate"));
@@ -50,9 +52,11 @@ namespace MazandashtInvoiceStudio
             }
             catch(Exception ex){UiNotice.Show(ex.Message,"پنل تسویه باز نشد");}
         }
-        private static DataGridTextColumn DateColumn(string title,string property) => new DataGridTextColumn
+        private static DataGridTextColumn DateColumn(string title,string property)
         {
-            Header=title,Binding=new Binding(property) {Converter=new JalaliDateConverter(),ValidatesOnExceptions=true},Width=130
-        };
+            var binding=new Binding(property) {Converter=new JalaliDateConverter(),ValidatesOnExceptions=true};
+            binding.ValidationRules.Add(new JalaliDateValidationRule());
+            return new DataGridTextColumn {Header=title,Binding=binding,Width=130};
+        }
     }
 }
