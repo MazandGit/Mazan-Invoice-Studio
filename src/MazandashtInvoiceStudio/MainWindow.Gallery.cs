@@ -84,8 +84,11 @@ namespace MazandashtInvoiceStudio
                 {
                     NewInvoice(kind);ShowInvoiceEditor();var product=Catalog.Products().First();ProductCombo.SelectedItem=product;AddSelectedProduct_Click(this,new RoutedEventArgs());
                     var line=invoice.Lines.First();line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;invoice.CustomerName="طرف حساب آزمایشی";CustomerCombo.Text=invoice.CustomerName;
-                    DiscountBox.Text="1000";TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());RefreshTotals();PaymentsExpander.IsExpanded=true;
+                    DiscountBox.Text="1000";TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());RefreshTotals();PaymentsExpander.IsExpanded=false;CommitGrid(LinesGrid);
                     CaptureGallery("04-entry-"+kind,kind=="purchase"?"ثبت فاکتور خرید با جزئیات وزن":"ثبت فاکتور فروش با جزئیات وزن",InvoiceScroll);
+                    LinesGrid.ScrollIntoView(line,LinesGrid.Columns[9]);Pump();CaptureGallery("04-weight-columns-"+kind,"ستون‌های افت، خالص و فی در ثبت "+(kind=="purchase"?"خرید":"فروش"),InvoiceScroll);
+                    invoice.Payments.Add(new Payment {Amount=50000m,TrackingCode="00130"});invoice.Payments.Add(new Payment {Method="چک",Amount=25000m,ChequeNumber="00131",DueDate=DateTime.Today.AddDays(30)});
+                    RefreshTotals();PaymentsExpander.IsExpanded=true;CaptureGallery("04-payments-"+kind,"جزئیات پرداخت در کنار اقلام "+(kind=="purchase"?"خرید":"فروش"),InvoiceScroll);
                 }
                 foreach(string mode in new[]{"customer","basket","cargo"}){OpenQuick(mode);CaptureGallery("05-quick-"+mode,QuickTitle.Text,QuickPanel.Child as ScrollViewer);QuickClose_Click(this,new RoutedEventArgs());}
                 ShowDashboard();Archive_Click(this,new RoutedEventArgs());CaptureGallery("06-archive","آرشیو فاکتورها",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
