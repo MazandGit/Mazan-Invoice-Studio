@@ -354,12 +354,12 @@ namespace MazandashtInvoiceStudio
             var options=new WrapPanel();var encoding=Choice(new[]{"UTF-8 / Unicode","Windows-1256"});var delimiter=Choice(new[]{"ویرگول ,","نقطه‌ویرگول ;","Tab"});var header=Check("ردیف اول پس از حذف، عنوان ستون است",true);var skip=new TextBox {Text="0",Width=65,ToolTip="تعداد ردیف‌های ابتدایی که خوانده نمی‌شوند",FlowDirection=FlowDirection.LeftToRight};
             options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);options.Children.Add(new TextBlock{Text="حذف ردیف ابتدایی:",VerticalAlignment=VerticalAlignment.Center});options.Children.Add(skip);root.Children.Add(options);
             var bar=new WrapPanel();var open=new Button {Content="۱ · انتخاب فایل"};var package=new Button {Content="افزودن بسته استاندارد چندشیتی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var template=new Button {Content="دریافت قالب Excel"};var export=new Button {Content="خروجی گروه انتخابی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var all=new Button {Content="خروجی همه اطلاعات پایه",Visibility=financial?Visibility.Collapsed:Visibility.Visible};foreach(var button in new[]{open,package,template,export,all})bar.Children.Add(button);root.Children.Add(bar);
-            var sheet=new ComboBox {Visibility=Visibility.Collapsed,ToolTip="شیت یا جدول مبدأ"};root.Children.Add(sheet);
+            var sheet=new ComboBox {Name=financial?"FinancialImportSheet":"CatalogImportSheet",Visibility=Visibility.Collapsed,ToolTip="شیت یا جدول مبدأ"};root.Children.Add(sheet);
             var mapping=new WrapPanel();var mappingScroll=new ScrollViewer{Content=mapping,MaxHeight=220,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};root.Children.Add(mappingScroll);
-            var raw=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=150,CanUserAddRows=false};root.Children.Add(raw);
+            var raw=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=150,CanUserAddRows=false,Visibility=Visibility.Collapsed};root.Children.Add(raw);
             var stage=new Button {Name=financial?"StageFinancialImportButton":"StageCatalogImportButton",Content="۲ · افزودن نگاشت فعلی به صف"};var remove=new Button {Content="حذف مورد انتخابی از صف"};var clear=new Button {Content="پاک‌کردن صف"};var stageBar=new WrapPanel();stageBar.Children.Add(stage);stageBar.Children.Add(remove);stageBar.Children.Add(clear);root.Children.Add(stageBar);
-            var queue=new System.Collections.ObjectModel.ObservableCollection<StagedImport>();var queued=new ListBox {ItemsSource=queue,MinHeight=48,MaxHeight=140};root.Children.Add(queued);
-            var run=new Button {Content="۳ · بررسی و پیش‌نمایش کل صف"};var apply=new Button {Content="۴ · ادغام و ثبت نهایی",IsEnabled=false};var row=new WrapPanel();row.Children.Add(run);row.Children.Add(apply);root.Children.Add(row);
+            var queue=new System.Collections.ObjectModel.ObservableCollection<StagedImport>();var queued=new ListBox {Name=financial?"FinancialImportQueue":"CatalogImportQueue",ItemsSource=queue,MinHeight=48,MaxHeight=140};root.Children.Add(queued);
+            var run=new Button {Name=financial?"FinancialImportPreview":"CatalogImportPreview",Content="۳ · بررسی و پیش‌نمایش کل صف"};var apply=new Button {Name=financial?"FinancialImportCommit":"CatalogImportCommit",Content="۴ · ادغام و ثبت نهایی",IsEnabled=false};var row=new WrapPanel();row.Children.Add(run);row.Children.Add(apply);root.Children.Add(row);
             var message=Label("");root.Children.Add(message);var result=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=220,CanUserAddRows=false};root.Children.Add(result);
             var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;FinancialImportPlan financialPlan=null;string file=null;bool reading=false;
             Func<string> mode=()=>policy.SelectedIndex==1?"replace":policy.SelectedIndex==2?"new":"merge";
@@ -375,7 +375,7 @@ namespace MazandashtInvoiceStudio
                     var match=schema.Fields.FirstOrDefault(f=>CatalogImportNames.Matches(col.ColumnName,f.Key,f.Title)) ?? (financial?null:schema.Fields.FirstOrDefault(f=>f.Key==CatalogImportNames.Field(schema.Key,col.ColumnName)));
                     if(match!=null)box.SelectedItem=match;box.SelectionChanged+=(sender,args)=>invalidate();line.Children.Add(box);mapping.Children.Add(line);maps[col.ColumnName]=box;
                 }
-                raw.ItemsSource=source.DefaultView;
+                raw.ItemsSource=source.DefaultView;raw.Visibility=Visibility.Visible;
                 message.Text="ستون‌های الزامی: "+string.Join("، ",schema.Fields.Where(f=>f.Required).Select(f=>f.Title));
             };
             Func<ImportRequest> current=()=>
@@ -400,12 +400,16 @@ namespace MazandashtInvoiceStudio
                 catch(Exception ex){source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
                 finally{reading=false;root.IsEnabled=true;}
             };
-            open.Click+=async(sender,args)=>
+            Func<string,Task> selectFile=async path=>
             {
-                var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)!=true)return;
-                invalidate();source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();file=dialog.FileName;
+                invalidate();source=null;raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();file=path;
                 try{reading=true;var sheets=CatalogTransfer.Worksheets(file);sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;reading=false;await read();}
                 catch(Exception ex){reading=false;message.Text=ex.Message;}
+            };
+            root.Tag=selectFile;
+            open.Click+=async(sender,args)=>
+            {
+                var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
             };
             delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();policy.SelectionChanged+=(sender,args)=>invalidate();currency.SelectionChanged+=(sender,args)=>invalidate();
@@ -434,7 +438,7 @@ namespace MazandashtInvoiceStudio
                 {
                     var snapshot=plan;var finance=financialPlan;
                     string backup=await Task.Run(()=>financial?FinancialImport.Commit(finance):CatalogTransfer.Commit(snapshot));
-                    invalidate();queue.Clear();source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();
+                    invalidate();queue.Clear();source=null;raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();
                     message.Text="ثبت کامل شد. پشتیبان پیش از ورود: "+backup;LoadCustomers();ReloadCatalog();
                 }
                 catch(Exception ex){invalidate();message.Text=ex.Message;}
