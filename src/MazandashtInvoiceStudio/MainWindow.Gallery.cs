@@ -75,7 +75,7 @@ namespace MazandashtInvoiceStudio
             var oldPrint=printKeys.ToDictionary(k=>k,k=>Database.GetSetting(k,""));
             try
             {
-                Width=1440;Height=950;Database.SetSetting("UiScale","100");Database.SetSetting("AnimationLevel","1");ApplyAppearance();Pump();
+                Width=1440;Height=950;NavigationScroll.ScrollToTop();Database.SetSetting("UiScale","100");Database.SetSetting("AnimationLevel","1");ApplyAppearance();Pump();
                 ShowDashboard();dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);CaptureGallery("01-dashboard","میزکار و آمار واقعی اسناد آزمایشی",DashboardScroll);
                 var purchase=Database.LoadInvoices().Rows.Cast<System.Data.DataRow>().Single(r=>Convert.ToString(r["شماره"])=="DASH-PURCHASE");
                 LoadDraft(Database.LoadInvoiceByUid(Convert.ToString(purchase["شناسه یکتا"])));CaptureGallery("02-purchase-issued","مشاهدهٔ فاکتور خرید صادرشده",InvoiceScroll);

@@ -13,9 +13,10 @@
       </Grid.ColumnDefinitions>
       <Border x:Name="NavigationRail" Grid.Column="0" Grid.RowSpan="2" Width="64" Background="#103F35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="3,7">
+          <Border DockPanel.Dock="Top" Height="112" IsHitTestVisible="False"/>
           <TextBlock DockPanel.Dock="Bottom" Text="۱٫۳٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel HorizontalAlignment="Center" Margin="0,112,0,0">
+          <ScrollViewer x:Name="NavigationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel HorizontalAlignment="Center">
               <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میزکار و داشبورد" ToolTip="میزکار و داشبورد" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconHome}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
