@@ -40,13 +40,13 @@ namespace MazandashtInvoiceStudio.Services
             var header=Table(usable*.24,usable*.52,usable*.24);var hr=new TableRow();header.RowGroups[0].Rows.Add(hr);
             var identity=new StackPanel {HorizontalAlignment=HorizontalAlignment.Center};identity.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Logo_MazanDasht.png")),Width=a5?75:100,Height=a5?53:68,Stretch=Stretch.Uniform});
             var imageCell=new TableCell(new BlockUIContainer(identity)){Padding=new Thickness(2)};if(!purchase)hr.Cells.Add(imageCell);
-            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+" — "+mode,fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
+            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+(i.Options.Kind=="sale" && i.Options.SaleMode=="consignment"?" · فروش امانی":""),fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
             if(!string.IsNullOrWhiteSpace(subtitle) && subtitle!="فاکتور فروش / خرید")brand.Blocks.Add(P(subtitle,fs-1,false,TextAlignment.Center));
             if(!string.IsNullOrWhiteSpace(i.Options.IssuerDetails))brand.Blocks.Add(P(i.Options.IssuerDetails,fs-2,false,TextAlignment.Center));
             if(!purchase)hr.Cells.Add(brand);
-            var meta=new TableCell();meta.Blocks.Add(P("شماره: "+i.InvoiceNumber,fs-1,true));meta.Blocks.Add(P("تاریخ: "+JalaliDate.Format(i.IssueDate),fs,true));meta.Blocks.Add(P("واحد مبالغ: "+i.Options.Currency,fs-1,true));meta.Blocks.Add(P("نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,false));if(purchase){hr.Cells.Add(meta);hr.Cells.Add(brand);hr.Cells.Add(imageCell);}else hr.Cells.Add(meta);
+            var meta=new TableCell();meta.Blocks.Add(Meta("شماره",i.InvoiceNumber,fs-1,true));meta.Blocks.Add(Meta("تاریخ",JalaliDate.Format(i.IssueDate),fs,true));meta.Blocks.Add(P("واحد مبالغ: "+i.Options.Currency,fs-1,true));meta.Blocks.Add(P("نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,false));if(purchase){hr.Cells.Add(meta);hr.Cells.Add(brand);hr.Cells.Add(imageCell);}else hr.Cells.Add(meta);
             doc.Blocks.Add(header);
-            meta.Blocks.Add(P("زمان چاپ (تهران): "+PrintLayout.Stamp(printedAt),fs-2,false));
+            meta.Blocks.Add(Meta("زمان چاپ (تهران)",PrintLayout.Stamp(printedAt),fs-2,false));
             var parties=Table(usable);var pr=new TableRow();parties.RowGroups[0].Rows.Add(pr);
             string ourRole=i.Options.Kind=="purchase"?"خریدار":"فروشنده",partyRole=i.Options.Kind=="purchase"?"فروشنده":"خریدار";
             string issuer=ourRole+": "+i.Options.IssuerName+"\n"+i.Options.IssuerDetails;
@@ -133,22 +133,21 @@ namespace MazandashtInvoiceStudio.Services
                 var row=new TableRow();consent.RowGroups[0].Rows.Add(row);
                 var goods=new TableCell {Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
                 goods.Blocks.Add(P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true));
-                goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind,i.CustomerName),fs-2,false));
+                goods.Blocks.Add(P(ReceiptWording.Goods(i.Options.Kind,i.CustomerName,i.Options.IssuerName),fs-2,false));
                 goods.Blocks.Add(P(ReceiptWording.GoodsCaveat,fs-2,false));
                 goods.Blocks.Add(P("فاکتور: "+i.InvoiceNumber+" · نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,true));
-                goods.Blocks.Add(P("نام و نام خانوادگی / سمت: ........................................",fs-1,false));
                 foreach(string signer in new[]{i.CustomerName})
                 {
-                    var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);goods.Blocks.Add(space);
+                    var space=P("امضای "+signer+" · تاریخ: ................",fs-1,false);space.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);goods.Blocks.Add(space);
                 }
                 row.Cells.Add(goods);
                 var financial=new TableCell {Padding=new Thickness(5),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.7)};
                 financial.Blocks.Add(P("تأیید جداگانهٔ پرداخت‌ها و دریافت‌ها",fs-1,true));
                 financial.Blocks.Add(P(i.Options.ShowPayments && Flag("PrintShowPayments")?ReceiptWording.PaymentsFor(i.CustomerName):"جزئیات پرداخت در این نسخه چاپ نشده است؛ تأیید پرداخت یا تسویه باید در رسید مالی جداگانه انجام شود.",fs-2,false));
-                financial.Blocks.Add(P("نام و تاریخ تأیید: ........................................",fs-1,false));
+                financial.Blocks.Add(P("تاریخ تأیید: ................",fs-1,false));
                 foreach(string signer in new[]{"پرداخت‌کننده","دریافت‌کننده"})
                 {
-                    var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);financial.Blocks.Add(space);
+                    var space=P("امضای "+signer+": ................",fs-1,false);space.Margin=new Thickness(0,3,0,signer=="دریافت‌کننده"?Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4:3);financial.Blocks.Add(space);
                 }
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
@@ -202,6 +201,11 @@ namespace MazandashtInvoiceStudio.Services
                 if(block is Paragraph paragraph)paragraph.LineHeight=Math.Max(12,paragraph.FontSize*1.45);
                 else if(block is Table table)foreach(var group in table.RowGroups)foreach(var row in group.Rows)foreach(var cell in row.Cells)ResolveLineHeights(cell.Blocks);
             }
+        }
+        private static Paragraph Meta(string label,string value,double size,bool bold)
+        {
+            var paragraph=P("",size,bold);paragraph.Inlines.Clear();paragraph.Inlines.Add(new Run(label+": "));
+            paragraph.Inlines.Add(new Span(new Run(PersianText.Digits(value??""))){FlowDirection=FlowDirection.LeftToRight});return paragraph;
         }
         private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)
         {

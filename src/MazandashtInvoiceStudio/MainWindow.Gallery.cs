@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using MazandashtInvoiceStudio.Models;
+using MazandashtInvoiceStudio.Services;
+namespace MazandashtInvoiceStudio
+{
+    public partial class MainWindow
+    {
+        [DataContract] private sealed class GalleryItem
+        {
+            [DataMember] public string File,Title,Sha256,Kind;
+            [DataMember] public int Width,Height;
+        }
+        [DataContract] private sealed class GalleryManifest
+        {
+            [DataMember] public string Commit,Version;
+            [DataMember] public bool SyntheticData=true;
+            [DataMember] public List<GalleryItem> Images=new List<GalleryItem>();
+        }
+        private string galleryDirectory;
+        private GalleryManifest gallery;
+        private void GalleryImage(string filename,string title,string kind="screen")
+        {
+            string path=Path.Combine(galleryDirectory,filename);int width,height;
+            using(var input=File.OpenRead(path)){var frame=BitmapFrame.Create(input,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);width=frame.PixelWidth;height=frame.PixelHeight;}
+            string hash;using(var sha=SHA256.Create())using(var input=File.OpenRead(path))hash=BitConverter.ToString(sha.ComputeHash(input)).Replace("-","").ToLowerInvariant();
+            gallery.Images.Add(new GalleryItem {File=filename,Title=title,Kind=kind,Width=width,Height=height,Sha256=hash});
+        }
+        private void CaptureGallery(string key,string title,ScrollViewer scroll=null)
+        {
+            StopInlineAnimation();CloseNavigation();
+            if(scroll!=null)scroll.ScrollToTop();Pump();UpdateLayout();
+            int page=0;double offset=0;
+            while(true)
+            {
+                if(scroll!=null)scroll.ScrollToVerticalOffset(offset);Pump();UpdateLayout();
+                string filename=key+"-"+(++page).ToString("00",CultureInfo.InvariantCulture)+".png";
+                var image=new RenderTargetBitmap((int)Math.Ceiling(WorkspaceScroll.ActualWidth),(int)Math.Ceiling(WorkspaceScroll.ActualHeight),96,96,PixelFormats.Pbgra32);image.Render(WorkspaceScroll);
+                using(var output=File.Create(Path.Combine(galleryDirectory,filename))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));encoder.Save(output);}
+                GalleryImage(filename,title+" · بخش "+Core.PersianText.Digits(page.ToString()));
+                if(scroll==null||offset>=scroll.ScrollableHeight-1)break;
+                if(page>=40||scroll.ViewportHeight<=0)throw new InvalidOperationException("Gallery cannot capture the full scrollable page: "+key);
+                offset=Math.Min(scroll.ScrollableHeight,offset+scroll.ViewportHeight*.85);
+            }
+            if(scroll!=null)scroll.ScrollToTop();Pump();
+        }
+        internal void RunGallery()
+        {
+            galleryDirectory=Path.Combine(Database.DataDirectory,"Screenshots");Directory.CreateDirectory(galleryDirectory);
+            string informational=typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"";
+            gallery=new GalleryManifest {Commit=informational.Contains("+")?informational.Substring(informational.IndexOf('+')+1):"local",Version=typeof(MainWindow).Assembly.GetName().Version.ToString(3)};
+            string oldScale=Database.GetSetting("UiScale","100"),oldLevel=Database.GetSetting("AnimationLevel","1");
+            var printKeys=new[]{"PrintPaper","PrintOrientation","PrintWidthMm","PrintHeightMm","PrintMonochrome","PrintFitOnePage","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintSectionGapMm","PrintSignatureGapMm","PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"};
+            var oldPrint=printKeys.ToDictionary(k=>k,k=>Database.GetSetting(k,""));
+            try
+            {
+                Width=1440;Height=950;Database.SetSetting("UiScale","100");Database.SetSetting("AnimationLevel","1");ApplyAppearance();Pump();
+                ShowDashboard();dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);CaptureGallery("01-dashboard","میزکار و آمار واقعی اسناد آزمایشی",DashboardScroll);
+                var purchase=Database.LoadInvoices().Rows.Cast<System.Data.DataRow>().Single(r=>Convert.ToString(r["شماره"])=="DASH-PURCHASE");
+                LoadDraft(Database.LoadInvoiceByUid(Convert.ToString(purchase["شناسه یکتا"])));CaptureGallery("02-purchase-issued","مشاهدهٔ فاکتور خرید صادرشده",InvoiceScroll);
+                Settlement_Click(this,new RoutedEventArgs());CaptureGallery("03-settlement","تسویه و تأیید پرداخت / وصول چک",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
+                foreach(string kind in new[]{"purchase","sale"})
+                {
+                    NewInvoice(kind);ShowInvoiceEditor();var product=Catalog.Products().First();ProductCombo.SelectedItem=product;AddSelectedProduct_Click(this,new RoutedEventArgs());
+                    var line=invoice.Lines.First();line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;invoice.CustomerName="طرف حساب آزمایشی";CustomerCombo.Text=invoice.CustomerName;
+                    DiscountBox.Text="1000";TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());RefreshTotals();PaymentsExpander.IsExpanded=true;
+                    CaptureGallery("04-entry-"+kind,kind=="purchase"?"ثبت فاکتور خرید با جزئیات وزن":"ثبت فاکتور فروش با جزئیات وزن",InvoiceScroll);
+                }
+                foreach(string mode in new[]{"customer","basket","cargo"}){OpenQuick(mode);CaptureGallery("05-quick-"+mode,QuickTitle.Text,QuickPanel.Child as ScrollViewer);QuickClose_Click(this,new RoutedEventArgs());}
+                ShowDashboard();Archive_Click(this,new RoutedEventArgs());CaptureGallery("06-archive","آرشیو فاکتورها",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
+                Journal_Click(this,new RoutedEventArgs());WaitForImport(()=>journalLoading.IsCompleted);CaptureGallery("07-journal","دفتر روزنامه و گردش پرداخت‌ها",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
+                ShowSettingsHub(0);var hub=(TabControl)InlineContent.Content;var definitions=(TabControl)((TabItem)hub.Items[0]).Content;
+                for(int index=0;index<definitions.Items.Count;index++){definitions.SelectedIndex=index;Pump();CaptureGallery("08-definitions-"+index,Convert.ToString(((TabItem)definitions.Items[index]).Header),InlineScroll);}
+                for(int index=1;index<=3;index++){hub.SelectedIndex=index;Pump();CaptureGallery("09-settings-"+index,Convert.ToString(((TabItem)hub.Items[index]).Header),InlineScroll);}
+                hub.SelectedIndex=4;var transfer=(TabControl)((TabItem)hub.Items[4]).Content;
+                for(int mode=0;mode<transfer.Items.Count;mode++)
+                {
+                    transfer.SelectedIndex=mode;Pump();var panel=(StackPanel)((TabItem)transfer.Items[mode]).Content;var group=panel.Children.OfType<ComboBox>().First();
+                    for(int index=0;index<group.Items.Count;index++){group.SelectedIndex=index;Pump();CaptureGallery("10-import-"+mode+"-"+index,((CatalogSchema)group.SelectedItem).Title+" · ورود نگاشت‌شده",InlineScroll);}
+                }
+                InlineClose_Click(this,new RoutedEventArgs());
+                for(int level=0;level<3;level++){Database.SetSetting("AnimationLevel",level.ToString());ApplyVisualProfile();Appearance_Click(this,new RoutedEventArgs());Pump();CaptureGallery("11-profile-"+level,"حالت ظاهر "+Core.VisualProfilePolicy.Name(level),InlineScroll);InlineClose_Click(this,new RoutedEventArgs());}
+                About_Click(this,new RoutedEventArgs());CaptureGallery("12-about","دربارهٔ نرم‌افزار",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
+                string mapping=Path.Combine(Database.DataDirectory,"v110-financial-import.png");if(File.Exists(mapping)){File.Copy(mapping,Path.Combine(galleryDirectory,"13-mapped-import-preview.png"),true);GalleryImage("13-mapped-import-preview.png","نگاشت و صف واقعی ورود فاکتور و پرداخت");}
+                CapturePrintGallery();
+                using(var output=File.Create(Path.Combine(galleryDirectory,"manifest.json")))new DataContractJsonSerializer(typeof(GalleryManifest)).WriteObject(output,gallery);
+                var html=new StringBuilder("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>گالری مازندشت</title><style>body{font-family:Tahoma,sans-serif;background:#f1f5f2;color:#193e2c;margin:24px}header{background:white;padding:24px;border-radius:20px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}article{background:white;border:1px solid #d5e4d9;border-radius:16px;padding:12px;margin-top:18px}img{width:100%;height:auto}a{color:#176b55}small{direction:ltr;display:block}</style><header><h1>تصاویر تمام بخش‌ها و نسخه‌های چاپ</h1><p>تمام اطلاعات داخل تصاویر، دادهٔ آزمایشی آزمون خودکار است و اعتبار مالی ندارد. برای دیدن تصویر کامل روی آن کلیک کنید. بخش‌های بلند با هم‌پوشانی در چند تصویر ثبت شده‌اند.</p><small>Commit: ");
+                html.Append(System.Net.WebUtility.HtmlEncode(gallery.Commit)).Append("</small></header><main>");
+                foreach(var item in gallery.Images)html.Append("<article><h3>").Append(System.Net.WebUtility.HtmlEncode(item.Title)).Append("</h3><a href='").Append(item.File).Append("'><img loading='lazy' src='").Append(item.File).Append("' alt='").Append(System.Net.WebUtility.HtmlEncode(item.Title)).Append("'></a><small>").Append(item.Width).Append(" × ").Append(item.Height).Append("</small></article>");
+                File.WriteAllText(Path.Combine(galleryDirectory,"index.html"),html.Append("</main></html>").ToString(),new UTF8Encoding(false));
+                if(gallery.Images.Count<25||!gallery.Images.Any(i=>i.Kind=="print"))throw new InvalidOperationException("Screenshot gallery is incomplete.");
+            }
+            finally{foreach(var pair in oldPrint)Database.SetSetting(pair.Key,pair.Value);Database.SetSetting("UiScale",oldScale);Database.SetSetting("AnimationLevel",oldLevel);ApplyAppearance();CloseNavigation();}
+        }
+        private void CapturePrintGallery()
+        {
+            Database.SetSetting("PrintMonochrome","False");Database.SetSetting("PrintFitOnePage","False");Database.SetSetting("PrintFontSize","11");Database.SetSetting("PrintTitleFontSize","19");Database.SetSetting("PrintRowPadding","2");Database.SetSetting("PrintSectionGapMm","2");Database.SetSetting("PrintSignatureGapMm","9");
+            foreach(string key in new[]{"PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"})Database.SetSetting(key,"True");
+            foreach(string kind in new[]{"purchase","sale"})foreach(string paper in new[]{"A4","A5"})foreach(string direction in new[]{"Portrait","Landscape"})
+                GalleryPrint(kind,paper,direction,6,false);
+            GalleryPrint("purchase","Custom","Portrait",5,false);GalleryPrint("sale","A3","Landscape",8,false);GalleryPrint("sale","Letter","Portrait",8,false);
+            GalleryPrint("purchase","A4","Portrait",3,true);
+        }
+        private void GalleryPrint(string kind,string paper,string direction,int rows,bool fit)
+        {
+            Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintOrientation",direction);Database.SetSetting("PrintWidthMm","210");Database.SetSetting("PrintHeightMm","330");Database.SetSetting("PrintFitOnePage",fit.ToString());
+            var sample=new Invoice {InvoiceNumber="1405-130",CustomerName="طرف حساب آزمایشی",CustomerCode="P-00130",CustomerPhone="09110000130",DiscountAmount=1250m,Notes="تحویل کالا و تأیید مالی مطابق متن و امضای همین سند انجام می‌شود."};
+            sample.Options.Kind=kind;sample.Options.IssuerName=Database.GetSetting("IssuerName","مازندشت");sample.Options.TaxEnabled=true;sample.Options.TaxPercent=0;
+            for(int index=0;index<rows;index++)sample.Lines.Add(new InvoiceLine {ProductName="تامسون ممتاز · "+(index+1),BasketName="سبد آزمایشی",BasketCount=10,GrossWeight=105.25m,TarePerBasket=.5m,LossPercent=2.75m,Price=24500.5m});
+            sample.ApplyRounding();sample.Payments.Add(new Payment {Amount=100000m,PaymentDate=DateTime.Today,TrackingCode="00130"});sample.Payments.Add(new Payment {Method="چک",Amount=50000m,ChequeNumber="00131",DueDate=DateTime.Today.AddDays(30)});
+            var document=InvoiceDocument.Printable(sample);string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
+            if(text.Contains("وزن افت")||!text.Contains("اینجانب طرف حساب آزمایشی")||!text.Contains("تخفیف")||!text.Contains("مالیات بر ارزش افزوده"))throw new InvalidOperationException("Print gallery lost required customer disclosures.");
+            var paginator=((IDocumentPaginatorSource)document).DocumentPaginator;paginator.ComputePageCount();var expected=PrintLayout.Paper();if(Math.Abs(document.PageWidth-expected.Width)>.1||Math.Abs(document.PageHeight-expected.Height)>.1||fit&&paginator.PageCount!=1)throw new InvalidOperationException("Print gallery paper geometry or one-page fitting is incorrect.");
+            string key="print-"+kind+"-"+paper+"-"+direction+(fit?"-fit":"");
+            for(int page=0;page<paginator.PageCount;page++)
+            {
+                string filename=key+"-"+(page+1).ToString("00")+".png";
+                PrintEvidence.Save(document,Path.Combine("Screenshots",filename),page);if(page>0)File.Delete(Path.Combine(galleryDirectory,Path.ChangeExtension(filename,".xps")));
+                GalleryImage(filename,(kind=="purchase"?"چاپ خرید":"چاپ فروش")+" · "+paper+" · "+(direction=="Portrait"?"عمودی":"افقی")+(fit?" · تک‌صفحه":"")+" · صفحه "+Core.PersianText.Digits((page+1).ToString()),"print");
+            }
+        }
+    }
+}

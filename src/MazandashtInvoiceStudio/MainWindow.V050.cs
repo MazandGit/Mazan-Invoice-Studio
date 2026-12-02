@@ -17,16 +17,18 @@ namespace MazandashtInvoiceStudio
         private void ShowInline(object content,string title)
         {
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
+            if(InlinePanel.Visibility!=Visibility.Visible)returnToDashboard=dashboardActive;
+            dashboardActive=false;DashboardScroll.Visibility=Visibility.Collapsed;DashboardHost.Visibility=Visibility.Collapsed;InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;PageCaption.Text="مدیریت";
             InvoiceWorkspace.Visibility=Visibility.Collapsed;
             InlineTitle.Text=title;InlineContent.Content=content;InlinePanel.Visibility=Visibility.Visible;AnimateInlinePanel();
         }
         private void ShowInlineWindow(WorkspaceView window)
         {
-            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{StopInlineAnimation();InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();};
+            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{StopInlineAnimation();InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();};
             ShowInline(content,window.Caption);inlineSourceWindow=window;
         }
         private void InlineClose_Click(object sender,RoutedEventArgs e)
-        {StopInlineAnimation();InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Visible;LoadCustomers();ReloadCatalog();ApplyAppearance();}
+        {StopInlineAnimation();InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();}
         private static TextBlock Label(string text)=>new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,9,4,3)};
         private static TextBox Edit(string value,double height=34)=>new TextBox {Text=value??"",MinHeight=height,AcceptsReturn=height>50,TextWrapping=height>50?TextWrapping.Wrap:TextWrapping.NoWrap};
         private static ComboBox Choice(string[] labels,int index=0)
@@ -59,6 +61,7 @@ namespace MazandashtInvoiceStudio
         }
         private void UpdatePolicyLabels()
         {
+            if(!dashboardActive && InlinePanel.Visibility!=Visibility.Visible)PageCaption.Text=invoice.Options.Kind=="purchase"?"خرید":"فروش";
             loadingPolicy=true;KindCombo.SelectedIndex=invoice.Options.KindUnconfirmed?-1:invoice.Options.Kind=="purchase"?1:0;CurrencyButton.Content="واحد: "+invoice.Options.Currency+" ⇄";
             PartyLabel.Text=invoice.Options.Kind=="purchase"?"فروشنده / طرف حساب":"خریدار / طرف حساب";UpdateInvoiceHeader();loadingPolicy=false;
         }

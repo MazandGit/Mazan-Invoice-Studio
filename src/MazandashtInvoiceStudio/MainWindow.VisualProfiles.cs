@@ -16,13 +16,13 @@ namespace MazandashtInvoiceStudio
         private static Brush FrozenBrush(Brush brush){brush.Freeze();return brush;}
         private static SolidColorBrush Solid(string hex)=>(SolidColorBrush)FrozenBrush(new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)));
         private static readonly Brush[] VisualIconBrushes={
-            Solid("#263E49"),
-            FrozenBrush(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#3C6170"),(Color)ColorConverter.ConvertFromString("#223F4C"),45)),
-            FrozenBrush(new LinearGradientBrush(new GradientStopCollection {new GradientStop((Color)ColorConverter.ConvertFromString("#7DA4B2"),0),new GradientStop((Color)ColorConverter.ConvertFromString("#365E70"),0.42),new GradientStop((Color)ColorConverter.ConvertFromString("#1D3541"),1)},45))
+            Solid("#244A40"),
+            FrozenBrush(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#507367"),(Color)ColorConverter.ConvertFromString("#23483F"),45)),
+            FrozenBrush(new LinearGradientBrush(new GradientStopCollection {new GradientStop((Color)ColorConverter.ConvertFromString("#94B6A8"),0),new GradientStop((Color)ColorConverter.ConvertFromString("#466F61"),0.42),new GradientStop((Color)ColorConverter.ConvertFromString("#153D33"),1)},45))
         };
         private static readonly Brush[] VisualFlyoutBrushes={
-            Solid("#233E49"),Solid("#254651"),
-            FrozenBrush(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#406D7A"),(Color)ColorConverter.ConvertFromString("#193D4B"),90))
+            Solid("#25483F"),Solid("#2E5549"),
+            FrozenBrush(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#557E6D"),(Color)ColorConverter.ConvertFromString("#163E33"),90))
         };
         private void ApplyVisualProfile()
         {

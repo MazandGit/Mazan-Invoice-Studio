@@ -46,7 +46,7 @@ namespace MazandashtInvoiceStudio
             if(!fullScreen){previousState=WindowState;previousResize=ResizeMode;previousStyle=WindowStyle;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;fullScreen=true;FullScreenButton.ToolTip="بازگشت از تمام‌صفحه · F11";}
             else{WindowState=WindowState.Normal;WindowStyle=previousStyle;ResizeMode=previousResize;WindowState=previousState;fullScreen=false;FullScreenButton.ToolTip="تمام‌صفحه · F11";}
         }
-        private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>InlineClose_Click(sender,e);
+        private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>ShowDashboard();
         private static TabItem Tab(string title,object content)=>new TabItem {Header=title,Content=content,Padding=new Thickness(12,9,12,9)};
         private void ShowSettingsHub(int selected=0,int catalog=0)
         {
@@ -478,11 +478,11 @@ namespace MazandashtInvoiceStudio
             p.Children.Add(Label("مازندشت برای پیوند دادن ثبت بار، محاسبه وزن، صدور صورتحساب و گزارش‌گیری طراحی شده است؛ میزی یکپارچه برای کار روزانه که اطلاعات پایه، سیاست‌های مالی و اسناد را در یک مسیر روشن کنار هم قرار می‌دهد."));
             p.Children.Add(Label("از خرید و فروش نقدی تا فروش امانی، این نرم‌افزار به اپراتور امکان می‌دهد روش محاسبه را آگاهانه انتخاب کند، اثر تخفیف و مالیات و هزینه‌ها را ببیند و اطلاعات هر سند را با شناسه پایدار نگه دارد. ورود گروهی، پیش‌نمایش ادغام، پشتیبان و خروجی‌های ساختاریافته، مسیر انتقال و بازبینی اطلاعات را منظم می‌کنند."));
             p.Children.Add(Label("هویت این محصول بر خوانایی، شفافیت حساب و کنترل کاربر بنا شده است. گزارش‌گیری و چاپ، ادامه همان داده ثبت‌شده‌اند؛ تنظیمات عمومی و استثناهای هر فاکتور نیز به‌صورت جدا نگهداری می‌شوند تا تصمیم‌های امروز، سابقه دیروز را تغییر ندهند."));
-            p.Children.Add(Label("در نسخه ۱٫۲، فاکتور تازه به‌صورت پیش‌فرض خرید است؛ فاکتور فروش نیز با سربرگ و تنظیمات چاپ جداگانه در دسترس می‌ماند. نوار باریک با عنوان‌های متحرک، دفتر روزنامه و ورود نگاشت‌شده فاکتور و پرداخت در دسترس است."));
+            p.Children.Add(Label("در نسخه ۱٫۳، فاکتور تازه به‌صورت پیش‌فرض خرید است؛ فاکتور فروش نیز با سربرگ و تنظیمات چاپ جداگانه در دسترس می‌ماند. نوار باریک با عنوان‌های متحرک، دفتر روزنامه و ورود نگاشت‌شده فاکتور و پرداخت در دسترس است."));
             p.Children.Add(new TextBlock {Text="طراح و توسعه‌دهنده: مجید عیسی پور",FontSize=22,FontWeight=FontWeights.Bold,Margin=new Thickness(4,24,4,12)});
             p.Children.Add(Label("تماس و شبکه‌های اجتماعی"));
             p.Children.Add(new TextBlock {Text="09112265584   |   @majideisapour",FlowDirection=FlowDirection.LeftToRight,HorizontalAlignment=HorizontalAlignment.Right,FontSize=16,Margin=new Thickness(4,6,4,6)});
-            p.Children.Add(Label("نسخه ۱٫۲٫۰ — مازندشت"));
+            p.Children.Add(Label("نسخه ۱٫۳٫۰ — مازندشت"));
             var copy=new Button {Content="کپی اطلاعات تماس",HorizontalAlignment=HorizontalAlignment.Right};copy.Click+=(s,a)=>Clipboard.SetText("مجید عیسی پور\n09112265584\n@majideisapour");p.Children.Add(copy);ShowInline(p,"درباره نرم‌افزار و توسعه‌دهنده");
         }
     }

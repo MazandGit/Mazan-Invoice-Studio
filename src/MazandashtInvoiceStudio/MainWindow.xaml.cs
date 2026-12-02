@@ -24,6 +24,9 @@ namespace MazandashtInvoiceStudio
             LoadCustomers();
             ReloadCatalog();
             NewInvoice();
+            ShowDashboardCore();
+            Loaded+=(sender,args)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
+            Closed+=(sender,args)=>{dashboardClosed=true;++dashboardGeneration;};
         }
 
         private void LoadCustomers()
@@ -73,9 +76,9 @@ namespace MazandashtInvoiceStudio
 
         private string NextNumber() => Database.ReserveNextInvoiceNumber(DateTime.Today);
 
-        private void NewInvoice()
+        private void NewInvoice(string kind="purchase")
         {
-            invoice = new Invoice { InvoiceNumber = NextNumber(),Options=NewPolicy("purchase") };
+            invoice = new Invoice { InvoiceNumber = NextNumber(),Options=NewPolicy(kind) };
             invoice.Lines.Add(new InvoiceLine());
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
@@ -97,12 +100,14 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();SetEditorState();
         }
 
-        private void NewInvoice_Click(object sender, RoutedEventArgs e)
+        private bool TryNewInvoice(string kind)
         {
-            if(invoice!=null && (invoice.Lines.Any(x=>!string.IsNullOrWhiteSpace(x.ProductName)) || invoice.Payments.Count>0) && invoice.Status=="پیش‌نویس" &&
-                UiNotice.Show("فاکتور جدید باز شود؟ تغییرات ذخیره‌نشده کنار گذاشته می‌شود.","فاکتور جدید",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            NewInvoice();CustomerCombo.Focus();
+            if(HasPendingInvoiceContent() &&
+                UiNotice.Show("فاکتور جدید باز شود؟ تغییرات ذخیره‌نشده کنار گذاشته می‌شود.","فاکتور جدید",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return false;
+            NewInvoice(kind);return true;
         }
+        private void NewInvoice_Click(object sender,RoutedEventArgs e)
+        {if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}}
 
         private decimal Parse(TextBox box)
         {
@@ -461,6 +466,7 @@ namespace MazandashtInvoiceStudio
 
         private void LoadDraft(Invoice loaded)
         {
+            ShowInvoiceEditor();
             invoice = loaded;
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
@@ -533,8 +539,7 @@ namespace MazandashtInvoiceStudio
                         UiNotice.Show("فاکتور موردنظر پیدا نشد.");
                         return;
                     }
-                    LoadDraft(loaded);
-                    window.Close();
+                    if(OpenStoredInvoice(uid))window.Close();
                 }
                 catch (Exception ex) { UiNotice.Show("بازیابی پیش‌نویس ناموفق بود: " + ex.Message); }
             };

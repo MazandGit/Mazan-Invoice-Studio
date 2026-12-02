@@ -43,7 +43,7 @@ namespace MazandashtInvoiceStudio
             refresh.Click+=async(s,args)=>await load();open.Click+=(s,args)=>
             {
                 if(!(grid.SelectedItem is DataRowView selected)){totals.Text="ابتدا یک رویداد را انتخاب کنید.";return;}
-                try{var saved=Database.LoadInvoiceByUid(Convert.ToString(selected["شناسه سند"]));if(saved==null)throw new InvalidOperationException("سند پیدا نشد.");InlineClose_Click(s,args);LoadDraft(saved);}
+                try{OpenStoredInvoice(Convert.ToString(selected["شناسه سند"]));}
                 catch(Exception ex){totals.Text=ex.Message;}
             };
             import.Click+=(s,args)=>{ShowSettingsHub(4);if(InlineContent.Content is TabControl hub && ((TabItem)hub.Items[4]).Content is TabControl transfer){transfer.SelectedIndex=1;var editor=((TabItem)transfer.Items[1]).Content as StackPanel;var group=editor?.Children.OfType<ComboBox>().SingleOrDefault(c=>c.Name=="FinancialImportGroup");if(group!=null)group.SelectedIndex=2;}};ShowInline(panel,"دفتر روزنامه و گردش پرداخت‌ها");journalLoading=load();

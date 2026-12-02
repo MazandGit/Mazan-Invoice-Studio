@@ -60,8 +60,8 @@ namespace MazandashtInvoiceStudio
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control)
             {
-                if(e.Key==Key.S) { e.Handled=true;SaveDraft_Click(this,new RoutedEventArgs());return; }
-                if(e.Key==Key.P) { e.Handled=true;Preview_Click(this,new RoutedEventArgs());return; }
+                if(e.Key==Key.S && !dashboardActive && InlinePanel.Visibility!=Visibility.Visible) { e.Handled=true;SaveDraft_Click(this,new RoutedEventArgs());return; }
+                if(e.Key==Key.P && !dashboardActive && InlinePanel.Visibility!=Visibility.Visible) { e.Handled=true;Preview_Click(this,new RoutedEventArgs());return; }
                 if(e.Key==Key.N) { e.Handled=true;NewInvoice_Click(this,new RoutedEventArgs());return; }
             }
             if(e.Key==Key.Escape && QuickPanel.Visibility==Visibility.Visible) { QuickPanel.Visibility=Visibility.Collapsed;e.Handled=true;return; }

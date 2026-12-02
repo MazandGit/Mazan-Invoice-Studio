@@ -629,7 +629,7 @@ COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines";
                 }
                 using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments";
+                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments WHERE ConfirmationState<>'pending'";
                     using(var reader=command.ExecuteReader())while(reader.Read())
                     {
                         if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;
