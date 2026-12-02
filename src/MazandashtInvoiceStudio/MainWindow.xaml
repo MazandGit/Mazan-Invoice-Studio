@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۰٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window Deactivated="NavigationWindow_Deactivated" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۱٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -6,47 +6,50 @@
   <ScrollViewer x:Name="WorkspaceScroll" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
     <Grid x:Name="WorkspaceRoot" MinWidth="960" MinHeight="650">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="76"/>
+        <ColumnDefinition Width="64"/>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="218"/>
       </Grid.ColumnDefinitions>
-      <Border x:Name="NavigationRail" Grid.Column="0" Width="76" Background="#142A35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
+      <Border x:Name="NavigationRail" Grid.Column="0" Width="64" Background="#142A35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="3,7">
-          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۰٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
+          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۱٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center">
               <Border Width="48" Height="42" Margin="0,2,0,8" Background="#1B313C" BorderBrush="#38515D" BorderThickness="1" CornerRadius="12" ToolTip="مازندشت">
                 <Image Source="Assets/Logo_MazanDasht.png" Width="40" Height="34" Stretch="Uniform"/>
               </Border>
-              <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میز کار فاکتور" ToolTip="میز کار فاکتور" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میز کار فاکتور" ToolTip="میز کار فاکتور" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInvoice}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="NewInvoiceNavButton" Click="NewInvoice_Click" AutomationProperties.Name="فاکتور جدید · Ctrl+N" ToolTip="فاکتور جدید · Ctrl+N" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="NewInvoiceNavButton" Click="NewInvoice_Click" AutomationProperties.Name="فاکتور جدید · Ctrl+N" ToolTip="فاکتور جدید · Ctrl+N" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconAdd}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="ArchiveNavButton" Click="Archive_Click" AutomationProperties.Name="آرشیو و گزارش‌ها" ToolTip="آرشیو و گزارش‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="ArchiveNavButton" Click="Archive_Click" AutomationProperties.Name="آرشیو و گزارش‌ها" ToolTip="آرشیو و گزارش‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconArchive}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="JournalNavButton" Click="Journal_Click" AutomationProperties.Name="دفتر روزنامه و پرداخت‌ها" ToolTip="دفتر روزنامه و پرداخت‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInvoice}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              </Button>
+              <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconProduct}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="BasketNavButton" Click="BasketCatalog_Click" AutomationProperties.Name="مدیریت سبدها" ToolTip="سبدها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="BasketNavButton" Click="BasketCatalog_Click" AutomationProperties.Name="مدیریت سبدها" ToolTip="سبدها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="CargoNavButton" Click="CargoCatalog_Click" AutomationProperties.Name="مدیریت انواع بار" ToolTip="انواع بار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="CargoNavButton" Click="CargoCatalog_Click" AutomationProperties.Name="مدیریت انواع بار" ToolTip="انواع بار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconCitrus}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Separator Margin="10,5" Background="#435963"/>
-              <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconImport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="FullScreenButton" AutomationProperties.Name="تمام‌صفحه · F11" ToolTip="تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave">
+              <Button x:Name="FullScreenButton" AutomationProperties.Name="تمام‌صفحه · F11" ToolTip="تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconFullscreen}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
             </StackPanel>

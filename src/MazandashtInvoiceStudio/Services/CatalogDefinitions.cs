@@ -10,6 +10,8 @@ namespace MazandashtInvoiceStudio.Services
     public sealed class CatalogSchema
     {
         public string Key,Title,Table;public CatalogField[] Fields;public string[] Identity;
+        public CatalogSchema(){}
+        public CatalogSchema(string key,string title,string table,CatalogField[] fields,string[] identity){Key=key;Title=title;Table=table;Fields=fields;Identity=identity;}
         public override string ToString()=>Title;
     }
     public sealed class ImportRequest
