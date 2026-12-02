@@ -1,4 +1,4 @@
-<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۱٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۲٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -12,7 +12,7 @@
       </Grid.ColumnDefinitions>
       <Border x:Name="NavigationRail" Grid.Column="0" Width="64" Background="#142A35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="3,7">
-          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۱٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
+          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۲٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center">
               <Border Width="48" Height="42" Margin="0,2,0,8" Background="#1B313C" BorderBrush="#38515D" BorderThickness="1" CornerRadius="12" ToolTip="مازندشت">
@@ -285,9 +285,6 @@
         </Grid>
       </ScrollViewer>
       <Border x:Name="QuickPanel" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxHeight="620" CornerRadius="12" Width="420" Background="White" BorderBrush="#176B5B" BorderThickness="2" Padding="22" Margin="12" Panel.ZIndex="10">
-        <Border.Effect>
-          <DropShadowEffect BlurRadius="24" ShadowDepth="5" Opacity="0.22"/>
-        </Border.Effect>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <DockPanel>

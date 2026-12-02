@@ -17,6 +17,8 @@ namespace MazandashtInvoiceStudio
         private Popup navigationFlyout;
         private Button navigationOwner;
         private Button navigationAction;
+        private TextBlock navigationLabel;
+        private TranslateTransform navigationIconMotion,navigationLabelMotion;
 
         private void NavigationFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
@@ -33,12 +35,18 @@ namespace MazandashtInvoiceStudio
         }
         private void CloseNavigation()
         {
-            if (navigationFlyout != null) navigationFlyout.IsOpen = false;
+            navigationAction?.BeginAnimation(FrameworkElement.WidthProperty,null);
+            navigationLabel?.BeginAnimation(UIElement.OpacityProperty,null);
+            navigationIconMotion?.BeginAnimation(TranslateTransform.XProperty,null);
+            navigationLabelMotion?.BeginAnimation(TranslateTransform.XProperty,null);
+            if (navigationFlyout != null){navigationFlyout.IsOpen=false;navigationFlyout.Child=null;}
+            navigationLabel=null;navigationIconMotion=null;navigationLabelMotion=null;
             navigationOwner = null;
             navigationAction = null;
         }
         private void OpenNavigation(Button owner)
         {
+            ApplyVisualProfile();
             if (owner == null || !owner.IsEnabled || navigationOwner == owner) return;
             CloseNavigation();
             navigationOwner = owner;
@@ -46,10 +54,11 @@ namespace MazandashtInvoiceStudio
             var icon = new Image { Source = original?.Source, Width = 20, Height = 20 };
             var plate = new Border { Style = (Style)FindResource("NavigationIconPlate"), Child = icon, Margin = new Thickness(4) };
             DockPanel.SetDock(plate, Dock.Right);
-            var label = new TextBlock { FlowDirection = FlowDirection.RightToLeft, Text = Convert.ToString(owner.ToolTip), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 7, 0), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0 };
+            var label = new TextBlock { FlowDirection = FlowDirection.RightToLeft, Text = Convert.ToString(owner.ToolTip), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 7, 0), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 1 };
+            navigationLabel=label;
             var content = new DockPanel { FlowDirection = FlowDirection.LeftToRight, LastChildFill = true };
             content.Children.Add(plate); content.Children.Add(label);
-            navigationAction = new Button { Style = (Style)FindResource("NavigationExpandedButton"), Content = content, Width = 216, Height = 48, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = new SolidColorBrush(Color.FromRgb(37, 70, 81)), BorderBrush = new SolidColorBrush(Color.FromRgb(88, 196, 165)), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Focusable = false };
+            navigationAction = new Button { Style = (Style)FindResource("NavigationExpandedButton"), Content = content, Width = 216, Height = 48, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = VisualFlyoutBrushes[AnimationLevel], BorderBrush = new SolidColorBrush(Color.FromRgb(88, 196, 165)), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Focusable = false };
             AutomationProperties.SetName(navigationAction, AutomationProperties.GetName(owner));
             var action = navigationAction;
             action.MouseLeave += (s, e) => QueueNavigationClose();
@@ -60,17 +69,17 @@ namespace MazandashtInvoiceStudio
             navigationFlyout = new Popup { PlacementTarget = owner, Placement = PlacementMode.Custom, AllowsTransparency = true, StaysOpen = true, Child = host, FlowDirection = FlowDirection.LeftToRight, CustomPopupPlacementCallback = (popupSize, targetSize, offset) => new[] { new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, 0), PopupPrimaryAxis.Horizontal) } };
             navigationFlyout.IsOpen = true;
             int level = AnimationLevel;
-            var iconSlide = new TranslateTransform(-3,0); plate.RenderTransform = iconSlide;
-            if (level == 0) label.Opacity = 1;
-            else
+            if (level > 0)
             {
-                var duration = AnimationDuration(level);
-                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-                iconSlide.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(0,-3,duration){EasingFunction=ease});
-                action.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(48, 216, duration) { EasingFunction = ease });
-                label.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, duration));
-                var slide = new TranslateTransform(8, 0); label.RenderTransform = slide;
-                slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(8, 0, duration) { EasingFunction = ease });
+                StartVisualAnimation(action,FrameworkElement.WidthProperty,48,216,level);
+                StartVisualAnimation(label,UIElement.OpacityProperty,0,1,level);
+                if(level==2)
+                {
+                    navigationIconMotion=new TranslateTransform(-3,0);plate.RenderTransform=navigationIconMotion;
+                    navigationLabelMotion=new TranslateTransform(0,0);label.RenderTransform=navigationLabelMotion;
+                    StartVisualAnimation(navigationIconMotion,TranslateTransform.XProperty,0,-3,level);
+                    StartVisualAnimation(navigationLabelMotion,TranslateTransform.XProperty,8,0,level);
+                }
             }
         }
     }

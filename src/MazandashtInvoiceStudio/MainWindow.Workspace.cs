@@ -21,24 +21,21 @@ namespace MazandashtInvoiceStudio
         {
             get
             {
-                if(!int.TryParse(Database.GetSetting("AnimationLevel","1"),out int level))return 1;
-                return Math.Max(0,Math.Min(2,level));
+                if(!int.TryParse(Database.GetSetting("AnimationLevel",""),out int level))return Hardware.Recommended;
+                return level>=0 && level<=2?level:Hardware.Recommended;
             }
         }
         private static TimeSpan AnimationDuration(int level)=>TimeSpan.FromMilliseconds(level==1?130:230);
         private void AnimateInlinePanel()
         {
             int level=AnimationLevel;
-            InlinePanel.BeginAnimation(UIElement.OpacityProperty,null);
-            InlinePanel.RenderTransform=Transform.Identity;
-            InlinePanel.Opacity=1;
+            StopInlineAnimation();
             if(level==0)return;
-            var easing=new CubicEase {EasingMode=EasingMode.EaseOut};
-            InlinePanel.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0d,1d,AnimationDuration(level)){EasingFunction=easing});
+            StartVisualAnimation(InlinePanel,UIElement.OpacityProperty,0,1,level);
             if(level==2)
             {
                 var slide=new TranslateTransform(0,0);InlinePanel.RenderTransform=slide;
-                slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(14d,0d,AnimationDuration(level)){EasingFunction=easing});
+                StartVisualAnimation(slide,TranslateTransform.YProperty,14,0,level);
             }
         }
         private void NavigationButton_MouseEnter(object sender,MouseEventArgs e)=>OpenNavigation(sender as Button);
@@ -481,11 +478,11 @@ namespace MazandashtInvoiceStudio
             p.Children.Add(Label("مازندشت برای پیوند دادن ثبت بار، محاسبه وزن، صدور صورتحساب و گزارش‌گیری طراحی شده است؛ میزی یکپارچه برای کار روزانه که اطلاعات پایه، سیاست‌های مالی و اسناد را در یک مسیر روشن کنار هم قرار می‌دهد."));
             p.Children.Add(Label("از خرید و فروش نقدی تا فروش امانی، این نرم‌افزار به اپراتور امکان می‌دهد روش محاسبه را آگاهانه انتخاب کند، اثر تخفیف و مالیات و هزینه‌ها را ببیند و اطلاعات هر سند را با شناسه پایدار نگه دارد. ورود گروهی، پیش‌نمایش ادغام، پشتیبان و خروجی‌های ساختاریافته، مسیر انتقال و بازبینی اطلاعات را منظم می‌کنند."));
             p.Children.Add(Label("هویت این محصول بر خوانایی، شفافیت حساب و کنترل کاربر بنا شده است. گزارش‌گیری و چاپ، ادامه همان داده ثبت‌شده‌اند؛ تنظیمات عمومی و استثناهای هر فاکتور نیز به‌صورت جدا نگهداری می‌شوند تا تصمیم‌های امروز، سابقه دیروز را تغییر ندهند."));
-            p.Children.Add(Label("در نسخه ۱٫۱، فاکتور تازه به‌صورت پیش‌فرض خرید است؛ فاکتور فروش نیز با سربرگ و تنظیمات چاپ جداگانه در دسترس می‌ماند. نوار باریک با عنوان‌های متحرک، دفتر روزنامه و ورود نگاشت‌شده فاکتور و پرداخت در دسترس است."));
+            p.Children.Add(Label("در نسخه ۱٫۲، فاکتور تازه به‌صورت پیش‌فرض خرید است؛ فاکتور فروش نیز با سربرگ و تنظیمات چاپ جداگانه در دسترس می‌ماند. نوار باریک با عنوان‌های متحرک، دفتر روزنامه و ورود نگاشت‌شده فاکتور و پرداخت در دسترس است."));
             p.Children.Add(new TextBlock {Text="طراح و توسعه‌دهنده: مجید عیسی پور",FontSize=22,FontWeight=FontWeights.Bold,Margin=new Thickness(4,24,4,12)});
             p.Children.Add(Label("تماس و شبکه‌های اجتماعی"));
             p.Children.Add(new TextBlock {Text="09112265584   |   @majideisapour",FlowDirection=FlowDirection.LeftToRight,HorizontalAlignment=HorizontalAlignment.Right,FontSize=16,Margin=new Thickness(4,6,4,6)});
-            p.Children.Add(Label("نسخه ۱٫۱٫۰ — مازندشت"));
+            p.Children.Add(Label("نسخه ۱٫۲٫۰ — مازندشت"));
             var copy=new Button {Content="کپی اطلاعات تماس",HorizontalAlignment=HorizontalAlignment.Right};copy.Click+=(s,a)=>Clipboard.SetText("مجید عیسی پور\n09112265584\n@majideisapour");p.Children.Add(copy);ShowInline(p,"درباره نرم‌افزار و توسعه‌دهنده");
         }
     }

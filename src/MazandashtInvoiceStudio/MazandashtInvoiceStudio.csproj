@@ -8,12 +8,12 @@
     <Prefer32Bit>false</Prefer32Bit>
     <Nullable>disable</Nullable>
     <AssemblyName>MazandashtInvoiceStudio</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Company>مجید عیسی پور - مازندشت</Company>
     <Authors>مجید عیسی پور</Authors>
     <Description>میز کار تخصصی ثبت، صدور و گزارش‌گیری صورتحساب مازندشت</Description>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <RootNamespace>MazandashtInvoiceStudio</RootNamespace>
     <ApplicationIcon />
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>

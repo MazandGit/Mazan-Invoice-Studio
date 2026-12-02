@@ -124,7 +124,7 @@ namespace MazandashtInvoiceStudio
         {
             var p=new StackPanel {Margin=new Thickness(8)};var scale=Edit(Database.GetSetting("UiScale","100"));p.Children.Add(Label("اندازه نمایش ٪ (۶۵ تا ۱۵۰)؛ با توجه به صفحه نمایش دستی وارد کنید"));p.Children.Add(scale);
             var row=Edit(Database.GetSetting("UiRowHeight","34"));p.Children.Add(Label("حداقل ارتفاع ردیف‌ها (۲۸ تا ۹۰)"));p.Children.Add(row);
-            var animation=Choice(new[]{"خاموش — بدون حرکت","ملایم — کوتاه و کم‌دامنه","پررنگ — نرم و گسترده"},int.TryParse(Database.GetSetting("AnimationLevel","1"),out int animationLevel)?Math.Max(0,Math.Min(2,animationLevel)):1);p.Children.Add(Label("سطح انیمیشن رابط کاربری"));p.Children.Add(animation);animation.Tag="AnimationLevel";
+            var profilePanel=(StackPanel)VisualProfileEditor(out ComboBox animation);foreach(var child in profilePanel.Children.Cast<UIElement>().ToArray()){profilePanel.Children.Remove(child);p.Children.Add(child);}
             var convert=Check("هنگام کلیک تومان/ریال، اعداد موجود با ضریب ۱۰ تبدیل شوند",Database.GetSetting("ConvertCurrencyValues","True")=="True");p.Children.Add(convert);
             var mono=Check("متن و جدول چاپ سیاه‌وسفید باشند؛ لوگو اصلی حفظ می‌شود",Database.GetSetting("PrintMonochrome","True")=="True");p.Children.Add(mono);
             var type=Choice(new[]{"ستون‌های فروش","ستون‌های خرید"},invoice.Options.Kind=="purchase"?1:0);p.Children.Add(type);
@@ -152,6 +152,7 @@ namespace MazandashtInvoiceStudio
             applyingAppearance=true;
             try
             {
+                ApplyVisualProfile();
                 workspaceScale=AppearanceNumber("UiScale",100,65,150)/100d;
                 WorkspaceRoot.LayoutTransform=new ScaleTransform(workspaceScale,workspaceScale);
                 LinesGrid.MinRowHeight=AppearanceNumber("UiRowHeight",34,28,90);LinesGrid.RowHeight=double.NaN;
