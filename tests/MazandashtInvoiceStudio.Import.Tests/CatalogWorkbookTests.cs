@@ -19,6 +19,14 @@ namespace MazandashtInvoiceStudio.Import.Tests
         [TestCleanup] public void Cleanup() { Directory.Delete(directory, true); }
 
         [TestMethod]
+        public void ExcelDateCellsUseUnambiguousGregorianValueAfterMapping()
+        {
+            string path=FilePath("date.xlsx");using(var book=new XLWorkbook()){var ws=book.AddWorksheet("Dates");ws.Cell(1,1).Value="تاریخ مبدا";ws.Cell(2,1).Value=new DateTime(2026,3,21);ws.Cell(2,1).Style.DateFormat.Format="d-m-yy";book.SaveAs(path);}
+            var source=CatalogWorkbook.Read(path);var mapped=CatalogWorkbook.MappedData(source,new System.Collections.Generic.Dictionary<string,string>{{"تاریخ مبدا","IssueDate"}});
+            Assert.AreEqual("2026-03-21",mapped.Rows[0][0]);
+        }
+
+        [TestMethod]
         public void ArbitraryHeadersUseRawNumbersOnlyAfterNumericMapping()
         {
             string path=FilePath("arbitrary.xlsx");

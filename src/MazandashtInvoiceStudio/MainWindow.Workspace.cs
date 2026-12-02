@@ -411,7 +411,7 @@ namespace MazandashtInvoiceStudio
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();policy.SelectionChanged+=(sender,args)=>invalidate();currency.SelectionChanged+=(sender,args)=>invalidate();
             stage.Click+=(sender,args)=>
             {
-                try{var request=current();queue.Add(new StagedImport {Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";}
+                try{var request=current();string identity=StagedImport.Identity(file,Convert.ToString(sheet.SelectedItem),request);if(queue.Any(q=>q.Fingerprint==identity))throw new InvalidOperationException("همین شیت و نگاشت در صف وجود دارد؛ برای اصلاح، مورد قبلی را حذف کنید.");queue.Add(new StagedImport {Fingerprint=identity,Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";}
                 catch(Exception ex){message.Text=ex.Message;}
             };
             remove.Click+=(sender,args)=>{if(queued.SelectedItem is StagedImport item)queue.Remove(item);invalidate();};clear.Click+=(sender,args)=>{queue.Clear();invalidate();};
@@ -457,7 +457,16 @@ namespace MazandashtInvoiceStudio
         }
         private sealed class StagedImport
         {
-            internal ImportRequest Request;internal string Description;
+            internal ImportRequest Request;internal string Description,Fingerprint;
+            internal static string Identity(string path,string sheet,ImportRequest request)
+            {
+                var text=new System.Text.StringBuilder();
+                Action<string> add=value=>text.Append((value??"").Length).Append(':').Append(value);
+                add(path);add(sheet);add(request.Entity);
+                foreach(var pair in request.Mapping.OrderBy(p=>p.Key,StringComparer.Ordinal)){add(pair.Key);add(pair.Value);}
+                foreach(DataRow row in request.Data.Rows)foreach(DataColumn col in request.Data.Columns)add(Convert.ToString(row[col],System.Globalization.CultureInfo.InvariantCulture));
+                using(var hash=System.Security.Cryptography.SHA256.Create())return Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text.ToString())));
+            }
             public override string ToString()=>Description;
         }
         private void About_Click(object sender,RoutedEventArgs e)

@@ -27,6 +27,7 @@ namespace MazandashtInvoiceStudio.Services
         private static string[] HtmlTables(string text)
         {
             var matches=System.Text.RegularExpressions.Regex.Matches(text,@"<table\b[^>]*>.*?</table\s*>",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.Singleline);
+            if(System.Text.RegularExpressions.Regex.Matches(text,@"<table\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count>matches.Count)throw new FormatException("جدول‌های HTML تو در تو باید ابتدا به جدول‌های مستقل یا CSV تبدیل شوند.");
             return matches.Count==0?new[]{text}:matches.Cast<System.Text.RegularExpressions.Match>().Select(m=>m.Value).ToArray();
         }
         public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true,int skipRows=0)

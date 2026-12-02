@@ -38,6 +38,10 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("BAD-ACCOUNT","missing","محصول آزمون مالی"))},"تومان").HasErrors,"Missing account was guessed.");
                 var broken=InvoiceRow("BAD-DATE","0007","محصول آزمون مالی");broken[1]="5/1";Assert(FinancialImport.Prepare(new[]{Request("PurchaseInvoices",broken)},"تومان").HasErrors,"Partial date was guessed.");
                 var staged=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("STALE","0007","محصول آزمون مالی"))},"تومان");Sql("UPDATE Customers SET Phone='09112223344' WHERE Code='0007'");bool rejected=false;try{FinancialImport.Commit(staged);}catch(InvalidOperationException){rejected=true;}Assert(rejected&&Database.LoadInvoices().Rows.Count==1,"Stale financial preview committed.");
+                var blocked=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("NO-BACKUP","0007","محصول آزمون مالی"))},"تومان");
+                string backupDir=DatabaseBackupService.BackupDirectory,moved=backupDir+"-fixture";Directory.Move(backupDir,moved);File.WriteAllText(backupDir,"block backup creation");
+                try{rejected=false;try{FinancialImport.Commit(blocked);}catch{rejected=true;}Assert(rejected&&Database.LoadInvoices().Rows.Count==1,"Backup failure allowed financial mutation.");}
+                finally{File.Delete(backupDir);Directory.Move(moved,backupDir);}
                 var rollback=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("ROLLBACK","0007","محصول آزمون مالی")),Request("Payments",new[]{"rollback-payment","ROLLBACK","نقدی","20","confirmed",DateTime.Today.ToString("yyyy-MM-dd")})},"تومان");
                 Sql("CREATE TRIGGER RejectFinancialPayment BEFORE INSERT ON Payments WHEN NEW.AmountExact='20' BEGIN SELECT RAISE(ABORT,'fixture payment failure'); END");rejected=false;try{FinancialImport.Commit(rollback);}catch{rejected=true;}Sql("DROP TRIGGER RejectFinancialPayment");
                 Assert(rejected&&Database.LoadInvoices().Rows.Count==1,"Payment failure did not roll back invoice and keys atomically.");
@@ -53,6 +57,8 @@ namespace MazandashtInvoiceStudio.Services
                 decimal debit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]),credit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]);
                 Assert(credit-debit==after.Balance,"Purchase journal party balance disagrees with invoice.");
                 after.Options.Kind="sale";Database.SaveInvoice(after);journal=PaymentJournal.Load();debit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]);credit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]);Assert(debit-credit==after.Balance&&journal.Rows.Cast<DataRow>().Any(r=>Convert.ToString(r["رویداد"])=="تخفیف فروش"),"Sale journal signs are incorrect.");
+                var unclassified=Database.LoadInvoiceByUid(after.Uid);unclassified.Options.KindUnconfirmed=true;Database.SaveInvoice(unclassified);
+                journal=PaymentJournal.Load();Assert(journal.Rows.Count==1&&Convert.ToString(journal.Rows[0]["رویداد"])=="نوع نامشخص"&&(decimal)journal.Rows[0]["بدهکار"]==0&&(decimal)journal.Rows[0]["بستانکار"]==0,"Unknown legacy invoice kind was guessed in the journal.");
                 // A failed migration leaves its schema marker absent and is safely retryable.
                 Sql("DROP TABLE FinancialImportKeys; DELETE FROM SchemaMigrations WHERE Version=10; CREATE TABLE FinancialImportKeys(Fixture TEXT)");rejected=false;try{FinancialImport.Migrate();}catch{rejected=true;}Assert(rejected,"Conflicting financial migration was ignored.");
                 using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";Assert(Convert.ToInt32(q.ExecuteScalar())==9,"Failed financial migration advanced schema.");}

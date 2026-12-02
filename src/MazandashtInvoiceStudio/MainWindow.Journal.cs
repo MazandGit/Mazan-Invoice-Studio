@@ -9,6 +9,7 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private System.Threading.Tasks.Task journalLoading;
         private void Journal_Click(object sender,RoutedEventArgs e)
         {
             var panel=new DockPanel {Margin=new Thickness(10)};var top=new StackPanel();
@@ -18,28 +19,32 @@ namespace MazandashtInvoiceStudio
             top.Children.Add(bar);var totals=Label("");top.Children.Add(totals);DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
             var grid=new DataGrid{IsReadOnly=true,AutoGenerateColumns=true,CanUserAddRows=false,SelectionMode=DataGridSelectionMode.Single};
             grid.AutoGeneratingColumn+=(s,args)=>{if(args.PropertyName=="شناسه سند"||args.PropertyName=="تاریخ مرتب‌سازی")args.Cancel=true;};panel.Children.Add(grid);
-            Action load=()=>
+            int requestVersion=0;
+            Func<System.Threading.Tasks.Task> load=async()=>
             {
                 try
                 {
-                    var table=PaymentJournal.Load(drafts.IsChecked==true);DateTime? start=string.IsNullOrWhiteSpace(from.Text)?(DateTime?)null:FinancialImport.ParseDate(from.Text);DateTime? end=string.IsNullOrWhiteSpace(to.Text)?(DateTime?)null:FinancialImport.ParseDate(to.Text);
+                    int version=++requestVersion;bool showDrafts=drafts.IsChecked==true;refresh.IsEnabled=false;totals.Text="در حال خواندن دفتر…";
+                    var table=await System.Threading.Tasks.Task.Run(()=>PaymentJournal.Load(showDrafts));if(version!=requestVersion)return;DateTime? start=string.IsNullOrWhiteSpace(from.Text)?(DateTime?)null:FinancialImport.ParseDate(from.Text);DateTime? end=string.IsNullOrWhiteSpace(to.Text)?(DateTime?)null:FinancialImport.ParseDate(to.Text);
                     if(start.HasValue&&end.HasValue&&start>end)throw new FormatException("تاریخ آغاز بعد از پایان است.");
                     string needle=search.Text.Trim(),currency=Convert.ToString(unit.SelectedItem);var filtered=table.Clone();
                     foreach(DataRow row in table.Rows)
                         if(Convert.ToString(row["واحد پول"])==currency&&(!start.HasValue||(DateTime)row["تاریخ مرتب‌سازی"]>=start.Value)&&(!end.HasValue||(DateTime)row["تاریخ مرتب‌سازی"]<=end.Value)&&(needle.Length==0||new[]{"شماره فاکتور","طرف حساب","کد حساب"}.Any(col=>Convert.ToString(row[col]).IndexOf(needle,StringComparison.CurrentCultureIgnoreCase)>=0)))filtered.ImportRow(row);
                     filtered.DefaultView.Sort="[تاریخ مرتب‌سازی] DESC";grid.ItemsSource=filtered.DefaultView;
                     decimal debit=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]),credit=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]),pending=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["مبلغ در انتظار"]);
-                    totals.Text=filtered.Rows.Count+" رویداد | بدهکار: "+debit.ToString("N2")+" | بستانکار: "+credit.ToString("N2")+" | "+(debit==credit?"تسویه":(debit>credit?"مانده بدهکار: ":"مانده بستانکار: ")+Math.Abs(debit-credit).ToString("N2"))+" "+currency+" | در انتظار: "+pending.ToString("N2");
+                    int unknown=filtered.Rows.Cast<DataRow>().Count(r=>Convert.ToString(r["وضعیت"])=="نیازمند تعیین نوع");
+                    totals.Text=(unknown>0?unknown+" سند با نوع نامشخص از جمع خارج است | ":"")+filtered.Rows.Count+" رویداد | بدهکار: "+debit.ToString("N2")+" | بستانکار: "+credit.ToString("N2")+" | "+(debit==credit?"تسویه":(debit>credit?"مانده بدهکار: ":"مانده بستانکار: ")+Math.Abs(debit-credit).ToString("N2"))+" "+currency+" | در انتظار: "+pending.ToString("N2");
                 }
                 catch(Exception ex){grid.ItemsSource=null;totals.Text=ex.Message;}
+                finally{refresh.IsEnabled=true;}
             };
-            refresh.Click+=(s,args)=>load();open.Click+=(s,args)=>
+            refresh.Click+=async(s,args)=>await load();open.Click+=(s,args)=>
             {
                 if(!(grid.SelectedItem is DataRowView selected)){totals.Text="ابتدا یک رویداد را انتخاب کنید.";return;}
                 try{var saved=Database.LoadInvoiceByUid(Convert.ToString(selected["شناسه سند"]));if(saved==null)throw new InvalidOperationException("سند پیدا نشد.");InlineClose_Click(s,args);LoadDraft(saved);}
                 catch(Exception ex){totals.Text=ex.Message;}
             };
-            import.Click+=(s,args)=>ShowSettingsHub(4);load();ShowInline(panel,"دفتر روزنامه و گردش پرداخت‌ها");
+            import.Click+=(s,args)=>{ShowSettingsHub(4);if(InlineContent.Content is TabControl hub && ((TabItem)hub.Items[4]).Content is TabControl transfer){transfer.SelectedIndex=1;var editor=((TabItem)transfer.Items[1]).Content as StackPanel;var group=editor?.Children.OfType<ComboBox>().SingleOrDefault(c=>c.Name=="FinancialImportGroup");if(group!=null)group.SelectedIndex=2;}};ShowInline(panel,"دفتر روزنامه و گردش پرداخت‌ها");journalLoading=load();
         }
     }
 }

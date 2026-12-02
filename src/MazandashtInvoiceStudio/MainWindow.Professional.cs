@@ -53,6 +53,7 @@ namespace MazandashtInvoiceStudio
         }
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
+            if(e.Key==Key.Escape && navigationFlyout?.IsOpen==true){CloseNavigation();e.Handled=true;return;}
             if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
             if(invoice==null)return;

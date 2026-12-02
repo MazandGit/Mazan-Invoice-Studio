@@ -12,6 +12,7 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private void NavigationInvoked(object sender, RoutedEventArgs e) => CloseNavigation();
         private void NavigationWindow_Deactivated(object sender, EventArgs e) => CloseNavigation();
         private Popup navigationFlyout;
         private Button navigationOwner;
@@ -45,7 +46,7 @@ namespace MazandashtInvoiceStudio
             var icon = new Image { Source = original?.Source, Width = 20, Height = 20 };
             var plate = new Border { Style = (Style)FindResource("NavigationIconPlate"), Child = icon, Margin = new Thickness(4) };
             DockPanel.SetDock(plate, Dock.Right);
-            var label = new TextBlock { Text = Convert.ToString(owner.ToolTip), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 7, 0), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0 };
+            var label = new TextBlock { FlowDirection = FlowDirection.RightToLeft, Text = Convert.ToString(owner.ToolTip), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 7, 0), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0 };
             var content = new DockPanel { FlowDirection = FlowDirection.LeftToRight, LastChildFill = true };
             content.Children.Add(plate); content.Children.Add(label);
             navigationAction = new Button { Style = (Style)FindResource("NavigationExpandedButton"), Content = content, Width = 216, Height = 48, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = new SolidColorBrush(Color.FromRgb(37, 70, 81)), BorderBrush = new SolidColorBrush(Color.FromRgb(88, 196, 165)), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Focusable = false };
