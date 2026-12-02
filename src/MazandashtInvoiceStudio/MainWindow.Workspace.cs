@@ -45,6 +45,7 @@ namespace MazandashtInvoiceStudio
         private void NavigationButton_MouseLeave(object sender,MouseEventArgs e)=>QueueNavigationClose();
         private void FullScreen_Click(object sender,RoutedEventArgs e)
         {
+            CloseNavigation();
             if(!fullScreen){previousState=WindowState;previousResize=ResizeMode;previousStyle=WindowStyle;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;fullScreen=true;FullScreenButton.ToolTip="بازگشت از تمام‌صفحه · F11";}
             else{WindowState=WindowState.Normal;WindowStyle=previousStyle;ResizeMode=previousResize;WindowState=previousState;fullScreen=false;FullScreenButton.ToolTip="تمام‌صفحه · F11";}
         }

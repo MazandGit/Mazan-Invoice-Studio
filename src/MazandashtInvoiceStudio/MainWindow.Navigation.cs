@@ -60,11 +60,13 @@ namespace MazandashtInvoiceStudio
             navigationFlyout = new Popup { PlacementTarget = owner, Placement = PlacementMode.Custom, AllowsTransparency = true, StaysOpen = true, Child = host, FlowDirection = FlowDirection.LeftToRight, CustomPopupPlacementCallback = (popupSize, targetSize, offset) => new[] { new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, 0), PopupPrimaryAxis.Horizontal) } };
             navigationFlyout.IsOpen = true;
             int level = AnimationLevel;
+            var iconSlide = new TranslateTransform(-3,0); plate.RenderTransform = iconSlide;
             if (level == 0) label.Opacity = 1;
             else
             {
                 var duration = AnimationDuration(level);
                 var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                iconSlide.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(0,-3,duration){EasingFunction=ease});
                 action.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(48, 216, duration) { EasingFunction = ease });
                 label.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, duration));
                 var slide = new TranslateTransform(8, 0); label.RenderTransform = slide;
