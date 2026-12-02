@@ -48,7 +48,15 @@ namespace MazandashtInvoiceStudio
             {
                 if(scroll!=null)scroll.ScrollToVerticalOffset(offset);Pump();UpdateLayout();
                 string filename=key+"-"+(++page).ToString("00",CultureInfo.InvariantCulture)+".png";
-                var image=new RenderTargetBitmap((int)Math.Ceiling(WorkspaceScroll.ActualWidth),(int)Math.Ceiling(WorkspaceScroll.ActualHeight),96,96,PixelFormats.Pbgra32);image.Render(WorkspaceScroll);
+                // Render the owning Window so its RTL transform and background are included.
+                // Rendering the RTL child alone reverses the inherited coordinate transform.
+                var rendered=new RenderTargetBitmap((int)Math.Ceiling(ActualWidth),(int)Math.Ceiling(ActualHeight),96,96,PixelFormats.Pbgra32);rendered.Render(this);
+                var image=new CroppedBitmap(rendered,new Int32Rect(0,0,Math.Min(rendered.PixelWidth,(int)Math.Ceiling(WorkspaceScroll.ActualWidth)),Math.Min(rendered.PixelHeight,(int)Math.Ceiling(WorkspaceScroll.ActualHeight))));
+                if(key=="01-dashboard"&&page==1)
+                {
+                    var pixel=new byte[4];image.CopyPixels(new Int32Rect(image.PixelWidth-64,16,1,1),pixel,4,0);
+                    if(pixel[0]<230||pixel[1]<230||pixel[2]<230||pixel[3]<250)throw new InvalidOperationException("Gallery lost the physical right-hand brand badge or opaque page background.");
+                }
                 using(var output=File.Create(Path.Combine(galleryDirectory,filename))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));encoder.Save(output);}
                 GalleryImage(filename,title+" · بخش "+Core.PersianText.Digits(page.ToString()));
                 if(scroll==null||offset>=scroll.ScrollableHeight-1)break;

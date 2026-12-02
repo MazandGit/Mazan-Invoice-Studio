@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -17,7 +18,7 @@ namespace MazandashtInvoiceStudio
         private readonly System.Threading.SemaphoreSlim dashboardReadGate=new System.Threading.SemaphoreSlim(1,1);
         private ComboBox dashboardCurrency,dashboardPeriod;
         private TextBlock dashboardMessage;
-        private WrapPanel dashboardCards;
+        private UniformGrid dashboardCards;
         private DataGrid dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts;
         private DashboardData dashboardData;
         private void ShowDashboard()
@@ -59,7 +60,7 @@ namespace MazandashtInvoiceStudio
             foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume})tools.Children.Add(item);root.Children.Add(tools);
             purchase.Click+=(s,e)=>{if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}};
             sale.Click+=(s,e)=>{if(TryNewInvoice("sale")){ShowInvoiceEditor();CustomerCombo.Focus();}};resume.Click+=(s,e)=>ShowInvoiceEditor();
-            dashboardCards=new WrapPanel {Margin=new Thickness(0,14,0,10)};root.Children.Add(dashboardCards);
+            dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,10)};root.Children.Add(dashboardCards);
             dashboardMessage=Label("در حال خواندن اطلاعات…");root.Children.Add(dashboardMessage);
             dashboardRecent=DashboardTable();dashboardDrafts=DashboardTable();dashboardPending=DashboardTable();dashboardProducts=DashboardTable();
             root.Children.Add(DashboardSection("پیش‌نویس‌های قابل ادامه",dashboardDrafts,true));
@@ -118,7 +119,7 @@ namespace MazandashtInvoiceStudio
                 foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currency},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency}})
                 {
                     var text=new StackPanel();text.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#63776C"),FontSize=12});text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#174B38"),FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,9,0,0),TextWrapping=TextWrapping.Wrap});
-                    dashboardCards.Children.Add(new Border {Child=text,Width=219,MinHeight=92,Padding=new Thickness(15),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#DCE7DF"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14)});
+                    dashboardCards.Children.Add(new Border {Child=text,MinHeight=92,Padding=new Thickness(15),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#DCE7DF"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14)});
                 }
                 dashboardRecent.ItemsSource=result.Recent.DefaultView;dashboardDrafts.ItemsSource=result.Drafts.DefaultView;dashboardPending.ItemsSource=result.Pending.DefaultView;dashboardProducts.ItemsSource=result.Products.DefaultView;
                 dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"آمار فقط اسناد صادرشدهٔ بازه و واحد پول انتخابی را شامل می‌شود؛ پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");
