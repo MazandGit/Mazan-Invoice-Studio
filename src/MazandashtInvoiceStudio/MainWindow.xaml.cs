@@ -22,11 +22,12 @@ namespace MazandashtInvoiceStudio
         public MainWindow()
         {
             InitializeComponent();
+            FitStartupWindow();
             LoadCustomers();
             ReloadCatalog();
             NewInvoice();
             ShowDashboardCore();
-            Loaded+=(sender,args)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
+            Loaded+=(sender,args)=>{FitRestoredWindow();if(dashboardActive)dashboardLoading=RefreshDashboard();};
             Closed+=(sender,args)=>{dashboardClosed=true;++dashboardGeneration;};
         }
 
@@ -100,6 +101,7 @@ namespace MazandashtInvoiceStudio
             RoundingDirectionCombo.SelectedIndex=invoice.Options.WeightDirection=="up"?1:invoice.Options.WeightDirection=="down"?2:0;
             StatusText.Text = "پیش‌نویس";
             RefreshTotals();SetEditorState();
+            RememberDraft();
         }
 
         private bool TryNewInvoice(string kind)
@@ -316,17 +318,25 @@ namespace MazandashtInvoiceStudio
 
         private void SaveDraft_Click(object sender, RoutedEventArgs e)
         {
-            if (!ValidateInvoice()) return;
+            SaveDraft(showSuccess: true);
+        }
+
+        private bool SaveDraft(bool showSuccess)
+        {
+            if (!ValidateInvoice()) return false;
             try
             {
                 invoice.Status = "پیش‌نویس";
                 Database.SaveInvoice(invoice);
                 StatusText.Text = invoice.Status;
-                UiNotice.Show("پیش‌نویس در پایگاه داده محلی ذخیره شد.\nشناسه یکتا: " + invoice.Uid);
+                RememberDraft();
+                if (showSuccess) UiNotice.Show("پیش‌نویس در پایگاه داده محلی ذخیره شد.\nشناسه یکتا: " + invoice.Uid);
+                return true;
             }
             catch (Exception ex)
             {
                 UiNotice.Show("ذخیره پیش‌نویس ناموفق بود: " + ex.Message, "خطای ذخیره‌سازی");
+                return false;
             }
         }
 
@@ -367,29 +377,6 @@ namespace MazandashtInvoiceStudio
             line.BasketId=product.BasketId;line.BasketName=product.BasketName;line.TarePerBasket=product.TareKg;
             line.SetRounding(invoice.RoundingUnit,invoice.RoundingDirection);line.NotifyCatalogChanged();
             FocusLine(invoice.Lines.IndexOf(line),2);RefreshTotals();
-        }
-
-        private void RemoveLine_Click(object sender, RoutedEventArgs e)
-        {
-            if(!CanEditInvoice())return;
-            if ((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine line)
-            {
-                if (UiNotice.Show("ردیف انتخاب‌شده حذف شود؟", "حذف ردیف", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                if (!CommitGrid(LinesGrid)) return;
-                if (invoice.Lines.Count == 1)
-                {
-                    line.CargoId = null; line.BasketId = null;
-                    line.ProductName = "";
-                    line.BasketName = "";
-                    line.BasketCount = 0;
-                    line.GrossWeight = 0m;
-                    line.TarePerBasket = 0m;
-                    line.LossPercent = 0m;
-                    line.Price = 0m;
-                }
-                else invoice.Lines.Remove(line);
-            }
-            RefreshTotals();
         }
 
         private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -534,6 +521,7 @@ namespace MazandashtInvoiceStudio
             StatusText.Text = invoice.Status;SetEditorState();
             ApplyCalc();
             RefreshTotals();
+            RememberDraft();
         }
 
         private void Archive_Click(object sender, RoutedEventArgs e)

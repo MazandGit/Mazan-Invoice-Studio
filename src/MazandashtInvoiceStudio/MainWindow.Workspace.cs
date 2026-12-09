@@ -43,8 +43,27 @@ namespace MazandashtInvoiceStudio
         private void FullScreen_Click(object sender,RoutedEventArgs e)
         {
             CloseNavigation();
-            if(!fullScreen){previousState=WindowState;previousResize=ResizeMode;previousStyle=WindowStyle;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;fullScreen=true;FullScreenButton.ToolTip="بازگشت از تمام‌صفحه · F11";}
-            else{WindowState=WindowState.Normal;WindowStyle=previousStyle;ResizeMode=previousResize;WindowState=previousState;fullScreen=false;FullScreenButton.ToolTip="تمام‌صفحه · F11";}
+            if (!fullScreen)
+            {
+                previousState = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+                previousResize = ResizeMode;
+                previousStyle = WindowStyle;
+                WindowStyle = WindowStyle.None;
+                ResizeMode = ResizeMode.NoResize;
+                WindowState = WindowState.Maximized;
+                fullScreen = true;
+                FullScreenButton.ToolTip = "بازگشت از تمام‌صفحه · F11";
+            }
+            else
+            {
+                WindowState = WindowState.Normal;
+                WindowStyle = previousStyle;
+                ResizeMode = previousResize;
+                WindowState = previousState;
+                fullScreen = false;
+                FullScreenButton.ToolTip = "تمام‌صفحه · F11";
+                if (WindowState == WindowState.Normal) FitRestoredWindow();
+            }
         }
         private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>ShowDashboard();
         private static TabItem Tab(string title,object content)=>new TabItem {Header=title,Content=content,Padding=new Thickness(12,9,12,9)};

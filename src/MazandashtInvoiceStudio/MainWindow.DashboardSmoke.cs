@@ -2,6 +2,7 @@ using System;
 using System.Data;
 using System.Linq;
 using System.Windows;
+using System.Windows.Interop;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -11,6 +12,14 @@ namespace MazandashtInvoiceStudio
         internal void RunDashboardSmoke()
         {
             WaitForImport(()=>dashboardLoading.IsCompleted);Pump();
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            var monitor = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(MonitorInfo)) };
+            if (!GetWindowRect(handle, out NativeRect window) ||
+                !GetMonitorInfo(MonitorFromWindow(handle, 2), ref monitor) ||
+                window.Left < monitor.WorkArea.Left || window.Top < monitor.WorkArea.Top ||
+                window.Right > monitor.WorkArea.Right || window.Bottom > monitor.WorkArea.Bottom ||
+                !CloseApplicationButton.IsVisible)
+                throw new InvalidOperationException("The initial window or close action does not fit on screen.");
             if(!dashboardActive||DashboardScroll.Visibility!=Visibility.Visible||InvoiceScroll.Visibility!=Visibility.Collapsed||InvoiceControls.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Startup is not the independent dashboard.");
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
             if(BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Min(railPoint.X,railOther.X))>3)throw new InvalidOperationException("Brand badge is not twice size and centered across the rail/workspace boundary.");
