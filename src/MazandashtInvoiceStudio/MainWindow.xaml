@@ -2,16 +2,6 @@
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
-    <Style x:Key="RemovableInvoiceRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-      <EventSetter Event="ContextMenuOpening" Handler="InvoiceRowMenu_Opening"/>
-      <Setter Property="ContextMenu">
-        <Setter.Value>
-          <ContextMenu FlowDirection="RightToLeft">
-            <MenuItem Header="حذف ردیف" Click="InvoiceRowMenu_Remove"/>
-          </ContextMenu>
-        </Setter.Value>
-      </Setter>
-    </Style>
   </Window.Resources>
   <Grid>
   <ScrollViewer x:Name="WorkspaceScroll" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -155,7 +145,7 @@
                     <Button x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
                   </WrapPanel>
                 </StackPanel>
-                <DataGrid x:Name="LinesGrid" RowStyle="{StaticResource RemovableInvoiceRow}" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
+                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
                   <DataGrid.Columns>
                     <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="130">
                       <DataGridTemplateColumn.CellTemplate>
@@ -269,7 +259,7 @@
                     </WrapPanel>
                     <TextBlock Text="۲  پرداخت‌ها و اسناد تسویه" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   </DockPanel>
-                  <DataGrid x:Name="PaymentsGrid" RowStyle="{StaticResource RemovableInvoiceRow}" Height="180" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
+                  <DataGrid x:Name="PaymentsGrid" LoadingRow="Payment_LoadingRow" Height="180" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
                     <DataGrid.Columns>
                       <DataGridComboBoxColumn Header="روش" SelectedItemBinding="{Binding Method,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:PaymentMethods.Items}}" MinWidth="80"/>
                       <DataGridTextColumn Header="مبلغ" Width="*" MinWidth="80">

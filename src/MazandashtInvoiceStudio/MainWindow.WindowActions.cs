@@ -71,7 +71,7 @@ namespace MazandashtInvoiceStudio
         protected override void OnClosing(CancelEventArgs e)
         {
             base.OnClosing(e);
-            if (e.Cancel) return;
+            if (e.Cancel || NoticeLayer == null) return;
             if (NoticeLayer.IsVisible)
             {
                 e.Cancel = true;

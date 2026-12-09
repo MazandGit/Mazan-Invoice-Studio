@@ -206,6 +206,10 @@ namespace MazandashtInvoiceStudio
             }
             else ShowIssueDateError("تاریخ نامعتبر است؛ مثال ۰۵۰۸ یا ۱۴۰۵/۰۵/۰۸. مقدار را اصلاح کنید؛ تاریخ قبلی حفظ شده است.");
         }
-        private void Line_LoadingRow(object sender,DataGridRowEventArgs e)=>e.Row.Header=PersianText.Digits((e.Row.GetIndex()+1).ToString(CultureInfo.InvariantCulture));
+        private void Line_LoadingRow(object sender, DataGridRowEventArgs e)
+        {
+            e.Row.Header = PersianText.Digits((e.Row.GetIndex() + 1).ToString(CultureInfo.InvariantCulture));
+            AttachInvoiceRowMenu(e.Row);
+        }
     }
 }

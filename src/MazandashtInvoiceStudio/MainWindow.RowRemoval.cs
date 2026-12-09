@@ -8,6 +8,19 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private void Payment_LoadingRow(object sender, DataGridRowEventArgs e) => AttachInvoiceRowMenu(e.Row);
+
+        private void AttachInvoiceRowMenu(DataGridRow row)
+        {
+            if (row.ContextMenu != null) return;
+            var menu = new ContextMenu { FlowDirection = FlowDirection.RightToLeft };
+            var remove = new MenuItem { Header = "حذف ردیف" };
+            remove.Click += (sender, args) => RemoveInvoiceRow(menu.Tag);
+            menu.Items.Add(remove);
+            row.ContextMenu = menu;
+            row.ContextMenuOpening += InvoiceRowMenu_Opening;
+        }
+
         private void InvoiceRowMenu_Opening(object sender, ContextMenuEventArgs e)
         {
             if (!e.Handled) e.Handled = !PrepareInvoiceRowMenu((DataGridRow)sender);
@@ -22,11 +35,6 @@ namespace MazandashtInvoiceStudio
             menu.Tag = row.Item;
             ((MenuItem)menu.Items[0]).Header = row.Item is Payment ? "حذف پرداخت / چک" : "حذف ردیف";
             return true;
-        }
-
-        private void InvoiceRowMenu_Remove(object sender, RoutedEventArgs e)
-        {
-            if (((MenuItem)sender).Parent is ContextMenu menu) RemoveInvoiceRow(menu.Tag);
         }
 
         private void RemoveLine_Click(object sender, RoutedEventArgs e) =>
