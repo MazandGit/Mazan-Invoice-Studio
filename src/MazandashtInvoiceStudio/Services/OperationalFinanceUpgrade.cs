@@ -2,6 +2,8 @@ using System;
 using System.Data;
 using System.Data.SQLite;
 using System.Globalization;
+using System.Collections.Generic;
+using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -329,9 +331,99 @@ VALUES
                     q.Parameters.AddWithValue("@description", "Operational ledger, weighbridge, bank books, flexible imports, custom fields, exchange rates, double-entry journal and audit foundation");
                     q.ExecuteNonQuery();
                 }
+                ConvertLegacyAmountsToRial(c,tx);
                 tx.Commit();
             }
         }
+
+        internal static void ConvertLegacyAmountsToRial(SQLiteConnection c,SQLiteTransaction tx)
+        {
+            string defaultCurrency=Setting(c,tx,"CurrencyUnit","تومان");
+            if(IsToman(defaultCurrency))
+            {
+                var products=new List<Tuple<long,decimal>>();
+                using(var q=c.CreateCommand())
+                {
+                    q.Transaction=tx;q.CommandText="SELECT Id,COALESCE(DefaultPriceExact,CAST(DefaultPrice AS TEXT)) FROM Products";
+                    using(var r=q.ExecuteReader())while(r.Read())products.Add(Tuple.Create(r.GetInt64(0),DecimalValue(r.GetValue(1))*10m));
+                }
+                foreach(var item in products)Exec(c,tx,"UPDATE Products SET DefaultPrice=@value,DefaultPriceExact=@exact WHERE Id=@id",("@value",Convert.ToDouble(item.Item2,CultureInfo.InvariantCulture)),("@exact",Exact(item.Item2)),("@id",item.Item1));
+                var cargos=new List<Tuple<long,decimal>>();
+                using(var q=c.CreateCommand())
+                {
+                    q.Transaction=tx;q.CommandText="SELECT Id,PriceExact FROM CargoTypes";
+                    using(var r=q.ExecuteReader())while(r.Read())cargos.Add(Tuple.Create(r.GetInt64(0),DecimalValue(r.GetValue(1))*10m));
+                }
+                foreach(var item in cargos)Exec(c,tx,"UPDATE CargoTypes SET PriceExact=@exact WHERE Id=@id",("@exact",Exact(item.Item2)),("@id",item.Item1));
+            }
+
+            var invoices=new List<Tuple<string,string,string,string>>();
+            using(var q=c.CreateCommand())
+            {
+                q.Transaction=tx;q.CommandText="SELECT Uid,COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),COALESCE(OptionsJson,'') FROM Invoices";
+                using(var r=q.ExecuteReader())while(r.Read())invoices.Add(Tuple.Create(r.GetString(0),Convert.ToString(r.GetValue(1),CultureInfo.InvariantCulture),Convert.ToString(r.GetValue(2),CultureInfo.InvariantCulture),Convert.ToString(r.GetValue(3),CultureInfo.InvariantCulture)));
+            }
+            foreach(var invoice in invoices)
+            {
+                InvoiceOptions options=InvoiceOptions.FromJson(invoice.Item4);
+                if(IsToman(options.Currency))
+                {
+                    decimal discount=DecimalValue(invoice.Item2)*10m,extra=DecimalValue(invoice.Item3)*10m;
+                    Exec(c,tx,"UPDATE Invoices SET DiscountAmount=@discount,DiscountAmountExact=@discountExact,ExtraCost=@extra,ExtraCostExact=@extraExact WHERE Uid=@uid",
+                        ("@discount",Convert.ToDouble(discount,CultureInfo.InvariantCulture)),("@discountExact",Exact(discount)),
+                        ("@extra",Convert.ToDouble(extra,CultureInfo.InvariantCulture)),("@extraExact",Exact(extra)),("@uid",invoice.Item1));
+                    var lines=new List<Tuple<long,decimal,decimal>>();
+                    using(var q=c.CreateCommand())
+                    {
+                        q.Transaction=tx;q.CommandText="SELECT Id,COALESCE(PriceExact,CAST(Price AS TEXT)),COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines WHERE InvoiceUid=@uid";q.Parameters.AddWithValue("@uid",invoice.Item1);
+                        using(var r=q.ExecuteReader())while(r.Read())lines.Add(Tuple.Create(r.GetInt64(0),DecimalValue(r.GetValue(1))*10m,DecimalValue(r.GetValue(2))*10m));
+                    }
+                    foreach(var line in lines)Exec(c,tx,"UPDATE InvoiceLines SET Price=@price,PriceExact=@priceExact,Amount=@amount,AmountExact=@amountExact WHERE Id=@id",
+                        ("@price",Convert.ToDouble(line.Item2,CultureInfo.InvariantCulture)),("@priceExact",Exact(line.Item2)),
+                        ("@amount",Convert.ToDouble(line.Item3,CultureInfo.InvariantCulture)),("@amountExact",Exact(line.Item3)),("@id",line.Item1));
+                    var payments=new List<Tuple<long,decimal>>();
+                    using(var q=c.CreateCommand())
+                    {
+                        q.Transaction=tx;q.CommandText="SELECT Id,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments WHERE InvoiceUid=@uid";q.Parameters.AddWithValue("@uid",invoice.Item1);
+                        using(var r=q.ExecuteReader())while(r.Read())payments.Add(Tuple.Create(r.GetInt64(0),DecimalValue(r.GetValue(1))*10m));
+                    }
+                    foreach(var payment in payments)Exec(c,tx,"UPDATE Payments SET Amount=@amount,AmountExact=@exact WHERE Id=@id",
+                        ("@amount",Convert.ToDouble(payment.Item2,CultureInfo.InvariantCulture)),("@exact",Exact(payment.Item2)),("@id",payment.Item1));
+                    options.Freight*=10m;options.DefaultExtra*=10m;options.MoneyRoundStep*=10m;
+                    if(!string.Equals(options.DiscountMode,"percent",StringComparison.OrdinalIgnoreCase))options.DiscountValue*=10m;
+                }
+                options.Currency="ریال";
+                Exec(c,tx,"UPDATE Invoices SET OptionsJson=@json WHERE Uid=@uid",("@json",options.ToJson()),("@uid",invoice.Item1));
+            }
+
+            var policies=new List<Tuple<string,string>>();
+            using(var q=c.CreateCommand())
+            {
+                q.Transaction=tx;q.CommandText="SELECT Key,Value FROM Settings WHERE Key LIKE 'DefaultInvoicePolicy%'";
+                using(var r=q.ExecuteReader())while(r.Read())policies.Add(Tuple.Create(r.GetString(0),r.GetString(1)));
+            }
+            foreach(var policy in policies)
+            {
+                InvoiceOptions options=InvoiceOptions.FromJson(policy.Item2);
+                if(IsToman(options.Currency))
+                {
+                    options.Freight*=10m;options.DefaultExtra*=10m;options.MoneyRoundStep*=10m;
+                    if(!string.Equals(options.DiscountMode,"percent",StringComparison.OrdinalIgnoreCase))options.DiscountValue*=10m;
+                }
+                options.Currency="ریال";
+                Exec(c,tx,"UPDATE Settings SET Value=@value WHERE Key=@key",("@value",options.ToJson()),("@key",policy.Item1));
+            }
+            Exec(c,tx,"INSERT OR REPLACE INTO Settings(Key,Value) VALUES('CurrencyUnit','ریال')");
+            Exec(c,tx,"INSERT OR REPLACE INTO Settings(Key,Value) VALUES('ConvertCurrencyValues','False')");
+        }
+
+        private static string Setting(SQLiteConnection c,SQLiteTransaction tx,string key,string fallback)
+        {
+            using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText="SELECT Value FROM Settings WHERE Key=@key";q.Parameters.AddWithValue("@key",key);object value=q.ExecuteScalar();return value==null||value==DBNull.Value?fallback:Convert.ToString(value,CultureInfo.InvariantCulture);}
+        }
+        private static bool IsToman(string currency)=>string.Equals((currency??"").Trim(),"تومان",StringComparison.OrdinalIgnoreCase)||string.Equals((currency??"").Trim(),"TOMAN",StringComparison.OrdinalIgnoreCase)||string.Equals((currency??"").Trim(),"IRT",StringComparison.OrdinalIgnoreCase);
+        private static decimal DecimalValue(object value)=>Convert.ToDecimal(Convert.ToString(value,CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);
+        private static string Exact(decimal value)=>value.ToString(CultureInfo.InvariantCulture);
 
         private static void Exec(SQLiteConnection c, SQLiteTransaction tx, string sql, params (string, object)[] values)
         {
