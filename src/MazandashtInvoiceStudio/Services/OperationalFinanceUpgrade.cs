@@ -21,6 +21,9 @@ namespace MazandashtInvoiceStudio.Services
                     throw new InvalidOperationException("پیش‌نیاز مهاجرت دفترهای عملیاتی و مالی نسخه ۱۱ موجود نیست؛ ساختار دیتابیس تغییر نکرد.");
             }
 
+            // Require a verified backup before any persistent schema change.
+            DatabaseBackupService.CreateBackup();
+
             // Financial and operational values are persisted as invariant decimal TEXT.
             // No currency conversion or floating-point arithmetic is performed in this migration.
             using (var c = Database.Open())
