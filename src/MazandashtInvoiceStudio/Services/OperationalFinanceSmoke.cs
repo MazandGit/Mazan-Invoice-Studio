@@ -154,8 +154,8 @@ INSERT INTO DuplicateCandidates(ImportRowId,CandidateEntityType,CandidateEntityU
 VALUES((SELECT Id FROM ImportRows WHERE BatchUid='BATCH-1' AND SourceRowNumber=2),'BankTransaction','existing-uid',82,'date+amount+direction')",("@now",now));
                 Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM DuplicateCandidates WHERE Resolution='pending'"),CultureInfo.InvariantCulture)==1,"duplicate review queue was not retained");
 
-                Execute(@"INSERT INTO EntityFieldDefinitions(EntityType,FieldKey,Label,DataType,IsRequired,CreatedAt)
-VALUES('Weighbridge','DriverName','نام راننده','text',0,@now)",("@now",now));
+                Execute(@"INSERT INTO EntityFieldDefinitions(EntityType,FieldKey,Label,DataType,IsRequired)
+VALUES('Weighbridge','DriverName','نام راننده','text',0)",("@now",now));
                 Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM EntityFieldDefinitions WHERE FieldKey='DriverName'"),CultureInfo.InvariantCulture)==1,"custom field definition failed");
 
                 Execute(@"INSERT INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,CreatedAt)
