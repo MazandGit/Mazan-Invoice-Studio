@@ -48,6 +48,38 @@ namespace MazandashtInvoiceStudio
             ShowSignaturesCheck.IsChecked = ReadBool("PrintShowSignatures", true);
         }
 
+        private string LatestRate(string code)
+        {
+            using(var c=Database.Open())using(var q=c.CreateCommand())
+            {
+                q.CommandText="SELECT RateToRialExact FROM ExchangeRates WHERE FromCurrencyCode=@code AND ToCurrencyCode='IRR' ORDER BY EffectiveAt DESC,Id DESC LIMIT 1";
+                q.Parameters.AddWithValue("@code",code);return Convert.ToString(q.ExecuteScalar(),CultureInfo.InvariantCulture);
+            }
+        }
+
+        private bool TryRate(TextBox box,string title,out decimal rate)
+        {
+            rate=0m;if(string.IsNullOrWhiteSpace(box.Text))return true;
+            if(!LocalizedNumberParser.TryParseDecimal(box.Text,out rate)||rate<=0m)
+            {
+                UiNotice.Show("نرخ "+title+" باید عدد مثبت و برحسب ریال برای هر واحد ارز باشد.");box.Focus();box.SelectAll();return false;
+            }
+            return true;
+        }
+
+        private void SaveRate(string code,decimal rate)
+        {
+            if(rate<=0m)return;
+            using(var c=Database.Open())using(var tx=c.BeginTransaction(System.Data.IsolationLevel.Serializable))using(var q=c.CreateCommand())
+            {
+                q.Transaction=tx;q.CommandText=@"INSERT OR REPLACE INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,Notes,CreatedAt)
+VALUES(@from,'IRR',@rate,@date,'manual','نرخ نمایشی ثبت‌شده در تنظیمات',@now)";
+                q.Parameters.AddWithValue("@from",code);q.Parameters.AddWithValue("@rate",rate.ToString(CultureInfo.InvariantCulture));
+                q.Parameters.AddWithValue("@date",DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));q.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));
+                q.ExecuteNonQuery();tx.Commit();
+            }
+        }
+
         private bool ReadBool(string key, bool fallback)
         {
             bool value;
@@ -144,7 +176,7 @@ namespace MazandashtInvoiceStudio
 
             string displayLabel=Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content);
             string displayCode=displayLabel=="تومان"?"TOMAN":displayLabel=="دلار"?"USD":displayLabel=="یورو"?"EUR":"IRR";
-            if(!TryRate(UsdRateBox,"دلار",out decimal usdRate)||!TryRate(EurRateBox,"یورو",out decimal eurRate))return;
+            decimal usdRate=0m,eurRate=0m;if(!TryRate(UsdRateBox,"دلار",out usdRate)||!TryRate(EurRateBox,"یورو",out eurRate))return;
             if(displayCode=="USD"&&usdRate<=0m||displayCode=="EUR"&&eurRate<=0m)
             {UiNotice.Show("برای ارز انتخاب‌شده باید نرخ تبدیل معتبر به ریال وارد کنید.");return;}
             if(usdRate>0m)SaveRate("USD",usdRate);if(eurRate>0m)SaveRate("EUR",eurRate);
