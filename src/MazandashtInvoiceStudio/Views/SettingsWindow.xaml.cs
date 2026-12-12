@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Data.SQLite;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -34,6 +35,7 @@ namespace MazandashtInvoiceStudio
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
             string displayCode=Database.GetSetting("DisplayCurrencyCode","IRR");
             Select(CurrencyCombo,displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":"ریال");
+            UsdRateBox.Text=LatestRate("USD");EurRateBox.Text=LatestRate("EUR");
             LoadColumnWidths();
 
             ShowBasketCountCheck.IsChecked = ReadBool("PrintShowBasketCount", true);
@@ -158,8 +160,6 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PrintRowPadding", padding.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintMarginMm", margin.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintPaper", Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content));
-            string displayLabel=Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content);
-            string displayCode=displayLabel=="تومان"?"TOMAN":displayLabel=="دلار"?"USD":displayLabel=="یورو"?"EUR":"IRR";
             Database.SetSetting("DisplayCurrencyCode",displayCode);
             Database.SetSetting("DisplayCurrencySymbol",displayLabel);
             Database.SetSetting("CurrencyUnit","ریال");
