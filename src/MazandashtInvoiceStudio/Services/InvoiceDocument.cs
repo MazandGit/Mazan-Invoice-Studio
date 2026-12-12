@@ -122,7 +122,7 @@ namespace MazandashtInvoiceStudio.Services
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
             Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,(label=="بدهکار" || label=="بستانکار"?BalanceAmount(i):Money(i,value))+" "+DisplayCurrencyLabel(),strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
             total("کل صورت‌حساب","",f.Subtotal,true);total("تخفیف","",f.Discount,false);
-            total("مالیات بر ارزش افزوده",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
+            total("مالیات بر ارزش افزوده",Quantity(i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
             if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
             if(i.Options.Freight!=0)total("کرایه خودرو — "+Treatment(i.Options.FreightTreatment),"",i.Options.Freight,false);
             if(f.RoundingDifference!=0)total("تعدیل گردکردن مبلغ","",f.RoundingDifference,false);
