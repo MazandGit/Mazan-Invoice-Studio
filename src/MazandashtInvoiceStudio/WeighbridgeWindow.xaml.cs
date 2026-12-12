@@ -145,7 +145,7 @@ namespace MazandashtInvoiceStudio
 
         private void OperationCombo_SelectionChanged(object sender,SelectionChangedEventArgs e)
         {
-            if(OperationCombo.SelectedItem is ComboBoxItem item)
+            if(StatusText!=null&&OperationCombo.SelectedItem is ComboBoxItem item)
                 StatusText.Text=Convert.ToString(item.Tag)=="purchase"?"عملیات خرید: ورود بار":"عملیات فروش: خروج بار";
         }
 
@@ -176,7 +176,7 @@ namespace MazandashtInvoiceStudio
                 TimeBox.Text=Convert.ToString(row["EntryTime"]).Substring(0,5);
                 OperationCombo.SelectedIndex=Convert.ToString(row["OperationType"])=="purchase"?0:1;
                 PartyCombo.SelectedValue=row["PartyId"];
-                ProductCombo.SelectedItem=Catalog.Products().FirstOrDefault(p=>p.CargoId==(row["CargoId"]==DBNull.Value?(int?)null:Convert.ToInt32(row["CargoId"],CultureInfo.InvariantCulture))&&p.BasketId==(row["BasketId"]==DBNull.Value?(int?)null:Convert.ToInt32(row["BasketId"],CultureInfo.InvariantCulture)));
+                ProductCombo.SelectedItem=ProductCombo.Items.OfType<CatalogProduct>().FirstOrDefault(p=>p.CargoId==(row["CargoId"]==DBNull.Value?(int?)null:Convert.ToInt32(row["CargoId"],CultureInfo.InvariantCulture))&&p.BasketId==(row["BasketId"]==DBNull.Value?(int?)null:Convert.ToInt32(row["BasketId"],CultureInfo.InvariantCulture)));
                 GroupBox.Text=Convert.ToString(row["GroupName"]);SubgroupBox.Text=Convert.ToString(row["SubgroupName"]);
                 BasketCountBox.Text=Convert.ToString(row["BasketCount"]);GrossWeightBox.Text=Convert.ToString(row["GrossWeightExact"]);
                 TareBox.Text=Convert.ToString(row["TarePerBasketExact"]);PlateBox.Text=Convert.ToString(row["PlateNumber"]);NotesBox.Text=Convert.ToString(row["Notes"]);
