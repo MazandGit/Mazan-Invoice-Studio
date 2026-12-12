@@ -33,7 +33,7 @@ namespace MazandashtInvoiceStudio
             if(ReferenceEquals(controlsRow,row) && InvoiceControls.IsKeyboardFocusWithin)return;
             if(ReferenceEquals(controlsRow,row) && controlsPrice==row.Price && controlsLoss==row.LossPercent && controlsTare==row.TarePerBasket)return;
             controlsRow=row;controlsPrice=row.Price;controlsLoss=row.LossPercent;controlsTare=row.TarePerBasket;
-            PanelPriceBox.Text=PersianText.Digits(row.Price.ToString(CultureInfo.InvariantCulture));
+            PanelPriceBox.Text=PersianText.Digits(InvoiceDocument.DisplayMoneyValue(invoice,row.Price).ToString(CultureInfo.InvariantCulture));
             PanelLossBox.Text=PersianText.Digits(row.LossPercent.ToString(CultureInfo.InvariantCulture));
             PanelTareText.Text=PersianText.Digits(row.TarePerBasket.ToString("0.###",CultureInfo.InvariantCulture)+" کیلوگرم");
         }
@@ -44,7 +44,7 @@ namespace MazandashtInvoiceStudio
             if(!CanEditInvoice())return;
             try
             {
-                decimal price=Read(PanelPriceBox),loss=Read(PanelLossBox);
+                decimal price=FinancialLedgerService.ConvertDisplayToRial(Read(PanelPriceBox),InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate),loss=Read(PanelLossBox);
                 var selected=LinesGrid.CurrentItem as InvoiceLine ?? LinesGrid.SelectedItem as InvoiceLine;
                 if(selected==null && controlsRow!=null && invoice.Lines.Contains(controlsRow))selected=controlsRow;
                 if(!CommitGrid(LinesGrid))throw new ArgumentException("ورودی ردیف را اصلاح کنید.");
