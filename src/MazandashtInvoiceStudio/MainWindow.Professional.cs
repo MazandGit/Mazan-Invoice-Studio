@@ -187,7 +187,7 @@ namespace MazandashtInvoiceStudio
             {
                 editingCatalogId=c.Id;QuickName.Text=c.Name;
                 QuickLoss.Text=c.LossPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                QuickPrice.Text=c.Price.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                QuickPrice.Text=InvoiceDocument.DisplayMoneyValue(invoice,c.Price).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 var existing=Catalog.Baskets(c.Id).FirstOrDefault();
                 if(existing!=null)QuickBasketChoice.SelectedItem=Catalog.Baskets().FirstOrDefault(item=>item.Id==existing.Id);
             }
@@ -216,7 +216,7 @@ namespace MazandashtInvoiceStudio
                 else
                 {
                     if(!(QuickBasketChoice.SelectedItem is Basket basket))throw new ArgumentException("سبد مجاز را انتخاب کنید؛ ابتدا سبد را مستقل تعریف کنید.");
-                    Catalog.SaveCargoWithBasket(QuickName.Text,QuickNumber(QuickLoss),QuickNumber(QuickPrice),basket.Id,editingCatalogId);
+                    Catalog.SaveCargoWithBasket(QuickName.Text,QuickNumber(QuickLoss),FinancialLedgerService.ConvertDisplayToRial(QuickNumber(QuickPrice),InvoiceDocument.DisplayCurrencyCode(),DateTime.Today),basket.Id,editingCatalogId);
                 }
                 ReloadCatalog();QuickPanel.Visibility=Visibility.Collapsed;ArchiveStatus.Text="اطلاعات پایه ذخیره شد؛ snapshot ردیف‌های قبلی تغییر نکرد.";
             }
