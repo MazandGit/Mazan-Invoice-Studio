@@ -79,7 +79,6 @@ VALUES(@code,@bank,@title,@number,@iban,'IRR',@opening,@date,1,@now,@now);SELECT
             using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
             {
                 EnsureActiveAccount(c,tx,fromAccountId);EnsureActiveAccount(c,tx,toAccountId);
-                long bankControl=AccountId(c,tx,"1000"),bankFees=AccountId(c,tx,"5200");
                 Execute(c,tx,@"INSERT INTO Transfers(Uid,TransferKind,TransferDate,TransferTime,FromBankAccountId,ToBankAccountId,AmountRialExact,FeeRialExact,Status,Notes,CreatedAt,UpdatedAt)
 VALUES(@uid,'bank',@date,@time,@from,@to,@amount,@fee,'posted',@notes,@now,@now)",
                     ("@uid",uid),("@date",dateText),("@time",timeText),("@from",fromAccountId),("@to",toAccountId),
