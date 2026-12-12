@@ -56,6 +56,32 @@ namespace MazandashtInvoiceStudio.Services
                 OperationalFinanceUpgrade.Migrate();
                 Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==11,"migration is not idempotent");
 
+                Execute("INSERT INTO Customers(Code,Name,PartyRole) VALUES('WB-FROM','طرف حساب مبدأ','هر دو'),('WB-TO','طرف حساب مقصد','هر دو')");
+                long fromParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-FROM'"),CultureInfo.InvariantCulture);
+                long toParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-TO'"),CultureInfo.InvariantCulture);
+                var paired=WeighbridgeService.CreateGoodsTransfer(fromParty,toParty,new DateTime(2026,1,2,9,15,0),"ایران ۱۲ الف ۳۴۵",null,null,"محصول انتقالی","مرکبات","درجه یک",10,1000m,0.5m,"انتقال آزمایشی");
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM WeighbridgeEntries WHERE TransferUid=@uid",("@uid",paired.TransferUid)),CultureInfo.InvariantCulture)==2,
+                    "goods transfer did not create paired weighbridge entries");
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM OperationalEntries WHERE TransferUid=@uid AND OperationType='transfer'",("@uid",paired.TransferUid)),CultureInfo.InvariantCulture)==2,
+                    "goods transfer did not create paired operational rows");
+                Assert(Convert.ToString(Scalar("SELECT Direction FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",paired.SourceWeighbridgeUid)))=="out"&&
+                    Convert.ToString(Scalar("SELECT Direction FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",paired.DestinationWeighbridgeUid)))=="in",
+                    "goods transfer directions are not mirrored");
+                var manualScale=new WeighbridgeEntryDraft{At=new DateTime(2026,1,3,10,0,0),OperationType="purchase",Direction="in",PartyId=fromParty,
+                    ProductName="محصول دستی",GroupName="مرکبات",SubgroupName="درجه دو",BasketCount=4,GrossWeightKg=500m,TarePerBasketKg=0.5m,Notes="ثبت دستی"};
+                string scaleUid=WeighbridgeService.Create(manualScale);
+                Assert(Convert.ToString(Scalar("SELECT NetWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scaleUid)))=="498",
+                    "manual weighbridge net weight calculation is incorrect");
+                manualScale.GrossWeightKg=510m;WeighbridgeService.Update(scaleUid,manualScale,"اصلاح وزن باسکول");
+                Assert(Convert.ToString(Scalar("SELECT GrossWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scaleUid)))=="510",
+                    "weighbridge update did not update the linked source row");
+                WeighbridgeService.SetStatus(scaleUid,"review","نیازمند بررسی");
+                WeighbridgeService.SetStatus(scaleUid,"voided","ردیف تکراری");
+                Assert(Convert.ToString(Scalar("SELECT Status FROM OperationalEntries WHERE WeighbridgeUid=@uid",("@uid",scaleUid)))=="voided",
+                    "voiding weighbridge did not synchronize the operational ledger");
+                bool voidEditRejected=false;try{WeighbridgeService.Update(scaleUid,manualScale,"نباید ویرایش شود");}catch(InvalidOperationException){voidEditRejected=true;}
+                Assert(voidEditRejected,"voided weighbridge entry remained editable");
+
                 // Simulate legacy v1.4 data whose amounts were entered in Toman.
                 Database.SetSetting("CurrencyUnit","تومان");
                 Execute(@"INSERT INTO Products(Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice,BasketTareKgExact,DefaultLossPercentExact,DefaultPriceExact)
