@@ -1,0 +1,130 @@
+using System;
+using System.Data.SQLite;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+
+namespace MazandashtInvoiceStudio.Services
+{
+    internal static class OperationalFinanceSmoke
+    {
+        private static void Assert(bool value,string message)
+        {
+            if(!value)throw new InvalidOperationException("Operational finance schema smoke test failed: "+message);
+        }
+
+        private static void Execute(string sql,params (string,object)[] values)
+        {
+            using(var c=Database.Open())
+            using(var q=c.CreateCommand())
+            {
+                q.CommandText=sql;
+                foreach(var value in values)q.Parameters.AddWithValue(value.Item1,value.Item2??DBNull.Value);
+                q.ExecuteNonQuery();
+            }
+        }
+
+        private static object Scalar(string sql,params (string,object)[] values)
+        {
+            using(var c=Database.Open())
+            using(var q=c.CreateCommand())
+            {
+                q.CommandText=sql;
+                foreach(var value in values)q.Parameters.AddWithValue(value.Item1,value.Item2??DBNull.Value);
+                return q.ExecuteScalar();
+            }
+        }
+
+        internal static void Run()
+        {
+            string original=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string originalSkip=Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG");
+            string root=string.IsNullOrWhiteSpace(original)?Path.Combine(Path.GetTempPath(),"Mazan-Operational-Finance-Smoke"):Path.Combine(original,"OperationalFinanceSmoke");
+            string dir=Path.Combine(root,Guid.NewGuid().ToString("N"));
+            try
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",dir);
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG","1");
+                Database.Initialize();
+                Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==11,"schema version is not 11");
+                string[] required={"BankAccounts","BankTransactions","ImportProfiles","ImportBatches","ImportRows","DuplicateCandidates","WeighbridgeEntries","Transfers","OperationalEntries","EntityFieldDefinitions","EntityFieldValues","AccountingAccounts","JournalEntries","JournalLines","ExchangeRates","AuditEvents"};
+                foreach(string table in required)
+                    Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name",("@name",table)),CultureInfo.InvariantCulture)==1,"missing table "+table);
+
+                OperationalFinanceUpgrade.Migrate();
+                Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==11,"migration is not idempotent");
+
+                string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
+                Execute(@"INSERT INTO BankAccounts(Code,BankName,AccountTitle,AccountNumber,Iban,CurrencyCode,OpeningBalanceRialExact,OpeningBalanceDate,CreatedAt,UpdatedAt)
+VALUES('BANK-001','بانک آزمایشی','حساب اول','123','IR0001','IRR','1000000','2026-01-01',@now,@now),
+('BANK-002','بانک آزمایشی','حساب دوم','456','IR0002','IRR','250000','2026-01-01',@now,@now)",("@now",now));
+                long first=Convert.ToInt64(Scalar("SELECT Id FROM BankAccounts WHERE Code='BANK-001'"),CultureInfo.InvariantCulture);
+                long second=Convert.ToInt64(Scalar("SELECT Id FROM BankAccounts WHERE Code='BANK-002'"),CultureInfo.InvariantCulture);
+                string transfer=Guid.NewGuid().ToString("N");
+                Execute(@"INSERT INTO Transfers(Uid,TransferKind,TransferDate,TransferTime,FromBankAccountId,ToBankAccountId,AmountRialExact,FeeRialExact,Status,CreatedAt,UpdatedAt)
+VALUES(@uid,'bank','2026-01-02','10:00',@from,@to,'500000','1000','posted',@now,@now)",
+                    ("@uid",transfer),("@from",first),("@to",second),("@now",now));
+                Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,TransactionTime,Direction,TransactionType,AmountRialExact,ExternalReference,TransferUid,CreatedAt)
+VALUES(@out,@from,'2026-01-02','10:00','out','internal_transfer','500000','TR-001',@transfer,@now),
+(@in,@to,'2026-01-02','10:00','in','internal_transfer','500000','TR-001',@transfer,@now)",
+                    ("@out",Guid.NewGuid().ToString("N")),("@in",Guid.NewGuid().ToString("N")),("@from",first),("@to",second),("@transfer",transfer),("@now",now));
+                Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE BankAccountId=@id AND Direction='out'",("@id",first)))=="500000","bank transfer amount changed");
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankTransactions WHERE TransferUid=@uid",("@uid",transfer)),CultureInfo.InvariantCulture)==2,"bank transfer did not create two ledger rows");
+
+                string duplicateSource="SRC-UNIQUE-001";
+                Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,Direction,TransactionType,AmountRialExact,SourceKey,CreatedAt)
+VALUES(@uid,@account,'2026-01-03','in','deposit','125.75',@key,@now)",
+                    ("@uid",Guid.NewGuid().ToString("N")),("@account",first),("@key",duplicateSource),("@now",now));
+                bool duplicateRejected=false;
+                try
+                {
+                    Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,Direction,TransactionType,AmountRialExact,SourceKey,CreatedAt)
+VALUES(@uid,@account,'2026-01-03','in','deposit','125.75',@key,@now)",
+                        ("@uid",Guid.NewGuid().ToString("N")),("@account",first),("@key",duplicateSource),("@now",now));
+                }
+                catch(SQLiteException){duplicateRejected=true;}
+                Assert(duplicateRejected,"duplicate source key was accepted for the same bank account");
+
+                string scale=Guid.NewGuid().ToString("N");
+                Execute(@"INSERT INTO WeighbridgeEntries(Uid,EntryDate,EntryTime,OperationType,Direction,PlateNumber,BasketCount,GrossWeightExact,TarePerBasketExact,NetWeightExact,Status,CreatedAt,UpdatedAt)
+VALUES(@uid,'2026-01-04','11:30','purchase','in','ایران ۱۲ الف ۳۴۵',10,'1000.125','0.5','995.125','uncomputed',@now,@now)",
+                    ("@uid",scale),("@now",now));
+                Assert(Convert.ToString(Scalar("SELECT NetWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scale)))=="995.125","exact weighbridge decimal was not retained");
+
+                Execute(@"INSERT INTO ImportBatches(Uid,FileName,FileSha256,EntityType,StartedAt,Status,TotalRows)
+VALUES('BATCH-1','bank.xlsx','HASH-1','BankTransactions',@now,'preview',1);
+INSERT INTO ImportRows(BatchUid,SourceRowNumber,PayloadHash,RawJson,NormalizedJson,Decision)
+VALUES('BATCH-1',2,'ROW-HASH','{}','{}','review');
+INSERT INTO DuplicateCandidates(ImportRowId,CandidateEntityType,CandidateEntityUid,MatchScore,MatchReason)
+VALUES((SELECT Id FROM ImportRows WHERE BatchUid='BATCH-1' AND SourceRowNumber=2),'BankTransaction','existing-uid',82,'date+amount+direction')",("@now",now));
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM DuplicateCandidates WHERE Resolution='pending'"),CultureInfo.InvariantCulture)==1,"duplicate review queue was not retained");
+
+                Execute(@"INSERT INTO EntityFieldDefinitions(EntityType,FieldKey,Label,DataType,IsRequired,CreatedAt)
+VALUES('Weighbridge','DriverName','نام راننده','text',0,@now)",("@now",now));
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM EntityFieldDefinitions WHERE FieldKey='DriverName'"),CultureInfo.InvariantCulture)==1,"custom field definition failed");
+
+                Execute(@"INSERT INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,CreatedAt)
+VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
+                Execute("UPDATE Settings SET Value='USD' WHERE Key='DisplayCurrencyCode'");
+                Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","changing display currency altered stored rial amount");
+
+                Execute(@"INSERT INTO JournalEntries(Uid,EntryDate,Description,SourceType,SourceUid,Status,CreatedAt)
+VALUES('J-1','2026-01-05','سند آزمایشی','smoke','S-1','posted',@now);
+INSERT INTO JournalLines(JournalUid,LineNumber,AccountId,DebitRialExact,CreditRialExact)
+VALUES('J-1',1,(SELECT Id FROM AccountingAccounts WHERE AccountCode='1000'),'1000','0'),
+('J-1',2,(SELECT Id FROM AccountingAccounts WHERE AccountCode='4000'),'0','1000')",("@now",now));
+                decimal debit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(DebitRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid='J-1'"),CultureInfo.InvariantCulture);
+                decimal credit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(CreditRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid='J-1'"),CultureInfo.InvariantCulture);
+                Assert(debit==credit && debit==1000m,"balanced journal fixture did not persist");
+
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankAccounts"),CultureInfo.InvariantCulture)==2,"independent bank books were not retained");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG",originalSkip);
+                try{if(Directory.Exists(dir))Directory.Delete(dir,true);}catch{}
+            }
+        }
+    }
+}
