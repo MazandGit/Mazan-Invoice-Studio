@@ -142,6 +142,12 @@ namespace MazandashtInvoiceStudio
                 return;
             }
 
+            string displayLabel=Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content);
+            string displayCode=displayLabel=="تومان"?"TOMAN":displayLabel=="دلار"?"USD":displayLabel=="یورو"?"EUR":"IRR";
+            if(!TryRate(UsdRateBox,"دلار",out decimal usdRate)||!TryRate(EurRateBox,"یورو",out decimal eurRate))return;
+            if(displayCode=="USD"&&usdRate<=0m||displayCode=="EUR"&&eurRate<=0m)
+            {UiNotice.Show("برای ارز انتخاب‌شده باید نرخ تبدیل معتبر به ریال وارد کنید.");return;}
+            if(usdRate>0m)SaveRate("USD",usdRate);if(eurRate>0m)SaveRate("EUR",eurRate);
             bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
             Database.SetSetting("SalePrintTitle",SaleTitleBox.Text.Trim());
             Database.SetSetting("PurchasePrintTitle",PurchaseTitleBox.Text.Trim());
