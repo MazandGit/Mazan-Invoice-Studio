@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Models
         [DataMember] public string Kind="sale";
         [DataMember] public bool KindUnconfirmed;
         [DataMember] public string SaleMode="cash";
-        [DataMember] public string Currency="تومان";
+        [DataMember] public string Currency="ریال";
         [DataMember] public string PartyDetails="";
         [DataMember] public string IssuerName="مازندشت";
         [DataMember] public string IssuerDetails="";
