@@ -44,7 +44,7 @@ namespace MazandashtInvoiceStudio.Services
             if(code=="TOMAN"||code=="IRT"||code=="تومان")return "تومان";
             return Database.GetSetting("DisplayCurrencySymbol",code);
         }
-        public static decimal DisplayMoneyValue(Invoice i,decimal value)=>FinancialLedgerService.ConvertRialForDisplay(value,DisplayCurrencyCode(),i.IssueDate);
+        public static decimal DisplayMoneyValue(Invoice i,decimal value)=>FinancialLedgerService.ConvertRialForDisplay(value,DisplayCurrencyCode(),DateTime.Today);
         public static string Money(Invoice i,decimal value)
         {
             value=DisplayMoneyValue(i,value);
