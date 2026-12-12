@@ -240,7 +240,7 @@ namespace MazandashtInvoiceStudio
                 invoice.CustomerName = CustomerCombo.Text.Trim();
             }
             invoice.DiscountAmount = EffectiveDiscount();
-            invoice.ExtraCost = Parse(ExtraCostBox);
+            invoice.ExtraCost = FinancialLedgerService.ConvertDisplayToRial(Parse(ExtraCostBox),InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate);
             invoice.Notes = NotesBox.Text;
             ApplyCalc();
         }
