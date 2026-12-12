@@ -1,6 +1,7 @@
 <Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۴٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
+    <local:RialDisplayConverter x:Key="RialConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
   </Window.Resources>
   <ScrollViewer x:Name="WorkspaceScroll" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -213,7 +214,7 @@
                     <DataGridTextColumn Header="خالص صورتحساب" Binding="{Binding BillableNetWeight,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1*" MinWidth="80"/>
                     <DataGridTextColumn Header="فی" Width="1*" MinWidth="80">
                       <DataGridTextColumn.Binding>
-                        <Binding Path="Price" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                        <Binding Path="Price" Converter="{StaticResource RialConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
                           <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
                         </Binding>
                       </DataGridTextColumn.Binding>
@@ -224,7 +225,7 @@
                         </Style>
                       </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource NumberConverter}}" IsReadOnly="True" Width="1.2*" MinWidth="95"/>
+                    <DataGridTextColumn Header="مبلغ" Binding="{Binding Amount,Converter={StaticResource RialConverter}}" IsReadOnly="True" Width="1.2*" MinWidth="95"/>
                     <DataGridTextColumn Header="وزن افت · کیلو" DisplayIndex="6" Width=".9*" MinWidth="70">
                       <DataGridTextColumn.Binding>
                         <Binding Path="LossWeight" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
@@ -260,7 +261,7 @@
                       <DataGridComboBoxColumn Header="روش" SelectedItemBinding="{Binding Method,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:PaymentMethods.Items}}" MinWidth="80"/>
                       <DataGridTextColumn Header="مبلغ" Width="*" MinWidth="80">
                         <DataGridTextColumn.Binding>
-                          <Binding Path="Amount" Converter="{StaticResource NumberConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
+                          <Binding Path="Amount" Converter="{StaticResource RialConverter}" UpdateSourceTrigger="LostFocus" ValidatesOnExceptions="True">
                             <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
                           </Binding>
                         </DataGridTextColumn.Binding>
