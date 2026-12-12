@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS WeighbridgeEntries(
     InvoiceUid TEXT REFERENCES Invoices(Uid),
     InvoiceLineId INTEGER,
     ImportBatchUid TEXT REFERENCES ImportBatches(Uid),
+    TransferUid TEXT REFERENCES Transfers(Uid),
     CreatedAt TEXT NOT NULL,
     UpdatedAt TEXT NOT NULL,
     VoidedAt TEXT,
@@ -133,6 +134,7 @@ CREATE TABLE IF NOT EXISTS WeighbridgeEntries(
 );
 CREATE INDEX IF NOT EXISTS IX_Weighbridge_PartyStatusDate ON WeighbridgeEntries(PartyId,Status,EntryDate DESC,EntryTime DESC);
 CREATE INDEX IF NOT EXISTS IX_Weighbridge_Invoice ON WeighbridgeEntries(InvoiceUid,InvoiceLineId);
+CREATE INDEX IF NOT EXISTS IX_Weighbridge_Transfer ON WeighbridgeEntries(TransferUid);
 CREATE INDEX IF NOT EXISTS IX_Weighbridge_PlateDate ON WeighbridgeEntries(PlateNumber,EntryDate DESC);
 CREATE TABLE IF NOT EXISTS Transfers(
     Uid TEXT PRIMARY KEY,
