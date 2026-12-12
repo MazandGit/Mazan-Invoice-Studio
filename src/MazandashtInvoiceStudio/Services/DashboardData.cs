@@ -26,7 +26,7 @@ namespace MazandashtInvoiceStudio.Services
                 bool draft=invoice.Status=="پیش‌نویس",purchase=invoice.Options.Kind=="purchase";string kind=invoice.Options.KindUnconfirmed?"تعیین نشده":purchase?"خرید":"فروش";
                 string date=Core.PersianText.Digits(Core.JalaliDate.Format(invoice.IssueDate));
                 if(data.Recent.Rows.Count<12)data.Recent.Rows.Add(invoice.InvoiceNumber,date,kind,invoice.CustomerName,invoice.Status,invoice.Uid,display(invoice.Total),display(invoice.Balance));
-                if(draft){data.Drafts.Rows.Add(invoice.InvoiceNumber,date,kind,invoice.CustomerName,invoice.Status,invoice.Uid,invoice.Total,invoice.Balance);continue;}
+                if(draft){data.Drafts.Rows.Add(invoice.InvoiceNumber,date,kind,invoice.CustomerName,invoice.Status,invoice.Uid,display(invoice.Total),display(invoice.Balance));continue;}
                 if(invoice.Options.KindUnconfirmed)continue;
                 data.LegacyCount+=invoice.Payments.Count(p=>p.ConfirmationState=="legacy");
                 if(purchase){data.Purchases+=display(invoice.Total);data.Paid+=display(invoice.Paid);}else{data.Sales+=display(invoice.Total);data.Received+=display(invoice.Paid);}
