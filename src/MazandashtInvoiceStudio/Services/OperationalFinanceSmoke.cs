@@ -3,6 +3,7 @@ using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -53,6 +54,31 @@ namespace MazandashtInvoiceStudio.Services
 
                 OperationalFinanceUpgrade.Migrate();
                 Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==11,"migration is not idempotent");
+
+                // Simulate legacy v1.4 data whose amounts were entered in Toman.
+                Database.SetSetting("CurrencyUnit","تومان");
+                Execute(@"INSERT INTO Products(Name,BasketName,BasketTareKg,DefaultLossPercent,DefaultPrice,BasketTareKgExact,DefaultLossPercentExact,DefaultPriceExact)
+VALUES('محصول قدیمی','سبد',0,0,100,'0','0','100');
+INSERT INTO CargoTypes(Name,LossExact,PriceExact,IsActive) VALUES('محصول قدیمی','0','100',1)");
+                var legacy=new Invoice{InvoiceNumber=Database.ReserveNextInvoiceNumber(new DateTime(2026,1,1)),CustomerName="حساب قدیمی",Status="پیش‌نویس",
+                    DiscountAmount=20m,ExtraCost=30m,Options=new InvoiceOptions{Currency="تومان",Freight=40m,DefaultExtra=50m,MoneyRoundStep=10m,DiscountMode="amount",DiscountValue=15m}};
+                legacy.Lines.Add(new InvoiceLine{ProductName="محصول قدیمی",BasketName="سبد",GrossWeight=1m,Price=100m});
+                legacy.Payments.Add(new Payment{Method="نقدی",Amount=25m,PaymentDate=new DateTime(2026,1,1)});
+                Database.SaveInvoice(legacy);
+                using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+                {OperationalFinanceUpgrade.ConvertLegacyAmountsToRial(c,tx);tx.Commit();}
+                var rialLegacy=Database.LoadInvoiceByUid(legacy.Uid);
+                Assert(rialLegacy.DiscountAmount==200m&&rialLegacy.ExtraCost==300m&&rialLegacy.Lines[0].Price==1000m&&rialLegacy.Lines[0].Amount==1000m&&rialLegacy.Payments[0].Amount==250m,
+                    "legacy invoice and payment amounts were not migrated to rial");
+                Assert(rialLegacy.Options.Currency=="ریال"&&rialLegacy.Options.Freight==400m&&rialLegacy.Options.DefaultExtra==500m&&rialLegacy.Options.MoneyRoundStep==100m&&rialLegacy.Options.DiscountValue==150m,
+                    "legacy invoice policy amounts were not migrated to rial");
+                Assert(Convert.ToString(Scalar("SELECT DefaultPriceExact FROM Products WHERE Name='محصول قدیمی'"))=="1000"&&
+                    Convert.ToString(Scalar("SELECT PriceExact FROM CargoTypes WHERE Name='محصول قدیمی'"))=="1000"&&
+                    Database.GetSetting("CurrencyUnit")=="ریال","legacy catalog prices were not migrated to rial");
+                using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+                {OperationalFinanceUpgrade.ConvertLegacyAmountsToRial(c,tx);tx.Commit();}
+                rialLegacy=Database.LoadInvoiceByUid(legacy.Uid);
+                Assert(rialLegacy.Lines[0].Price==1000m&&rialLegacy.Payments[0].Amount==250m,"rial migration was not idempotent");
 
                 string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
                 Execute(@"INSERT INTO BankAccounts(Code,BankName,AccountTitle,AccountNumber,Iban,CurrencyCode,OpeningBalanceRialExact,OpeningBalanceDate,CreatedAt,UpdatedAt)
