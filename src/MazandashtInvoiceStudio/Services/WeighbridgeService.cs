@@ -95,6 +95,7 @@ WHERE WeighbridgeUid=@uid",
                 if(current=="invoiced"||current=="voided")throw new InvalidOperationException("وضعیت باسکول فاکتورشده یا باطل‌شده قابل تغییر مستقیم نیست.");if(!string.IsNullOrEmpty(Convert.ToString(Scalar(c,tx,"SELECT COALESCE(TransferUid,'') FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture)))throw new InvalidOperationException("وضعیت دو سمت انتقال باید هم‌زمان تغییر کند.");
                 Execute(c,tx,"UPDATE WeighbridgeEntries SET Status=@status,UpdatedAt=@now,VoidedAt=@voided,VoidReason=@reason WHERE Uid=@uid",
                     ("@status",status),("@now",now),("@voided",status=="voided"?now:null),("@reason",status=="voided"?reason:""),("@uid",uid));
+                if(status=="voided")Execute(c,tx,"UPDATE OperationalEntries SET Status='voided',UpdatedAt=@now WHERE WeighbridgeUid=@uid",("@now",now),("@uid",uid));
                 Audit(c,tx,"Weighbridge",uid,status=="voided"?"VOID":"STATUS",before,"{\"status\":\""+status+"\"}",reason,now);
                 tx.Commit();
             }
@@ -119,10 +120,10 @@ FROM WeighbridgeEntries w JOIN Invoices i ON i.Uid=@invoice WHERE w.Uid=@uid";
                         string status=r.GetString(0);long? party=r.IsDBNull(1)?(long?)null:r.GetInt64(1);long? customer=r.IsDBNull(2)?(long?)null:r.GetInt64(2);
                         if(status=="invoiced"||status=="voided")throw new InvalidOperationException("باسکول قبلاً فاکتور شده یا باطل است.");if(!r.IsDBNull(3))throw new InvalidOperationException("ردیف انتقالی به‌صورت مستقل به فاکتور متصل نمی‌شود.");
                         if(party.HasValue&&customer.HasValue&&party.Value!=customer.Value)throw new InvalidOperationException("طرف حساب باسکول با طرف حساب فاکتور یکسان نیست.");
-                        if(r.GetInt32(3)!=1)throw new InvalidOperationException("ردیف فاکتور انتخاب‌شده به این سند تعلق ندارد.");
+                        if(r.GetInt32(4)!=1)throw new InvalidOperationException("ردیف فاکتور انتخاب‌شده به این سند تعلق ندارد.");
                     }
                 }
-                string before=Convert.ToString(Scalar(c,tx,"SELECT json_object('status',Status,'invoice',InvoiceUid) FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",weighbridgeUid)),CultureInfo.InvariantCulture);
+                string before=Convert.ToString(Scalar(c,tx,"SELECT Status||'|'||COALESCE(InvoiceUid,'') FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",weighbridgeUid)),CultureInfo.InvariantCulture);
                 Execute(c,tx,"UPDATE WeighbridgeEntries SET Status='invoiced',InvoiceUid=@invoice,InvoiceLineId=@line,UpdatedAt=@now WHERE Uid=@uid",
                     ("@invoice",invoiceUid),("@line",invoiceLineId),("@now",now),("@uid",weighbridgeUid));
                 Execute(c,tx,"UPDATE OperationalEntries SET InvoiceUid=@invoice,UpdatedAt=@now WHERE WeighbridgeUid=@uid",
