@@ -12,6 +12,12 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private void Weighbridge_Click(object sender,RoutedEventArgs e)
+        {
+            var window=new WeighbridgeWindow{Owner=this};
+            window.ShowDialog();
+        }
+
         private void NavigationInvoked(object sender, RoutedEventArgs e) => CloseNavigation();
         private void NavigationWindow_Deactivated(object sender, EventArgs e) => CloseNavigation();
         private Popup navigationFlyout;
