@@ -133,6 +133,21 @@ FROM WeighbridgeEntries w JOIN Invoices i ON i.Uid=@invoice WHERE w.Uid=@uid";
             }
         }
 
+        internal static DataTable LoadAll()
+        {
+            var table=new DataTable();
+            using(var c=Database.Open())using(var q=c.CreateCommand())
+            {
+                q.CommandText=@"SELECT Uid,EntryDate,EntryTime,OperationType,Direction,PlateNumber,PartyNameSnapshot,ProductNameSnapshot,GroupName,SubgroupName,
+BasketCount,GrossWeightExact,TarePerBasketExact,NetWeightExact,AmountRialExact,Status,InvoiceUid,Notes
+FROM WeighbridgeEntries
+ORDER BY CASE Status WHEN 'uncomputed' THEN 0 WHEN 'review' THEN 1 WHEN 'approved' THEN 2 WHEN 'invoiced' THEN 3 ELSE 4 END,
+EntryDate DESC,EntryTime DESC,CreatedAt DESC";
+                using(var r=q.ExecuteReader())table.Load(r);
+            }
+            return table;
+        }
+
         internal static DataTable LoadForParty(long partyId)
         {
             var table=new DataTable();
