@@ -33,9 +33,9 @@ namespace MazandashtInvoiceStudio
                     foreach(DataRow row in table.Rows)
                     {
                         DateTime rateDate=(DateTime)row["تاریخ مرتب‌سازی"];
-                        row["بدهکار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["بدهکار"],currency,rateDate);
-                        row["بستانکار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["بستانکار"],currency,rateDate);
-                        row["مبلغ در انتظار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["مبلغ در انتظار"],currency,rateDate);
+                        row["بدهکار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["بدهکار"],currency,DateTime.Today);
+                        row["بستانکار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["بستانکار"],currency,DateTime.Today);
+                        row["مبلغ در انتظار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["مبلغ در انتظار"],currency,DateTime.Today);
                         row["واحد پول"]=currency;
                         if((!start.HasValue||rateDate>=start.Value)&&(!end.HasValue||rateDate<=end.Value)&&(needle.Length==0||new[]{"شماره فاکتور","طرف حساب","کد حساب"}.Any(col=>Convert.ToString(row[col]).IndexOf(needle,StringComparison.CurrentCultureIgnoreCase)>=0)))filtered.ImportRow(row);
                     }
