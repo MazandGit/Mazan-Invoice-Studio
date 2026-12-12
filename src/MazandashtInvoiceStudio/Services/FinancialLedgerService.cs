@@ -14,10 +14,34 @@ namespace MazandashtInvoiceStudio.Services
         internal decimal NetProfit => Income-Expense;
     }
 
+    internal sealed class JournalLineDraft
+    {
+        internal string AccountCode;
+        internal long? PartyId;
+        internal long? BankAccountId;
+        internal decimal DebitRial;
+        internal decimal CreditRial;
+        internal string Description;
+    }
+
     internal static class FinancialLedgerService
     {
         private static string Exact(decimal value)=>value.ToString(CultureInfo.InvariantCulture);
         private static object Db(object value)=>value??DBNull.Value;
+
+        internal static string PostJournal(DateTime date,string description,string sourceType,string sourceUid,
+            System.Collections.Generic.IEnumerable<JournalLineDraft> lines,string reason="")
+        {
+            if(string.IsNullOrWhiteSpace(sourceType)||string.IsNullOrWhiteSpace(sourceUid))
+                throw new ArgumentException("نوع و شناسه منبع سند حسابداری الزامی است.");
+            using(var c=Database.Open())
+            using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+            {
+                string uid=InsertBalancedJournal(c,tx,date,description,sourceType,sourceUid,lines,reason);
+                tx.Commit();
+                return uid;
+            }
+        }
 
         internal static long CreateBankAccount(string code,string bankName,string accountTitle,string accountNumber,string iban,
             decimal openingBalanceRial,DateTime openingDate)
@@ -69,14 +93,13 @@ VALUES(@uid,'bank',@date,@time,@from,@to,@amount,@fee,'posted',@notes,@now,@now)
                     AddBankTransaction(c,tx,Guid.NewGuid().ToString("N"),fromAccountId,dateText,timeText,"out","bank_fee",
                         feeRial,externalReference,"TRANSFER:"+uid+":FEE",uid,"کارمزد انتقال: "+(notes??""),now);
 
-                Execute(c,tx,@"INSERT INTO JournalEntries(Uid,EntryDate,Description,SourceType,SourceUid,Status,CreatedAt)
-VALUES(@uid,@date,@description,'bank_transfer',@source,'posted',@now)",
-                    ("@uid",Guid.NewGuid().ToString("N")),("@date",dateText),("@description","انتقال داخلی وجه"),("@source",uid),("@now",now));
-                string journalUid=Convert.ToString(Scalar(c,tx,"SELECT Uid FROM JournalEntries WHERE SourceType='bank_transfer' AND SourceUid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
-                AddJournalLine(c,tx,journalUid,1,bankControl,null,toAccountId,amountRial,0m,"افزایش موجودی حساب مقصد");
-                AddJournalLine(c,tx,journalUid,2,bankControl,null,fromAccountId,0m,amountRial+feeRial,"کاهش موجودی حساب مبدأ");
-                if(feeRial>0)AddJournalLine(c,tx,journalUid,3,bankFees,null,fromAccountId,feeRial,0m,"کارمزد انتقال بانکی");
-                AssertBalanced(c,tx,journalUid);
+                var transferLines=new List<JournalLineDraft>
+                {
+                    new JournalLineDraft{AccountCode="1000",BankAccountId=toAccountId,DebitRial=amountRial,Description="افزایش موجودی حساب مقصد"},
+                    new JournalLineDraft{AccountCode="1000",BankAccountId=fromAccountId,CreditRial=amountRial+feeRial,Description="کاهش موجودی حساب مبدأ"}
+                };
+                if(feeRial>0)transferLines.Add(new JournalLineDraft{AccountCode="5200",BankAccountId=fromAccountId,DebitRial=feeRial,Description="کارمزد انتقال بانکی"});
+                string journalUid=InsertBalancedJournal(c,tx,date,"انتقال داخلی وجه","bank_transfer",uid,transferLines,notes);
 
                 Execute(c,tx,@"INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt)
 VALUES('Transfer',@uid,'POST',@after,@reason,@now)",
@@ -148,6 +171,38 @@ ORDER BY EffectiveAt DESC,Id DESC LIMIT 1",
                 if(rialPerUnit<=0)throw new InvalidOperationException("نرخ تبدیل ارز معتبر نیست.");
                 return amountRial/rialPerUnit;
             }
+        }
+
+        private static string InsertBalancedJournal(SQLiteConnection c,SQLiteTransaction tx,DateTime date,string description,
+            string sourceType,string sourceUid,System.Collections.Generic.IEnumerable<JournalLineDraft> sourceLines,string reason)
+        {
+            var lines=(sourceLines??Enumerable.Empty<JournalLineDraft>()).ToList();
+            if(lines.Count<2)throw new InvalidOperationException("سند حسابداری حداقل باید دو سطر داشته باشد.");
+            decimal debit=0m,credit=0m;
+            foreach(var line in lines)
+            {
+                if(line==null||line.DebitRial<0||line.CreditRial<0||(line.DebitRial>0&&line.CreditRial>0)||
+                   (line.DebitRial==0&&line.CreditRial==0)||string.IsNullOrWhiteSpace(line.AccountCode))
+                    throw new InvalidOperationException("هر سطر سند باید فقط یک سمت بدهکار یا بستانکار مثبت داشته باشد.");
+                debit+=line.DebitRial;credit+=line.CreditRial;
+            }
+            if(debit<=0m||debit!=credit)throw new InvalidOperationException("جمع بدهکار و بستانکار سند حسابداری برابر نیست.");
+            string uid=Guid.NewGuid().ToString("N"),now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
+            Execute(c,tx,@"INSERT INTO JournalEntries(Uid,EntryDate,Description,SourceType,SourceUid,Status,CreatedAt)
+VALUES(@uid,@date,@description,@type,@source,'draft',@now)",
+                ("@uid",uid),("@date",date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)),
+                ("@description",description??""),("@type",sourceType),("@source",sourceUid),("@now",now));
+            int number=0;
+            foreach(var line in lines)
+                AddJournalLine(c,tx,uid,++number,AccountId(c,tx,line.AccountCode),line.PartyId,line.BankAccountId,
+                    line.DebitRial,line.CreditRial,line.Description??"");
+            AssertBalanced(c,tx,uid);
+            Execute(c,tx,"UPDATE JournalEntries SET Status='posted' WHERE Uid=@uid",("@uid",uid));
+            Execute(c,tx,@"INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt)
+VALUES('JournalEntry',@uid,'POST',@after,@reason,@now)",
+                ("@uid",uid),("@after","{\"sourceType\":\""+sourceType+"\",\"sourceUid\":\""+sourceUid+"\",\"debitRial\":\""+Exact(debit)+"\",\"creditRial\":\""+Exact(credit)+"\"}"),
+                ("@reason",reason??""),("@now",now));
+            return uid;
         }
 
         private static void EnsureActiveAccount(SQLiteConnection c,SQLiteTransaction tx,long id)
