@@ -32,7 +32,8 @@ namespace MazandashtInvoiceStudio
             PaddingBox.Text = Database.GetSetting("PrintRowPadding", "2");
             MarginBox.Text = Database.GetSetting("PrintMarginMm", "12");
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
-            Select(CurrencyCombo, Database.GetSetting("CurrencyUnit", "تومان"));
+            string displayCode=Database.GetSetting("DisplayCurrencyCode","IRR");
+            Select(CurrencyCombo,displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":"ریال");
             LoadColumnWidths();
 
             ShowBasketCountCheck.IsChecked = ReadBool("PrintShowBasketCount", true);
@@ -157,7 +158,11 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PrintRowPadding", padding.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintMarginMm", margin.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintPaper", Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content));
-            Database.SetSetting("CurrencyUnit", Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content));
+            string displayLabel=Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content);
+            string displayCode=displayLabel=="تومان"?"TOMAN":displayLabel=="دلار"?"USD":displayLabel=="یورو"?"EUR":"IRR";
+            Database.SetSetting("DisplayCurrencyCode",displayCode);
+            Database.SetSetting("DisplayCurrencySymbol",displayLabel);
+            Database.SetSetting("CurrencyUnit","ریال");
             Database.SetSetting(a5 ? "PrintColumnWidthsA5" : "PrintColumnWidthsA4", columnWidths);
             Database.SetSetting("PrintShowBasketCount", (ShowBasketCountCheck.IsChecked == true).ToString());
             Database.SetSetting("PrintShowGrossWeight", (ShowGrossWeightCheck.IsChecked == true).ToString());
