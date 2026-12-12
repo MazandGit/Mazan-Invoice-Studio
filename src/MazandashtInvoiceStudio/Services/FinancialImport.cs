@@ -92,7 +92,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         internal static FinancialImportPlan Prepare(IEnumerable<ImportRequest> requests,string currency)
         {
-            if(currency!="تومان"&&currency!="ریال")throw new ArgumentException("واحد پول را انتخاب کنید.");
+            if(currency!="تومان"&&currency!="ریال")throw new ArgumentException("واحد پول فایل ورودی را انتخاب کنید.");decimal amountFactor=currency=="تومان"?10m:1m;
             var plan=new FinancialImportPlan();string before;using(var c=Database.Open())before=Revision(c,null);
             var products=Catalog.Products();var existing=new Dictionary<string,string>(StringComparer.Ordinal);var accounts=new Dictionary<string,Customer>(StringComparer.Ordinal);var keys=new Dictionary<string,Tuple<string,string>>();
             using(var c=Database.Open())
@@ -127,8 +127,8 @@ namespace MazandashtInvoiceStudio.Services
                     foreach(var r in group)foreach(string field in new[]{"CustomerCode","IssueDate","Discount","TaxPercent","Notes"})
                         if(r.Item3[field]!=first[field])throw new FormatException("اطلاعات سربرگ برای تمام ردیف‌های یک فاکتور باید یکسان تکرار شود: "+field);
                     if(!accounts.TryGetValue(first["CustomerCode"],out var account))throw new FormatException("کد حساب در اطلاعات پایه وجود ندارد.");
-                    var invoice=new Invoice {InvoiceNumber=number,IssueDate=ParseDate(first["IssueDate"]),CustomerId=account.Id,CustomerCode=account.Code,CustomerName=account.Name,CustomerPhone=account.Phone,Notes=first["Notes"],DiscountAmount=Number(first["Discount"])};
-                    invoice.Options=new InvoiceOptions{Kind=entity=="PurchaseInvoices"?"purchase":"sale",Currency=currency,PartyDetails=account.Details,TaxPercent=Number(first["TaxPercent"]),TaxEnabled=Number(first["TaxPercent"])>0};
+                    var invoice=new Invoice {InvoiceNumber=number,IssueDate=ParseDate(first["IssueDate"]),CustomerId=account.Id,CustomerCode=account.Code,CustomerName=account.Name,CustomerPhone=account.Phone,Notes=first["Notes"],DiscountAmount=checked(Number(first["Discount"])*amountFactor)};
+                    invoice.Options=new InvoiceOptions{Kind=entity=="PurchaseInvoices"?"purchase":"sale",Currency="ریال",PartyDetails=account.Details,TaxPercent=Number(first["TaxPercent"]),TaxEnabled=Number(first["TaxPercent"])>0};
                     invoice.Options.IssuerName=Database.GetSetting("IssuerName","مازندشت");
                     invoice.Options.IssuerDetails=string.Join("\n",new[]{Database.GetSetting("IssuerAddress",""),Database.GetSetting("IssuerPhone",""),Database.GetSetting("IssuerDetails","")}.Where(x=>!string.IsNullOrWhiteSpace(x)));
                     foreach(var r in group)
@@ -137,7 +137,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(candidates.Length!=1)throw new FormatException("نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد: "+values["ProductName"]);
                         var product=candidates[0];decimal count=Number(values["BasketCount"],true);
                         if(count!=decimal.Truncate(count)||count>int.MaxValue)throw new FormatException("تعداد سبد باید عدد صحیح باشد.");
-                        var line=new InvoiceLine{ProductName=product.Name,CargoId=product.CargoId,BasketId=product.BasketId,BasketName=product.BasketName,TarePerBasket=product.TareKg,GrossWeight=Number(values["GrossWeight"],true),BasketCount=(int)count,Price=Number(values["Price"],true),LossPercent=Number(values["LossPercent"])};
+                        var line=new InvoiceLine{ProductName=product.Name,CargoId=product.CargoId,BasketId=product.BasketId,BasketName=product.BasketName,TarePerBasket=product.TareKg,GrossWeight=Number(values["GrossWeight"],true),BasketCount=(int)count,Price=checked(Number(values["Price"],true)*amountFactor),LossPercent=Number(values["LossPercent"])};
                         if(values["LossWeight"].Length>0){if(values["LossPercent"].Length>0)throw new FormatException("فقط یکی از وزن افت یا درصد افت را نگاشت کنید.");line.LossWeight=Number(values["LossWeight"]);}
                         if(!string.IsNullOrWhiteSpace(line.CalculationError))throw new FormatException(line.CalculationError);invoice.Lines.Add(line);
                     }
@@ -151,7 +151,7 @@ namespace MazandashtInvoiceStudio.Services
                     }
                     if(existing.ContainsKey(number))throw new FormatException("شماره فاکتور از قبل وجود دارد؛ اسناد قبلی بازنویسی نمی‌شوند.");
                     staged.Add(number,invoice);plan.Invoices.Add(invoice);plan.Keys.Add(Tuple.Create(key,hash,invoice.Uid,"invoice"));
-                    plan.Row(entity,row,number,"پیش‌نویس جدید",group.Count()+" ردیف | جمع: "+total.ToString(CultureInfo.InvariantCulture)+" | تخفیف: "+invoice.Financial.Discount.ToString(CultureInfo.InvariantCulture)+" | ارزش افزوده: "+invoice.Financial.Tax.ToString(CultureInfo.InvariantCulture)+" "+currency);plan.Details(invoice);
+                    plan.Row(entity,row,number,"پیش‌نویس جدید",group.Count()+" ردیف | جمع: "+total.ToString(CultureInfo.InvariantCulture)+" | تخفیف: "+invoice.Financial.Discount.ToString(CultureInfo.InvariantCulture)+" | ارزش افزوده: "+invoice.Financial.Tax.ToString(CultureInfo.InvariantCulture)+" ریال");plan.Details(invoice);
                 }
                 catch(Exception ex){plan.Row(entity,row,number,"خطا",ex.Message);}
             }
@@ -166,15 +166,15 @@ namespace MazandashtInvoiceStudio.Services
                     if(!seen.Add(key))throw new FormatException("شناسه پرداخت در صف ورودی تکراری است.");
                     if(!existing.TryGetValue(number,out string uid)){if(staged.TryGetValue(number,out var invoice))uid=invoice.Uid;else throw new FormatException("شماره فاکتور مقصد موجود نیست یا در این صف معتبر نیست.");}
                     var target=staged.ContainsKey(number)?staged[number]:Database.LoadInvoiceByUid(uid);
-                    if(target.Options.Currency!=currency)throw new FormatException("واحد پول پرداخت با واحد پول فاکتور یکسان نیست.");
+                    if(target.Options.Currency!="ریال")throw new FormatException("واحد پول پرداخت با واحد پول فاکتور یکسان نیست.");
                     string state=v["ConfirmationState"];
                     if(state=="تأییدشده"||state=="تاییدشده")state="confirmed";if(state=="در انتظار")state="pending";
                     if(state!="confirmed"&&state!="pending")throw new FormatException("وضعیت فقط confirmed (تأییدشده) یا pending (در انتظار) مجاز است.");
-                    var payment=new Payment{Method=v["Method"],Amount=Number(v["Amount"],true),PaymentDate=v["PaymentDate"].Length==0?(DateTime?)null:ParseDate(v["PaymentDate"]),DueDate=v["DueDate"].Length==0?(DateTime?)null:ParseDate(v["DueDate"]),ChequeNumber=v["ChequeNumber"],Bank=v["Bank"],TrackingCode=v["TrackingCode"],Notes=v["Notes"],ConfirmationState=state};payment.Validate();
+                    var payment=new Payment{Method=v["Method"],Amount=checked(Number(v["Amount"],true)*amountFactor),PaymentDate=v["PaymentDate"].Length==0?(DateTime?)null:ParseDate(v["PaymentDate"]),DueDate=v["DueDate"].Length==0?(DateTime?)null:ParseDate(v["DueDate"]),ChequeNumber=v["ChequeNumber"],Bank=v["Bank"],TrackingCode=v["TrackingCode"],Notes=v["Notes"],ConfirmationState=state};payment.Validate();
                     string hash=Hash(Pack(new[]{currency}.Concat(Schemas.Last().Fields.Select(f=>v[f.Key]))));
                     if(keys.TryGetValue(key,out var old)){if(old.Item1!=hash || old.Item2!=uid)throw new FormatException("این شناسه پرداخت قبلاً با محتوای دیگری وارد شده است.");plan.Row("Payments",r.Item2,number,"تکراری؛ بدون تغییر",v["ExternalKey"]);continue;}
                     plan.Payments.Add(Tuple.Create(uid,payment));plan.Keys.Add(Tuple.Create(key,hash,uid,"payment"));
-                    plan.Row("Payments",r.Item2,number,"افزودن پرداخت",payment.Amount.ToString(CultureInfo.InvariantCulture)+" "+currency+" | "+payment.StateLabel);
+                    plan.Row("Payments",r.Item2,number,"افزودن پرداخت",payment.Amount.ToString(CultureInfo.InvariantCulture)+" ریال | "+payment.StateLabel);
                 }
                 catch(Exception ex){plan.Row("Payments",r.Item2,number,"خطا",ex.Message);}
             }
