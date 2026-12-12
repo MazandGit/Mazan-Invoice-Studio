@@ -63,10 +63,10 @@ namespace MazandashtInvoiceStudio.Services
             using(var c=Database.Open())
             using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
             {
-                string status=Convert.ToString(Scalar(c,tx,"SELECT Status FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
+                string status=Convert.ToString(Scalar(c,tx,"SELECT Status FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);string transferUid=Convert.ToString(Scalar(c,tx,"SELECT COALESCE(TransferUid,'') FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
                 if(string.IsNullOrEmpty(status))throw new InvalidOperationException("ردیف باسکول پیدا نشد.");
-                if(status=="invoiced"||status=="voided")throw new InvalidOperationException("باسکول فاکتورشده یا باطل‌شده بدون گردش اصلاحیه قابل ویرایش نیست.");
-                string before=Convert.ToString(Scalar(c,tx,"SELECT json_object('date',EntryDate,'time',EntryTime,'party',PartyId,'gross',GrossWeightExact,'tare',TarePerBasketExact,'count',BasketCount,'status',Status) FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
+                if(status=="invoiced"||status=="voided")throw new InvalidOperationException("باسکول فاکتورشده یا باطل‌شده بدون گردش اصلاحیه قابل ویرایش نیست.");if(!string.IsNullOrEmpty(transferUid))throw new InvalidOperationException("ردیف انتقالی باید از مسیر اصلاح گروه انتقال ویرایش شود.");
+                string before=Convert.ToString(Scalar(c,tx,"SELECT Status||'|'||COALESCE(InvoiceUid,'') FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
                 string partyName=ResolvePartyName(c,tx,draft.PartyId,draft.PartyName);
                 UpdateWeighbridge(c,tx,uid,draft,partyName,now);
                 Execute(c,tx,@"UPDATE OperationalEntries SET EntryDate=@date,EntryTime=@time,OperationType=@operation,Direction=@direction,PartyId=@party,
@@ -89,10 +89,10 @@ WHERE WeighbridgeUid=@uid",
             string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
             using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
             {
-                string before=Convert.ToString(Scalar(c,tx,"SELECT json_object('status',Status,'invoice',InvoiceUid) FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
+                string before=Convert.ToString(Scalar(c,tx,"SELECT Status||'|'||COALESCE(InvoiceUid,'') FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
                 if(string.IsNullOrEmpty(before))throw new InvalidOperationException("ردیف باسکول پیدا نشد.");
                 string current=Convert.ToString(Scalar(c,tx,"SELECT Status FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture);
-                if(current=="invoiced"||current=="voided")throw new InvalidOperationException("وضعیت باسکول فاکتورشده یا باطل‌شده قابل تغییر مستقیم نیست.");
+                if(current=="invoiced"||current=="voided")throw new InvalidOperationException("وضعیت باسکول فاکتورشده یا باطل‌شده قابل تغییر مستقیم نیست.");if(!string.IsNullOrEmpty(Convert.ToString(Scalar(c,tx,"SELECT COALESCE(TransferUid,'') FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",uid)),CultureInfo.InvariantCulture)))throw new InvalidOperationException("وضعیت دو سمت انتقال باید هم‌زمان تغییر کند.");
                 Execute(c,tx,"UPDATE WeighbridgeEntries SET Status=@status,UpdatedAt=@now,VoidedAt=@voided,VoidReason=@reason WHERE Uid=@uid",
                     ("@status",status),("@now",now),("@voided",status=="voided"?now:null),("@reason",status=="voided"?reason:""),("@uid",uid));
                 Audit(c,tx,"Weighbridge",uid,status=="voided"?"VOID":"STATUS",before,"{\"status\":\""+status+"\"}",reason,now);
@@ -109,7 +109,7 @@ WHERE WeighbridgeUid=@uid",
             {
                 using(var q=c.CreateCommand())
                 {
-                    q.Transaction=tx;q.CommandText=@"SELECT w.Status,w.PartyId,i.CustomerId,
+                    q.Transaction=tx;q.CommandText=@"SELECT w.Status,w.PartyId,i.CustomerId,w.TransferUid,
 (SELECT COUNT(*) FROM InvoiceLines l WHERE l.Id=@line AND l.InvoiceUid=@invoice)
 FROM WeighbridgeEntries w JOIN Invoices i ON i.Uid=@invoice WHERE w.Uid=@uid";
                     q.Parameters.AddWithValue("@line",invoiceLineId);q.Parameters.AddWithValue("@invoice",invoiceUid);q.Parameters.AddWithValue("@uid",weighbridgeUid);
@@ -117,7 +117,7 @@ FROM WeighbridgeEntries w JOIN Invoices i ON i.Uid=@invoice WHERE w.Uid=@uid";
                     {
                         if(!r.Read())throw new InvalidOperationException("باسکول یا فاکتور پیدا نشد.");
                         string status=r.GetString(0);long? party=r.IsDBNull(1)?(long?)null:r.GetInt64(1);long? customer=r.IsDBNull(2)?(long?)null:r.GetInt64(2);
-                        if(status=="invoiced"||status=="voided")throw new InvalidOperationException("باسکول قبلاً فاکتور شده یا باطل است.");
+                        if(status=="invoiced"||status=="voided")throw new InvalidOperationException("باسکول قبلاً فاکتور شده یا باطل است.");if(!r.IsDBNull(3))throw new InvalidOperationException("ردیف انتقالی به‌صورت مستقل به فاکتور متصل نمی‌شود.");
                         if(party.HasValue&&customer.HasValue&&party.Value!=customer.Value)throw new InvalidOperationException("طرف حساب باسکول با طرف حساب فاکتور یکسان نیست.");
                         if(r.GetInt32(3)!=1)throw new InvalidOperationException("ردیف فاکتور انتخاب‌شده به این سند تعلق ندارد.");
                     }
@@ -152,6 +152,7 @@ EntryDate DESC,EntryTime DESC,CreatedAt DESC";
             decimal grossWeightKg,decimal tarePerBasketKg,string notes)
         {
             if(fromPartyId<=0||toPartyId<=0||fromPartyId==toPartyId)throw new ArgumentException("مبدأ و مقصد انتقال باید دو طرف حساب متفاوت باشند.");
+            if(string.IsNullOrWhiteSpace(productName))throw new ArgumentException("انتخاب محصول برای انتقال الزامی است.");
             if(basketCount<0||grossWeightKg<0m||tarePerBasketKg<0m||grossWeightKg-basketCount*tarePerBasketKg<0m)
                 throw new ArgumentException("تعداد سبد، وزن باسکول یا وزن خالص انتقال معتبر نیست.");
             string transfer=Guid.NewGuid().ToString("N"),source=Guid.NewGuid().ToString("N"),destination=Guid.NewGuid().ToString("N");
