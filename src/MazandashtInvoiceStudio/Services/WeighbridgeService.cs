@@ -138,8 +138,10 @@ FROM WeighbridgeEntries w JOIN Invoices i ON i.Uid=@invoice WHERE w.Uid=@uid";
             var table=new DataTable();
             using(var c=Database.Open())using(var q=c.CreateCommand())
             {
-                q.CommandText=@"SELECT Uid,EntryDate,EntryTime,OperationType,Direction,PlateNumber,PartyNameSnapshot,ProductNameSnapshot,GroupName,SubgroupName,
-BasketCount,GrossWeightExact,TarePerBasketExact,NetWeightExact,AmountRialExact,Status,InvoiceUid,Notes
+                q.CommandText=@"SELECT Uid,EntryDate,EntryTime,OperationType,CASE OperationType WHEN 'purchase' THEN 'خرید' ELSE 'فروش' END AS OperationLabel,
+Direction,PlateNumber,PartyId,PartyNameSnapshot,CargoId,BasketId,ProductNameSnapshot,GroupName,SubgroupName,
+BasketCount,GrossWeightExact,TarePerBasketExact,NetWeightExact,AmountRialExact,Status,
+CASE Status WHEN 'uncomputed' THEN 'محاسبه‌نشده' WHEN 'review' THEN 'در انتظار بررسی' WHEN 'approved' THEN 'تأییدشده' WHEN 'invoiced' THEN 'فاکتورشده' ELSE 'باطل‌شده' END AS StatusLabel,InvoiceUid,Notes
 FROM WeighbridgeEntries
 ORDER BY CASE Status WHEN 'uncomputed' THEN 0 WHEN 'review' THEN 1 WHEN 'approved' THEN 2 WHEN 'invoiced' THEN 3 ELSE 4 END,
 EntryDate DESC,EntryTime DESC,CreatedAt DESC";
