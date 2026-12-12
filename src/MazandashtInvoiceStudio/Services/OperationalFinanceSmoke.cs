@@ -59,6 +59,11 @@ namespace MazandashtInvoiceStudio.Services
                 Execute("INSERT INTO Customers(Code,Name,PartyRole) VALUES('WB-FROM','طرف حساب مبدأ','هر دو'),('WB-TO','طرف حساب مقصد','هر دو')");
                 long fromParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-FROM'"),CultureInfo.InvariantCulture);
                 long toParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-TO'"),CultureInfo.InvariantCulture);
+                string scaleDebt=OperationalEntryService.PostFinancialOperation("scale_debt",fromParty,12500m,new DateTime(2026,1,2,12,0,0),null,"بدهی خدمات باسکول");
+                Assert(OperationalEntryService.GetPartyBalance(fromParty)==12500m,"scale debt did not increase party receivable balance");
+                string gratuity=OperationalEntryService.PostFinancialOperation("gratuity",fromParty,2500m,new DateTime(2026,1,2,12,5,0),null,"انعام");
+                Assert(OperationalEntryService.GetPartyBalance(fromParty)==10000m&&OperationalEntryService.LoadPartyLedger(fromParty).Rows.Count==2,
+                    "gratuity did not create party payable and ledger rows");
                 var paired=WeighbridgeService.CreateGoodsTransfer(fromParty,toParty,new DateTime(2026,1,2,9,15,0),"ایران ۱۲ الف ۳۴۵",null,null,"محصول انتقالی","مرکبات","درجه یک",10,1000m,0.5m,"انتقال آزمایشی");
                 Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM WeighbridgeEntries WHERE TransferUid=@uid",("@uid",paired.TransferUid)),CultureInfo.InvariantCulture)==2,
                     "goods transfer did not create paired weighbridge entries");
@@ -118,6 +123,8 @@ VALUES('BANK-001','بانک آزمایشی','حساب اول','123','IR0001','IR
                 Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankTransactions WHERE TransferUid=@uid",("@uid",transfer)),CultureInfo.InvariantCulture)==3,"bank transfer and fee did not create expected ledger rows");
                 Assert(FinancialLedgerService.GetBankBookBalance(first)==499000m,"source bank book balance is incorrect");
                 Assert(FinancialLedgerService.GetBankBookBalance(second)==750000m,"destination bank book balance is incorrect");
+                OperationalEntryService.PostFinancialOperation("income",null,5000m,new DateTime(2026,1,3,8,0,0),first,"درآمد واریزشده به بانک");
+                Assert(FinancialLedgerService.GetBankBookBalance(first)==504000m,"income bank deposit did not update its independent bank book");
 
                 string duplicateSource="SRC-UNIQUE-001";
                 Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,Direction,TransactionType,AmountRialExact,SourceKey,CreatedAt)
@@ -170,7 +177,7 @@ VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
                 });}catch(InvalidOperationException){unbalancedRejected=true;}
                 Assert(unbalancedRejected && Convert.ToInt32(Scalar("SELECT COUNT(*) FROM JournalEntries WHERE SourceUid='S-UNBALANCED'"),CultureInfo.InvariantCulture)==0,"unbalanced journal was persisted");
                 var pnl=FinancialLedgerService.GetProfitAndLoss(new DateTime(2026,1,1),new DateTime(2026,1,31));
-                Assert(pnl.Income==1000m && pnl.Expense==1000m && pnl.NetProfit==0m,"profit and loss did not separate bank-transfer fee from income");
+                Assert(pnl.Income==18500m && pnl.Expense==3500m && pnl.NetProfit==15000m,"profit and loss did not separate bank-transfer fee from income");
                 Assert(FinancialLedgerService.ConvertRialForDisplay(1000000m,"TOMAN",new DateTime(2026,1,5))==100000m,"Toman display conversion is incorrect");
                 Assert(FinancialLedgerService.ConvertRialForDisplay(650000m,"USD",new DateTime(2026,1,5))==1m,"foreign currency display conversion is incorrect");
                 Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","display conversion changed persisted rial values");
