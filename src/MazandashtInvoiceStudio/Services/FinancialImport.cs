@@ -92,7 +92,10 @@ namespace MazandashtInvoiceStudio.Services
         }
         internal static FinancialImportPlan Prepare(IEnumerable<ImportRequest> requests,string currency)
         {
-            if(currency!="تومان"&&currency!="ریال")throw new ArgumentException("واحد پول فایل ورودی را انتخاب کنید.");decimal amountFactor=currency=="تومان"?10m:1m;
+            if(string.IsNullOrWhiteSpace(currency))throw new ArgumentException("واحد پول فایل ورودی را انتخاب کنید.");
+            decimal amountFactor;
+            try{amountFactor=FinancialLedgerService.ConvertDisplayToRial(1m,currency,DateTime.Today);}
+            catch(Exception ex){throw new ArgumentException("واحد پول فایل یا نرخ تبدیل آن معتبر نیست: "+ex.Message,ex);}
             var plan=new FinancialImportPlan();string before;using(var c=Database.Open())before=Revision(c,null);
             var products=Catalog.Products();var existing=new Dictionary<string,string>(StringComparer.Ordinal);var accounts=new Dictionary<string,Customer>(StringComparer.Ordinal);var keys=new Dictionary<string,Tuple<string,string>>();
             using(var c=Database.Open())
