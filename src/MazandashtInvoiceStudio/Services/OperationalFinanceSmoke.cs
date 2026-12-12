@@ -75,10 +75,10 @@ namespace MazandashtInvoiceStudio.Services
                 var manualScale=new WeighbridgeEntryDraft{At=new DateTime(2026,1,3,10,0,0),OperationType="purchase",Direction="in",PartyId=fromParty,
                     ProductName="محصول دستی",GroupName="مرکبات",SubgroupName="درجه دو",BasketCount=4,GrossWeightKg=500m,TarePerBasketKg=0.5m,Notes="ثبت دستی"};
                 string scaleUid=WeighbridgeService.Create(manualScale);
-                Assert(Convert.ToString(Scalar("SELECT NetWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scaleUid)))=="498",
+                Assert(Convert.ToDecimal(Scalar("SELECT NetWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scaleUid)),CultureInfo.InvariantCulture)==498m,
                     "manual weighbridge net weight calculation is incorrect");
                 manualScale.GrossWeightKg=510m;WeighbridgeService.Update(scaleUid,manualScale,"اصلاح وزن باسکول");
-                Assert(Convert.ToString(Scalar("SELECT GrossWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scaleUid)))=="510",
+                Assert(Convert.ToDecimal(Scalar("SELECT GrossWeightExact FROM WeighbridgeEntries WHERE Uid=@uid",("@uid",scaleUid)),CultureInfo.InvariantCulture)==510m,
                     "weighbridge update did not update the linked source row");
                 WeighbridgeService.SetStatus(scaleUid,"review","نیازمند بررسی");
                 WeighbridgeService.SetStatus(scaleUid,"voided","ردیف تکراری");
