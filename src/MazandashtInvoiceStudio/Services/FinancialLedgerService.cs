@@ -158,8 +158,12 @@ AND a.AccountType IN ('income','expense')";
         internal static decimal ConvertRialForDisplay(decimal amountRial,string displayCurrencyCode,DateTime at)
         {
             string code=(displayCurrencyCode??"IRR").Trim().ToUpperInvariant();
-            if(code=="IRR")return amountRial;
-            if(code=="IRT"||code=="TOMAN")return amountRial/10m;
+            if(code=="ریال"||code=="RIAL"||code=="IRR")return amountRial;
+            if(code=="تومان"||code=="TOMAN"||code=="IRT")return amountRial/10m;
+            if(code=="دلار")code="USD";
+            if(code=="یورو")code="EUR";
+            if(code=="درهم")code="AED";
+            if(code=="پوند")code="GBP";
             using(var c=Database.Open())
             {
                 object rate=Scalar(c,null,@"SELECT RateToRialExact FROM ExchangeRates
