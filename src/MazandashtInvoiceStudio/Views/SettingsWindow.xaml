@@ -51,7 +51,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>
-                                <TextBlock Text="واحد پول"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox>
+                                <TextBlock Text="واحد نمایش مبالغ"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="ریال"/><ComboBoxItem Content="تومان"/><ComboBoxItem Content="دلار"/><ComboBoxItem Content="یورو"/></ComboBox>
                             </StackPanel>
                         </Grid>
                         <TextBlock Text="نسبت عرض ستون‌ها — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
