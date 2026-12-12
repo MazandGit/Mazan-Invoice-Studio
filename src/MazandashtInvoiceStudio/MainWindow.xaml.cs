@@ -93,8 +93,8 @@ namespace MazandashtInvoiceStudio
             UpdatePolicyLabels();ApplyAppearance();
             CustomerCombo.SelectedItem = null;
             CustomerCombo.Text = "";
-            DiscountBox.Text = Number(invoice.Options.DiscountValue);
-            ExtraCostBox.Text = Number(invoice.Options.DefaultExtra);
+            DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:InvoiceDocument.DisplayMoneyValue(invoice,invoice.Options.DiscountValue));
+            ExtraCostBox.Text = Number(InvoiceDocument.DisplayMoneyValue(invoice,invoice.Options.DefaultExtra));
             NotesBox.Text = "";
             RoundingCombo.SelectedIndex = invoice.Options.WeightStep==1?1:invoice.Options.WeightStep==2?2:invoice.Options.WeightStep==5?3:0;
             RoundingDirectionCombo.SelectedIndex=invoice.Options.WeightDirection=="up"?1:invoice.Options.WeightDirection=="down"?2:0;
@@ -140,7 +140,7 @@ namespace MazandashtInvoiceStudio
         private string SelectedDirection() =>
             Convert.ToString((RoundingDirectionCombo.SelectedItem as ComboBoxItem)?.Tag ?? "nearest", CultureInfo.InvariantCulture);
 
-        private decimal EffectiveDiscount(){decimal raw=Parse(DiscountBox);invoice.Options.DiscountValue=raw;return invoice.Options.DiscountMode=="percent"?checked(invoice.Subtotal*raw/100m):raw;}
+        private decimal EffectiveDiscount(){decimal raw=Parse(DiscountBox);if(invoice.Options.DiscountMode=="percent"){invoice.Options.DiscountValue=raw;return checked(invoice.Subtotal*raw/100m);}decimal rial=FinancialLedgerService.ConvertDisplayToRial(raw,InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate);invoice.Options.DiscountValue=rial;return rial;}
 
         private void ApplyCalc()
         {
@@ -167,16 +167,16 @@ namespace MazandashtInvoiceStudio
             {
             ApplyCalc();
             invoice.DiscountAmount = EffectiveDiscount();
-            invoice.ExtraCost = Parse(ExtraCostBox);
+            invoice.ExtraCost = FinancialLedgerService.ConvertDisplayToRial(Parse(ExtraCostBox),InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate);
             RefreshVisibleLineHeaders();
             var finance=invoice.Financial;
             DiscountAmountText.Text="کسر: "+InvoiceDocument.Money(invoice,finance.Discount)+" "+InvoiceDocument.DisplayCurrencyLabel();
-            TaxAmountText.Text=InvoiceDocument.Money(invoice,finance.Tax)+" "+invoice.Options.Currency;
-            TaxSummary.Text=(finance.RoundingDifference==0?"":PersianText.Digits("تعدیل گردکردن: "+Number(finance.RoundingDifference)))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
+            TaxAmountText.Text=InvoiceDocument.Money(invoice,finance.Tax)+" "+InvoiceDocument.DisplayCurrencyLabel();
+            TaxSummary.Text=(finance.RoundingDifference==0?"":"تعدیل گردکردن: "+InvoiceDocument.Money(invoice,finance.RoundingDifference))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+InvoiceDocument.Money(invoice,finance.OwnerSettlement):"");
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
-            SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            PaidSummary.Text = PersianText.Digits("پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
+            SubtotalSummary.Text = "جمع اقلام: "+InvoiceDocument.Money(invoice,invoice.Subtotal)+" "+InvoiceDocument.DisplayCurrencyLabel();
+            TotalSummary.Text = "مبلغ نهایی: "+InvoiceDocument.Money(invoice,invoice.Total)+" "+InvoiceDocument.DisplayCurrencyLabel();
+            PaidSummary.Text = "پرداخت قطعی: "+InvoiceDocument.Money(invoice,invoice.Paid)+" "+InvoiceDocument.DisplayCurrencyLabel();
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(InvoiceDocument.DisplayMoneyValue(invoice,invoice.Total),InvoiceDocument.DisplayCurrencyLabel(),invoice.Options.ShowDecimals);
             CurrentLine_Changed(this,EventArgs.Empty);
             BalanceSummary.Text = InvoiceDocument.BalanceSummaryText(invoice);
@@ -524,8 +524,8 @@ namespace MazandashtInvoiceStudio
             UpdatePolicyLabels();ApplyAppearance();
             CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
             if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;
-            DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
-            ExtraCostBox.Text = invoice.ExtraCost.ToString(CultureInfo.InvariantCulture);
+            DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:InvoiceDocument.DisplayMoneyValue(invoice,invoice.DiscountAmount));
+            ExtraCostBox.Text = Number(InvoiceDocument.DisplayMoneyValue(invoice,invoice.ExtraCost));
             NotesBox.Text = invoice.Notes ?? "";
             RoundingCombo.SelectedItem = RoundingCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
                 Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));
