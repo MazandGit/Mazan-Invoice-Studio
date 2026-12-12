@@ -91,9 +91,9 @@ VALUES('Transfer',@uid,'POST',@after,@reason,@now)",
         {
             using(var c=Database.Open())
             {
-                decimal balance=DecimalValue(Scalar(c,null,"SELECT OpeningBalanceRialExact FROM BankAccounts WHERE Id=@id",("@id",bankAccountId)));
-                if(Scalar(c,null,"SELECT Id FROM BankAccounts WHERE Id=@id",("@id",bankAccountId))==null)
-                    throw new InvalidOperationException("حساب بانکی پیدا نشد.");
+                object opening=Scalar(c,null,"SELECT OpeningBalanceRialExact FROM BankAccounts WHERE Id=@id",("@id",bankAccountId));
+                if(opening==null)throw new InvalidOperationException("حساب بانکی پیدا نشد.");
+                decimal balance=DecimalValue(opening);
                 using(var q=c.CreateCommand())
                 {
                     q.CommandText="SELECT Direction,AmountRialExact FROM BankTransactions WHERE BankAccountId=@id ORDER BY Id";
