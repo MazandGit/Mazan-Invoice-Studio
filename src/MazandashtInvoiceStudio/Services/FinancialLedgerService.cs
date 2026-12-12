@@ -198,7 +198,7 @@ ORDER BY EffectiveAt DESC,Id DESC LIMIT 1",
             }
         }
 
-        private static string InsertBalancedJournal(SQLiteConnection c,SQLiteTransaction tx,DateTime date,string description,
+        internal static string InsertBalancedJournal(SQLiteConnection c,SQLiteTransaction tx,DateTime date,string description,
             string sourceType,string sourceUid,System.Collections.Generic.IEnumerable<JournalLineDraft> sourceLines,string reason)
         {
             var lines=(sourceLines??Enumerable.Empty<JournalLineDraft>()).ToList();
@@ -235,7 +235,7 @@ VALUES('JournalEntry',@uid,'POST',@after,@reason,@now)",
             object value=Scalar(c,tx,"SELECT COUNT(*) FROM BankAccounts WHERE Id=@id AND IsActive=1",("@id",id));
             if(Convert.ToInt32(value,CultureInfo.InvariantCulture)!=1)throw new InvalidOperationException("حساب بانکی مبدأ یا مقصد فعال نیست.");
         }
-        private static long AccountId(SQLiteConnection c,SQLiteTransaction tx,string code)
+        internal static long AccountId(SQLiteConnection c,SQLiteTransaction tx,string code)
         {
             object value=Scalar(c,tx,"SELECT Id FROM AccountingAccounts WHERE AccountCode=@code AND IsActive=1",("@code",code));
             if(value==null)throw new InvalidOperationException("سرفصل حسابداری سیستمی پیدا نشد: "+code);
