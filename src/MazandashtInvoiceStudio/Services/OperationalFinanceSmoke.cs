@@ -60,16 +60,11 @@ VALUES('BANK-001','بانک آزمایشی','حساب اول','123','IR0001','IR
 ('BANK-002','بانک آزمایشی','حساب دوم','456','IR0002','IRR','250000','2026-01-01',@now,@now)",("@now",now));
                 long first=Convert.ToInt64(Scalar("SELECT Id FROM BankAccounts WHERE Code='BANK-001'"),CultureInfo.InvariantCulture);
                 long second=Convert.ToInt64(Scalar("SELECT Id FROM BankAccounts WHERE Code='BANK-002'"),CultureInfo.InvariantCulture);
-                string transfer=Guid.NewGuid().ToString("N");
-                Execute(@"INSERT INTO Transfers(Uid,TransferKind,TransferDate,TransferTime,FromBankAccountId,ToBankAccountId,AmountRialExact,FeeRialExact,Status,CreatedAt,UpdatedAt)
-VALUES(@uid,'bank','2026-01-02','10:00',@from,@to,'500000','1000','posted',@now,@now)",
-                    ("@uid",transfer),("@from",first),("@to",second),("@now",now));
-                Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,TransactionTime,Direction,TransactionType,AmountRialExact,ExternalReference,TransferUid,CreatedAt)
-VALUES(@out,@from,'2026-01-02','10:00','out','internal_transfer','500000','TR-001',@transfer,@now),
-(@in,@to,'2026-01-02','10:00','in','internal_transfer','500000','TR-001',@transfer,@now)",
-                    ("@out",Guid.NewGuid().ToString("N")),("@in",Guid.NewGuid().ToString("N")),("@from",first),("@to",second),("@transfer",transfer),("@now",now));
-                Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE BankAccountId=@id AND Direction='out'",("@id",first)))=="500000","bank transfer amount changed");
-                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankTransactions WHERE TransferUid=@uid",("@uid",transfer)),CultureInfo.InvariantCulture)==2,"bank transfer did not create two ledger rows");
+                string transfer=FinancialLedgerService.PostBankTransfer(first,second,new DateTime(2026,1,2,10,0,0),500000m,1000m,"TR-001","انتقال آزمایشی");
+                Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE BankAccountId=@id AND Direction='out' AND TransactionType='internal_transfer'",("@id",first)))=="500000","bank transfer amount changed");
+                Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankTransactions WHERE TransferUid=@uid",("@uid",transfer)),CultureInfo.InvariantCulture)==3,"bank transfer and fee did not create expected ledger rows");
+                Assert(FinancialLedgerService.GetBankBookBalance(first)==499000m,"source bank book balance is incorrect");
+                Assert(FinancialLedgerService.GetBankBookBalance(second)==750000m,"destination bank book balance is incorrect");
 
                 string duplicateSource="SRC-UNIQUE-001";
                 Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,Direction,TransactionType,AmountRialExact,SourceKey,CreatedAt)
@@ -116,6 +111,11 @@ VALUES('J-1',1,(SELECT Id FROM AccountingAccounts WHERE AccountCode='1000'),'100
                 decimal debit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(DebitRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid='J-1'"),CultureInfo.InvariantCulture);
                 decimal credit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(CreditRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid='J-1'"),CultureInfo.InvariantCulture);
                 Assert(debit==credit && debit==1000m,"balanced journal fixture did not persist");
+                var pnl=FinancialLedgerService.GetProfitAndLoss(new DateTime(2026,1,1),new DateTime(2026,1,31));
+                Assert(pnl.Income==1000m && pnl.Expense==1000m && pnl.NetProfit==0m,"profit and loss did not separate bank-transfer fee from income");
+                Assert(FinancialLedgerService.ConvertRialForDisplay(1000000m,"TOMAN",new DateTime(2026,1,5))==100000m,"Toman display conversion is incorrect");
+                Assert(FinancialLedgerService.ConvertRialForDisplay(650000m,"USD",new DateTime(2026,1,5))==1m,"foreign currency display conversion is incorrect");
+                Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","display conversion changed persisted rial values");
 
                 Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankAccounts"),CultureInfo.InvariantCulture)==2,"independent bank books were not retained");
             }
