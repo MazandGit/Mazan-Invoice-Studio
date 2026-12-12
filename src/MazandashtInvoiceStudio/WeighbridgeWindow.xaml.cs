@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using MazandashtInvoiceStudio.Core;
+using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio
