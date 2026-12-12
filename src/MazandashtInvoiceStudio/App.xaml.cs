@@ -253,7 +253,7 @@ VALUES('legacy-smoke-uid',0,'Legacy product','Legacy basket',1,0.3,0.1,0,0.2,0.2
                 if (migrated == null || migrated.Lines.Count != 1 ||
                     migrated.Lines[0].GrossWeight != 0.3m ||
                     migrated.Lines[0].TarePerBasket != 0.1m ||
-                    migrated.Lines[0].Amount != 0.02m)
+                    migrated.Lines[0].Amount != 0.2m)
                     throw new InvalidOperationException("Legacy schema decimal migration smoke test failed.");
 
                 if(!migrated.Options.KindUnconfirmed)throw new InvalidOperationException("Legacy kind was guessed.");
