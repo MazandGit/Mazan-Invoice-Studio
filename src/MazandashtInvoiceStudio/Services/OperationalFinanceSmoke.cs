@@ -103,14 +103,19 @@ VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
                 Execute("UPDATE Settings SET Value='USD' WHERE Key='DisplayCurrencyCode'");
                 Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","changing display currency altered stored rial amount");
 
-                Execute(@"INSERT INTO JournalEntries(Uid,EntryDate,Description,SourceType,SourceUid,Status,CreatedAt)
-VALUES('J-1','2026-01-05','سند آزمایشی','smoke','S-1','posted',@now);
-INSERT INTO JournalLines(JournalUid,LineNumber,AccountId,DebitRialExact,CreditRialExact)
-VALUES('J-1',1,(SELECT Id FROM AccountingAccounts WHERE AccountCode='1000'),'1000','0'),
-('J-1',2,(SELECT Id FROM AccountingAccounts WHERE AccountCode='4000'),'0','1000')",("@now",now));
-                decimal debit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(DebitRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid='J-1'"),CultureInfo.InvariantCulture);
-                decimal credit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(CreditRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid='J-1'"),CultureInfo.InvariantCulture);
+                string journal=FinancialLedgerService.PostJournal(new DateTime(2026,1,5),"سند درآمد آزمایشی","smoke","S-1",new[]{
+                    new JournalLineDraft{AccountCode="1000",DebitRial=1000m,Description="دریافت"},
+                    new JournalLineDraft{AccountCode="4000",CreditRial=1000m,Description="درآمد"}
+                },"تست تراز سند");
+                decimal debit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(DebitRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid=@uid",("@uid",journal)),CultureInfo.InvariantCulture);
+                decimal credit=Convert.ToDecimal(Scalar("SELECT SUM(CAST(CreditRialExact AS NUMERIC)) FROM JournalLines WHERE JournalUid=@uid",("@uid",journal)),CultureInfo.InvariantCulture);
                 Assert(debit==credit && debit==1000m,"balanced journal fixture did not persist");
+                bool unbalancedRejected=false;
+                try{FinancialLedgerService.PostJournal(new DateTime(2026,1,6),"سند نامتوازن","smoke","S-UNBALANCED",new[]{
+                    new JournalLineDraft{AccountCode="1000",DebitRial=100m},
+                    new JournalLineDraft{AccountCode="4000",CreditRial=90m}
+                });}catch(InvalidOperationException){unbalancedRejected=true;}
+                Assert(unbalancedRejected && Convert.ToInt32(Scalar("SELECT COUNT(*) FROM JournalEntries WHERE SourceUid='S-UNBALANCED'"),CultureInfo.InvariantCulture)==0,"unbalanced journal was persisted");
                 var pnl=FinancialLedgerService.GetProfitAndLoss(new DateTime(2026,1,1),new DateTime(2026,1,31));
                 Assert(pnl.Income==1000m && pnl.Expense==1000m && pnl.NetProfit==0m,"profit and loss did not separate bank-transfer fee from income");
                 Assert(FinancialLedgerService.ConvertRialForDisplay(1000000m,"TOMAN",new DateTime(2026,1,5))==100000m,"Toman display conversion is incorrect");
