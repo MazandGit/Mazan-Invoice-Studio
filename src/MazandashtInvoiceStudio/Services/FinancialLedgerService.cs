@@ -155,6 +155,28 @@ AND a.AccountType IN ('income','expense')";
             return result;
         }
 
+        internal static decimal ConvertDisplayToRial(decimal displayAmount,string displayCurrencyCode,DateTime at)
+        {
+            string code=(displayCurrencyCode??"IRR").Trim().ToUpperInvariant();
+            if(code=="ریال"||code=="RIAL"||code=="IRR")return displayAmount;
+            if(code=="تومان"||code=="TOMAN"||code=="IRT")return checked(displayAmount*10m);
+            if(code=="دلار")code="USD";
+            if(code=="یورو")code="EUR";
+            if(code=="درهم")code="AED";
+            if(code=="پوند")code="GBP";
+            using(var c=Database.Open())
+            {
+                object rate=Scalar(c,null,@"SELECT RateToRialExact FROM ExchangeRates
+WHERE FromCurrencyCode=@code AND ToCurrencyCode='IRR' AND EffectiveAt<=@date
+ORDER BY EffectiveAt DESC,Id DESC LIMIT 1",
+                    ("@code",code),("@date",at.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)));
+                if(rate==null)throw new InvalidOperationException("برای ارز نمایشی "+code+" نرخ معتبر ثبت نشده است.");
+                decimal rialPerUnit=DecimalValue(rate);
+                if(rialPerUnit<=0)throw new InvalidOperationException("نرخ تبدیل ارز معتبر نیست.");
+                return checked(displayAmount*rialPerUnit);
+            }
+        }
+
         internal static decimal ConvertRialForDisplay(decimal amountRial,string displayCurrencyCode,DateTime at)
         {
             string code=(displayCurrencyCode??"IRR").Trim().ToUpperInvariant();
