@@ -20,7 +20,7 @@ namespace MazandashtInvoiceStudio
                 panel.Children.Add(Label("ثبت پرداخت، وصول چک و اصلاح وضعیت تسویه؛ اقلام و مبالغ فاکتور صادرشده تغییر نمی‌کنند. تاریخ سررسید تعهد است و تاریخ پرداخت/وصول، تاریخ واقعی انجام آن است."));
                 var grid=new DataGrid {ItemsSource=session.Invoice.Payments,AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=240,RowHeight=48};
                 grid.Columns.Add(new DataGridComboBoxColumn {Header="روش",ItemsSource=PaymentMethods.Items,SelectedItemBinding=new Binding("Method"),Width=100});
-                var amountBinding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true};
+                var amountBinding=new Binding("Amount") {Converter=new RialDisplayConverter(),ValidatesOnExceptions=true};
                 amountBinding.ValidationRules.Add(new LocalizedNumberValidationRule());
                 grid.Columns.Add(new DataGridTextColumn {Header="مبلغ",Binding=amountBinding,Width=120});
                 grid.Columns.Add(new DataGridTextColumn {Header="شماره چک",Binding=new Binding("ChequeNumber"),Width=120});
