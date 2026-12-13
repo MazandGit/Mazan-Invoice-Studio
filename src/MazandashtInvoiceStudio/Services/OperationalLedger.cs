@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 namespace MazandashtInvoiceStudio.Services
 {
@@ -13,7 +14,7 @@ namespace MazandashtInvoiceStudio.Services
     internal sealed class OperationalSnapshot
     {
         internal readonly List<Invoice> Invoices=new List<Invoice>();
-        internal readonly Dictionary<string,ProductVolume> Volumes=new Dictionary<string,ProductVolume>();
+        internal readonly Dictionary<string,ProductVolume> Volumes=new Dictionary<string,ProductVolume>(StringComparer.Ordinal);
     }
     internal static class OperationalLedger
     {
@@ -37,7 +38,7 @@ namespace MazandashtInvoiceStudio.Services
                     q.Transaction=tx;q.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT))"+(includeVolumes?",COALESCE(GrossWeightExact,CAST(GrossWeight AS TEXT)),COALESCE(BillableNetWeightExact,CAST(BillableNetWeight AS TEXT)),BasketCount,ProductName,BasketName":"")+" FROM InvoiceLines";
                     using(var r=q.ExecuteReader())while(r.Read())if(invoices.ContainsKey(r.GetString(0))){string uid=r.GetString(0);amounts.TryGetValue(uid,out decimal amount);amounts[uid]=amount+Decimal(r.GetValue(1));
                             if(!includeVolumes)continue;
-                            string name=r.IsDBNull(5)?"":r.GetString(5),basket=r.IsDBNull(6)?"":r.GetString(6);string key=uid+":"+name.Length+":"+name+basket;
+                            string name=r.IsDBNull(5)?"":r.GetString(5),basket=r.IsDBNull(6)?"":r.GetString(6);string key=OperationalVolumeKey.Create(uid,name,basket);
                             if(!snapshot.Volumes.TryGetValue(key,out ProductVolume volume)){volume=new ProductVolume {InvoiceUid=uid,ProductName=name,BasketName=basket};snapshot.Volumes.Add(key,volume);}
                             volume.Gross+=Decimal(r.GetValue(2));volume.Net+=Decimal(r.GetValue(3));volume.Baskets=checked(volume.Baskets+Convert.ToInt64(r.GetValue(4),CultureInfo.InvariantCulture));
                         }
