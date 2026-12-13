@@ -571,24 +571,36 @@ namespace MazandashtInvoiceStudio
                 };
                 return;
             }
-            if(sender is DataGrid grid && grid.ItemsSource is DataView view && view.Table.Columns.Contains(e.PropertyName))
+
+            DataColumn source=null;
+            if(sender is DataGrid grid&&grid.ItemsSource is DataView view&&view.Table.Columns.Contains(e.PropertyName))
+                source=view.Table.Columns[e.PropertyName];
+            if(source!=null&&!string.IsNullOrWhiteSpace(source.Caption))e.Column.Header=source.Caption;
+
+            WeighbridgeColumnDefinition definition=source==null?null:WeighbridgeColumnCatalog.Find(WeighbridgeImportWizard.CanonicalKey(source));
+            if(definition==null)
+                definition=WeighbridgeColumnCatalog.Definitions.FirstOrDefault(item=>WeighbridgeImportWizard.PreviewColumnName(item.Key)==e.PropertyName);
+            if(definition!=null)
             {
-                DataColumn source=view.Table.Columns[e.PropertyName];
-                if(!string.IsNullOrWhiteSpace(source.Caption))e.Column.Header=source.Caption;
-                if(e.PropertyName==WeighbridgeImportWizard.SourceRowColumn)e.Column.IsReadOnly=true;
-                if(e.PropertyName==WeighbridgeImportWizard.StatusColumn||e.PropertyName==WeighbridgeImportWizard.IssuesColumn||e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn)e.Column.IsReadOnly=true;
-                string key=WeighbridgeImportWizard.CanonicalKey(source);
-                WeighbridgeColumnDefinition definition=WeighbridgeColumnCatalog.Find(key);
-                if(definition!=null)e.Column.IsReadOnly=!definition.Editable||definition.Hidden;
-                if(e.Column is DataGridTextColumn textColumn)
-                {
-                    textColumn.MinWidth=e.PropertyName==WeighbridgeImportWizard.IssuesColumn?220:90;
-                    textColumn.Width=e.PropertyName==WeighbridgeImportWizard.IssuesColumn?new DataGridLength(2,DataGridLengthUnitType.Star):
-                        e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn?new DataGridLength(360):new DataGridLength(150);
-                    ReadableTableColumn(sender,e);
-                    if(e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn)
-                        textColumn.ElementStyle.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding(e.PropertyName)));
-                }
+                e.Column.Header=definition.Title;
+                e.Column.IsReadOnly=!definition.Editable||definition.Hidden;
+            }
+            else if(e.PropertyName==WeighbridgeImportWizard.SourceRowColumn||
+                e.PropertyName==WeighbridgeImportWizard.StatusColumn||
+                e.PropertyName==WeighbridgeImportWizard.IssuesColumn||
+                e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn)
+                e.Column.IsReadOnly=true;
+            else if(source!=null&&source.ExtendedProperties["ExtraField"] is bool extra&&extra)
+                e.Column.IsReadOnly=false;
+
+            if(e.Column is DataGridTextColumn textColumn)
+            {
+                textColumn.MinWidth=e.PropertyName==WeighbridgeImportWizard.IssuesColumn?220:90;
+                textColumn.Width=e.PropertyName==WeighbridgeImportWizard.IssuesColumn?new DataGridLength(2,DataGridLengthUnitType.Star):
+                    e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn?new DataGridLength(360):new DataGridLength(150);
+                ReadableTableColumn(sender,e);
+                if(e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn)
+                    textColumn.ElementStyle.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding(e.PropertyName)));
             }
         }
         private FrameworkElement TransferTableEditor(bool financial)
