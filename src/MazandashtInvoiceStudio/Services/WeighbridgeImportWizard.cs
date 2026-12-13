@@ -44,15 +44,15 @@ namespace MazandashtInvoiceStudio.Services
 
     internal sealed class WeighbridgeImportOperation
     {
-        internal WeighbridgeImportAction Action;
-        internal string RecordId;
-        internal string EventDate;
-        internal string EventTime;
-        internal string ExpectedPayloadHash;
-        internal string ExpectedWorkflowStatus;
-        internal string ExpectedInvoiceUid;
-        internal Dictionary<string, string> Payload;
-        internal string SourceRows;
+        internal WeighbridgeImportAction Action { get; set; }
+        internal string RecordId { get; set; }
+        internal string EventDate { get; set; }
+        internal string EventTime { get; set; }
+        internal string ExpectedPayloadHash { get; set; }
+        internal string ExpectedWorkflowStatus { get; set; }
+        internal string ExpectedInvoiceUid { get; set; }
+        internal Dictionary<string, string> Payload { get; set; }
+        internal string SourceRows { get; set; }
     }
 
     /// <summary>
