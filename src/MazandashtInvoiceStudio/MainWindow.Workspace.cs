@@ -426,11 +426,6 @@ namespace MazandashtInvoiceStudio
             actionButton.SetBinding(FrameworkElement.TagProperty,new Binding());actionButton.SetBinding(UIElement.IsEnabledProperty,new Binding("IsDraft"));
             DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44};
             actionTemplate.VisualTree=actionButton;
-            actionButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
-            {
-                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
-                if(row!=null)_=saveRowAsync(row);
-            }));
             grid.Columns.Add(confirmColumn);
             var settlementTemplate=new DataTemplate();
             var settlementButton=new FrameworkElementFactory(typeof(Button));
@@ -577,6 +572,11 @@ namespace MazandashtInvoiceStudio
                 catch(Exception ex){message.Text=ex.Message;}
                 finally{saving=false;root.IsEnabled=true;}
             }
+            actionButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            {
+                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
+                if(row!=null)_=saveRowAsync(row);
+            }));
             loadRows();
             transport.IsEnabled=true;
             return root;
