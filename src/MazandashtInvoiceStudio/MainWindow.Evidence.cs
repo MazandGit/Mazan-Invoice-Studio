@@ -332,8 +332,6 @@ namespace MazandashtInvoiceStudio
                 linesGrid.Columns.Add(SettlementNumberColumn("وزن kg", "WeightKg", 92));
                 linesGrid.Columns.Add(SettlementNumberColumn("فی", "Price", 100));
                 linesGrid.Columns.Add(new DataGridTextColumn { Header = "متن OCR", Binding = new Binding("RawOcrText"), IsReadOnly = true, Width = new DataGridLength(1.3, DataGridLengthUnitType.Star), MinWidth = 120 });
-                linesGrid.CellEditEnding += (sender, args) => Dispatcher.BeginInvoke(new Action(UpdateComparison), System.Windows.Threading.DispatcherPriority.Background);
-                linesGrid.SelectionChanged += (sender, args) => removeLine.IsEnabled = linesGrid.SelectedItem != null;
                 DockPanel.SetDock(linesGrid, Dock.Bottom);
                 entryPanel.Children.Add(linesGrid);
                 Grid.SetColumn(entryPanel, 1);
@@ -456,6 +454,8 @@ namespace MazandashtInvoiceStudio
                     }
                 }
 
+                linesGrid.CellEditEnding += (sender, args) => Dispatcher.BeginInvoke(new Action(UpdateComparison), System.Windows.Threading.DispatcherPriority.Background);
+                linesGrid.SelectionChanged += (sender, args) => removeLine.IsEnabled = linesGrid.SelectedItem != null;
                 addLine.Click += (sender, args) =>
                 {
                     var line = new WeighbridgeSettlementLine { Grade = "", Packaging = "", Quantity = 0m, WeightKg = 0m, Price = 0m, RawOcrText = "" };

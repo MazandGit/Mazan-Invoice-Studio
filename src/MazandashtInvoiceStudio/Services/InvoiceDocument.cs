@@ -149,8 +149,8 @@ namespace MazandashtInvoiceStudio.Services
             {
                 doc.Blocks.Add(P("تخصیص‌های دفتر تراکنش‌های بانکی",fs,true));
                 var allocationsTable=Table(usable*.16,usable*.17,usable*.25,usable*.20,usable*.22);
-                var header=new TableRow();allocationsTable.RowGroups[0].Rows.Add(header);
-                foreach(string title in new[]{"تاریخ تراکنش","بانک","شناسه / پیگیری","مبلغ تخصیص","وضعیت"})Cell(header,title,true,padding);
+                var allocationHeader=new TableRow();allocationsTable.RowGroups[0].Rows.Add(allocationHeader);
+                foreach(string title in new[]{"تاریخ تراکنش","بانک","شناسه / پیگیری","مبلغ تخصیص","وضعیت"})Cell(allocationHeader,title,true,padding);
                 foreach(var allocation in bankAllocations)
                 {
                     var row=new TableRow();allocationsTable.RowGroups[0].Rows.Add(row);

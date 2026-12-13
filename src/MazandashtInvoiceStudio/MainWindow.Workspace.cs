@@ -365,6 +365,7 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement WeighbridgeLedgerEditor()
         {
             var root=new DockPanel {Margin=new Thickness(8),LastChildFill=true};
+            Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
             toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
@@ -459,7 +460,7 @@ namespace MazandashtInvoiceStudio
             popupButtons.Children.Add(costSave);popupButtons.Children.Add(costCancel);
             var popupBody=new StackPanel {Margin=new Thickness(12),MinWidth=250};
             popupBody.Children.Add(Label("هزینهٔ حمل · ریال"));popupBody.Children.Add(costEditor);popupBody.Children.Add(costHelp);popupBody.Children.Add(popupButtons);
-            var costPopup=new Popup {Placement=PlacementMode.Bottom,StaysOpen=false,AllowsTransparency=true,Child=new Border
+            costPopup=new Popup {Placement=PlacementMode.Bottom,StaysOpen=false,AllowsTransparency=true,Child=new Border
             {
                 Background=Brushes.White,BorderBrush=new SolidColorBrush(Color.FromRgb(190,205,215)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Child=popupBody
             }};
