@@ -101,7 +101,11 @@ namespace MazandashtInvoiceStudio
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan weighPlan)||weighPlan.Preview.Rows.Count!=2||!weighPlan.HasErrors||weighPlan.DuplicateRows!=1||commitWeighbridge.IsEnabled)
                     throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate.");
                 var grossColumn=weighbridgeGrid.Columns.SingleOrDefault(column=>Convert.ToString(column.Header)=="وزن باسکول (kg)");
-                if(grossColumn==null||grossColumn.IsReadOnly)throw new InvalidOperationException("Weighbridge preview is not editable for source corrections.");
+                if(grossColumn==null||grossColumn.IsReadOnly)
+                {
+                    string columns=string.Join("; ",weighbridgeGrid.Columns.Select(column=>Convert.ToString(column.Header)+"="+column.IsReadOnly+" ("+column.GetType().Name+")"));
+                    throw new InvalidOperationException("Weighbridge preview is not editable for source corrections. GridReadOnly="+weighbridgeGrid.IsReadOnly+"; ItemsSource="+weighbridgeGrid.ItemsSource?.GetType().FullName+"; GrossFound="+(grossColumn!=null)+"; columns="+columns);
+                }
                 weighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan resolvedPlan)||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!commitWeighbridge.IsEnabled)
