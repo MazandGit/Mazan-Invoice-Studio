@@ -47,7 +47,14 @@ namespace MazandashtInvoiceStudio
                             }
                             catch(Exception ex)
                             {
-                                try{Directory.CreateDirectory(Database.DataDirectory);File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-failure.txt"),ex.ToString());}catch{}
+                                try
+                                {
+                                    Directory.CreateDirectory(Database.DataDirectory);
+                                    string failurePath=Path.Combine(Database.DataDirectory,"self-test-failure.txt");
+                                    if(File.Exists(failurePath))File.AppendAllText(failurePath,Environment.NewLine+"--- Smoke runner failure ---"+Environment.NewLine+ex);
+                                    else File.WriteAllText(failurePath,ex.ToString());
+                                }
+                                catch{}
                                 Shutdown(1);
                             }
                         }));

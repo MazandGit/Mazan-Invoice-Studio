@@ -33,8 +33,9 @@ namespace MazandashtInvoiceStudio
         }
         private static void WaitForImport(Func<bool> done, Func<string> diagnostics=null, int timeoutSeconds=20)
         {
-            var deadline=DateTime.UtcNow.AddSeconds(timeoutSeconds);
-            while(!done()&&DateTime.UtcNow<deadline){Pump();System.Threading.Thread.Sleep(10);}Pump();
+            var deadline=DateTime.UtcNow.AddSeconds(timeoutSeconds);var dispatcher=System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            while(!done()&&!dispatcher.HasShutdownStarted&&DateTime.UtcNow<deadline){Pump();System.Threading.Thread.Sleep(10);}
+            if(!dispatcher.HasShutdownStarted)Pump();
             if(!done())throw new InvalidOperationException("Import UI did not finish its asynchronous operation."+(diagnostics==null?"":" State: "+diagnostics()));
         }
         internal void RunV110Smoke()
