@@ -99,7 +99,9 @@ namespace MazandashtInvoiceStudio
                 hub.SelectedIndex=4;var transfer=(TabControl)((TabItem)hub.Items[4]).Content;
                 for(int mode=0;mode<transfer.Items.Count;mode++)
                 {
-                    transfer.SelectedIndex=mode;Pump();var panel=(StackPanel)((TabItem)transfer.Items[mode]).Content;var group=panel.Children.OfType<ComboBox>().First();
+                    transfer.SelectedIndex=mode;Pump();var panel=(StackPanel)((TabItem)transfer.Items[mode]).Content;
+                    if(mode==2){CaptureGallery("10-import-2-0","باسکول و رویدادها · قرارداد ستونها و قالب نمونه",InlineScroll);continue;}
+                    var group=panel.Children.OfType<ComboBox>().First();
                     for(int index=0;index<group.Items.Count;index++){group.SelectedIndex=index;Pump();CaptureGallery("10-import-"+mode+"-"+index,((CatalogSchema)group.SelectedItem).Title+" · ورود نگاشت‌شده",InlineScroll);}
                 }
                 InlineClose_Click(this,new RoutedEventArgs());
