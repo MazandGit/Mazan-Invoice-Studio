@@ -45,10 +45,18 @@ namespace MazandashtInvoiceStudio
                         CloseNavigation();
                         App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after CloseNavigation");
                         Pump();
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after close pump");
-                        if(action.HasAnimatedProperties||navigationFlyout.Child!=null)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
-                        using(var process=Process.GetCurrentProcess())peak=Math.Max(peak,process.WorkingSet64);
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after close pump; checking animation clocks");
+                        bool retainedAnimation=action.HasAnimatedProperties;
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" animation-clock check complete; checking popup child");
+                        bool retainedVisual=navigationFlyout.Child!=null;
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" popup-child check complete");
+                        if(retainedAnimation||retainedVisual)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" sampling working set");
+                        long currentWorkingSet;using(var process=Process.GetCurrentProcess())currentWorkingSet=process.WorkingSet64;
+                        peak=Math.Max(peak,currentWorkingSet);
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" complete");
                     }
+                    App.SetSmokeProgress("visual profiles: level "+level+" interactions complete; opening inline panel");
                     AnimateInlinePanel();if(InlinePanel.HasAnimatedProperties!=(level>0))throw new InvalidOperationException("Panel did not follow profile animation budget.");
                     InlineClose_Click(this,new RoutedEventArgs());if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
                     clock.Stop();records.Add("{\"level\":"+level+",\"fps_limit\":"+VisualProfilePolicy.FramesPerSecond(level)+",\"baseline_working_set_bytes\":"+baseline+",\"peak_working_set_bytes\":"+peak+",\"interaction_ms\":"+clock.ElapsedMilliseconds+",\"closed_popup_released\":true}");
