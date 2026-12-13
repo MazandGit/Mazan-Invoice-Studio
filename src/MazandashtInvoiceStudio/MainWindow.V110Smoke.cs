@@ -130,17 +130,17 @@ namespace MazandashtInvoiceStudio
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {
                     command.CommandText="SELECT GrossWeightExact,BasketCountExact,WorkflowStatus,InvoiceUid,PayloadJson,PayloadHash FROM WeighbridgeRows";
-                    using(var reader=command.ExecuteReader())
+                    using(var rowReader=command.ExecuteReader())
                     {
-                        if(!reader.Read()||reader.GetString(0)!="100.125001"||reader.GetString(1)!="3"||reader.GetString(2)!="محاسبه نشده"||!reader.IsDBNull(3)||reader.GetString(5).Length!=64)
+                        if(!rowReader.Read()||rowReader.GetString(0)!="100.125001"||rowReader.GetString(1)!="3"||rowReader.GetString(2)!="محاسبه نشده"||!rowReader.IsDBNull(3)||rowReader.GetString(5).Length!=64)
                             throw new InvalidOperationException("Persisted weighbridge values, exact decimals, extra fields or initial status were incorrect.");
-                        var storedPayload=ReadWeighbridgePayload(reader.GetString(4));
+                        var storedPayload=ReadWeighbridgePayload(rowReader.GetString(4));
                         if(!storedPayload.ContainsKey("EXTRA:Driver")||storedPayload["EXTRA:Driver"]!="راننده ب")
                             throw new InvalidOperationException("The original unknown weighbridge column was not persisted exactly.");
                     }
                     command.CommandText="SELECT EventType,Module,BeforeHash,AfterHash FROM OperationEvents";
-                    using(var reader=command.ExecuteReader())
-                        if(!reader.Read()||reader.GetString(0)!="WEIGH_IMPORT_CREATE"||reader.GetString(1)!="Weighbridge"||!reader.IsDBNull(2)||reader.IsDBNull(3))
+                    using(var createEventReader=command.ExecuteReader())
+                        if(!createEventReader.Read()||createEventReader.GetString(0)!="WEIGH_IMPORT_CREATE"||createEventReader.GetString(1)!="Weighbridge"||!createEventReader.IsDBNull(2)||createEventReader.IsDBNull(3))
                             throw new InvalidOperationException("Weighbridge event_log record or before/after hashes were not saved.");
                 }
                 if(countRows("Invoices")!=invoicesBefore||countRows("InvoiceLines")!=invoiceLinesBefore||countRows("Payments")!=paymentsBefore||countRows("Customers")!=accountsBefore||countRows("FinancialImportKeys")!=financeKeysBefore||countRows("InvoiceHistory")!=invoiceHistoryBefore)
@@ -177,10 +177,10 @@ namespace MazandashtInvoiceStudio
                     if(!payload.ContainsKey("EXTRA:Carrier")||payload["EXTRA:Carrier"]!="باربری الف"||!payload.ContainsKey("EXTRA:Driver"))
                         throw new InvalidOperationException("Database merge did not add the new extra field while retaining the stored extra field.");
                     command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID";
-                    using(var reader=command.ExecuteReader())
+                    using(var mergeEventReader=command.ExecuteReader())
                     {
-                        if(!reader.Read()||reader.GetString(0)!="WEIGH_IMPORT_CREATE"||!reader.IsDBNull(1)||reader.IsDBNull(2)||
-                            !reader.Read()||reader.GetString(0)!="WEIGH_IMPORT_MERGE"||reader.IsDBNull(1)||reader.IsDBNull(2)||reader.GetString(1)==reader.GetString(2))
+                        if(!mergeEventReader.Read()||mergeEventReader.GetString(0)!="WEIGH_IMPORT_CREATE"||!mergeEventReader.IsDBNull(1)||mergeEventReader.IsDBNull(2)||
+                            !mergeEventReader.Read()||mergeEventReader.GetString(0)!="WEIGH_IMPORT_MERGE"||mergeEventReader.IsDBNull(1)||mergeEventReader.IsDBNull(2)||mergeEventReader.GetString(1)==mergeEventReader.GetString(2))
                             throw new InvalidOperationException("Database merge operation hashes were not recorded correctly.");
                     }
                 }
@@ -213,8 +213,8 @@ namespace MazandashtInvoiceStudio
                     if(payload["WEIGH.DESCRIPTION"]!="شرح جایگزینی صریح"||payload["EXTRA:Carrier"]!="باربری ب"||payload.ContainsKey("EXTRA:Driver"))
                         throw new InvalidOperationException("Explicit replacement did not replace the complete imported payload.");
                     command.CommandText="SELECT EventType,Warning,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID DESC LIMIT 1";
-                    using(var reader=command.ExecuteReader())
-                        if(!reader.Read()||reader.GetString(0)!="WEIGH_IMPORT_REPLACE"||reader.IsDBNull(1)||reader.GetString(1).Length==0||reader.IsDBNull(2)||reader.IsDBNull(3)||reader.GetString(2)==reader.GetString(3))
+                    using(var replaceEventReader=command.ExecuteReader())
+                        if(!replaceEventReader.Read()||replaceEventReader.GetString(0)!="WEIGH_IMPORT_REPLACE"||replaceEventReader.IsDBNull(1)||replaceEventReader.GetString(1).Length==0||replaceEventReader.IsDBNull(2)||replaceEventReader.IsDBNull(3)||replaceEventReader.GetString(2)==replaceEventReader.GetString(3))
                             throw new InvalidOperationException("Database replacement event or warning was not preserved.");
                 }
 
@@ -234,8 +234,8 @@ namespace MazandashtInvoiceStudio
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {
                     command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID DESC LIMIT 1";
-                    using(var reader=command.ExecuteReader())
-                        if(!reader.Read()||reader.GetString(0)!="WEIGH_IMPORT_REJECT"||reader.IsDBNull(1)||reader.IsDBNull(2)||reader.GetString(1)!=reader.GetString(2))
+                    using(var rejectEventReader=command.ExecuteReader())
+                        if(!rejectEventReader.Read()||rejectEventReader.GetString(0)!="WEIGH_IMPORT_REJECT"||rejectEventReader.IsDBNull(1)||rejectEventReader.IsDBNull(2)||rejectEventReader.GetString(1)!=rejectEventReader.GetString(2))
                             throw new InvalidOperationException("Rejected duplicate did not preserve an unchanged before/after hash.");
                 }
                 if(countRows("Invoices")!=invoicesBefore||countRows("InvoiceLines")!=invoiceLinesBefore||countRows("Payments")!=paymentsBefore||countRows("Customers")!=accountsBefore||countRows("FinancialImportKeys")!=financeKeysBefore||countRows("InvoiceHistory")!=invoiceHistoryBefore)
@@ -254,7 +254,7 @@ namespace MazandashtInvoiceStudio
                     var payments=workbook.Worksheets.Add("واریزهای دلخواه");string[] payHeaders={"ExternalKey","InvoiceNumber","Method","Amount","ConfirmationState","PaymentDate"};string[] payValues={"ui-payment-110","UI-FI-110","نقدی","25.125","confirmed",values[1]};
                     for(int i=0;i<payHeaders.Length;i++){payments.Cell(1,i+1).Value=payHeaders[i];payments.Cell(2,i+1).Value=payValues[i];}workbook.SaveAs(fixture);
                 }
-                var reader=(Func<string,System.Threading.Tasks.Task>)finance.Tag;var reading=reader(fixture);
+                var financialReader=(Func<string,System.Threading.Tasks.Task>)finance.Tag;var reading=financialReader(fixture);
                 WaitForImport(()=>reading.IsCompleted);if(reading.IsFaulted)throw reading.Exception;
                 var stage=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="StageFinancialImportButton");
                 var queued=finance.Children.OfType<ListBox>().Single(b=>b.Name=="FinancialImportQueue");
