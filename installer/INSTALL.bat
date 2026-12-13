@@ -2,17 +2,30 @@
 setlocal
 cd /d "%~dp0"
 
-set "SETUP=%~dp0MazanInvoiceStudio-Setup-x64-1.4.0.exe"
+set "SETUP="
+set "MULTIPLE=0"
+for %%F in ("%~dp0MazanInvoiceStudio-Setup-x64-*.exe") do (
+    if exist "%%~fF" (
+        if defined SETUP set "MULTIPLE=1"
+        set "SETUP=%%~fF"
+    )
+)
 
 echo.
 echo  MAZAN INVOICE STUDIO - INSTALLER
 echo  --------------------------------
 echo.
 
-if not exist "%SETUP%" (
+if "%MULTIPLE%"=="1" (
+    echo ERROR: More than one versioned setup was found. Keep exactly one setup EXE in this package.
+    pause
+    exit /b 3
+)
+
+if not defined SETUP (
     echo ERROR: Setup file was not found.
-    echo Expected:
-    echo "%SETUP%"
+    echo Expected one file matching:
+    echo "%~dp0MazanInvoiceStudio-Setup-x64-*.exe"
     echo.
     echo Extract the complete ZIP package before running INSTALL.bat.
     echo Do not run this launcher from inside the ZIP preview.

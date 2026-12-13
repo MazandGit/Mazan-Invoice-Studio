@@ -1,5 +1,9 @@
 #define MyAppName "مازندشت - میز کار صورتحساب"
-#define MyAppVersion "1.4.0"
+#define MyAppExePath SourcePath + "\..\src\MazandashtInvoiceStudio\bin\Release\net48\MazandashtInvoiceStudio.exe"
+#dim MyAppVersionParts[4]
+#define MyAppFileVersion GetVersionComponents(MyAppExePath, MyAppVersionParts[0], MyAppVersionParts[1], MyAppVersionParts[2], MyAppVersionParts[3])
+#expr MyAppFileVersion
+#define MyAppVersion Str(MyAppVersionParts[0]) + "." + Str(MyAppVersionParts[1]) + "." + Str(MyAppVersionParts[2])
 #define MyAppPublisher "مجید عیسی پور | مازندشت"
 #define MyAppExeName "MazandashtInvoiceStudio.exe"
 
@@ -25,7 +29,7 @@ SolidCompression=yes
 WizardStyle=modern
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
-VersionInfoVersion=1.4.0.0
+VersionInfoVersion={#MyAppFileVersion}
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 
