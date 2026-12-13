@@ -21,7 +21,7 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
-        private System.Threading.Tasks.Task _weighbridgeTableReadTask;
+        private Task<DataTable> _weighbridgeTableReadTask;
         private volatile string _weighbridgeTableReadPhase="not started";
         private bool fullScreen;private WindowState previousState;private ResizeMode previousResize;private WindowStyle previousStyle;
         private int AnimationLevel
