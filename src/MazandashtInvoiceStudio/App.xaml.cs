@@ -28,10 +28,30 @@ namespace MazandashtInvoiceStudio
                 if (selfTest)
                 {
                     ShutdownMode=ShutdownMode.OnExplicitShutdown;
-                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);else RunSmokeTest();
-                    File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
-                        "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
-                    Shutdown(0);
+                    if(upgradeCheck)
+                    {
+                        UpgradeCheck.Run(upgradeFromV08);
+                        File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),"PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
+                        Shutdown(0);
+                    }
+                    else
+                    {
+                        // Let WPF enter its normal dispatcher loop before the UI smoke test awaits background work.
+                        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(() =>
+                        {
+                            try
+                            {
+                                RunSmokeTest();
+                                File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),"PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
+                                Shutdown(0);
+                            }
+                            catch(Exception ex)
+                            {
+                                try{Directory.CreateDirectory(Database.DataDirectory);File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-failure.txt"),ex.ToString());}catch{}
+                                Shutdown(1);
+                            }
+                        }));
+                    }
                 }
                 else
                 {
