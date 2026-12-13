@@ -72,7 +72,7 @@ namespace MazandashtInvoiceStudio
                             DefaultPrice = Convert.ToDecimal(reader[5], CultureInfo.InvariantCulture)
                         });
             }
-            ProductCombo.ItemsSource = products;
+            SetProductComboItems(products);
         }
 
         private string NextNumber() => Database.ReserveNextInvoiceNumber(DateTime.Today);

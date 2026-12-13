@@ -12,6 +12,27 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private bool updatingCatalogFilters;
+        private bool suppressProductComboAutoFill;
+        private void SetProductComboItems(object items)
+        {
+            suppressProductComboAutoFill = true;
+            try { ProductCombo.ItemsSource = items; }
+            finally { suppressProductComboAutoFill = false; }
+        }
+        private void SetProductComboSelection(object item)
+        {
+            suppressProductComboAutoFill = true;
+            try { ProductCombo.SelectedItem = item; }
+            finally { suppressProductComboAutoFill = false; }
+        }
+        private void ProductCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (suppressProductComboAutoFill) return;
+            if (!ProductCombo.IsKeyboardFocusWithin && !ProductCombo.IsDropDownOpen) return;
+            if (invoice == null || invoice.Status != "پیش‌نویس") return;
+            if (!(ProductCombo.SelectedItem is CatalogProduct)) return;
+            AddSelectedProduct_Click(this, new RoutedEventArgs());
+        }
         private InvoiceLine controlsRow;
         private decimal controlsPrice,controlsLoss,controlsTare;
         private void CargoCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,2);
@@ -23,7 +44,7 @@ namespace MazandashtInvoiceStudio
             int cargo=(CargoFilterChoice.SelectedItem as CargoType)?.Id??0;
             int basket=(BasketFilterChoice.SelectedItem as Basket)?.Id??0;
             var products=Catalog.Products().Where(p=>(cargo==0 || p.CargoId==cargo) && (basket==0 || p.BasketId==basket)).ToList();
-            ProductCombo.ItemsSource=products;
+            SetProductComboItems(products);
             if(products.Count==0)ArchiveStatus.Text="برای این انتخاب، محصول ثبت‌شده‌ای وجود ندارد.";
         }
         private void CurrentLine_Changed(object sender,EventArgs e)

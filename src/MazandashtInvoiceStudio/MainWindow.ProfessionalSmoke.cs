@@ -20,7 +20,7 @@ namespace MazandashtInvoiceStudio
             int c=Catalog.SaveCargo("UI smoke cargo",2m,1000m);
             Catalog.AllowBasket(c,b);ReloadCatalog();
             var first=invoice.Lines[0];
-            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b));
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             FocusLine(0,0);Pump();
             var nameEditor=FindChild<TextBox>(LinesGrid.Columns[0].GetCellContent(first));
@@ -53,6 +53,8 @@ namespace MazandashtInvoiceStudio
             if (!string.IsNullOrWhiteSpace(invoice.Lines[1].ProductName) || invoice.Lines[1].GrossWeight != 0m)
                 throw new InvalidOperationException("Right-click clear did not reset the selected row.");
             invoice.Lines.RemoveAt(1);
+            if (InvoiceRowsCard.FindName("AddProductButton") != null || InvoiceRowsCard.FindName("SimilarButton") != null || InvoiceRowsCard.FindName("RemoveLineButton") != null)
+                throw new InvalidOperationException("Row toolbar still exposes add/remove buttons.");
             IssuePrintButton.Focus();Pump();RaiseKey(Key.Enter);Pump();
             if(invoice.Status!="پیش‌نویس")throw new InvalidOperationException("Enter activated issue button.");
             Catalog.SaveBasket("UI smoke basket",0.9m,b);
@@ -75,7 +77,7 @@ namespace MazandashtInvoiceStudio
             int namedBasket=Catalog.SaveBasket("Named quick-add basket",0.625m);
             Catalog.SaveProductCombination(c,namedBasket,"محصول انتخابی آزمون");ReloadCatalog();
             int beforeAdd=invoice.Lines.Count;
-            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket);
+            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket));
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             var namedLine=invoice.Lines.Last();
             if(invoice.Lines.Count!=beforeAdd+1 || namedLine.ProductName!="محصول انتخابی آزمون" || namedLine.BasketId!=namedBasket || namedLine.TarePerBasket!=0.625m)

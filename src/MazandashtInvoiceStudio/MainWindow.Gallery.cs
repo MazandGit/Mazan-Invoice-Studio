@@ -82,7 +82,7 @@ namespace MazandashtInvoiceStudio
                 Settlement_Click(this,new RoutedEventArgs());CaptureGallery("03-settlement","تسویه و تأیید پرداخت / وصول چک",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
                 foreach(string kind in new[]{"purchase","sale"})
                 {
-                    NewInvoice(kind);ShowInvoiceEditor();var product=ProductCombo.Items.Cast<CatalogProduct>().First();ProductCombo.SelectedItem=product;AddSelectedProduct_Click(this,new RoutedEventArgs());CommitGrid(LinesGrid);
+                    NewInvoice(kind);ShowInvoiceEditor();var product=ProductCombo.Items.Cast<CatalogProduct>().First();SetProductComboSelection(product);AddSelectedProduct_Click(this,new RoutedEventArgs());CommitGrid(LinesGrid);
                     var line=invoice.Lines.First();if(string.IsNullOrWhiteSpace(line.ProductName)||!line.BasketId.HasValue)throw new InvalidOperationException("Gallery entry sample did not select a registered product and basket.");line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;var account=customers.FirstOrDefault(c=>c.PartyRole=="هر دو")??customers.First();CustomerCombo.SelectedItem=account;invoice.Options.PartyDetails=account.Details;
                     DiscountBox.Text="1000";TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());RefreshTotals();PaymentsExpander.IsExpanded=false;CommitGrid(LinesGrid);
                     CaptureGallery("04-entry-"+kind,kind=="purchase"?"ثبت فاکتور خرید با جزئیات وزن":"ثبت فاکتور فروش با جزئیات وزن",InvoiceScroll);
