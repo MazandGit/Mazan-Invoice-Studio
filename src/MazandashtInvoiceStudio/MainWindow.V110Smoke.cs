@@ -99,7 +99,8 @@ namespace MazandashtInvoiceStudio
                 }
                 var weighReader=(Func<string,System.Threading.Tasks.Task>)weighbridgeImport.Tag;var weighReading=weighReader(weighFixture);
                 WaitForImport(()=>weighReading.IsCompleted,
-                    ()=>"Weighbridge read task="+weighReading.Status+"; panel enabled="+weighbridgeImport.IsEnabled+
+                    ()=>"Weighbridge read task="+weighReading.Status+"; table task="+(_weighbridgeTableReadTask==null?"null":_weighbridgeTableReadTask.Status.ToString())+
+                        "; worker phase="+_weighbridgeTableReadPhase+"; panel enabled="+weighbridgeImport.IsEnabled+
                         "; messages="+string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text)),60);
                 if(weighReading.IsFaulted)throw weighReading.Exception;
                 buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();

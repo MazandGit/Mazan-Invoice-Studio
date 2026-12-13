@@ -21,6 +21,8 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private System.Threading.Tasks.Task _weighbridgeTableReadTask;
+        private volatile string _weighbridgeTableReadPhase="not started";
         private bool fullScreen;private WindowState previousState;private ResizeMode previousResize;private WindowStyle previousStyle;
         private int AnimationLevel
         {
@@ -697,7 +699,15 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));
+                    _weighbridgeTableReadPhase="queued";
+                    _weighbridgeTableReadTask=Task.Run(() =>
+                    {
+                        _weighbridgeTableReadPhase="worker started on thread "+System.Threading.Thread.CurrentThread.ManagedThreadId;
+                        var table=CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped);
+                        _weighbridgeTableReadPhase="worker completed";
+                        return table;
+                    });
+                    source=await _weighbridgeTableReadTask;
                     if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
                     map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
