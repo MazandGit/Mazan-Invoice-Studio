@@ -41,8 +41,11 @@ namespace MazandashtInvoiceStudio
                             var bitmap=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);bitmap.Render(action);
                             using(var output=File.Create(Path.Combine(Database.DataDirectory,"v120-profile-"+level+".png"))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));encoder.Save(output);}
                         }
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" closing flyout");
-                        CloseNavigation();Pump();
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" before CloseNavigation");
+                        CloseNavigation();
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after CloseNavigation");
+                        Pump();
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after close pump");
                         if(action.HasAnimatedProperties||navigationFlyout.Child!=null)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
                         using(var process=Process.GetCurrentProcess())peak=Math.Max(peak,process.WorkingSet64);
                     }
