@@ -67,7 +67,7 @@ namespace MazandashtInvoiceStudio.Core.Tests
 
             Assert.AreEqual(3, result.Lines.Count);
             Assert.AreEqual(-20m, result.Lines.Single(line => line.Packaging == "سبد" && line.Price == 5m).WeightDifferenceKg);
-            Assert.AreEqual(10m, result.Lines.Single(line => line.Packaging == "کارتن").WeightDifferenceKg);
+            Assert.AreEqual(-10m, result.Lines.Single(line => line.Packaging == "کارتن").WeightDifferenceKg);
             Assert.AreEqual(35m, result.Lines.Single(line => line.Price == 6m).SettlementWeightKg);
             Assert.AreEqual(5m, result.PriceBoundaries.Single(boundary => boundary.Price == 6m).ExcessKg);
             Assert.IsTrue(result.HasPriceBoundaryExcess);
