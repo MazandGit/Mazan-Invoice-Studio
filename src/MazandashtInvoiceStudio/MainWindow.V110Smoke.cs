@@ -53,6 +53,7 @@ namespace MazandashtInvoiceStudio
                 if(navigationFlyout.IsOpen||!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=4)throw new InvalidOperationException("Expanded navigation action did not route to import workspace.");
                 var transfer=((TabItem)hub.Items[4]).Content as TabControl;
                 if(transfer==null||transfer.Items.Count!=3)throw new InvalidOperationException("Import workspace has no separate financial and weighbridge paths.");
+                transfer.SelectedIndex=2;Pump();
                 var weighbridgeTabs=((TabItem)transfer.Items[2]).Content as TabControl;
                 if(weighbridgeTabs==null||weighbridgeTabs.Items.Count!=2)throw new InvalidOperationException("Weighbridge contract and Excel import tabs are missing.");
                 var weighbridgeContract=((TabItem)weighbridgeTabs.Items[0]).Content as StackPanel;
