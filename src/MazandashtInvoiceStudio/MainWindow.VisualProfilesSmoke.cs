@@ -21,6 +21,7 @@ namespace MazandashtInvoiceStudio
             {
                 for(int level=0;level<3;level++)
                 {
+                    App.SetSmokeProgress("visual profiles: level "+level+" setup; dispatcher shutdown="+Dispatcher.HasShutdownStarted);
                     Database.SetSetting("AnimationLevel",level.ToString());ApplyVisualProfile();Pump();
                     var background=Application.Current.Resources["VisualIconBackground"] as Brush;
                     if(background==null||!background.IsFrozen||(level==0)!=(background is SolidColorBrush))throw new InvalidOperationException("Visual profile did not select a shared frozen icon surface.");
@@ -29,6 +30,7 @@ namespace MazandashtInvoiceStudio
                     long peak=baseline;var clock=Stopwatch.StartNew();
                     for(int i=0;i<15;i++)
                     {
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" opening flyout");
                         TransferNavButton.Focus();OpenNavigation(TransferNavButton);Pump();
                         var action=navigationAction;
                         if(action==null||action.HasAnimatedProperties!=(level>0)||(navigationIconMotion!=null)!=(level==2))throw new InvalidOperationException("Navigation animation budget disagrees with profile.");
@@ -39,6 +41,7 @@ namespace MazandashtInvoiceStudio
                             var bitmap=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);bitmap.Render(action);
                             using(var output=File.Create(Path.Combine(Database.DataDirectory,"v120-profile-"+level+".png"))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));encoder.Save(output);}
                         }
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" closing flyout");
                         CloseNavigation();Pump();
                         if(action.HasAnimatedProperties||navigationFlyout.Child!=null)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
                         using(var process=Process.GetCurrentProcess())peak=Math.Max(peak,process.WorkingSet64);

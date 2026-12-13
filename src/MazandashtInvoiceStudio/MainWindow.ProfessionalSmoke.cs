@@ -100,7 +100,13 @@ namespace MazandashtInvoiceStudio
         }
         private static void Pump()
         {
-            var frame=new DispatcherFrame();Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>frame.Continue=false));Dispatcher.PushFrame(frame);
+            var dispatcher=Dispatcher.CurrentDispatcher;var frame=new DispatcherFrame();
+            var timeout=new DispatcherTimer(DispatcherPriority.Send,dispatcher){Interval=TimeSpan.FromSeconds(1)};
+            timeout.Tick+=(sender,args)=>{timeout.Stop();frame.Continue=false;};
+            timeout.Start();
+            dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,new Action(()=>{timeout.Stop();frame.Continue=false;}));
+            try{Dispatcher.PushFrame(frame);}
+            finally{timeout.Stop();}
         }
     }
 }
