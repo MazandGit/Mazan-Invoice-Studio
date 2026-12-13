@@ -392,6 +392,60 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();
         }
 
+        private void LinesGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            var row = Ancestor<DataGridRow>(e.OriginalSource as DependencyObject);
+            if (row == null || !(row.Item is InvoiceLine line)) { e.Handled = true; return; }
+            if (!CanEditInvoice()) { e.Handled = true; return; }
+            LinesGrid.SelectedItem = line;
+            if (LinesGrid.Columns.Count > 0) LinesGrid.CurrentCell = new DataGridCellInfo(line, LinesGrid.Columns[0]);
+        }
+
+        private void DuplicateLine_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanEditInvoice()) return;
+            if (!((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine source)) return;
+            if (!CommitGrid(LinesGrid)) return;
+            var copy = new InvoiceLine
+            {
+                CargoId = source.CargoId,
+                BasketId = source.BasketId,
+                ProductName = source.ProductName,
+                BasketName = source.BasketName,
+                BasketCount = source.BasketCount,
+                GrossWeight = source.GrossWeight,
+                TarePerBasket = source.TarePerBasket,
+                LossPercent = source.LossPercent,
+                Price = source.Price
+            };
+            if (source.AbsoluteLossKg.HasValue) copy.LossWeight = source.AbsoluteLossKg.Value;
+            int index = invoice.Lines.IndexOf(source);
+            invoice.Lines.Insert(index + 1, copy);
+            copy.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
+            LinesGrid.SelectedItem = copy;
+            if (LinesGrid.Columns.Count > 0) LinesGrid.CurrentCell = new DataGridCellInfo(copy, LinesGrid.Columns[0]);
+            LinesGrid.ScrollIntoView(copy);
+            RefreshTotals();
+        }
+
+        private void ClearLine_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanEditInvoice()) return;
+            if (!((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine line)) return;
+            if (!CommitGrid(LinesGrid)) return;
+            line.CargoId = null;
+            line.BasketId = null;
+            line.ProductName = "";
+            line.BasketName = "";
+            line.BasketCount = 0;
+            line.GrossWeight = 0m;
+            line.TarePerBasket = 0m;
+            line.LossPercent = 0m;
+            line.Price = 0m;
+            line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
+            RefreshTotals();
+        }
+
         private void PaymentsChanged(object sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
             if(e.OldItems!=null)foreach(Payment payment in e.OldItems)payment.PropertyChanged-=PaymentValueChanged;

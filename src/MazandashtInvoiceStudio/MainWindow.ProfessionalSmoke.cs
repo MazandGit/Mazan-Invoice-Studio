@@ -42,6 +42,17 @@ namespace MazandashtInvoiceStudio
             FocusLine(1,2);Pump();RaiseKey(Key.Insert);Pump();
             if(invoice.Lines.Count!=3 || invoice.Lines[2].GrossWeight!=0 || invoice.Lines[2].BasketCount!=0)throw new InvalidOperationException("Insert reference row failed.");
             invoice.Lines.RemoveAt(2);
+            var contextItems = LinesGrid.ContextMenu?.Items.OfType<MenuItem>().ToArray();
+            if (contextItems == null || contextItems.Length < 3) throw new InvalidOperationException("Invoice row context menu is missing row actions.");
+            LinesGrid.SelectedItem = first;
+            LinesGrid.CurrentCell = new DataGridCellInfo(first, LinesGrid.Columns[0]);
+            DuplicateLine_Click(this, new RoutedEventArgs()); Pump();
+            if (invoice.Lines.Count != 3 || invoice.Lines[1].ProductName != first.ProductName)
+                throw new InvalidOperationException("Right-click duplicate did not copy the selected row.");
+            ClearLine_Click(this, new RoutedEventArgs()); Pump();
+            if (!string.IsNullOrWhiteSpace(invoice.Lines[1].ProductName) || invoice.Lines[1].GrossWeight != 0m)
+                throw new InvalidOperationException("Right-click clear did not reset the selected row.");
+            invoice.Lines.RemoveAt(1);
             IssuePrintButton.Focus();Pump();RaiseKey(Key.Enter);Pump();
             if(invoice.Status!="پیش‌نویس")throw new InvalidOperationException("Enter activated issue button.");
             Catalog.SaveBasket("UI smoke basket",0.9m,b);
