@@ -21,9 +21,6 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
-        private Task<DataTable> _weighbridgeTableReadTask;
-        private System.Windows.Threading.DispatcherOperation _weighbridgeTableReadDispatcherOperation;
-        private volatile string _weighbridgeTableReadPhase="not started";
         private bool fullScreen;private WindowState previousState;private ResizeMode previousResize;private WindowStyle previousStyle;
         private int AnimationLevel
         {
@@ -416,10 +413,10 @@ namespace MazandashtInvoiceStudio
             grid.Columns.Add(LedgerTextColumn("تعداد سبد","BasketCount",86));
             grid.Columns.Add(LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120));
             grid.Columns.Add(LedgerTextColumn("پلاک ایرانی","VehiclePlate",126));
-            var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
-            var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
+            var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112,true,BindingMode.OneWay);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
+            var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135,true,BindingMode.OneWay);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
             grid.Columns.Add(LedgerTextColumn("توضیحات","Description",150,false));
-            var statusColumn=LedgerTextColumn("وضعیت","StatusDisplay",112,false);statusColumn.IsReadOnly=true;grid.Columns.Add(statusColumn);
+            var statusColumn=LedgerTextColumn("وضعیت","StatusDisplay",112,false,BindingMode.OneWay);statusColumn.IsReadOnly=true;grid.Columns.Add(statusColumn);
             var actionTemplate=new DataTemplate();
             var actionButton=new FrameworkElementFactory(typeof(Button));
             actionButton.SetValue(Button.ContentProperty,"✓");actionButton.SetValue(Button.ToolTipProperty,"بررسی و ثبت این ردیف");
@@ -584,10 +581,10 @@ namespace MazandashtInvoiceStudio
             transport.IsEnabled=true;
             return root;
         }
-        private static DataGridTextColumn LedgerTextColumn(string header,string property,double width,bool leftToRight=true)
+        private static DataGridTextColumn LedgerTextColumn(string header,string property,double width,bool leftToRight=true,BindingMode mode=BindingMode.TwoWay)
         {
             FlowDirection direction=leftToRight?FlowDirection.LeftToRight:FlowDirection.RightToLeft;
-            var binding=new Binding(property){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged};
+            var binding=new Binding(property){Mode=mode,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged};
             var column=new DataGridTextColumn {Header=header,Binding=binding,Width=new DataGridLength(width),MinWidth=Math.Max(62,width-24)};
             var displayStyle=new Style(typeof(TextBlock));displayStyle.Setters.Add(new Setter(FrameworkElement.FlowDirectionProperty,direction));column.ElementStyle=displayStyle;
             var editStyle=new Style(typeof(TextBox));editStyle.Setters.Add(new Setter(FrameworkElement.FlowDirectionProperty,direction));column.EditingElementStyle=editStyle;
@@ -693,55 +690,21 @@ namespace MazandashtInvoiceStudio
                 foreach(var item in maps)result[item.Key]=item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue);
                 return result;
             };
-            Func<Task> read=() =>
+            Func<Task> read=async()=>
             {
-                if(file==null||reading)return Task.CompletedTask;
-                reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
+                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
                 string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
-                var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    string fileSnapshot=file;
-                    _weighbridgeTableReadPhase="queued";
-                    _weighbridgeTableReadTask=Task.Run(() =>
-                    {
-                        _weighbridgeTableReadPhase="worker started on thread "+System.Threading.Thread.CurrentThread.ManagedThreadId;
-                        var table=CatalogTransfer.Read(fileSnapshot,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped);
-                        _weighbridgeTableReadPhase="worker completed";
-                        return table;
-                    });
-                    _weighbridgeTableReadTask.ContinueWith(task =>
-                    {
-                        try
-                        {
-                            _weighbridgeTableReadPhase="posting result to UI dispatcher";
-                            _weighbridgeTableReadDispatcherOperation=root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal,new Action(() =>
-                            {
-                                _weighbridgeTableReadPhase="UI completion callback running";
-                                try
-                                {
-                                    if(task.IsCanceled)throw new TaskCanceledException(task);
-                                    if(task.IsFaulted)throw task.Exception.GetBaseException();
-                                    source=task.Result;
-                                    if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
-                                    map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
-                                }
-                                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
-                                finally{reading=false;root.IsEnabled=true;completion.TrySetResult(true);}
-                            }));
-                        }
-                        catch(Exception ex){completion.TrySetException(ex);}
-                    },System.Threading.CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
-                    return completion.Task;
+                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));
+                    if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
+                    map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
-                catch(Exception ex)
-                {
-                    source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;reading=false;root.IsEnabled=true;
-                    completion.TrySetResult(true);return completion.Task;
-                }
+                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
+                finally{reading=false;root.IsEnabled=true;}
             };
-            Func<string,Task> selectFile=path=>
+            Func<string,Task> selectFile=async path=>
             {
                 invalidate();source=null;mapping.Children.Clear();maps.Clear();file=path;
                 try
@@ -750,9 +713,9 @@ namespace MazandashtInvoiceStudio
                     // Enumerate workbook metadata on the UI dispatcher, then parse its table in the background.
                     string[] sheets=CatalogTransfer.Worksheets(file);
                     sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
-                    reading=false;root.IsEnabled=true;return read();
+                    reading=false;root.IsEnabled=true;await read();
                 }
-                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;return Task.CompletedTask;}
+                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
