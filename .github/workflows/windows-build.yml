@@ -2,7 +2,8 @@ name: Windows build, tests and installer
 
 on:
   push:
-    branches: [ main, "feature/**" ]
+    # Arena work branches need the same Windows validation as main and feature branches.
+    branches: [ main, "feature/**", "arena/**" ]
     paths:
       - 'global.json'
       - 'build-release.bat'
