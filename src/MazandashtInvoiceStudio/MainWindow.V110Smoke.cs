@@ -32,7 +32,12 @@ namespace MazandashtInvoiceStudio
                 navigationAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(navigationFlyout.IsOpen||!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=4)throw new InvalidOperationException("Expanded navigation action did not route to import workspace.");
                 var transfer=((TabItem)hub.Items[4]).Content as TabControl;
-                if(transfer==null||transfer.Items.Count!=2)throw new InvalidOperationException("Import workspace has no separate financial path.");
+                if(transfer==null||transfer.Items.Count!=3)throw new InvalidOperationException("Import workspace has no separate financial and weighbridge paths.");
+                var weighbridgeTab=((TabItem)transfer.Items[2]).Content as StackPanel;
+                var weighbridgeTemplate=weighbridgeTab?.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).SingleOrDefault(b=>b.Name=="WeighbridgeTemplateButton");
+                var weighbridgeCatalog=weighbridgeTab?.Children.OfType<DataGrid>().SingleOrDefault(g=>g.Name=="WeighbridgeColumnCatalogGrid");
+                if(weighbridgeTemplate==null||weighbridgeCatalog==null||!weighbridgeCatalog.ItemsSource.Cast<MazandashtInvoiceStudio.Services.WeighbridgeColumnDefinition>().Any(d=>d.Key=="WEIGH.RECORD_ID"))
+                    throw new InvalidOperationException("Weighbridge column catalog or template export is missing.");
                 transfer.SelectedIndex=1;Pump();
                 var finance=((TabItem)transfer.Items[1]).Content as StackPanel;
                 var schema=finance?.Children.OfType<ComboBox>().SingleOrDefault(c=>c.Name=="FinancialImportGroup");

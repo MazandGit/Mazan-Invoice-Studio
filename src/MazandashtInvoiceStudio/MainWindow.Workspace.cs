@@ -340,7 +340,28 @@ namespace MazandashtInvoiceStudio
             var tabs=new TabControl();
             tabs.Items.Add(Tab("اطلاعات پایه",TransferTableEditor(false)));
             tabs.Items.Add(Tab("فاکتور و پرداخت",TransferTableEditor(true)));
+            tabs.Items.Add(Tab("باسکول و رویدادها",WeighbridgeTemplateEditor()));
             return tabs;
+        }
+        private FrameworkElement WeighbridgeTemplateEditor()
+        {
+            var root=new StackPanel {Margin=new Thickness(8)};
+            root.Children.Add(Label("مرحله ۱: قرارداد ستونها و قالب نمونه باسکول. این بخش فقط قالب خالی و کاتالوگ ستونها را میسازد؛ هنوز دیتابیس تغییر نمیکند و دادهای وارد نمیشود."));
+            var actions=new WrapPanel();
+            var template=new Button {Name="WeighbridgeTemplateButton",Content="دریافت قالب نمونه باسکول و رویدادها",MinWidth=280};
+            actions.Children.Add(template);root.Children.Add(actions);
+            var message=Label("");root.Children.Add(message);
+            var grid=new DataGrid {Name="WeighbridgeColumnCatalogGrid",AutoGenerateColumns=true,IsReadOnly=true,Height=260,CanUserAddRows=false,ItemsSource=WeighbridgeColumnCatalog.Definitions};
+            grid.AutoGeneratingColumn+=ReadableTableColumn;root.Children.Add(grid);
+            template.Click+=(sender,args)=>
+            {
+                var dialog=new SaveFileDialog {Filter="قالب Excel|*.xlsx",FileName="Mazan-Weighbridge-Template.xlsx"};
+                if(dialog.ShowDialog(this)!=true)return;
+                try{WeighbridgeTemplate.Export(dialog.FileName);message.Text="قالب ۵ شیته ذخیره شد؛ شیت «نگاشت ستونها» امکان تعمیم هر سرستون دلخواه را فراهم میکند.";}
+                catch(Exception ex){message.Text=ex.Message;}
+            };
+            root.Children.Add(Label("شناسه یکتای هر ردیف پنهان است؛ کنترل تکرار بر اساس تاریخ، ساعت، عملیات، حساب، محصول، وزن و تعداد سبد انجام میشود. ستون ناشناخته بهعنوان فیلد اضافی حفظ میشود، نه حذف."));
+            return root;
         }
         private FrameworkElement TransferTableEditor(bool financial)
         {
