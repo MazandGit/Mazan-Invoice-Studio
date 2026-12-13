@@ -345,8 +345,15 @@ namespace MazandashtInvoiceStudio
         }
         private FrameworkElement WeighbridgeTemplateEditor()
         {
+            var tabs=new TabControl();
+            tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor()));
+            tabs.Items.Add(Tab("ورود اکسل",WeighbridgeImportEditor()));
+            return tabs;
+        }
+        private FrameworkElement WeighbridgeContractEditor()
+        {
             var root=new StackPanel {Margin=new Thickness(8)};
-            root.Children.Add(Label("مرحله ۱: قرارداد ستونها و قالب نمونه باسکول. این بخش فقط قالب خالی و کاتالوگ ستونها را میسازد؛ هنوز دیتابیس تغییر نمیکند و دادهای وارد نمیشود."));
+            root.Children.Add(Label("قرارداد ستونها و قالب نمونهٔ خالی باسکول. این بخش کاتالوگ را نمایش میدهد و قالب را با نام/نشانی/تماس فعلی صادرکننده پر میکند؛ دادهٔ عملیاتی وارد نمیشود."));
             var actions=new WrapPanel();
             var template=new Button {Name="WeighbridgeTemplateButton",Content="دریافت قالب نمونه باسکول و رویدادها",MinWidth=280};
             actions.Children.Add(template);root.Children.Add(actions);
@@ -357,11 +364,232 @@ namespace MazandashtInvoiceStudio
             {
                 var dialog=new SaveFileDialog {Filter="قالب Excel|*.xlsx",FileName="Mazan-Weighbridge-Template.xlsx"};
                 if(dialog.ShowDialog(this)!=true)return;
-                try{WeighbridgeTemplate.Export(dialog.FileName);message.Text="قالب ۵ شیته ذخیره شد؛ شیت «نگاشت ستونها» امکان تعمیم هر سرستون دلخواه را فراهم میکند.";}
+                try{WeighbridgeTemplate.Export(dialog.FileName,CurrentWeighbridgeCompanyProfile());message.Text="قالب ۵ شیته با اطلاعات فعلی صادرکننده ذخیره شد؛ مقدارهای شیت «شرکت عامل» در نسخهٔ فایل قابل تغییرند.";}
                 catch(Exception ex){message.Text=ex.Message;}
             };
-            root.Children.Add(Label("شناسه یکتای هر ردیف پنهان است؛ کنترل تکرار بر اساس تاریخ، ساعت، عملیات، حساب، محصول، وزن و تعداد سبد انجام میشود. ستون ناشناخته بهعنوان فیلد اضافی حفظ میشود، نه حذف."));
+            root.Children.Add(Label("شناسه یکتای هر ردیف پنهان است؛ تکرار بر اساس تاریخ + ساعت پیدا میشود و اختلاف عملیات/حساب/محصول/وزن برای تصمیم صریح ادغام، جایگزینی یا رد نمایش داده میشود. ستون ناشناخته بهعنوان فیلد اضافی حفظ میشود، نه حذف."));
             return root;
+        }
+        private static IReadOnlyList<WeighbridgeCompanyField> CurrentWeighbridgeCompanyProfile()
+        {
+            var values=new Dictionary<string,string>(StringComparer.Ordinal)
+            {
+                ["CO05"]=Database.GetSetting("IssuerName","شرکت سورتینگ و بسته بندی مرکبات مازندشت"),
+                ["CO06"]=Database.GetSetting("IssuerName","مازندشت"),
+                ["CO08"]=Database.GetSetting("IssuerAddress",""),
+                ["CO09"]=Database.GetSetting("IssuerPhone",""),
+                ["CO13"]=Database.GetSetting("CurrencyUnit","ریال"),
+                ["CO14"]=Database.GetSetting("IssuerDetails","")
+            };
+            return WeighbridgeColumnCatalog.CompanyFields.Select(field=>new WeighbridgeCompanyField
+            {
+                Code=field.Code,Title=field.Title,Value=values.ContainsKey(field.Code)?values[field.Code]:field.Value,Note=field.Note
+            }).ToArray();
+        }
+        private sealed class WeighbridgeImportTarget
+        {
+            public string Key {get;set;}
+            public string Title {get;set;}
+            public override string ToString()=>Title;
+        }
+        private FrameworkElement WeighbridgeImportEditor()
+        {
+            var root=new DockPanel {Margin=new Thickness(8)};
+            var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
+            top.Children.Add(Label("۱ · فایل/شیت را انتخاب کنید. ۲ · ستونها را نگاشت کنید. ۳ · پیشنمایش قابل ویرایش و خطاها را بررسی کنید. تکرار بر اساس تاریخ + ساعت است؛ برای ردیف تکراری ادغام، جایگزینی یا رد را صریح انتخاب کنید. ثبت فقط با پشتیبان و رویداد عملیات در یک تراکنش انجام میشود؛ این مسیر فاکتور، پرداخت یا محاسبات مالی را تغییر نمیدهد."));
+            var fileBar=new WrapPanel();
+            var open=new Button {Name="WeighbridgeImportOpenButton",Content="۱ · انتخاب فایل اکسل/CSV",MinWidth=170,Margin=new Thickness(3)};
+            var sheet=new ComboBox {Name="WeighbridgeImportSheet",Visibility=Visibility.Collapsed,MinWidth=180,ToolTip="شیت یا جدول مبدأ",Margin=new Thickness(3)};
+            fileBar.Children.Add(open);fileBar.Children.Add(sheet);top.Children.Add(fileBar);
+            var options=new WrapPanel();
+            var encoding=Choice(new[]{"UTF-8 / Unicode","Windows-1256"});
+            var delimiter=Choice(new[]{"ویرگول ,","نقطه‌ویرگول ;","Tab"});
+            var header=Check("ردیف اول عنوان ستون است",true);
+            var skip=new TextBox {Text="0",Width=55,ToolTip="تعداد ردیف‌های ابتدایی که نادیده گرفته می‌شوند",FlowDirection=FlowDirection.LeftToRight,Margin=new Thickness(3)};
+            options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);
+            options.Children.Add(new TextBlock {Text="حذف ردیف آغازین:",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,3,2,3)});options.Children.Add(skip);top.Children.Add(options);
+            var mapping=new WrapPanel {Name="WeighbridgeImportMapping"};
+            var mappingScroll=new ScrollViewer {Content=mapping,MaxHeight=155,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
+            top.Children.Add(mappingScroll);
+            var actions=new WrapPanel();
+            var build=new Button {Name="WeighbridgeImportPreviewButton",Content="۲ · ساخت پیشنمایش قابل ویرایش",MinWidth=205,Margin=new Thickness(3)};
+            var validate=new Button {Name="WeighbridgeImportValidateButton",Content="۳ · اعتبارسنجی پس از اصلاح",MinWidth=190,IsEnabled=false,Margin=new Thickness(3)};
+            var commit=new Button {Name="WeighbridgeImportCommitButton",Content="۴ · ثبت با پشتیبان و رویداد",IsEnabled=false,ToolTip="ثبت دادهٔ باسکول و event log در یک تراکنش؛ هیچ فاکتور یا پرداختی ساخته نمیشود.",Margin=new Thickness(3)};
+            actions.Children.Add(build);actions.Children.Add(validate);actions.Children.Add(commit);top.Children.Add(actions);
+            var message=Label("فایل انتخاب نشده است.");message.TextWrapping=TextWrapping.Wrap;top.Children.Add(message);
+            var preview=new DataGrid {Name="WeighbridgeImportPreviewGrid",AutoGenerateColumns=true,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,Height=340,MinHeight=240,RowHeight=34,HeadersVisibility=DataGridHeadersVisibility.Column,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            preview.AutoGeneratingColumn+=WeighbridgeImportPreviewColumn;root.Children.Add(preview);
+
+            var maps=new Dictionary<string,ComboBox>(StringComparer.Ordinal);DataTable source=null;WeighbridgeImportPlan plan=null;string file=null;bool reading=false;bool previewNeedsValidation=true;
+            Action invalidate=()=>{plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;commit.IsEnabled=false;previewNeedsValidation=true;};
+            Action map=()=>
+            {
+                invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;
+                var suggested=WeighbridgeImportWizard.SuggestMapping(source);
+                var choices=new List<WeighbridgeImportTarget>
+                {
+                    new WeighbridgeImportTarget {Key="",Title="نادیده گرفتن"}
+                };
+                choices.AddRange(WeighbridgeColumnCatalog.Definitions.Where(definition=>!definition.Hidden&&definition.Key!=WeighbridgeImportWizard.ExtraFieldKey)
+                    .Select(definition=>new WeighbridgeImportTarget {Key=definition.Key,Title=definition.Title+(definition.Computed?" · محاسباتی":"")}));
+                choices.Add(new WeighbridgeImportTarget {Key=WeighbridgeImportWizard.ExtraFieldKey,Title="حفظ بهعنوان فیلد اضافی"});
+                foreach(DataColumn column in source.Columns)
+                {
+                    var line=new StackPanel {Width=245,Margin=new Thickness(4)};
+                    line.Children.Add(new TextBlock {Text=column.ColumnName,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=column.ColumnName});
+                    var box=new ComboBox {ItemsSource=choices,SelectedValuePath="Key",MinWidth=225};
+                    box.SelectedValue=suggested.ContainsKey(column.ColumnName)?suggested[column.ColumnName]:"";
+                    box.SelectionChanged+=(sender,args)=>{if(source!=null)invalidate();};
+                    line.Children.Add(box);mapping.Children.Add(line);maps[column.ColumnName]=box;
+                }
+                message.Text="ستونهای شناختهشده بهطور خودکار نگاشت شدند؛ موارد ناشناخته جداگانه بهعنوان فیلد اضافه حفظ میشوند. نگاشت را پیش از ساخت پیشنمایش بازبینی کنید.";
+            };
+            Func<Dictionary<string,string>> currentMapping=()=>
+            {
+                var result=new Dictionary<string,string>(StringComparer.Ordinal);
+                foreach(var item in maps)result[item.Key]=item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue);
+                return result;
+            };
+            Func<Task> read=async()=>
+            {
+                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
+                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
+                try
+                {
+                    if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
+                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));
+                    if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
+                    map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
+                }
+                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
+                finally{reading=false;root.IsEnabled=true;}
+            };
+            Func<string,Task> selectFile=async path=>
+            {
+                invalidate();source=null;mapping.Children.Clear();maps.Clear();file=path;
+                try
+                {
+                    reading=true;string[] sheets=await Task.Run(()=>CatalogTransfer.Worksheets(file));
+                    sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;reading=false;
+                    await read();
+                }
+                catch(Exception ex){reading=false;source=null;message.Text=ex.Message;}
+            };
+            root.Tag=selectFile;
+            open.Click+=async(sender,args)=>
+            {
+                var dialog=new OpenFileDialog {Filter="فایل اکسل، CSV یا HTML|*.xlsx;*.csv;*.html;*.htm"};
+                if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
+            };
+            sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};
+            delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();
+            header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();
+            skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
+            preview.CellEditEnding+=(sender,args)=>{previewNeedsValidation=true;commit.IsEnabled=false;};
+            build.Click+=async(sender,args)=>
+            {
+                try
+                {
+                    if(source==null)throw new InvalidOperationException("ابتدا یک فایل معتبر بخوانید.");
+                    Dictionary<string,string> selected=currentMapping();DataTable sourceSnapshot=source;
+                    invalidate();root.IsEnabled=false;message.Text="در حال ساخت پیش‌نمایش و تطبیق تاریخ + ساعت…";
+                    plan=await Task.Run(()=>WeighbridgeImportService.Analyze(WeighbridgeImportWizard.BuildPreview(CatalogWorkbook.MappedData(sourceSnapshot,selected),selected)));
+                    preview.ItemsSource=plan.Preview.DefaultView;preview.Tag=plan;validate.IsEnabled=true;
+                    previewNeedsValidation=false;commit.IsEnabled=plan.CanCommit;
+                    message.Text=WeighbridgeImportSummary(plan);
+                }
+                catch(Exception ex){invalidate();message.Text=ex.Message;}
+                finally{root.IsEnabled=true;}
+            };
+            validate.Click+=async(sender,args)=>
+            {
+                try
+                {
+                    if(plan==null)throw new InvalidOperationException("پیشنمایش را ابتدا بسازید.");
+                    preview.CommitEdit(DataGridEditingUnit.Cell,true);preview.CommitEdit(DataGridEditingUnit.Row,true);
+                    DataTable currentPreview=plan.Preview;preview.ItemsSource=null;root.IsEnabled=false;previewNeedsValidation=true;commit.IsEnabled=false;
+                    plan=await Task.Run(()=>WeighbridgeImportService.Analyze(WeighbridgeImportWizard.Validate(currentPreview)));
+                    preview.ItemsSource=plan.Preview.DefaultView;preview.Tag=plan;previewNeedsValidation=false;commit.IsEnabled=plan.CanCommit;
+                    message.Text=WeighbridgeImportSummary(plan);
+                }
+                catch(Exception ex){previewNeedsValidation=true;message.Text=ex.Message;commit.IsEnabled=false;}
+                finally
+                {
+                    if(plan!=null&&preview.ItemsSource==null)preview.ItemsSource=plan.Preview.DefaultView;
+                    root.IsEnabled=true;
+                }
+            };
+            commit.Click+=async(sender,args)=>
+            {
+                if(plan==null||previewNeedsValidation||!plan.CanCommit)
+                {
+                    commit.IsEnabled=false;message.Text="پس از هر اصلاح، پیش‌نمایش را دوباره اعتبارسنجی کنید.";return;
+                }
+                try
+                {
+                    preview.CommitEdit(DataGridEditingUnit.Cell,true);preview.CommitEdit(DataGridEditingUnit.Row,true);
+                    if(previewNeedsValidation)throw new InvalidOperationException("پس از هر اصلاح، پیش‌نمایش را دوباره اعتبارسنجی کنید.");
+                    WeighbridgeImportPlan currentPlan=plan;preview.ItemsSource=null;root.IsEnabled=false;commit.IsEnabled=false;
+                    string backup=await Task.Run(()=>WeighbridgeImportService.Commit(currentPlan));
+                    plan.CanCommit=false;preview.Tag=plan;
+                    message.Text="ثبت تراکنشی انجام شد؛ رویداد باسکول همراه ردیفها ذخیره شد و فاکتور/پرداختی تغییر نکرد. پشتیبان: "+Path.GetFileName(backup);
+                }
+                catch(Exception ex){previewNeedsValidation=true;message.Text=ex.Message;}
+                finally
+                {
+                    if(plan!=null&&preview.ItemsSource==null)preview.ItemsSource=plan.Preview.DefaultView;
+                    commit.IsEnabled=false;root.IsEnabled=true;
+                }
+            };
+            root.Tag=selectFile;
+            return root;
+        }
+        private static string WeighbridgeImportSummary(WeighbridgeImportPlan plan)
+        {
+            if(plan==null)return "";
+            int errors=plan.ErrorRows+plan.DatabaseErrorRows;
+            string summary="ردیف یکتا در فایل: "+plan.ValidRows+" | تکرار در فایل: "+plan.DuplicateRows+" (ادغام: "+plan.MergedRows+"، جایگزینی: "+plan.ReplacedRows+"، رد: "+plan.RejectedRows+")"+
+                " | تکرار در دیتابیس (تاریخ + ساعت): "+plan.DatabaseDuplicateRows+" | ثبت جدید: "+plan.DatabaseAddedRows+" | ادغام دیتابیس: "+plan.DatabaseMergedRows+" | جایگزینی دیتابیس: "+plan.DatabaseReplacedRows+
+                " | رد تکرار دیتابیس: "+plan.DatabaseRejectedRows+" | بدون تغییر: "+plan.DatabaseNoChangeRows+" | ردیف خطادار: "+errors;
+            if(plan.GlobalErrors.Count>0)summary+=" — "+string.Join("؛ ",plan.GlobalErrors);
+            if(plan.HasErrors)summary+=" — خانههای مشخصشده را اصلاح یا برای هر تکرار اقدام صریح انتخاب و دوباره اعتبارسنجی کنید.";
+            else if(!plan.CanCommit)summary+=" — عملیات جدیدی برای ثبت وجود ندارد.";
+            else summary+=" — پیشنمایش معتبر است؛ با ثبت نهایی، پشتیبان و رویداد عملیات در همان تراکنش ذخیره میشوند.";
+            return summary;
+        }
+        private static void WeighbridgeImportPreviewColumn(object sender,DataGridAutoGeneratingColumnEventArgs e)
+        {
+            if(e.PropertyName==WeighbridgeImportWizard.NaturalKeyColumn){e.Cancel=true;return;}
+            if(e.PropertyName==WeighbridgeImportWizard.DuplicateActionColumn)
+            {
+                e.Column=new DataGridComboBoxColumn
+                {
+                    Header="اقدام تکرار (فایل / دیتابیس)",
+                    ItemsSource=WeighbridgeImportWizard.DuplicateActions,
+                    SelectedItemBinding=new System.Windows.Data.Binding(WeighbridgeImportWizard.DuplicateActionColumn){UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},
+                    MinWidth=200
+                };
+                return;
+            }
+            if(sender is DataGrid grid && grid.ItemsSource is DataView view && view.Table.Columns.Contains(e.PropertyName))
+            {
+                DataColumn source=view.Table.Columns[e.PropertyName];
+                if(!string.IsNullOrWhiteSpace(source.Caption))e.Column.Header=source.Caption;
+                if(e.PropertyName==WeighbridgeImportWizard.SourceRowColumn)e.Column.IsReadOnly=true;
+                if(e.PropertyName==WeighbridgeImportWizard.StatusColumn||e.PropertyName==WeighbridgeImportWizard.IssuesColumn||e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn)e.Column.IsReadOnly=true;
+                string key=WeighbridgeImportWizard.CanonicalKey(source);
+                WeighbridgeColumnDefinition definition=WeighbridgeColumnCatalog.Find(key);
+                if(definition!=null)e.Column.IsReadOnly=!definition.Editable||definition.Hidden;
+                if(e.Column is DataGridTextColumn textColumn)
+                {
+                    textColumn.MinWidth=e.PropertyName==WeighbridgeImportWizard.IssuesColumn?220:90;
+                    textColumn.Width=e.PropertyName==WeighbridgeImportWizard.IssuesColumn?new DataGridLength(2,DataGridLengthUnitType.Star):
+                        e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn?new DataGridLength(360):new DataGridLength(150);
+                    ReadableTableColumn(sender,e);
+                    if(e.PropertyName==WeighbridgeImportWizard.DatabaseMatchColumn)
+                        textColumn.ElementStyle.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding(e.PropertyName)));
+                }
+            }
         }
         private FrameworkElement TransferTableEditor(bool financial)
         {

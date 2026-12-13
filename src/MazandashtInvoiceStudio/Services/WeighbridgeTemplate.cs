@@ -18,11 +18,17 @@ namespace MazandashtInvoiceStudio.Services
 
         public static void Export(string path)
         {
+            Export(path, WeighbridgeColumnCatalog.CompanyFields);
+        }
+
+        public static void Export(string path, IEnumerable<WeighbridgeCompanyField> companyFields)
+        {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("مسیر قالب مشخص نشده است.");
+            if (companyFields == null) throw new ArgumentNullException(nameof(companyFields));
             using (var book = new XLWorkbook())
             {
                 WriteGuide(book.Worksheets.Add(SheetNames[0]));
-                WriteCompanyProfile(book.Worksheets.Add(SheetNames[1]));
+                WriteCompanyProfile(book.Worksheets.Add(SheetNames[1]), companyFields);
                 WriteWeighbridge(book.Worksheets.Add(SheetNames[2]));
                 WriteEvents(book.Worksheets.Add(SheetNames[3]));
                 WriteMapping(book.Worksheets.Add(SheetNames[4]));
@@ -55,8 +61,8 @@ namespace MazandashtInvoiceStudio.Services
                 "شیت «دفتر باسکول» بر اساس سرستونهای مدل Baskol و کاتالوگ FieldCatalog فاز ۱۱ ساخته شده است.",
                 "ستون نخست «شناسه یکتای پنهان» است؛ توسط سیستم تولید میشود و نباید در فایل ورودی تغییر کند.",
                 "ستونهای محاسباتی فقطخواندنیاند؛ وزن باسکول و تعداد سبد بهصورت decimal و بدون گردکردن خودکار وارد شوند.",
-                "قاعده ضدتکرار: تاریخ + ساعت + نوع عملیات + کد/نام حساب + محصول + وزن باسکول + تعداد سبد.",
-                "موارد مشابه در پیشنمایش با گزینههای «ادغام»، «جایگزینی» یا «رد» نشان داده میشوند و بدون تأیید ثبت نمیشوند.",
+                "قاعده تطبیق تکرار: تاریخ + ساعت؛ عملیات، حساب، محصول و وزن برای مقایسه و تصمیم کاربر نمایش داده میشوند.",
+                "تکرار در فایل یا پایگاه داده بدون انتخاب صریح «ادغام»، «جایگزینی» یا «رد» ثبت نمیشود.",
                 "شیت «رویدادها و تراکنشها» تاریخچه ایجاد/ویرایش/حذف/صدور/پرداخت و هشدارها را نگه میدارد.",
                 "شیت «نگاشت ستونها» اجازه میدهد هر سرستون دلخواه به یک کلید استاندارد نسبت داده شود یا بهعنوان فیلد اضافی حفظ گردد.",
                 "ستون ناشناخته دور ریخته نمیشود؛ ابتدا در پیشنمایش بهصورت «فیلد اضافی» نمایش داده میشود.",
@@ -68,21 +74,22 @@ namespace MazandashtInvoiceStudio.Services
             sheet.Row(1).Style.Font.Bold = true;
         }
 
-        private static void WriteCompanyProfile(IXLWorksheet sheet)
+        private static void WriteCompanyProfile(IXLWorksheet sheet, IEnumerable<WeighbridgeCompanyField> companyFields)
         {
             string[] headers = { "کد", "عنوان", "مقدار", "وضعیت", "توضیح" };
             for (int column = 0; column < headers.Length; column++) sheet.Cell(1, column + 1).Value = headers[column];
             StyleHeader(sheet, headers.Length);
-            sheet.Cell(1, 1).GetComment().AddText("شرکت عامل فعلی صرفاً یک مقدار نمونه قابل ویرایش است.");
-            for (int index = 0; index < WeighbridgeColumnCatalog.CompanyFields.Count; index++)
+            sheet.Cell(1, 1).GetComment().AddText("مقدارهای هویتی از تنظیمات فعلی برنامه تا حد امکان خوانده میشوند و در این نسخهٔ فایل قابل تغییرند.");
+            WeighbridgeCompanyField[] fields = (companyFields ?? Enumerable.Empty<WeighbridgeCompanyField>()).ToArray();
+            for (int index = 0; index < fields.Length; index++)
             {
-                WeighbridgeCompanyField field = WeighbridgeColumnCatalog.CompanyFields[index];
+                WeighbridgeCompanyField field = fields[index];
                 int row = index + 2;
-                sheet.Cell(row, 1).Value = field.Code;
-                sheet.Cell(row, 2).Value = field.Title;
-                sheet.Cell(row, 3).Value = field.Value;
+                sheet.Cell(row, 1).Value = field.Code ?? "";
+                sheet.Cell(row, 2).Value = field.Title ?? "";
+                sheet.Cell(row, 3).Value = field.Value ?? "";
                 sheet.Cell(row, 4).Value = "قابل تغییر";
-                sheet.Cell(row, 5).Value = field.Note;
+                sheet.Cell(row, 5).Value = field.Note ?? "";
             }
             sheet.Column(2).Width = 30;
             sheet.Column(3).Width = 55;

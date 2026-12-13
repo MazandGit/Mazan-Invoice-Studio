@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>10)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>11)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -152,6 +152,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             AccountService.Migrate();
             LossUpgrade.Migrate();
             FinancialImport.Migrate();
+            WeighbridgeUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");

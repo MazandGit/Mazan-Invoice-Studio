@@ -56,9 +56,29 @@ namespace MazandashtInvoiceStudio.Services
                             var cell=ws.Cell(r,col);
                             if(cell.HasFormula)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
                             string title=ws.Cell(skipRows+1,col).GetString();
-                            bool numeric=header && r>skipRows+1 && new[]{"Baskets","Cargo","CargoBaskets"}.Any(entity=>new[]{"TareExact","LossExact","PriceExact","SortOrder"}.Contains(CatalogImportNames.Field(entity,title)));
-                            numbers[col-1]=cell.DataType==XLDataType.Number?cell.GetString():cell.DataType==XLDataType.DateTime?cell.GetDateTime().ToString("yyyy-MM-dd",CultureInfo.InvariantCulture):null;
-                            values[col-1]=numeric && numbers[col-1]!=null?numbers[col-1]:cell.GetFormattedString();
+                            WeighbridgeColumnDefinition weighField=header?WeighbridgeColumnCatalog.Match(title):null;
+                            bool weighTime=weighField?.Key=="WEIGH.EVENT_TIME";
+                            bool weighDate=weighField?.Key=="WEIGH.EVENT_DATE";
+                            bool weighNumeric=weighField!=null && new[]{"Decimal","Currency","Integer"}.Contains(weighField.DataType);
+                            bool numeric=header && r>skipRows+1 && (weighNumeric || new[]{"Baskets","Cargo","CargoBaskets"}.Any(entity=>new[]{"TareExact","LossExact","PriceExact","SortOrder"}.Contains(CatalogImportNames.Field(entity,title))));
+                            if(cell.DataType==XLDataType.Number && weighDate)
+                            {
+                                try{numbers[col-1]=DateTime.FromOADate(cell.GetDouble()).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
+                                catch(ArgumentException){numbers[col-1]=cell.GetFormattedString();}
+                            }
+                            else if(cell.DataType==XLDataType.Number && weighTime)
+                            {
+                                try{numbers[col-1]=DateTime.FromOADate(cell.GetDouble()).ToString("HH:mm:ss",CultureInfo.InvariantCulture);}
+                                catch(ArgumentException){numbers[col-1]=cell.GetFormattedString();}
+                            }
+                            else if(cell.DataType==XLDataType.Number)numbers[col-1]=cell.GetString();
+                            else if(cell.DataType==XLDataType.DateTime)
+                            {
+                                DateTime dateValue=cell.GetDateTime();
+                                numbers[col-1]=weighTime?dateValue.ToString("HH:mm:ss",CultureInfo.InvariantCulture):dateValue.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+                            }
+                            else numbers[col-1]=null;
+                            values[col-1]=(numeric||weighDate||weighTime) && numbers[col-1]!=null?numbers[col-1]:cell.GetFormattedString();
                         }
                         rows.Add(values);numericRows.Add(numbers);
                     }
@@ -102,7 +122,7 @@ namespace MazandashtInvoiceStudio.Services
         {
             var copy=source.Copy();copy.ExtendedProperties.Clear();var raw=source.ExtendedProperties["RawNumbers"] as DataTable;
             if(raw==null)return copy;
-            var numeric=new HashSet<string>{"TareExact","LossExact","PriceExact","SortOrder","GrossWeight","BasketCount","Price","LossPercent","LossWeight","Discount","TaxPercent","Amount","IssueDate","PaymentDate","DueDate"};
+            var numeric=new HashSet<string>{"TareExact","LossExact","PriceExact","SortOrder","GrossWeight","BasketCount","Price","LossPercent","LossWeight","Discount","TaxPercent","Amount","IssueDate","PaymentDate","DueDate","WEIGH.EVENT_DATE","WEIGH.EVENT_TIME","WEIGH.ROW_NO","WEIGH.BASKET_COUNT","WEIGH.GROSS_WEIGHT_KG","WEIGH.CUMULATIVE_WEIGHT_KG","WEIGH.MANUAL_TARE_KG","WEIGH.TARE_TOTAL_KG","WEIGH.NET_AFTER_TARE_KG","WEIGH.LOSS_PERCENT","WEIGH.TRADE_WEIGHT_KG","WEIGH.AMOUNT_IRR","WEIGH.TRANSPORT_COST_IRR","WEIGH.OTHER_COST_IRR"};
             foreach(var pair in mapping.Where(p=>numeric.Contains(p.Value)))
                 for(int r=0;r<copy.Rows.Count;r++)if(!raw.Rows[r].IsNull(pair.Key))copy.Rows[r][pair.Key]=raw.Rows[r][pair.Key];
             return copy;

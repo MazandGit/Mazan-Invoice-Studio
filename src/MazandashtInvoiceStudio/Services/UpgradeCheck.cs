@@ -46,6 +46,7 @@ namespace MazandashtInvoiceStudio.Services
                 if(old.Payments.Any(payment=>payment.ConfirmationState!=(fromV08?"confirmed":"legacy")))throw new InvalidOperationException("Upgrade invented confirmation for an old payment.");
             }
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeSettlement-v7-*.db").Any())throw new InvalidOperationException("Settlement migration backup is missing.");
+            if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeWeighbridgeMigration-v11-*.db").Any())throw new InvalidOperationException("Weighbridge schema migration backup is missing.");
             var smokeCargo = Catalog.Loads().FirstOrDefault(item => item.Name == "UI smoke cargo");
             var product = smokeCargo == null ? null : Catalog.Baskets(smokeCargo.Id).FirstOrDefault();
             bool v6Backup = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeCatalogProducts-v6-*.db").Length > 0;

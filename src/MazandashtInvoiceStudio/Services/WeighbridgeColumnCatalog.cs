@@ -239,13 +239,27 @@ namespace MazandashtInvoiceStudio.Services
 
         public static string DuplicateKey(IDictionary<string, string> row)
         {
-            string[] parts =
+            // Date + time are the explicit match key. The remaining fields are compared
+            // only after a match, so a user must choose merge, replace or reject.
+            string date = NormalizeValue(Lookup(row, "WEIGH.EVENT_DATE"));
+            string time = NormalizeTimeKey(Lookup(row, "WEIGH.EVENT_TIME"));
+            return date.Length == 0 || time.Length == 0 ? "" : date + "\u001f" + time;
+        }
+
+        private static string NormalizeTimeKey(string value)
+        {
+            string[] parts = (value ?? "").Trim().Replace('.', ':').Split(':');
+            if (parts.Length == 2 || parts.Length == 3)
             {
-                "WEIGH.EVENT_DATE", "WEIGH.EVENT_TIME", "WEIGH.OPERATION_DISPLAY",
-                "WEIGH.ACCOUNT_CODE", "WEIGH.ACCOUNT_DISPLAY", "WEIGH.PRODUCT_DISPLAY",
-                "WEIGH.GROSS_WEIGHT_KG", "WEIGH.BASKET_COUNT"
-            };
-            return string.Join("\u001f", parts.Select(key => NormalizeValue(Lookup(row, key))));
+                int hour, minute, second = 0;
+                if (int.TryParse(NormalizeValue(parts[0]), NumberStyles.None, CultureInfo.InvariantCulture, out hour) &&
+                    int.TryParse(NormalizeValue(parts[1]), NumberStyles.None, CultureInfo.InvariantCulture, out minute) &&
+                    (parts.Length == 2 || int.TryParse(NormalizeValue(parts[2]), NumberStyles.None, CultureInfo.InvariantCulture, out second)) &&
+                    hour >= 0 && hour < 24 && minute >= 0 && minute < 60 && second >= 0 && second < 60)
+                    return hour.ToString("D2", CultureInfo.InvariantCulture) + minute.ToString("D2", CultureInfo.InvariantCulture) +
+                        (second == 0 ? "" : second.ToString("D2", CultureInfo.InvariantCulture));
+            }
+            return NormalizeValue(value);
         }
 
         private static string Lookup(IDictionary<string, string> row, string key)

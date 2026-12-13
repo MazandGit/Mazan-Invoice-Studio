@@ -99,14 +99,23 @@ namespace MazandashtInvoiceStudio
                 hub.SelectedIndex=4;var transfer=(TabControl)((TabItem)hub.Items[4]).Content;
                 for(int mode=0;mode<transfer.Items.Count;mode++)
                 {
-                    transfer.SelectedIndex=mode;Pump();var panel=(StackPanel)((TabItem)transfer.Items[mode]).Content;
-                    if(mode==2){CaptureGallery("10-import-2-0","باسکول و رویدادها · قرارداد ستونها و قالب نمونه",InlineScroll);continue;}
+                    transfer.SelectedIndex=mode;Pump();object content=((TabItem)transfer.Items[mode]).Content;
+                    if(mode==2)
+                    {
+                        var weighbridgeTabs=content as TabControl;
+                        if(weighbridgeTabs==null||weighbridgeTabs.Items.Count!=2)throw new InvalidOperationException("Weighbridge gallery tabs are missing.");
+                        weighbridgeTabs.SelectedIndex=0;Pump();CaptureGallery("10-import-2-0","باسکول و رویدادها · قرارداد ستونها و قالب نمونه",InlineScroll);
+                        weighbridgeTabs.SelectedIndex=1;Pump();CaptureGallery("10-import-2-1","باسکول و رویدادها · جادوگر ورود و پیشنمایش",InlineScroll);
+                        weighbridgeTabs.SelectedIndex=0;Pump();continue;
+                    }
+                    var panel=content as StackPanel;if(panel==null)throw new InvalidOperationException("Import gallery panel is missing.");
                     var group=panel.Children.OfType<ComboBox>().First();
                     for(int index=0;index<group.Items.Count;index++){group.SelectedIndex=index;Pump();CaptureGallery("10-import-"+mode+"-"+index,((CatalogSchema)group.SelectedItem).Title+" · ورود نگاشت‌شده",InlineScroll);}
                 }
                 InlineClose_Click(this,new RoutedEventArgs());
                 for(int level=0;level<3;level++){Database.SetSetting("AnimationLevel",level.ToString());ApplyVisualProfile();Appearance_Click(this,new RoutedEventArgs());Pump();CaptureGallery("11-profile-"+level,"حالت ظاهر "+Core.VisualProfilePolicy.Name(level),InlineScroll);InlineClose_Click(this,new RoutedEventArgs());}
                 About_Click(this,new RoutedEventArgs());CaptureGallery("12-about","صفحهٔ معرفی MindMazan و راهکارهای مازندشت",InlineScroll);InlineClose_Click(this,new RoutedEventArgs());
+                string weighbridgePreview=Path.Combine(Database.DataDirectory,"v140-weighbridge-import-preview.png");if(File.Exists(weighbridgePreview)){File.Copy(weighbridgePreview,Path.Combine(galleryDirectory,"14-weighbridge-import-preview.png"),true);GalleryImage("14-weighbridge-import-preview.png","پیشنمایش و رفع تکرار ورود باسکول — داده آزمایشی");}
                 string mapping=Path.Combine(Database.DataDirectory,"v110-financial-import.png");if(File.Exists(mapping)){File.Copy(mapping,Path.Combine(galleryDirectory,"13-mapped-import-preview.png"),true);GalleryImage("13-mapped-import-preview.png","نگاشت و صف واقعی ورود فاکتور و پرداخت");}
                 CapturePrintGallery();
                 using(var output=File.Create(Path.Combine(galleryDirectory,"manifest.json")))new DataContractJsonSerializer(typeof(GalleryManifest)).WriteObject(output,gallery);
@@ -122,9 +131,10 @@ namespace MazandashtInvoiceStudio
                     new {File="03-settlement-01.png",Title="۳. پیگیری تسویه",Text="پرداخت و وصول را با مدرک مربوط تطبیق دهید. چک تا زمان تأیید وصول، پرداخت قطعی نیست؛ تحویل کالا به‌تنهایی رسید پرداخت محسوب نمی‌شود."},
                     new {File="04-payments-purchase-01.png",Title="۴. دیدن ریز پرداخت",Text="مبلغ نقدی و چک در ردیف‌های جدا دیده می‌شوند. شماره پیگیری، سررسید و وضعیت را با اصل مدرک تطبیق دهید."},
                     new {File="07-journal-01.png",Title="۵. مرور دفتر روزنامه",Text="رویدادهای فاکتور و پرداخت را جداگانه مرور کنید. واحدهای ریال و تومان با هم جمع نمی‌شوند؛ برای تصمیم مالی، سند مبنا را باز کنید."},
-                    new {File="13-mapped-import-preview.png",Title="۶. نگاشت و پیش‌نمایش ورود",Text="فایل آزمایشی را به ستون‌های مقصد نگاشت کنید، ردیف‌ها و خطاها را در پیش‌نمایش بررسی کنید و فقط پس از کنترل، ثبت یکپارچه را انجام دهید."},
-                    new {File="12-about-01.png",Title="۷. آشنایی با راهکار MindMazan",Text="صفحهٔ معرفی، مسیر کالا و وزن تا محاسبه و فاکتور، پرداخت و تسویه، و سپس گزارش و تصمیم مدیریتی را توضیح می‌دهد."},
-                    new {File="print-purchase-A4-Portrait-01.png",Title="۸. بازبینی نمونهٔ چاپ",Text="پیش‌نمایش چاپ روی کاغذ و جهت نمونه را بررسی کنید. این تصویر، آزمون چاپ فیزیکی با چاپگر واقعی نیست."}
+                    new {File="14-weighbridge-import-preview.png",Title="۶. پیش‌نمایش ورود باسکول",Text="فایل ساختگی را نگاشت و اصلاح کنید؛ تکرار تاریخ + ساعت با رکورد ذخیره‌شده را صریحاً ادغام، جایگزین یا رد کنید. ثبت واقعیِ این مرحله پشتیبان‌گیری و رویداد اتمی دارد و فقط جدول باسکول را تغییر می‌دهد؛ فاکتور یا پرداخت ایجاد نمی‌کند."},
+                    new {File="13-mapped-import-preview.png",Title="۷. نگاشت فاکتور و پرداخت",Text="فایل آزمایشی را به ستون‌های مقصد نگاشت کنید و پیش‌نمایش و ردیف‌های صف را بررسی کنید؛ برای هر نوع ورود، پیام تأیید و ثبت متناظر همان مسیر را دنبال کنید."},
+                    new {File="12-about-01.png",Title="۸. آشنایی با راهکار MindMazan",Text="صفحهٔ معرفی، مسیر کالا و وزن تا محاسبه و فاکتور، پرداخت و تسویه، و سپس گزارش و تصمیم مدیریتی را توضیح می‌دهد."},
+                    new {File="print-purchase-A4-Portrait-01.png",Title="۹. بازبینی نمونهٔ چاپ",Text="پیش‌نمایش چاپ روی کاغذ و جهت نمونه را بررسی کنید. این تصویر، آزمون چاپ فیزیکی با چاپگر واقعی نیست."}
                 };
                 var guide=new StringBuilder("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>راهنمای تصویری مازندشت</title><style>body{font-family:Tahoma,sans-serif;background:#f1f5f2;color:#193e2c;line-height:1.9;margin:0;padding:20px}main{max-width:1000px;margin:auto}header,article,footer{background:#fff;border:1px solid #d5e4d9;border-radius:18px;padding:20px;margin:0 0 16px}h1,h2{color:#174b38}article img{display:block;width:100%;height:auto;border:1px solid #e0e9e3;border-radius:12px;margin-top:12px}a{color:#176b55;font-weight:bold}.badge{color:#805b20;font-size:13px}small{direction:ltr;display:block;color:#64776d}</style><main><header><p class='badge'>راهنمای تصویری گام‌به‌گام · نسخه ");
                 guide.Append(System.Net.WebUtility.HtmlEncode(gallery.Version)).Append("</p><h1>از ثبت کالا تا مرور گزارش</h1><p>این راهنما با تصویرهای واقعیِ صفحه‌های برنامه در آزمون خودکار ساخته شده است. همهٔ شماره‌ها، نام‌ها، وزن‌ها و پرداخت‌های داخل تصویر <strong>دادهٔ آزمایشی</strong> هستند و هیچ اعتبار مالی ندارند. برای مشاهدهٔ همهٔ صفحه‌ها و اندازه‌های چاپ، <a href='index.html'>گالری کامل</a> را باز کنید.</p><small>Commit: ").Append(System.Net.WebUtility.HtmlEncode(gallery.Commit)).Append("</small></header>");

@@ -18,5 +18,6 @@
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/CatalogWorkbook.cs" Link="Production/CatalogWorkbook.cs" />
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/WeighbridgeColumnCatalog.cs" Link="Production/WeighbridgeColumnCatalog.cs" />
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/WeighbridgeTemplate.cs" Link="Production/WeighbridgeTemplate.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Services/WeighbridgeImportWizard.cs" Link="Production/WeighbridgeImportWizard.cs" />
   </ItemGroup>
 </Project>

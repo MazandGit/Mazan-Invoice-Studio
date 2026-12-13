@@ -43,7 +43,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
-        public void DuplicateKeyNormalizesPersianDigitsDatesAndDecimalWeights()
+        public void DuplicateKeyUsesDateAndTimeOnlyAfterLocalizedNormalization()
         {
             var first = new Dictionary<string, string>
             {
@@ -58,7 +58,37 @@ namespace MazandashtInvoiceStudio.Import.Tests
                 { "Scale Weight", "100.50" }, { "Basket Count", "10" }
             };
             Assert.AreEqual(WeighbridgeColumnCatalog.DuplicateKey(first), WeighbridgeColumnCatalog.DuplicateKey(second));
+            second["Time"] = "08:30:00";
+            second["Operation"] = "فروش";
+            second["Account Code"] = "OTHER";
+            second["Citrus Type"] = "نارنگی";
+            second["Scale Weight"] = "1";
+            second["Basket Count"] = "1";
+            string duplicateKey = WeighbridgeColumnCatalog.DuplicateKey(first);
+            Assert.AreEqual(duplicateKey, WeighbridgeColumnCatalog.DuplicateKey(second),
+                "Rows sharing the same date and time must be surfaced for explicit user resolution even when details differ.");
+            second["Time"] = "08:31";
+            Assert.AreNotEqual(duplicateKey, WeighbridgeColumnCatalog.DuplicateKey(second),
+                "A different event time must not match even when all other fields are ignored.");
             Assert.IsNull(WeighbridgeColumnCatalog.Match("ستون کاملا ناشناخته ۴۲"));
+        }
+
+        [TestMethod]
+        public void TemplateUsesTheSuppliedEditableCompanyProfile()
+        {
+            string path = FilePath("weighbridge-current-company.xlsx");
+            var profile = WeighbridgeColumnCatalog.CompanyFields.Select(field => new WeighbridgeCompanyField
+            {
+                Code = field.Code, Title = field.Title, Value = field.Value, Note = field.Note
+            }).ToArray();
+            profile.Single(field => field.Code == "CO05").Value = "شرکت آزمایشی قابل تغییر";
+            WeighbridgeTemplate.Export(path, profile);
+            using (var book = new XLWorkbook(path))
+            {
+                IXLWorksheet company = book.Worksheet("شرکت عامل");
+                Assert.AreEqual("شرکت آزمایشی قابل تغییر", company.Cell(2, 3).GetString());
+                Assert.AreEqual("قابل تغییر", company.Cell(2, 4).GetString());
+            }
         }
 
         [TestMethod]
