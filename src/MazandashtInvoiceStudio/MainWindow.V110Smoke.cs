@@ -98,11 +98,13 @@ namespace MazandashtInvoiceStudio
                     for(int column=0;column<headers.Length;column++){rows.Cell(1,column+1).Value=headers[column];rows.Cell(2,column+1).Value=first[column];rows.Cell(3,column+1).Value=second[column];}
                     workbook.SaveAs(weighFixture);
                 }
+                App.SetSmokeProgress("v1.1: start weighbridge table read");
                 var weighReader=(Func<string,System.Threading.Tasks.Task>)weighbridgeImport.Tag;var weighReading=weighReader(weighFixture);
                 WaitForImport(()=>weighReading.IsCompleted,
                     ()=>"Weighbridge read task="+weighReading.Status+"; dispatcher shutdown="+weighbridgeImport.Dispatcher.HasShutdownStarted+
                         "; panel enabled="+weighbridgeImport.IsEnabled+
                         "; messages="+string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text)),60);
+                App.SetSmokeProgress("v1.1: weighbridge table read completed");
                 if(weighReading.IsFaulted)throw weighReading.Exception;
                 buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan weighPlan)||weighPlan.Preview.Rows.Count!=2||!weighPlan.HasErrors||weighPlan.DuplicateRows!=1||commitWeighbridge.IsEnabled)
