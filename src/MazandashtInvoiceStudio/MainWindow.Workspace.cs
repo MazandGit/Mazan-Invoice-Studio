@@ -709,11 +709,12 @@ namespace MazandashtInvoiceStudio
                 invalidate();source=null;mapping.Children.Clear();maps.Clear();file=path;
                 try
                 {
-                    reading=true;string[] sheets=await Task.Run(()=>CatalogTransfer.Worksheets(file));
-                    sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;reading=false;
-                    await read();
+                    reading=true;root.IsEnabled=false;message.Text="در حال خواندن نام شیت‌ها…";
+                    string[] sheets=await Task.Run(()=>CatalogTransfer.Worksheets(file));
+                    sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
+                    reading=false;root.IsEnabled=true;await read();
                 }
-                catch(Exception ex){reading=false;source=null;message.Text=ex.Message;}
+                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>

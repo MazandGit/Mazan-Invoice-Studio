@@ -31,11 +31,11 @@ namespace MazandashtInvoiceStudio
                 return fields.ToDictionary(field=>field.Key,field=>field.Value,StringComparer.Ordinal);
             }
         }
-        private static void WaitForImport(Func<bool> done)
+        private static void WaitForImport(Func<bool> done, Func<string> diagnostics=null, int timeoutSeconds=20)
         {
-            var deadline=DateTime.UtcNow.AddSeconds(20);
+            var deadline=DateTime.UtcNow.AddSeconds(timeoutSeconds);
             while(!done()&&DateTime.UtcNow<deadline){Pump();System.Threading.Thread.Sleep(10);}Pump();
-            if(!done())throw new InvalidOperationException("Import UI did not finish its asynchronous operation.");
+            if(!done())throw new InvalidOperationException("Import UI did not finish its asynchronous operation."+(diagnostics==null?"":" State: "+diagnostics()));
         }
         internal void RunV110Smoke()
         {
@@ -98,7 +98,10 @@ namespace MazandashtInvoiceStudio
                     workbook.SaveAs(weighFixture);
                 }
                 var weighReader=(Func<string,System.Threading.Tasks.Task>)weighbridgeImport.Tag;var weighReading=weighReader(weighFixture);
-                WaitForImport(()=>weighReading.IsCompleted);if(weighReading.IsFaulted)throw weighReading.Exception;
+                WaitForImport(()=>weighReading.IsCompleted,
+                    ()=>"Weighbridge read task="+weighReading.Status+"; panel enabled="+weighbridgeImport.IsEnabled+
+                        "; messages="+string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text)),60);
+                if(weighReading.IsFaulted)throw weighReading.Exception;
                 buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan weighPlan)||weighPlan.Preview.Rows.Count!=2||!weighPlan.HasErrors||weighPlan.DuplicateRows!=1||commitWeighbridge.IsEnabled)
                     throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate.");
