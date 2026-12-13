@@ -1,0 +1,261 @@
+using System;
+using System.Data.SQLite;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using MazandashtInvoiceStudio.Models;
+
+namespace MazandashtInvoiceStudio.Services
+{
+    internal static class WeighbridgeInvoiceLinkSmoke
+    {
+        internal static void Run()
+        {
+            string originalDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string originalSkipCatalog = Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG");
+            string testDirectory = Path.Combine(Path.GetTempPath(), "Mazan-Weighbridge-Invoice-Smoke-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(testDirectory);
+            try
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", testDirectory);
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
+                Database.Initialize();
+                Assert(Count("SchemaMigrations") >= 13, "The isolated smoke database did not reach schema v13.");
+
+                string accountCode = "WB-SMOKE-001";
+                string accountName = "حساب ساختگی باسکول";
+                DateTime time = new DateTime(2026, 8, 17, 13, 12, 11, DateTimeKind.Local);
+                WeighbridgeLedgerEntry defaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "purchase", time);
+                Assert(defaults.EventDateFA == Core.JalaliDate.Format(time.Date) && defaults.EventTime == "13:12:11" &&
+                    defaults.OperationDisplay == "خرید" && defaults.AccountCode == accountCode && defaults.AccountDisplay == accountName,
+                    "Quick invoice entry did not default the current local date/time, operation and selected party.");
+
+                long invoicesBeforeManual = Count("Invoices");
+                long linesBeforeManual = Count("InvoiceLines");
+                long paymentsBeforeManual = Count("Payments");
+                long customersBeforeManual = Count("Customers");
+                long keysBeforeManual = Count("FinancialImportKeys");
+                WeighbridgeLedgerService.SaveManual(Entry(defaults, "پرتقال آزمایشی", "3", "100.125001"));
+                WeighbridgeLedgerEntry secondDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "purchase", time.AddSeconds(1));
+                WeighbridgeLedgerService.SaveManual(Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5"));
+                WeighbridgeLedgerEntry saleDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "sale", time.AddSeconds(2));
+                WeighbridgeLedgerService.SaveManual(Entry(saleDefaults, "لیمو آزمایشی", "1", "25"));
+                Assert(Count("Invoices") == invoicesBeforeManual && Count("InvoiceLines") == linesBeforeManual &&
+                    Count("Payments") == paymentsBeforeManual && Count("Customers") == customersBeforeManual &&
+                    Count("FinancialImportKeys") == keysBeforeManual,
+                    "Manual weighbridge entries changed invoice, payment, customer or financial-import tables.");
+
+                var available = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, "", "purchase");
+                Assert(available.Count == 2 && available.All(row => row.OperationDisplay == "خرید" && string.IsNullOrWhiteSpace(row.InvoiceUid)),
+                    "Selecting a party did not return only its available rows for the matching invoice direction.");
+                WeighbridgeLedgerRecord first = available.Single(row => row.ProductDisplay == "پرتقال آزمایشی");
+                WeighbridgeLedgerRecord second = available.Single(row => row.ProductDisplay == "نارنگی آزمایشی");
+
+                Invoice invoice = NewInvoice(accountCode, accountName, "خرید");
+                invoice.Lines.Add(Line(first, 1000m));
+                long invoicesBeforeLink = Count("Invoices");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "UPDATE WeighbridgeRows SET GrossWeightExact='not-a-number' WHERE RecordID=@id";
+                    command.Parameters.AddWithValue("@id", first.RecordId);
+                    command.ExecuteNonQuery();
+                }
+                bool invalidWeighbridgeValueRejected = false;
+                try { Database.SaveInvoice(invoice); }
+                catch (InvalidOperationException) { invalidWeighbridgeValueRejected = true; }
+                finally
+                {
+                    using (var connection = Database.Open())
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "UPDATE WeighbridgeRows SET GrossWeightExact='100.125001' WHERE RecordID=@id";
+                        command.Parameters.AddWithValue("@id", first.RecordId);
+                        command.ExecuteNonQuery();
+                    }
+                }
+                Assert(invalidWeighbridgeValueRejected && Count("Invoices") == invoicesBeforeLink,
+                    "An invalid exact weighbridge column bypassed the payload-integrity guard or left an invoice behind.");
+                Database.SaveInvoice(invoice);
+                Invoice loaded = Database.LoadInvoiceByUid(invoice.Uid);
+                Assert(loaded != null && loaded.Lines.Count == 1 && loaded.Lines[0].WeighbridgeRecordId == first.RecordId &&
+                    !string.IsNullOrWhiteSpace(loaded.Lines[0].WeighbridgePayloadHashSnapshot) &&
+                    loaded.Lines[0].WeighbridgeInvoiceUidSnapshot == invoice.Uid,
+                    "The one-to-one weighbridge source link or its hash snapshot did not survive an invoice save/load.");
+                Invoice stale = Database.LoadInvoiceByUid(invoice.Uid);
+                AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال آزمایشی", "3", "100.125001");
+
+                loaded.Lines[0].ProductName = "پرتقال ممتاز آزمایشی";
+                loaded.Lines[0].BasketCount = 4;
+                loaded.Lines[0].GrossWeight = 101.750m;
+                Database.SaveInvoice(loaded);
+                AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال ممتاز آزمایشی", "4", "101.75");
+                AssertEvent("WEIGH_INVOICE_EDIT", first.RecordId);
+
+                stale.Lines[0].BasketCount = 5;
+                bool staleEditRejected = false;
+                try { Database.SaveInvoice(stale); }
+                catch (InvalidOperationException) { staleEditRejected = true; }
+                Assert(staleEditRejected, "A stale invoice overwrote a weighbridge row changed after the invoice was loaded.");
+                AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال ممتاز آزمایشی", "4", "101.75");
+
+                var invoiceRows = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, invoice.Uid, "purchase");
+                Assert(invoiceRows.Count == 2 && invoiceRows.Any(row => row.RecordId == first.RecordId) && invoiceRows.Any(row => row.RecordId == second.RecordId),
+                    "The selected party's invoice did not retain its own linked row and the other free matching row.");
+
+                loaded.Status = "صادرشده";
+                Database.SaveInvoice(loaded);
+                AssertRow(first.RecordId, invoice.Uid, WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus,
+                    "پرتقال ممتاز آزمایشی", "4", "101.75");
+                AssertEvent("WEIGH_INVOICE_ISSUE", first.RecordId);
+
+                Invoice issued = Database.LoadInvoiceByUid(invoice.Uid);
+                issued.Lines[0].GrossWeight = 202m;
+                bool issuedEditRejected = false;
+                try { Database.SaveInvoice(issued); }
+                catch (InvalidOperationException) { issuedEditRejected = true; }
+                Assert(issuedEditRejected, "Editing a linked issued invoice bypassed the explicitly out-of-scope correction stage.");
+                AssertRow(first.RecordId, invoice.Uid, WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus,
+                    "پرتقال ممتاز آزمایشی", "4", "101.75");
+
+                Invoice duplicate = NewInvoice(accountCode, accountName, "خرید");
+                duplicate.Lines.Add(Line(first, 1000m));
+                bool secondInvoiceRejected = false;
+                try { Database.SaveInvoice(duplicate); }
+                catch (InvalidOperationException) { secondInvoiceRejected = true; }
+                Assert(secondInvoiceRejected, "A weighbridge row was linked to more than one invoice.");
+
+                Invoice multipleLinks = NewInvoice(accountCode, accountName, "خرید");
+                multipleLinks.Lines.Add(Line(second, 1000m));
+                multipleLinks.Lines.Add(Line(first, 1000m));
+                bool multipleRowsRejected = false;
+                try { Database.SaveInvoice(multipleLinks); }
+                catch (InvalidOperationException) { multipleRowsRejected = true; }
+                Assert(multipleRowsRejected, "One invoice accepted more than one weighbridge row.");
+
+                Invoice draftToUnlink = NewInvoice(accountCode, accountName, "خرید");
+                draftToUnlink.Lines.Add(Line(second, 900m));
+                Database.SaveInvoice(draftToUnlink);
+                Invoice staleLink = Database.LoadInvoiceByUid(draftToUnlink.Uid);
+                draftToUnlink.Lines[0].WeighbridgeRecordId = "";
+                bool implicitUnlinkRejected = false;
+                try { Database.SaveInvoice(draftToUnlink); }
+                catch (InvalidOperationException) { implicitUnlinkRejected = true; }
+                Assert(implicitUnlinkRejected, "A normal invoice save silently detached the weighbridge row without the explicit unlink action.");
+                AssertRow(second.RecordId, draftToUnlink.Uid, "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
+                Database.SaveInvoiceAfterWeighbridgeUnlink(draftToUnlink);
+                AssertRow(second.RecordId, "", "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
+                bool staleRelinkRejected = false;
+                try { Database.SaveInvoice(staleLink); }
+                catch (InvalidOperationException) { staleRelinkRejected = true; }
+                Assert(staleRelinkRejected, "A stale invoice silently re-linked a row that had already been explicitly unlinked.");
+                AssertRow(second.RecordId, "", "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
+                AssertEvent("WEIGH_INVOICE_UNLINK", second.RecordId);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", originalDirectory);
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", originalSkipCatalog);
+                try { if (Directory.Exists(testDirectory)) Directory.Delete(testDirectory, true); }
+                catch { }
+            }
+        }
+
+        private static WeighbridgeLedgerEntry Entry(WeighbridgeLedgerEntry defaults, string product, string count, string gross)
+        {
+            return new WeighbridgeLedgerEntry
+            {
+                EventDateFA = defaults.EventDateFA,
+                EventTime = defaults.EventTime,
+                OperationDisplay = defaults.OperationDisplay,
+                AccountCode = defaults.AccountCode,
+                AccountDisplay = defaults.AccountDisplay,
+                ProductDisplay = product,
+                BasketCount = count,
+                GrossWeight = gross,
+                VehiclePlate = "12 ب 345 67"
+            };
+        }
+
+        private static Invoice NewInvoice(string code, string name, string kind)
+        {
+            var invoice = new Invoice
+            {
+                InvoiceNumber = "WB-SMOKE-" + Guid.NewGuid().ToString("N").Substring(0, 10),
+                CustomerCode = code,
+                CustomerName = name,
+                Status = "پیش‌نویس"
+            };
+            invoice.Options.Kind = kind == "خرید" ? "purchase" : "sale";
+            return invoice;
+        }
+
+        private static InvoiceLine Line(WeighbridgeLedgerRecord record, decimal price)
+        {
+            return new InvoiceLine
+            {
+                WeighbridgeRecordId = record.RecordId,
+                WeighbridgePayloadHashSnapshot = record.PayloadHash,
+                WeighbridgeInvoiceUidSnapshot = record.InvoiceUid ?? "",
+                ProductName = record.ProductDisplay,
+                BasketCount = int.Parse(record.BasketCount, CultureInfo.InvariantCulture),
+                GrossWeight = decimal.Parse(record.GrossWeight, CultureInfo.InvariantCulture),
+                BasketName = "سبد ساختگی",
+                TarePerBasket = .5m,
+                Price = price
+            };
+        }
+
+        private static void AssertRow(string recordId, string invoiceUid, string status,
+            string product, string basketCount, string grossWeight)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = @"SELECT InvoiceUid,WorkflowStatus,ProductDisplay,BasketCountExact,GrossWeightExact,PayloadJson,PayloadHash
+FROM WeighbridgeRows WHERE RecordID=@id";
+                command.Parameters.AddWithValue("@id", recordId);
+                using (var reader = command.ExecuteReader())
+                {
+                    Assert(reader.Read(), "Expected weighbridge row was missing.");
+                    string savedInvoiceUid = reader.IsDBNull(0) ? "" : reader.GetString(0);
+                    Assert(savedInvoiceUid == (invoiceUid ?? "") && reader.GetString(1) == status &&
+                        reader.GetString(2) == product && reader.GetString(3) == basketCount && reader.GetString(4) == grossWeight,
+                        "Invoice save did not update the expected weighbridge record values or workflow state.");
+                    var payload = WeighbridgeImportService.ReadStoredPayload(reader.GetString(5), reader.GetString(6));
+                    Assert(payload["WEIGH.PRODUCT_DISPLAY"] == product && payload["WEIGH.BASKET_COUNT"] == basketCount &&
+                        payload["WEIGH.GROSS_WEIGHT_KG"] == grossWeight,
+                        "The updated weighbridge payload or integrity hash did not round-trip.");
+                }
+            }
+        }
+
+        private static void AssertEvent(string eventType, string recordId)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM OperationEvents WHERE EventType=@type AND ReferenceID=@id AND Module='Weighbridge'";
+                command.Parameters.AddWithValue("@type", eventType);
+                command.Parameters.AddWithValue("@id", recordId);
+                Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0,
+                    "Expected invoice-to-weighbridge audit event was missing: " + eventType);
+            }
+        }
+
+        private static long Count(string table)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM " + table;
+                return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static void Assert(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+    }
+}

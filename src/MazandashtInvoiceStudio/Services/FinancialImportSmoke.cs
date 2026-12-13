@@ -19,10 +19,12 @@ namespace MazandashtInvoiceStudio.Services
         private static string[] InvoiceRow(string number,string code,string product)=>new[]{number,"1405/01/01",code,product,"100.125","10","1000.25","2.75","","100.50","10","ملاحظات آزمون"};
         internal static void Run()
         {
-            string original=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR"),parent=Database.DataDirectory;
+            string original=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string testDirectory=Path.Combine(Path.GetTempPath(),"Mazan-Financial-Import-Smoke-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(testDirectory);
             try
             {
-                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(parent,"financial-import-fixture"));Database.Initialize();
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",testDirectory);Database.Initialize();
                 Sql("INSERT INTO Customers(Code,Name,Phone,PartyRole) VALUES('0007','طرف حساب آزمون','09110000007','هر دو')");
                 int cargo=Catalog.SaveCargo("مرکبات آزمون مالی",0,0),basket=Catalog.SaveBasket("سبد آزمون مالی",0.625m);Catalog.SaveProductCombination(cargo,basket,"محصول آزمون مالی");
                 var invoiceRequest=Request("PurchaseInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"),InvoiceRow("FI-001","0007","محصول آزمون مالی"));
@@ -31,7 +33,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(!plan.HasErrors&&plan.Invoices.Count==1&&plan.Payments.Count==1&&Database.LoadInvoices().Rows.Count==0,"Financial preview mutated DB or failed: "+string.Join(";",plan.Preview.Rows.Cast<DataRow>().Select(r=>r["شرح"])));
                 string backup=FinancialImport.Commit(plan);Assert(File.Exists(backup),"Financial import omitted backup.");
                 var saved=Database.LoadInvoiceByUid(plan.Invoices[0].Uid);
-                Assert(saved.Status=="پیش‌نویس"&&saved.Lines.Count==2&&saved.Lines[0].GrossWeight==100.125m&&saved.Lines[0].TarePerBasket==0.625m&&saved.Lines[0].LossPercent==2.75m&&saved.Paid==1000.125m&&saved.DiscountAmount==100.50m&&saved.Options.TaxPercent==10m,"Imported financial exact snapshots lost.");
+                Assert(saved.Status=="پیش‌نویس"&&saved.Lines.Count==2&&saved.Lines[0].GrossWeight==100.125m&&saved.Lines[0].TarePerBasket==0.625m&&saved.Lines[0].LossPercent==2.75m&&saved.Paid==1000.125m&&saved.DiscountAmount==100.50m&&saved.Options.TaxPercent==10m&&saved.Payments.Count==1&&!string.IsNullOrWhiteSpace(saved.Payments[0].EvidenceKey),"Imported financial exact snapshots or the stable payment evidence key were lost.");
                 var duplicate=FinancialImport.Prepare(new[]{invoiceRequest,paymentRequest},"تومان");Assert(!duplicate.HasErrors&&duplicate.Keys.Count==0,"Repeat import duplicated financial records.");
                 paymentRequest.Data.Rows[0]["Amount"]="1001";Assert(FinancialImport.Prepare(new[]{paymentRequest},"تومان").HasErrors,"Changed existing payment identifier was overwritten.");paymentRequest.Data.Rows[0]["Amount"]="1000.125";
                 var conflict=Request("SaleInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"));Assert(FinancialImport.Prepare(new[]{conflict},"تومان").HasErrors,"Existing purchase was rewritten as sale.");
@@ -60,12 +62,17 @@ namespace MazandashtInvoiceStudio.Services
                 var unclassified=Database.LoadInvoiceByUid(after.Uid);unclassified.Options.KindUnconfirmed=true;Database.SaveInvoice(unclassified);
                 journal=PaymentJournal.Load();Assert(journal.Rows.Count==1&&Convert.ToString(journal.Rows[0]["رویداد"])=="نوع نامشخص"&&(decimal)journal.Rows[0]["بدهکار"]==0&&(decimal)journal.Rows[0]["بستانکار"]==0,"Unknown legacy invoice kind was guessed in the journal.");
                 // A failed migration leaves its schema marker absent and is safely retryable.
-                Sql("DROP TABLE FinancialImportKeys; DELETE FROM SchemaMigrations WHERE Version=10; CREATE TABLE FinancialImportKeys(Fixture TEXT)");rejected=false;try{FinancialImport.Migrate();}catch{rejected=true;}Assert(rejected,"Conflicting financial migration was ignored.");
+                Sql("DROP TABLE WeighbridgeSettlementLines; DROP TABLE EvidenceAttachments; DROP INDEX UX_Payments_EvidenceKey; ALTER TABLE Payments DROP COLUMN EvidenceKey; DROP TABLE BankTransactionAllocations; DROP TABLE BankTransactions; DROP TABLE WeighbridgeRows; DROP TABLE OperationEvents; DROP TABLE FinancialImportKeys; DELETE FROM SchemaMigrations WHERE Version>=10; CREATE TABLE FinancialImportKeys(Fixture TEXT)");rejected=false;try{FinancialImport.Migrate();}catch{rejected=true;}Assert(rejected,"Conflicting financial migration was ignored.");
                 using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";Assert(Convert.ToInt32(q.ExecuteScalar())==9,"Failed financial migration advanced schema.");}
                 Sql("DROP TABLE FinancialImportKeys");FinancialImport.Migrate();FinancialImport.Migrate();
                 string template=Path.Combine(Database.DataDirectory,"financial-template.xlsx");FinancialImport.ExportTemplate(template);Assert(CatalogWorkbook.Worksheets(template).Length==4,"Financial template missing groups.");
             }
-            finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Database.Initialize();}
+            finally
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);
+                Database.Initialize();
+                try{if(Directory.Exists(testDirectory))Directory.Delete(testDirectory,true);}catch{}
+            }
         }
     }
 }

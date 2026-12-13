@@ -1,15 +1,36 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        [DataContract]
+        private sealed class SmokeWeighbridgePayloadField
+        {
+            [DataMember(Name="key",Order=1)] public string Key {get;set;}
+            [DataMember(Name="value",Order=2)] public string Value {get;set;}
+        }
+        private static Dictionary<string,string> ReadWeighbridgePayload(string json)
+        {
+            var serializer=new DataContractJsonSerializer(typeof(List<SmokeWeighbridgePayloadField>));
+            using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(json??"")))
+            {
+                var fields=serializer.ReadObject(stream) as List<SmokeWeighbridgePayloadField>;
+                if(fields==null)throw new InvalidDataException("Smoke could not decode the stored weighbridge payload.");
+                return fields.ToDictionary(field=>field.Key,field=>field.Value,StringComparer.Ordinal);
+            }
+        }
         private static void WaitForImport(Func<bool> done)
         {
             var deadline=DateTime.UtcNow.AddSeconds(20);
@@ -32,7 +53,200 @@ namespace MazandashtInvoiceStudio
                 navigationAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(navigationFlyout.IsOpen||!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=4)throw new InvalidOperationException("Expanded navigation action did not route to import workspace.");
                 var transfer=((TabItem)hub.Items[4]).Content as TabControl;
-                if(transfer==null||transfer.Items.Count!=2)throw new InvalidOperationException("Import workspace has no separate financial path.");
+                if(transfer==null||transfer.Items.Count!=3)throw new InvalidOperationException("Import workspace has no separate financial and weighbridge paths.");
+                transfer.SelectedIndex=2;Pump();
+                var weighbridgeTabs=((TabItem)transfer.Items[2]).Content as TabControl;
+                if(weighbridgeTabs==null||weighbridgeTabs.Items.Count!=3)throw new InvalidOperationException("Weighbridge operational ledger, contract and Excel import tabs are missing.");
+                var weighbridgeContract=((TabItem)weighbridgeTabs.Items[0]).Content as StackPanel;
+                var weighbridgeTemplate=weighbridgeContract?.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).SingleOrDefault(b=>b.Name=="WeighbridgeTemplateButton");
+                var weighbridgeCatalog=weighbridgeContract?.Children.OfType<DataGrid>().SingleOrDefault(g=>g.Name=="WeighbridgeColumnCatalogGrid");
+                if(weighbridgeTemplate==null||weighbridgeCatalog==null||!weighbridgeCatalog.ItemsSource.Cast<MazandashtInvoiceStudio.Services.WeighbridgeColumnDefinition>().Any(d=>d.Key=="WEIGH.RECORD_ID"))
+                    throw new InvalidOperationException("Weighbridge column catalog or template export is missing.");
+                string templateFixture=Path.Combine(Database.DataDirectory,"ui-weighbridge-template.xlsx"),previousIssuer=Database.GetSetting("IssuerName","مازندشت"),previousAddress=Database.GetSetting("IssuerAddress","");
+                try
+                {
+                    Database.SetSetting("IssuerName","شرکت آزمایشی تنظیم‌شده");Database.SetSetting("IssuerAddress","نشانی آزمایشی تنظیم‌شده");
+                    WeighbridgeTemplate.Export(templateFixture,CurrentWeighbridgeCompanyProfile());
+                    using(var workbook=new ClosedXML.Excel.XLWorkbook(templateFixture))
+                    {
+                        var company=workbook.Worksheet("شرکت عامل");
+                        if(!workbook.Worksheets.Select(sheet=>sheet.Name).SequenceEqual(WeighbridgeTemplate.SheetNames)||
+                            company.Cell(2,3).GetString()!="شرکت آزمایشی تنظیم‌شده"||company.Cell(5,3).GetString()!="نشانی آزمایشی تنظیم‌شده")
+                            throw new InvalidOperationException("The five-sheet weighbridge template did not export the current editable issuer settings.");
+                    }
+                }
+                finally{Database.SetSetting("IssuerName",previousIssuer);Database.SetSetting("IssuerAddress",previousAddress);}
+                weighbridgeTabs.SelectedIndex=1;Pump();
+                var weighbridgeImport=((TabItem)weighbridgeTabs.Items[1]).Content as DockPanel;
+                var importTop=weighbridgeImport?.Children.OfType<StackPanel>().SingleOrDefault();
+                var importButtons=importTop?.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).ToArray()??Array.Empty<Button>();
+                var importOpen=importButtons.SingleOrDefault(b=>b.Name=="WeighbridgeImportOpenButton");
+                var buildWeighbridge=importButtons.SingleOrDefault(b=>b.Name=="WeighbridgeImportPreviewButton");
+                var validateWeighbridge=importButtons.SingleOrDefault(b=>b.Name=="WeighbridgeImportValidateButton");
+                var commitWeighbridge=importButtons.SingleOrDefault(b=>b.Name=="WeighbridgeImportCommitButton");
+                var weighbridgeGrid=weighbridgeImport?.Children.OfType<DataGrid>().SingleOrDefault(g=>g.Name=="WeighbridgeImportPreviewGrid");
+                if(importOpen==null||buildWeighbridge==null||validateWeighbridge==null||commitWeighbridge==null||weighbridgeGrid==null||commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Weighbridge Excel wizard controls or initial validation guard are missing.");
+                string weighFixture=Path.Combine(Database.DataDirectory,"ui-weighbridge-import.xlsx"),weighDate=MazandashtInvoiceStudio.Core.JalaliDate.Format(DateTime.Today);
+                using(var workbook=new ClosedXML.Excel.XLWorkbook())
+                {
+                    var rows=workbook.Worksheets.Add("Baskol");
+                    string[] headers={"Date","Time","Operation","Account Code","Account Name","Citrus Type","Basket Count","Scale Weight","Notes","Driver"};
+                    string[] first={weighDate,"08:30","purchase","C001","نمونه","پرتقال","3","100.125001","",""};
+                    string[] second={first[0],first[1],first[2],first[3],first[4],first[5],first[6],first[7],"شرح پیوست","راننده ب"};
+                    for(int column=0;column<headers.Length;column++){rows.Cell(1,column+1).Value=headers[column];rows.Cell(2,column+1).Value=first[column];rows.Cell(3,column+1).Value=second[column];}
+                    workbook.SaveAs(weighFixture);
+                }
+                var weighReader=(Func<string,System.Threading.Tasks.Task>)weighbridgeImport.Tag;var weighReading=weighReader(weighFixture);
+                WaitForImport(()=>weighReading.IsCompleted);if(weighReading.IsFaulted)throw weighReading.Exception;
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan weighPlan)||weighPlan.Preview.Rows.Count!=2||!weighPlan.HasErrors||weighPlan.DuplicateRows!=1||commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate.");
+                var grossColumn=weighbridgeGrid.Columns.SingleOrDefault(column=>Convert.ToString(column.Header)=="وزن باسکول (kg)");
+                if(grossColumn==null||grossColumn.IsReadOnly)
+                {
+                    string columns=string.Join("; ",weighbridgeGrid.Columns.Select(column=>Convert.ToString(column.Header)+"="+column.IsReadOnly+" ("+column.GetType().Name+")"));
+                    throw new InvalidOperationException("Weighbridge preview is not editable for source corrections. GridReadOnly="+weighbridgeGrid.IsReadOnly+"; ItemsSource="+weighbridgeGrid.ItemsSource?.GetType().FullName+"; GrossFound="+(grossColumn!=null)+"; columns="+columns);
+                }
+                weighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan resolvedPlan)||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Weighbridge duplicate merge did not validate or enable a safe database commit.");
+                SaveWorkspaceImage("v140-weighbridge-import-preview.png");
+
+                Func<string,long> countRows=table=>
+                {
+                    using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                    {command.CommandText="SELECT COUNT(*) FROM "+table;return Convert.ToInt64(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);}
+                };
+                long invoicesBefore=countRows("Invoices"),invoiceLinesBefore=countRows("InvoiceLines"),paymentsBefore=countRows("Payments"),accountsBefore=countRows("Customers"),financeKeysBefore=countRows("FinancialImportKeys"),invoiceHistoryBefore=countRows("InvoiceHistory");
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {command.CommandText=@"CREATE TRIGGER FailWeighbridgeEvent BEFORE INSERT ON OperationEvents WHEN NEW.Module='Weighbridge' BEGIN SELECT RAISE(ABORT,'weighbridge atomicity fixture'); END";command.ExecuteNonQuery();}
+                commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(commitWeighbridge.IsEnabled||countRows("WeighbridgeRows")!=0||countRows("OperationEvents")!=0)
+                    throw new InvalidOperationException("A failed event_log write did not roll back the associated weighbridge row.");
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {command.CommandText="DROP TRIGGER FailWeighbridgeEvent";command.ExecuteNonQuery();}
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan retryPlan)||!retryPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("The valid weighbridge import could not be retried after a rolled-back event write.");
+                commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(commitWeighbridge.IsEnabled||countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=1)
+                    throw new InvalidOperationException("Weighbridge row and operation history were not committed together.");
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {
+                    command.CommandText="SELECT GrossWeightExact,BasketCountExact,WorkflowStatus,InvoiceUid,PayloadJson,PayloadHash FROM WeighbridgeRows";
+                    using(var rowReader=command.ExecuteReader())
+                    {
+                        if(!rowReader.Read()||rowReader.GetString(0)!="100.125001"||rowReader.GetString(1)!="3"||rowReader.GetString(2)!="محاسبه نشده"||!rowReader.IsDBNull(3)||rowReader.GetString(5).Length!=64)
+                            throw new InvalidOperationException("Persisted weighbridge values, exact decimals, extra fields or initial status were incorrect.");
+                        var storedPayload=ReadWeighbridgePayload(rowReader.GetString(4));
+                        if(!storedPayload.ContainsKey("EXTRA:Driver")||storedPayload["EXTRA:Driver"]!="راننده ب")
+                            throw new InvalidOperationException("The original unknown weighbridge column was not persisted exactly.");
+                    }
+                    command.CommandText="SELECT EventType,Module,BeforeHash,AfterHash FROM OperationEvents";
+                    using(var createEventReader=command.ExecuteReader())
+                        if(!createEventReader.Read()||createEventReader.GetString(0)!="WEIGH_IMPORT_CREATE"||createEventReader.GetString(1)!="Weighbridge"||!createEventReader.IsDBNull(2)||createEventReader.IsDBNull(3))
+                            throw new InvalidOperationException("Weighbridge event_log record or before/after hashes were not saved.");
+                }
+                if(countRows("Invoices")!=invoicesBefore||countRows("InvoiceLines")!=invoiceLinesBefore||countRows("Payments")!=paymentsBefore||countRows("Customers")!=accountsBefore||countRows("FinancialImportKeys")!=financeKeysBefore||countRows("InvoiceHistory")!=invoiceHistoryBefore)
+                    throw new InvalidOperationException("Weighbridge import changed financial, account or invoice history tables.");
+
+                string mergeFixture=Path.Combine(Database.DataDirectory,"ui-weighbridge-database-merge.xlsx");
+                using(var workbook=new ClosedXML.Excel.XLWorkbook())
+                {
+                    var rows=workbook.Worksheets.Add("Baskol");
+                    string[] headers={"Date","Time","Operation","Account Code","Account Name","Citrus Type","Basket Count","Scale Weight","Notes","Carrier"};
+                    string[] values={weighDate,"08:30","purchase","C001","نمونه","پرتقال","3","100.125001","","باربری الف"};
+                    for(int column=0;column<headers.Length;column++){rows.Cell(1,column+1).Value=headers[column];rows.Cell(2,column+1).Value=values[column];}
+                    workbook.SaveAs(mergeFixture);
+                }
+                var mergeRead=weighReader(mergeFixture);WaitForImport(()=>mergeRead.IsCompleted);if(mergeRead.IsFaulted)throw mergeRead.Exception;
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbMergePreview)||dbMergePreview.DatabaseDuplicateRows!=1||!dbMergePreview.HasErrors)
+                    throw new InvalidOperationException("The database merge fixture did not surface a date/time match.");
+                string dbDetails=Convert.ToString(dbMergePreview.Preview.Rows[0][WeighbridgeImportWizard.DatabaseMatchColumn]);
+                if(!dbDetails.Contains("عملیات: خرید")||!dbDetails.Contains("حساب: نمونه [C001]")||!dbDetails.Contains("محصول: پرتقال")||!dbDetails.Contains("وزن: 100.125001"))
+                    throw new InvalidOperationException("Database duplicate preview did not display the stored operation, account, product and exact weight beside the incoming values.");
+                dbMergePreview.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbMergePlan)||dbMergePlan.HasErrors||dbMergePlan.DatabaseMergedRows!=1||!dbMergePlan.CanCommit)
+                    throw new InvalidOperationException("Compatible database merge did not validate.");
+                commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=2)
+                    throw new InvalidOperationException("Database merge created a second weighbridge record or failed to log the merge.");
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {
+                    command.CommandText="SELECT PayloadJson FROM WeighbridgeRows";
+                    string payloadJson=Convert.ToString(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);
+                    var payload=ReadWeighbridgePayload(payloadJson);
+                    if(!payload.ContainsKey("EXTRA:Carrier")||payload["EXTRA:Carrier"]!="باربری الف"||!payload.ContainsKey("EXTRA:Driver"))
+                        throw new InvalidOperationException("Database merge did not add the new extra field while retaining the stored extra field.");
+                    command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID";
+                    using(var mergeEventReader=command.ExecuteReader())
+                    {
+                        if(!mergeEventReader.Read()||mergeEventReader.GetString(0)!="WEIGH_IMPORT_CREATE"||!mergeEventReader.IsDBNull(1)||mergeEventReader.IsDBNull(2)||
+                            !mergeEventReader.Read()||mergeEventReader.GetString(0)!="WEIGH_IMPORT_MERGE"||mergeEventReader.IsDBNull(1)||mergeEventReader.IsDBNull(2)||mergeEventReader.GetString(1)==mergeEventReader.GetString(2))
+                            throw new InvalidOperationException("Database merge operation hashes were not recorded correctly.");
+                    }
+                }
+
+                string replaceFixture=Path.Combine(Database.DataDirectory,"ui-weighbridge-database-replace.xlsx");
+                using(var workbook=new ClosedXML.Excel.XLWorkbook())
+                {
+                    var rows=workbook.Worksheets.Add("Baskol");
+                    string[] headers={"Date","Time","Operation","Account Code","Account Name","Citrus Type","Basket Count","Scale Weight","Notes","Carrier"};
+                    string[] values={weighDate,"08:30","purchase","C001","نمونه","پرتقال","3","100.125001","شرح جایگزینی صریح","باربری ب"};
+                    for(int column=0;column<headers.Length;column++){rows.Cell(1,column+1).Value=headers[column];rows.Cell(2,column+1).Value=values[column];}
+                    workbook.SaveAs(replaceFixture);
+                }
+                var replaceRead=weighReader(replaceFixture);WaitForImport(()=>replaceRead.IsCompleted);if(replaceRead.IsFaulted)throw replaceRead.Exception;
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                var replacePreview=weighbridgeGrid.Tag as WeighbridgeImportPlan;
+                if(replacePreview==null||replacePreview.DatabaseDuplicateRows!=1||!replacePreview.HasErrors)throw new InvalidOperationException("Database replacement fixture did not require explicit confirmation.");
+                replacePreview.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.ReplaceDuplicateAction;
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan replacePlan)||replacePlan.HasErrors||replacePlan.DatabaseReplacedRows!=1||!replacePlan.CanCommit)
+                    throw new InvalidOperationException("Explicit database replacement did not validate.");
+                commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=3)
+                    throw new InvalidOperationException("Database replacement created a duplicate or failed to record an operation event.");
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {
+                    command.CommandText="SELECT PayloadJson FROM WeighbridgeRows";
+                    string payloadJson=Convert.ToString(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);
+                    var payload=ReadWeighbridgePayload(payloadJson);
+                    if(payload["WEIGH.DESCRIPTION"]!="شرح جایگزینی صریح"||payload["EXTRA:Carrier"]!="باربری ب"||payload.ContainsKey("EXTRA:Driver"))
+                        throw new InvalidOperationException("Explicit replacement did not replace the complete imported payload.");
+                    command.CommandText="SELECT EventType,Warning,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID DESC LIMIT 1";
+                    using(var replaceEventReader=command.ExecuteReader())
+                        if(!replaceEventReader.Read()||replaceEventReader.GetString(0)!="WEIGH_IMPORT_REPLACE"||replaceEventReader.IsDBNull(1)||replaceEventReader.GetString(1).Length==0||replaceEventReader.IsDBNull(2)||replaceEventReader.IsDBNull(3)||replaceEventReader.GetString(2)==replaceEventReader.GetString(3))
+                            throw new InvalidOperationException("Database replacement event or warning was not preserved.");
+                }
+
+                var reRead=weighReader(weighFixture);WaitForImport(()=>reRead.IsCompleted);if(reRead.IsFaulted)throw reRead.Exception;
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbDuplicatePlan)||dbDuplicatePlan.DatabaseDuplicateRows!=1||!dbDuplicatePlan.HasErrors||commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("The wizard did not detect a stored row by date + time and require a resolution.");
+                dbDuplicatePlan.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.RejectDuplicateAction;
+                dbDuplicatePlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan rejectPlan)||rejectPlan.HasErrors||rejectPlan.DatabaseRejectedRows!=1||rejectPlan.DatabaseAddedRows!=0||!rejectPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Explicitly rejecting a duplicate database row did not produce a valid audited operation.");
+                SaveWorkspaceImage("v140-weighbridge-import-preview.png");
+                commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=4)
+                    throw new InvalidOperationException("Rejecting a stored duplicate changed the weighbridge row or failed to log the user choice.");
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {
+                    command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID DESC LIMIT 1";
+                    using(var rejectEventReader=command.ExecuteReader())
+                        if(!rejectEventReader.Read()||rejectEventReader.GetString(0)!="WEIGH_IMPORT_REJECT"||rejectEventReader.IsDBNull(1)||rejectEventReader.IsDBNull(2)||rejectEventReader.GetString(1)!=rejectEventReader.GetString(2))
+                            throw new InvalidOperationException("Rejected duplicate did not preserve an unchanged before/after hash.");
+                }
+                if(countRows("Invoices")!=invoicesBefore||countRows("InvoiceLines")!=invoiceLinesBefore||countRows("Payments")!=paymentsBefore||countRows("Customers")!=accountsBefore||countRows("FinancialImportKeys")!=financeKeysBefore||countRows("InvoiceHistory")!=invoiceHistoryBefore)
+                    throw new InvalidOperationException("Database duplicate resolution changed financial, account or invoice history tables.");
+                RunWeighbridgeLedgerSmoke(weighbridgeTabs,countRows,invoicesBefore,invoiceLinesBefore,paymentsBefore,accountsBefore,financeKeysBefore,invoiceHistoryBefore);
                 transfer.SelectedIndex=1;Pump();
                 var finance=((TabItem)transfer.Items[1]).Content as StackPanel;
                 var schema=finance?.Children.OfType<ComboBox>().SingleOrDefault(c=>c.Name=="FinancialImportGroup");
@@ -47,7 +261,7 @@ namespace MazandashtInvoiceStudio
                     var payments=workbook.Worksheets.Add("واریزهای دلخواه");string[] payHeaders={"ExternalKey","InvoiceNumber","Method","Amount","ConfirmationState","PaymentDate"};string[] payValues={"ui-payment-110","UI-FI-110","نقدی","25.125","confirmed",values[1]};
                     for(int i=0;i<payHeaders.Length;i++){payments.Cell(1,i+1).Value=payHeaders[i];payments.Cell(2,i+1).Value=payValues[i];}workbook.SaveAs(fixture);
                 }
-                var reader=(Func<string,System.Threading.Tasks.Task>)finance.Tag;var reading=reader(fixture);
+                var financialReader=(Func<string,System.Threading.Tasks.Task>)finance.Tag;var reading=financialReader(fixture);
                 WaitForImport(()=>reading.IsCompleted);if(reading.IsFaulted)throw reading.Exception;
                 var stage=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="StageFinancialImportButton");
                 var queued=finance.Children.OfType<ListBox>().Single(b=>b.Name=="FinancialImportQueue");
@@ -81,6 +295,111 @@ namespace MazandashtInvoiceStudio
                 CloseNavigation();
             }
             finally{CloseNavigation();Database.SetSetting("AnimationLevel",previous);}
+        }
+
+        private void RunWeighbridgeLedgerSmoke(TabControl tabs,Func<string,long> countRows,long invoicesBefore,long invoiceLinesBefore,
+            long paymentsBefore,long accountsBefore,long financeKeysBefore,long invoiceHistoryBefore)
+        {
+            tabs.SelectedIndex=2;Pump();
+            var root=((TabItem)tabs.Items[2]).Content as DockPanel;
+            var grid=root?.FindName("WeighbridgeLedgerGrid") as DataGrid;
+            var add=root?.FindName("WeighbridgeLedgerAddButton") as Button;
+            var costButton=root?.FindName("WeighbridgeLedgerTransportCostButton") as Button;
+            var refresh=root?.FindName("WeighbridgeLedgerRefreshButton") as Button;
+            var popup=root?.FindName("WeighbridgeTransportCostPopup") as System.Windows.Controls.Primitives.Popup;
+            var costInput=root?.FindName("WeighbridgeTransportCostTextBox") as TextBox;
+            var costSave=root?.FindName("WeighbridgeTransportCostSaveButton") as Button;
+            if(root==null||grid==null||add==null||costButton==null||refresh==null||popup==null||costInput==null||costSave==null||grid.Items.Count<1)
+                throw new InvalidOperationException("Operational weighbridge ledger controls or its first ready row are missing.");
+            var initial=grid.Items[0] as WeighbridgeLedgerUiRow;
+            if(initial==null||!initial.IsDraft||string.IsNullOrWhiteSpace(initial.EventDateFA)||string.IsNullOrWhiteSpace(initial.EventTime))
+                throw new InvalidOperationException("The first weighbridge ledger row is not prepared for manual entry.");
+            int draftCount=grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft);
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+            if(grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft)!=draftCount+1||
+                !(grid.Items[0] is WeighbridgeLedgerUiRow addedDraft)||!addedDraft.IsDraft)
+                throw new InvalidOperationException("The plus control did not prepend a new ready-to-enter weighbridge row.");
+
+            Customer account=customers.FirstOrDefault();CatalogProduct product=Catalog.Products().FirstOrDefault();
+            if(account==null||product==null)throw new InvalidOperationException("Synthetic ledger smoke needs an existing test account and catalog product.");
+            string date=Core.JalaliDate.Format(DateTime.Today),time="23:57:17";
+            addedDraft.EventDateFA=date;addedDraft.EventTime=time;addedDraft.OperationDisplay="فروش";
+            addedDraft.AccountCode=account.Code;addedDraft.AccountDisplay=account.Name;addedDraft.ProductGroupDisplay=product.CargoName;
+            addedDraft.ProductSubgroupDisplay="زیرگروه آزمایشی";addedDraft.ProductDisplay=product.Name;addedDraft.BasketCount="3";
+            addedDraft.GrossWeight="100.125";addedDraft.VehiclePlate="۱۲ ب ۳۴۵ ۶۷";addedDraft.Description="ردیف آزمایشی دفتر";
+            grid.SelectedItem=addedDraft;Pump();
+            costButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+            if(!popup.IsOpen)throw new InvalidOperationException("Transport-cost control did not open its popup.");
+            costInput.Text="۱۲۵۰۰۰";costSave.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+            if(popup.IsOpen||addedDraft.TransportCost!="125000")throw new InvalidOperationException("Transport-cost popup did not normalize and apply the synthetic amount.");
+
+            long rowsBefore=countRows("WeighbridgeRows"),eventsBefore=countRows("OperationEvents");
+            int backupsBefore=Directory.Exists(DatabaseBackupService.BackupDirectory)
+                ?Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length:0;
+            DataGridTemplateColumn confirm=grid.Columns.OfType<DataGridTemplateColumn>().Single(column=>Convert.ToString(column.Header)=="ثبت");
+            Action<WeighbridgeLedgerUiRow> clickConfirm=row=>
+            {
+                grid.SelectedItem=row;grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
+                var button=FindChild<Button>(confirm.GetCellContent(row));
+                if(button==null||!button.IsEnabled||Convert.ToString(button.Content)!="✓"||button.MinWidth>30||!Equals(button.Foreground,Brushes.ForestGreen))
+                    throw new InvalidOperationException("A ready ledger row is missing its small green confirmation check.");
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>root.IsEnabled);Pump();
+            };
+            clickConfirm(addedDraft);
+            if(countRows("WeighbridgeRows")!=rowsBefore+1||countRows("OperationEvents")!=eventsBefore+1)
+                throw new InvalidOperationException("Manual ledger entry and its audit event were not committed atomically.");
+            if(!Convert.ToString(((TextBlock)root.FindName("WeighbridgeLedgerMessage")).Text).Contains("پشتیبان پیش از ثبت"))
+                throw new InvalidOperationException("Manual ledger entry did not report its mandatory pre-write backup.");
+            int backupsAfter=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length;
+            if(backupsAfter!=backupsBefore+1)throw new InvalidOperationException("Manual ledger commit did not create exactly one required database backup.");
+
+            var ledgerRecords=WeighbridgeLedgerService.LoadRows();
+            WeighbridgeLedgerRecord stored=ledgerRecords.Single(row=>row.EventDateFA==date&&row.EventTime==time);
+            if(ledgerRecords.Where(row=>row.OperationDisplay=="خرید").Any(row=>!string.IsNullOrEmpty(row.CumulativeOutboundWeight)))
+                throw new InvalidOperationException("Inbound purchase rows must not be counted in the cumulative outbound total.");
+            if(stored.OperationDisplay!="فروش"||stored.AccountCode!=account.Code||stored.ProductDisplay!=product.Name||
+                stored.ProductGroupDisplay!=product.CargoName||stored.ProductSubgroupDisplay!="زیرگروه آزمایشی"||
+                stored.BasketCount!="3"||stored.GrossWeight!="100.125"||stored.VehiclePlate!="12 ب 345 67"||
+                stored.TransportCost!="125000"||stored.CumulativeOutboundWeight!="100.125")
+                throw new InvalidOperationException("The synthetic operational ledger did not preserve its reference fields, Iranian plate, transport cost or outbound cumulative weight.");
+            using(var connection=Database.Open())using(var command=connection.CreateCommand())
+            {
+                command.CommandText="SELECT PayloadJson,PayloadHash,WorkflowStatus FROM WeighbridgeRows WHERE EventDateFA=@date AND EventTime=@time";
+                command.Parameters.AddWithValue("@date",date);command.Parameters.AddWithValue("@time",time);
+                using(var reader=command.ExecuteReader())
+                {
+                    if(!reader.Read()||reader.GetString(2)!="محاسبه نشده")throw new InvalidOperationException("Manual ledger row did not retain the initial weighbridge workflow state.");
+                    var payload=WeighbridgeImportService.ReadStoredPayload(reader.GetString(0),reader.GetString(1));
+                    if(payload["WEIGH.VEHICLE_PLATE"]!="12 ب 345 67"||payload["WEIGH.TRANSPORT_COST_IRR"]!="125000"||payload["WEIGH.CUMULATIVE_WEIGHT_KG"]!="100.125")
+                        throw new InvalidOperationException("Manual ledger payload hash or exact plate/cost/cumulative values failed round-trip verification.");
+                }
+                command.CommandText="SELECT COUNT(*) FROM OperationEvents WHERE EventType='WEIGH_MANUAL_CREATE' AND Module='Weighbridge'";
+                if(Convert.ToInt32(command.ExecuteScalar())!=1)throw new InvalidOperationException("Manual ledger event type or module was not recorded.");
+            }
+            if(countRows("Invoices")!=invoicesBefore||countRows("InvoiceLines")!=invoiceLinesBefore||countRows("Payments")!=paymentsBefore||
+                countRows("Customers")!=accountsBefore||countRows("FinancialImportKeys")!=financeKeysBefore||countRows("InvoiceHistory")!=invoiceHistoryBefore)
+                throw new InvalidOperationException("Operational weighbridge entry changed financial, account or invoice history tables.");
+
+            var duplicate=grid.Items.OfType<WeighbridgeLedgerUiRow>().FirstOrDefault(row=>row.IsDraft);
+            if(duplicate==null)throw new InvalidOperationException("A fresh blank entry row was not restored after ledger commit.");
+            duplicate.EventDateFA=date;duplicate.EventTime=time;duplicate.OperationDisplay="فروش";duplicate.AccountCode=account.Code;
+            duplicate.ProductDisplay=product.Name;duplicate.ProductGroupDisplay=product.CargoName;duplicate.BasketCount="3";
+            duplicate.GrossWeight="100.125";duplicate.VehiclePlate="12 ب 345 67";
+            int backupsBeforeDuplicate=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length;
+            clickConfirm(duplicate);
+            if(countRows("WeighbridgeRows")!=rowsBefore+1||countRows("OperationEvents")!=eventsBefore+1||
+                Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length!=backupsBeforeDuplicate)
+                throw new InvalidOperationException("A manual duplicate was not blocked before backup or persistence.");
+            refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+            if(!duplicate.IsDirty||duplicate.VehiclePlate!="12 ب 345 67")
+                throw new InvalidOperationException("Reloading ledger reference data discarded an unsaved draft.");
+            duplicate.EventDateFA="";duplicate.EventTime="";duplicate.OperationDisplay="";duplicate.AccountCode="";duplicate.ProductDisplay="";
+            duplicate.ProductGroupDisplay="";duplicate.ProductSubgroupDisplay="";duplicate.BasketCount="";duplicate.GrossWeight="";
+            duplicate.VehiclePlate="";duplicate.TransportCost="";duplicate.Description="";duplicate.MarkClean();
+            if(root.Tag is Action refreshLedger)refreshLedger();
+            var fresh=grid.Items[0] as WeighbridgeLedgerUiRow;
+            if(fresh==null||!fresh.IsDraft||fresh.VehiclePlate.Length>0||fresh.ProductDisplay.Length>0||grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft)!=1)
+                throw new InvalidOperationException("Refreshing the synthetic ledger fixture did not leave one clean ready row at the top.");
         }
     }
 }

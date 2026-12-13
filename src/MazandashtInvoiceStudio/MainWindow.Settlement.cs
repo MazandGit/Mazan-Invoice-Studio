@@ -30,6 +30,14 @@ namespace MazandashtInvoiceStudio
                 grid.Columns.Add(new DataGridCheckBoxColumn {Header="تأیید پرداخت / وصول",IsThreeState=true,Binding=new Binding("ConfirmationChoice") {UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},Width=100});
                 grid.Columns.Add(new DataGridTextColumn {Header="وضعیت",Binding=new Binding("StateLabel"),IsReadOnly=true,Width=170});
                 grid.Columns.Add(new DataGridTextColumn {Header="پیگیری",Binding=new Binding("TrackingCode"),Width=100});
+                var receiptTemplate=new DataTemplate();
+                var receiptButton=new FrameworkElementFactory(typeof(Button));
+                receiptButton.SetBinding(ContentControl.ContentProperty,new Binding("ReceiptEvidenceLabel"));
+                receiptButton.SetBinding(FrameworkElement.TagProperty,new Binding());
+                receiptButton.SetValue(Control.PaddingProperty,new Thickness(5,3,5,3));
+                receiptButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((s,e)=>OpenPaymentEvidenceEditor((s as Button)?.Tag as Payment)));
+                receiptTemplate.VisualTree=receiptButton;
+                grid.Columns.Add(new DataGridTemplateColumn {Header="تصویر رسید",CellTemplate=receiptTemplate,Width=145});
                 panel.Children.Add(grid);
                 var message=Label("");panel.Children.Add(message);
                 var actions=new WrapPanel();var add=new Button {Content="افزودن پرداخت / چک"};var save=new Button {Content="ثبت تغییرات تسویه"};actions.Children.Add(add);actions.Children.Add(save);panel.Children.Add(actions);

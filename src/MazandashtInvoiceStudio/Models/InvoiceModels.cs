@@ -31,6 +31,20 @@ namespace MazandashtInvoiceStudio.Models
     public class InvoiceLine : INotifyPropertyChanged
     {
         public int RowNumber {get;set;}
+        private string weighbridgeRecordId = "";
+        public string WeighbridgeRecordId
+        {
+            get => weighbridgeRecordId;
+            set
+            {
+                weighbridgeRecordId = value ?? "";
+                Changed();
+                Changed(nameof(WeighbridgeLinkDisplay));
+            }
+        }
+        public string WeighbridgeLinkDisplay => string.IsNullOrWhiteSpace(WeighbridgeRecordId) ? "" : "پیوند به دفتر باسکول";
+        public string WeighbridgePayloadHashSnapshot { get; set; }
+        public string WeighbridgeInvoiceUidSnapshot { get; set; }
         private bool calculateDecimals=true;
         private string productName = "";
         private string basketName = "";
@@ -176,11 +190,24 @@ namespace MazandashtInvoiceStudio.Models
         public string Status { get; set; } = "پیش‌نویس";
         public ObservableCollection<InvoiceLine> Lines { get; set; } = new ObservableCollection<InvoiceLine>();
         public ObservableCollection<Payment> Payments { get; set; } = new ObservableCollection<Payment>();
+        public ObservableCollection<BankTransactionAllocation> BankTransactionAllocations { get; set; } = new ObservableCollection<BankTransactionAllocation>();
 
         public decimal Subtotal { get { decimal value = 0m; foreach (var line in Lines) value += line.Amount; return value; } }
         public FinanceResult Financial => InvoiceFinance.Calculate(new FinanceInput { Subtotal=Subtotal,Discount=DiscountAmount,DiscountMode=Options.DiscountMode,DiscountPercent=Options.DiscountValue,Extra=ExtraCost,ExtraTreatment=Options.ExtraTreatment,Freight=Options.Freight,TaxEnabled=Options.TaxEnabled,TaxPercent=Options.TaxPercent,TaxOnCharges=Options.TaxOnCharges,CommissionPercent=Options.CommissionPercent,Consignment=Options.Kind=="sale" && Options.SaleMode=="consignment",FreightTreatment=Options.FreightTreatment,RoundStep=Options.MoneyRoundStep,RoundDirection=Options.MoneyRoundDirection,CalculateDecimals=Options.CalculateDecimals,Paid=Paid });
         public decimal Total => Financial.Payable;
-        public decimal Paid { get { decimal value = 0m; foreach (var payment in Payments) value += payment.EffectiveAmount(Options.CalculateDecimals); return value; } }
+        public decimal BankAllocatedAmount { get { decimal value = 0m; foreach (var allocation in BankTransactionAllocations) if (allocation.IsLinked) value += allocation.Amount; return value; } }
+        public decimal ConfirmedBankAllocatedAmount { get { decimal value = 0m; foreach (var allocation in BankTransactionAllocations) value += allocation.EffectiveAmount(Options.CalculateDecimals); return value; } }
+        public decimal Paid
+        {
+            get
+            {
+                decimal value = 0m;
+                foreach (var payment in Payments) value += payment.EffectiveAmount(Options.CalculateDecimals);
+                if (!string.Equals(Status, "پیش‌نویس", StringComparison.Ordinal))
+                    foreach (var allocation in BankTransactionAllocations) value += allocation.EffectiveAmount(Options.CalculateDecimals);
+                return value;
+            }
+        }
         public decimal Balance => Financial.Balance;
         public decimal NetWeight { get { decimal value = 0m; foreach (var line in Lines) value += line.BillableNetWeight; return value; } }
         public decimal RawNetWeight { get { decimal value = 0m; foreach (var line in Lines) value += line.NetWeight; return value; } }

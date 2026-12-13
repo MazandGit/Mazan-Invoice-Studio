@@ -159,6 +159,25 @@ namespace MazandashtInvoiceStudio.Services
                 });
             }
             FormatDetailSheet(payments, 12);
+
+            var bankAllocations = GetSheet(workbook, "تخصیص‌های بانکی", new[]
+            {
+                "شناسه فاکتور","شماره فاکتور","شناسه تخصیص","شناسه تراکنش بانکی","تاریخ تراکنش",
+                "طرف حساب","جهت","بانک","شناسه / پیگیری","مبلغ تخصیص","واحد پول","وضعیت تراکنش"
+            });
+            RemoveRowsByUid(bankAllocations, invoice.Uid, 1);
+            row = NextRow(bankAllocations);
+            foreach (var allocation in invoice.BankTransactionAllocations.Where(item => item.IsLinked))
+            {
+                WriteRow(bankAllocations, row++, new object[]
+                {
+                    invoice.Uid, invoice.InvoiceNumber, allocation.AllocationId, allocation.TransactionId,
+                    JalaliDate.Format(allocation.TransactionDate), invoice.CustomerCode,
+                    allocation.DirectionLabel, allocation.Bank, allocation.Reference, allocation.Amount,
+                    allocation.Currency, allocation.ConfirmationLabel
+                });
+            }
+            FormatDetailSheet(bankAllocations, 12);
         }
 
         private static IXLWorksheet GetSheet(XLWorkbook workbook, string name, string[] headers)

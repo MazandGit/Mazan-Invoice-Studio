@@ -52,6 +52,7 @@ namespace MazandashtInvoiceStudio
             FullScreen_Click(this,new RoutedEventArgs());Pump();if(WindowStyle!=WindowStyle.None || WindowState!=WindowState.Maximized)throw new InvalidOperationException("Full screen did not engage.");FullScreen_Click(this,new RoutedEventArgs());Pump();if(fullScreen)throw new InvalidOperationException("Full screen did not restore.");
             About_Click(this,new RoutedEventArgs());Pump();if(!InlineTitle.Text.Contains("MindMazan"))throw new InvalidOperationException("About page missing.");SaveWorkspaceImage("v06-about.png");InlineClose_Click(this,new RoutedEventArgs());
             IssueOnly_Click(this,new RoutedEventArgs());Pump();if(invoice.Status!="صادرشده" || !LinesGrid.IsReadOnly || !PrintButton.IsEnabled)throw new InvalidOperationException("Issuance did not persist and lock document.");
+            if(ProductCombo.IsEnabled)throw new InvalidOperationException("Issued invoice still allows product selection.");
             int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
             Preview_Click(this,new RoutedEventArgs());Pump();if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Read-only issued preview failed.");InlineClose_Click(this,new RoutedEventArgs());
             if(!AmountWordsSummary.Text.Contains(invoice.Options.Currency))throw new InvalidOperationException("Money in words not displayed.");

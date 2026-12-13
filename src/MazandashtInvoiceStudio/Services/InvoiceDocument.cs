@@ -144,6 +144,24 @@ namespace MazandashtInvoiceStudio.Services
                 if(pending>0)doc.Blocks.Add(P("اسناد در انتظار پرداخت / وصول: "+Money(i,pending)+" "+i.Options.Currency+" — در پرداخت قطعی لحاظ نشده‌اند.",fs-1,true));
 
             }
+            var bankAllocations=i.BankTransactionAllocations.Where(allocation=>allocation.IsLinked).ToList();
+            if(i.Status!="پیش‌نویس" && i.Options.ShowPayments && Flag("PrintShowPayments") && bankAllocations.Count>0)
+            {
+                doc.Blocks.Add(P("تخصیص‌های دفتر تراکنش‌های بانکی",fs,true));
+                var allocationsTable=Table(usable*.16,usable*.17,usable*.25,usable*.20,usable*.22);
+                var header=new TableRow();allocationsTable.RowGroups[0].Rows.Add(header);
+                foreach(string title in new[]{"تاریخ تراکنش","بانک","شناسه / پیگیری","مبلغ تخصیص","وضعیت"})Cell(header,title,true,padding);
+                foreach(var allocation in bankAllocations)
+                {
+                    var row=new TableRow();allocationsTable.RowGroups[0].Rows.Add(row);
+                    Cell(row,allocation.DateLabel,false,padding);Cell(row,allocation.Bank,false,padding);
+                    Cell(row,(string.IsNullOrWhiteSpace(allocation.Reference)?allocation.TransactionId:allocation.Reference+" · "+allocation.TransactionId),false,padding);
+                    Cell(row,Money(i,allocation.Amount)+" "+allocation.Currency,false,padding);Cell(row,allocation.ConfirmationLabel,false,padding);
+                }
+                doc.Blocks.Add(allocationsTable);
+                decimal pendingBank=bankAllocations.Where(allocation=>!allocation.IsConfirmed).Sum(allocation=>allocation.Amount);
+                if(pendingBank>0)doc.Blocks.Add(P("تخصیص بانکی در انتظار تأیید: "+Money(i,pendingBank)+" "+i.Options.Currency+" — در مانده پرداخت‌شده منظور نشده است.",fs-1,true));
+            }
             if(i.Options.ShowPayments && Flag("PrintShowPayments"))
             {
                 var statement=P(SettlementParagraph(i),fs-1,false,TextAlignment.Justify);statement.Margin=new Thickness(1,5,1,4);doc.Blocks.Add(statement);

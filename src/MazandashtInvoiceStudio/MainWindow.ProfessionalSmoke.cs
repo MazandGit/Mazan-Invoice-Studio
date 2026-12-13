@@ -20,7 +20,7 @@ namespace MazandashtInvoiceStudio
             int c=Catalog.SaveCargo("UI smoke cargo",2m,1000m);
             Catalog.AllowBasket(c,b);ReloadCatalog();
             var first=invoice.Lines[0];
-            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b));
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             FocusLine(0,0);Pump();
             var nameEditor=FindChild<TextBox>(LinesGrid.Columns[0].GetCellContent(first));
@@ -42,6 +42,19 @@ namespace MazandashtInvoiceStudio
             FocusLine(1,2);Pump();RaiseKey(Key.Insert);Pump();
             if(invoice.Lines.Count!=3 || invoice.Lines[2].GrossWeight!=0 || invoice.Lines[2].BasketCount!=0)throw new InvalidOperationException("Insert reference row failed.");
             invoice.Lines.RemoveAt(2);
+            var contextItems = LinesGrid.ContextMenu?.Items.OfType<MenuItem>().ToArray();
+            if (contextItems == null || contextItems.Length < 3) throw new InvalidOperationException("Invoice row context menu is missing row actions.");
+            LinesGrid.SelectedItem = first;
+            LinesGrid.CurrentCell = new DataGridCellInfo(first, LinesGrid.Columns[0]);
+            DuplicateLine_Click(this, new RoutedEventArgs()); Pump();
+            if (invoice.Lines.Count != 3 || invoice.Lines[1].ProductName != first.ProductName)
+                throw new InvalidOperationException("Right-click duplicate did not copy the selected row.");
+            ClearLine_Click(this, new RoutedEventArgs()); Pump();
+            if (!string.IsNullOrWhiteSpace(invoice.Lines[1].ProductName) || invoice.Lines[1].GrossWeight != 0m)
+                throw new InvalidOperationException("Right-click clear did not reset the selected row.");
+            invoice.Lines.RemoveAt(1);
+            if (InvoiceRowsCard.FindName("AddProductButton") != null || InvoiceRowsCard.FindName("SimilarButton") != null || InvoiceRowsCard.FindName("RemoveLineButton") != null)
+                throw new InvalidOperationException("Row toolbar still exposes add/remove buttons.");
             IssuePrintButton.Focus();Pump();RaiseKey(Key.Enter);Pump();
             if(invoice.Status!="پیش‌نویس")throw new InvalidOperationException("Enter activated issue button.");
             Catalog.SaveBasket("UI smoke basket",0.9m,b);
@@ -64,7 +77,7 @@ namespace MazandashtInvoiceStudio
             int namedBasket=Catalog.SaveBasket("Named quick-add basket",0.625m);
             Catalog.SaveProductCombination(c,namedBasket,"محصول انتخابی آزمون");ReloadCatalog();
             int beforeAdd=invoice.Lines.Count;
-            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket);
+            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket));
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             var namedLine=invoice.Lines.Last();
             if(invoice.Lines.Count!=beforeAdd+1 || namedLine.ProductName!="محصول انتخابی آزمون" || namedLine.BasketId!=namedBasket || namedLine.TarePerBasket!=0.625m)

@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>10)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>14)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -152,6 +152,9 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             AccountService.Migrate();
             LossUpgrade.Migrate();
             FinancialImport.Migrate();
+            WeighbridgeUpgrade.Migrate();
+            BankLedgerUpgrade.Migrate();
+            AttachmentUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -316,9 +319,19 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             }
         }
 
-        public static void SaveInvoice(Invoice invoice) => SaveInvoice(invoice,null,null);
+        public static void SaveInvoice(Invoice invoice) => SaveInvoice(invoice, null, null, false);
 
         internal static void SaveInvoice(Invoice invoice, SQLiteConnection suppliedConnection, SQLiteTransaction suppliedTransaction)
+        {
+            SaveInvoice(invoice, suppliedConnection, suppliedTransaction, false);
+        }
+
+        internal static void SaveInvoiceAfterWeighbridgeUnlink(Invoice invoice)
+        {
+            SaveInvoice(invoice, null, null, true);
+        }
+
+        private static void SaveInvoice(Invoice invoice, SQLiteConnection suppliedConnection, SQLiteTransaction suppliedTransaction, bool allowWeighbridgeUnlink)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
             if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
@@ -334,12 +347,16 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                 calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {IncludeDecimals=invoice.Options.CalculateDecimals,GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,AbsoluteLossKg=row.AbsoluteLossKg,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
             }
             Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.Financial.Extra+invoice.Financial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
+            var previousWeighbridgeSnapshots = new List<Tuple<InvoiceLine, string, string>>();
+            foreach (InvoiceLine row in invoice.Lines)
+                previousWeighbridgeSnapshots.Add(Tuple.Create(row, row.WeighbridgePayloadHashSnapshot, row.WeighbridgeInvoiceUidSnapshot));
 
             bool owns = suppliedConnection == null;
             var connection = suppliedConnection ?? Open();
             var transaction = suppliedTransaction ?? connection.BeginTransaction(IsolationLevel.Serializable);
             try
             {
+                BankTransactionLedgerService.ValidateInvoiceAllocations(connection, transaction, invoice);
                 using(var revision=connection.CreateCommand())
                 {
                     revision.Transaction=transaction;revision.CommandText="SELECT COALESCE(MAX(Id),0) FROM InvoiceHistory WHERE InvoiceUid=@uid AND Event='SETTLEMENT_UPDATE'";
@@ -397,6 +414,14 @@ VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone
                     }
                 }
 
+                WeighbridgeInvoiceLinkService.Save(connection, transaction, invoice, allowWeighbridgeUnlink);
+                foreach (InvoiceLine line in invoice.Lines)
+                    if (string.IsNullOrWhiteSpace(line.WeighbridgeRecordId))
+                    {
+                        line.WeighbridgePayloadHashSnapshot = null;
+                        line.WeighbridgeInvoiceUidSnapshot = null;
+                    }
+
                 Execute(connection,transaction,"UPDATE Invoices SET OptionsJson=@o WHERE Uid=@u",("@o",invoice.Options.ToJson()),("@u",invoice.Uid));
                 Execute(connection, transaction, "DELETE FROM InvoiceLines WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
                 int order = 0;
@@ -407,8 +432,8 @@ VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone
                         throw new InvalidOperationException(line.CalculationError);
 
                     Execute(connection, transaction,
-                        @"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact,CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact)
-VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact,@cargoId,@basketId,@stepSnapshot,@directionSnapshot,@absoluteLoss)",
+@"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact,CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact,WeighbridgeRecordId)
+VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact,@cargoId,@basketId,@stepSnapshot,@directionSnapshot,@absoluteLoss,@weighbridgeRecordId)",
                         ("@uid", invoice.Uid), ("@order", order++), ("@product", line.ProductName),
                         ("@basket", line.BasketName), ("@count", line.BasketCount), ("@gross", line.GrossWeight),
                         ("@tare", line.TarePerBasket), ("@loss", line.LossPercent), ("@net", line.NetWeight),
@@ -418,26 +443,55 @@ VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@pr
                         ("@billableExact", Exact(line.BillableNetWeight)), ("@priceExact", Exact(line.Price)),
                         ("@amountExact", Exact(line.Amount)), ("@cargoId", line.CargoId), ("@basketId",line.BasketId),
                         ("@absoluteLoss",line.AbsoluteLossKg.HasValue?(object)Exact(line.AbsoluteLossKg.Value):DBNull.Value),
-                        ("@stepSnapshot",Exact(line.RoundingStep)), ("@directionSnapshot",line.RoundingDirectionSnapshot));
+                        ("@stepSnapshot",Exact(line.RoundingStep)), ("@directionSnapshot",line.RoundingDirectionSnapshot),
+                        ("@weighbridgeRecordId",string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)?(object)DBNull.Value:line.WeighbridgeRecordId));
                 }
 
+                var previousPaymentEvidenceKeys = new HashSet<string>(StringComparer.Ordinal);
+                using (var paymentKeys = connection.CreateCommand())
+                {
+                    paymentKeys.Transaction = transaction;
+                    paymentKeys.CommandText = "SELECT EvidenceKey FROM Payments WHERE InvoiceUid=@uid";
+                    paymentKeys.Parameters.AddWithValue("@uid", invoice.Uid);
+                    using (var reader = paymentKeys.ExecuteReader())
+                        while (reader.Read())
+                            if (!reader.IsDBNull(0) && !string.IsNullOrWhiteSpace(reader.GetString(0))) previousPaymentEvidenceKeys.Add(reader.GetString(0));
+                }
                 Execute(connection, transaction, "DELETE FROM Payments WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
+                var retainedPaymentEvidenceKeys = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var payment in invoice.Payments)
                 {
+                    if (string.IsNullOrWhiteSpace(payment.EvidenceKey)) payment.EvidenceKey = Guid.NewGuid().ToString("N");
+                    retainedPaymentEvidenceKeys.Add(payment.EvidenceKey);
                     Execute(connection, transaction,
-                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,AmountExact,ConfirmationState)
-VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExact,@confirmation)",
+                        @"INSERT INTO Payments(InvoiceUid,Method,Amount,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,AmountExact,ConfirmationState,EvidenceKey)
+VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExact,@confirmation,@evidenceKey)",
                         ("@uid", invoice.Uid), ("@method", payment.Method), ("@amount", payment.Amount),
                         ("@date", payment.PaymentDate?.ToString("s", CultureInfo.InvariantCulture)), ("@bank", payment.Bank),
                         ("@tracking", payment.TrackingCode), ("@cheque", payment.ChequeNumber),
                         ("@due", payment.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@notes", payment.Notes),
-                        ("@amountExact", Exact(payment.Amount)), ("@confirmation",payment.ConfirmationState));
+                        ("@amountExact", Exact(payment.Amount)), ("@confirmation",payment.ConfirmationState),
+                        ("@evidenceKey", payment.EvidenceKey));
                 }
+                foreach (string evidenceKey in previousPaymentEvidenceKeys)
+                    if (!retainedPaymentEvidenceKeys.Contains(evidenceKey))
+                        Execute(connection, transaction,
+                            "DELETE FROM EvidenceAttachments WHERE OwnerType='PAYMENT' AND OwnerId=@key AND AttachmentKind='RECEIPT'",
+                            ("@key", evidenceKey));
 
                 Execute(connection, transaction,
                     "INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'SAVE',@details,@now)",
                     ("@uid", invoice.Uid), ("@details", invoice.Status), ("@now", now));
                 if(owns)transaction.Commit();
+            }
+            catch
+            {
+                foreach (Tuple<InvoiceLine, string, string> previousSnapshot in previousWeighbridgeSnapshots)
+                {
+                    previousSnapshot.Item1.WeighbridgePayloadHashSnapshot = previousSnapshot.Item2;
+                    previousSnapshot.Item1.WeighbridgeInvoiceUidSnapshot = previousSnapshot.Item3;
+                }
+                throw;
             }
             finally { if(owns){transaction.Dispose();connection.Dispose();} }
         }
@@ -519,7 +573,9 @@ COALESCE(LossPercentExact,CAST(LossPercent AS TEXT)),
 COALESCE(PriceExact,CAST(Price AS TEXT)),
 COALESCE(NetWeightExact,CAST(NetWeight AS TEXT)),
 COALESCE(BillableNetWeightExact,CAST(BillableNetWeight AS TEXT)),
-COALESCE(AmountExact,CAST(Amount AS TEXT)),CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact
+COALESCE(AmountExact,CAST(Amount AS TEXT)),CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact,WeighbridgeRecordId,
+(SELECT w.PayloadHash FROM WeighbridgeRows w WHERE w.RecordID=InvoiceLines.WeighbridgeRecordId),
+(SELECT w.InvoiceUid FROM WeighbridgeRows w WHERE w.RecordID=InvoiceLines.WeighbridgeRecordId)
 FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                     lines.Parameters.AddWithValue("@uid", uid);
                     using (var reader = lines.ExecuteReader())
@@ -536,7 +592,10 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                                 LossPercent = ReadDecimal(reader, 5),
                                 Price = ReadDecimal(reader, 6),
                                 CargoId = reader.IsDBNull(10) ? (int?)null : reader.GetInt32(10),
-                                BasketId = reader.IsDBNull(11) ? (int?)null : reader.GetInt32(11)
+                                BasketId = reader.IsDBNull(11) ? (int?)null : reader.GetInt32(11),
+                                WeighbridgeRecordId = reader.IsDBNull(15) ? "" : reader.GetString(15),
+                                WeighbridgePayloadHashSnapshot = reader.IsDBNull(16) ? null : reader.GetString(16),
+                                WeighbridgeInvoiceUidSnapshot = reader.IsDBNull(17) ? "" : reader.GetString(17)
                             };
                             if(!reader.IsDBNull(14))line.LossWeight=ReadDecimal(reader,14);
                             line.SetRounding(reader.IsDBNull(12) ? invoice.RoundingUnit : ReadDecimal(reader,12),
@@ -549,7 +608,8 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
 
                 using (var payments = connection.CreateCommand())
                 {
-                    payments.CommandText = @"SELECT Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,ConfirmationState
+                    payments.CommandText = @"SELECT Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,ConfirmationState,EvidenceKey,
+EXISTS(SELECT 1 FROM EvidenceAttachments a WHERE a.OwnerType='PAYMENT' AND a.OwnerId=Payments.EvidenceKey AND a.AttachmentKind='RECEIPT')
 FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                     payments.Parameters.AddWithValue("@uid", uid);
                     using (var reader = payments.ExecuteReader())
@@ -566,11 +626,16 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                                 ChequeNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
                                 DueDate = reader.IsDBNull(6) ? (DateTime?)null : DateTime.ParseExact(reader.GetString(6), "yyyy-MM-dd", CultureInfo.InvariantCulture),
                                 Notes = reader.IsDBNull(7) ? "" : reader.GetString(7),
-                                ConfirmationState = reader.GetString(8)
+                                ConfirmationState = reader.GetString(8),
+                                EvidenceKey = reader.IsDBNull(9) ? Guid.NewGuid().ToString("N") : reader.GetString(9),
+                                HasReceiptEvidence = Convert.ToInt32(reader[10], CultureInfo.InvariantCulture) == 1
                             });
                         }
                     }
                 }
+
+                foreach (BankTransactionAllocation allocation in BankTransactionLedgerService.LoadAllocations(connection, null, uid))
+                    invoice.BankTransactionAllocations.Add(allocation);
             }
             using(var c=Open())using(var q=c.CreateCommand())
             {
@@ -630,6 +695,18 @@ COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines";
                 using(var command=connection.CreateCommand())
                 {
                     command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments WHERE ConfirmationState<>'pending'";
+                    using(var reader=command.ExecuteReader())while(reader.Read())
+                    {
+                        if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;
+                        decimal amount=ReadDecimal(reader,1);item.Paid+=item.Options.CalculateDecimals?amount:decimal.Truncate(amount);
+                    }
+                }
+                using(var command=connection.CreateCommand())
+                {
+                    command.CommandText=@"SELECT a.InvoiceUid,COALESCE(a.AmountExact,CAST(a.Amount AS TEXT))
+FROM BankTransactionAllocations a JOIN BankTransactions t ON t.TransactionId=a.TransactionId
+JOIN Invoices i ON i.Uid=a.InvoiceUid
+WHERE a.IsLinked=1 AND t.ConfirmationState='confirmed' AND i.Status<>'پیش‌نویس'";
                     using(var reader=command.ExecuteReader())while(reader.Read())
                     {
                         if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;

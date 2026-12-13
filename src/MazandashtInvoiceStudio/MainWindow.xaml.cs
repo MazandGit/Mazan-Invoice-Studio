@@ -72,7 +72,7 @@ namespace MazandashtInvoiceStudio
                             DefaultPrice = Convert.ToDecimal(reader[5], CultureInfo.InvariantCulture)
                         });
             }
-            ProductCombo.ItemsSource = products;
+            SetProductComboItems(products);
         }
 
         private string NextNumber() => Database.ReserveNextInvoiceNumber(DateTime.Today);
@@ -99,7 +99,7 @@ namespace MazandashtInvoiceStudio
             RoundingCombo.SelectedIndex = invoice.Options.WeightStep==1?1:invoice.Options.WeightStep==2?2:invoice.Options.WeightStep==5?3:0;
             RoundingDirectionCombo.SelectedIndex=invoice.Options.WeightDirection=="up"?1:invoice.Options.WeightDirection=="down"?2:0;
             StatusText.Text = "پیش‌نویس";
-            RefreshTotals();SetEditorState();
+            RefreshTotals();SetEditorState();LoadInvoiceWeighbridgeRows();LoadInvoiceBankTransactions();
         }
 
         private bool TryNewInvoice(string kind)
@@ -176,7 +176,12 @@ namespace MazandashtInvoiceStudio
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
             SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
             TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            PaidSummary.Text = PersianText.Digits("پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture));
+            string paidSummary = "پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture);
+            if (invoice.BankAllocatedAmount > 0m)
+                paidSummary += " | تخصیص بانکی: " + invoice.BankAllocatedAmount.ToString("#,0.############################", CultureInfo.InvariantCulture) +
+                    " (تأییدشده: " + invoice.ConfirmedBankAllocatedAmount.ToString("#,0.############################", CultureInfo.InvariantCulture) + ")" +
+                    (invoice.Status == "پیش‌نویس" ? " — فقط پس از صدور در مانده اثر دارد" : "");
+            PaidSummary.Text = PersianText.Digits(paidSummary);
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
             CurrentLine_Changed(this,EventArgs.Empty);
             BalanceSummary.Text = InvoiceDocument.BalanceSummaryText(invoice);
@@ -374,10 +379,18 @@ namespace MazandashtInvoiceStudio
             if(!CanEditInvoice())return;
             if ((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine line)
             {
+                if (!string.IsNullOrWhiteSpace(line.WeighbridgeRecordId))
+                {
+                    UiNotice.Show("این قلم به دفتر باسکول پیوند دارد؛ برای حفظ تغییرات ابتدا از پنل باسکول «لغو پیوند» را بزنید.", "قلم پیوندخورده");
+                    return;
+                }
                 if (UiNotice.Show("ردیف انتخاب‌شده حذف شود؟", "حذف ردیف", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 if (!CommitGrid(LinesGrid)) return;
                 if (invoice.Lines.Count == 1)
                 {
+                    line.WeighbridgeRecordId = "";
+                    line.WeighbridgePayloadHashSnapshot = null;
+                    line.WeighbridgeInvoiceUidSnapshot = null;
                     line.CargoId = null; line.BasketId = null;
                     line.ProductName = "";
                     line.BasketName = "";
@@ -389,6 +402,68 @@ namespace MazandashtInvoiceStudio
                 }
                 else invoice.Lines.Remove(line);
             }
+            RefreshTotals();
+        }
+
+        private void LinesGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            var row = Ancestor<DataGridRow>(e.OriginalSource as DependencyObject);
+            if (row == null || !(row.Item is InvoiceLine line)) { e.Handled = true; return; }
+            if (!CanEditInvoice()) { e.Handled = true; return; }
+            LinesGrid.SelectedItem = line;
+            if (LinesGrid.Columns.Count > 0) LinesGrid.CurrentCell = new DataGridCellInfo(line, LinesGrid.Columns[0]);
+        }
+
+        private void DuplicateLine_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanEditInvoice()) return;
+            if (!((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine source)) return;
+            if (!CommitGrid(LinesGrid)) return;
+            var copy = new InvoiceLine
+            {
+                CargoId = source.CargoId,
+                BasketId = source.BasketId,
+                ProductName = source.ProductName,
+                BasketName = source.BasketName,
+                BasketCount = source.BasketCount,
+                GrossWeight = source.GrossWeight,
+                TarePerBasket = source.TarePerBasket,
+                LossPercent = source.LossPercent,
+                Price = source.Price
+            };
+            if (source.AbsoluteLossKg.HasValue) copy.LossWeight = source.AbsoluteLossKg.Value;
+            int index = invoice.Lines.IndexOf(source);
+            invoice.Lines.Insert(index + 1, copy);
+            copy.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
+            LinesGrid.SelectedItem = copy;
+            if (LinesGrid.Columns.Count > 0) LinesGrid.CurrentCell = new DataGridCellInfo(copy, LinesGrid.Columns[0]);
+            LinesGrid.ScrollIntoView(copy);
+            RefreshTotals();
+        }
+
+        private void ClearLine_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CanEditInvoice()) return;
+            if (!((LinesGrid.CurrentItem ?? LinesGrid.SelectedItem) is InvoiceLine line)) return;
+            if (!string.IsNullOrWhiteSpace(line.WeighbridgeRecordId))
+            {
+                UiNotice.Show("این قلم به دفتر باسکول پیوند دارد؛ برای حفظ تغییرات ابتدا از پنل باسکول «لغو پیوند» را بزنید.", "قلم پیوندخورده");
+                return;
+            }
+            if (!CommitGrid(LinesGrid)) return;
+            line.WeighbridgeRecordId = "";
+            line.WeighbridgePayloadHashSnapshot = null;
+            line.WeighbridgeInvoiceUidSnapshot = null;
+            line.CargoId = null;
+            line.BasketId = null;
+            line.ProductName = "";
+            line.BasketName = "";
+            line.BasketCount = 0;
+            line.GrossWeight = 0m;
+            line.TarePerBasket = 0m;
+            line.LossPercent = 0m;
+            line.Price = 0m;
+            line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
             RefreshTotals();
         }
 
@@ -411,14 +486,8 @@ namespace MazandashtInvoiceStudio
 
         private void CustomerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (invoice != null && CustomerCombo.SelectedItem is Customer customer)
-            {
-                invoice.CustomerId = customer.Id;
-                invoice.CustomerCode = customer.Code;
-                invoice.CustomerName = customer.Name;
-                invoice.CustomerPhone = customer.Phone;
-                if(CustomerCombo.IsKeyboardFocusWithin)invoice.Options.PartyDetails=customer.Details;
-            }
+            InvoicePartySelectionChanged();
+            LoadInvoiceBankTransactions();
         }
 
         private void TotalsInput_Changed(object sender, TextChangedEventArgs e)
@@ -478,6 +547,9 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("فضای قابل چاپ چاپگر با قالب انتخابی سازگار نیست. کاغذ و حاشیه چاپگر را تنظیم کنید.");
                 invoice.Status = "صادرشده";
                 Database.SaveInvoice(invoice);
+                LoadInvoiceBankTransactions();
+                RefreshTotals();
+                printDocument = Document();
 
                 string archiveWarning = "";
                 try
@@ -493,6 +565,9 @@ namespace MazandashtInvoiceStudio
                 dialog.PrintDocument(((IDocumentPaginatorSource)printDocument).DocumentPaginator, "Invoice " + invoice.InvoiceNumber);
                 invoice.Status = "ارسال‌شده برای چاپ";
                 Database.SaveInvoice(invoice);
+                LoadInvoiceBankTransactions();
+                RefreshTotals();
+                SetEditorState();
                 try { ExcelArchive.Upsert(invoice); }
                 catch (Exception archiveError) { archiveWarning += "\nهمگام‌سازی نهایی Excel ناموفق بود: " + archiveError.Message; }
 
@@ -534,6 +609,8 @@ namespace MazandashtInvoiceStudio
             StatusText.Text = invoice.Status;SetEditorState();
             ApplyCalc();
             RefreshTotals();
+            LoadInvoiceWeighbridgeRows();
+            LoadInvoiceBankTransactions();
         }
 
         private void Archive_Click(object sender, RoutedEventArgs e)

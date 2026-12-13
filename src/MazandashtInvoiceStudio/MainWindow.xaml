@@ -29,6 +29,9 @@
               <Button x:Name="JournalNavButton" Click="Journal_Click" AutomationProperties.Name="دفتر روزنامه و پرداخت‌ها" ToolTip="دفتر روزنامه و پرداخت‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconJournal}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
+              <Button x:Name="BankLedgerNavButton" Click="BankLedger_Click" AutomationProperties.Name="دفتر تراکنش‌های بانکی" ToolTip="دفتر تراکنش‌های بانکی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBank}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              </Button>
               <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconProduct}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
@@ -132,24 +135,46 @@
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="Auto" MinHeight="0"/>
               <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8" x:Name="InvoiceRowsCard">
               <DockPanel>
                 <StackPanel Margin="0,0,0,6" DockPanel.Dock="Top">
                   <TextBlock Text="اقلام فاکتور" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   <WrapPanel>
-                    <ComboBox x:Name="ProductCombo" Width="280" DisplayMemberPath="DisplayLabel" ToolTip="محصول ثبت‌شده را انتخاب کنید؛ مرکبات، سبد و وزن خالی از کاتالوگ گرفته می‌شوند"/>
-                    <Button x:Name="AddProductButton" Content="افزودن محصول" Click="AddSelectedProduct_Click"/>
-                    <Button x:Name="SimilarButton" Content="+ مشابه" Click="AddLine_Click"/>
-                    <Button x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
+                    <ComboBox x:Name="ProductCombo" Width="280" DisplayMemberPath="DisplayLabel" SelectionChanged="ProductCombo_SelectionChanged" ToolTip="محصول ثبت‌شده را انتخاب کنید؛ ردیف آماده فاکتور از کاتالوگ پر می‌شود"/>
+                    <TextBlock Text="ردیف اول همیشه آماده ثبت است. راست‌کلیک روی ردیف‌ها: تکرار، پاک کردن، حذف یا ردیف جدید" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#62766D" TextWrapping="Wrap" MaxWidth="430"/>
                   </WrapPanel>
                 </StackPanel>
-                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
+                <StackPanel x:Name="InvoiceWeighbridgePanel" DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <TextBlock Text="باسکول همان طرف حساب · در هر فاکتور فقط یک ردیف پیوند می‌خورد؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود." Foreground="#536D64" TextWrapping="Wrap" Margin="2,2,2,4"/>
+                  <WrapPanel>
+                    <ComboBox x:Name="InvoiceWeighbridgeRowsCombo" Width="390" MaxWidth="520" DisplayMemberPath="InvoiceSelectionLabel" SelectionChanged="InvoiceWeighbridgeRows_SelectionChanged" ToolTip="فقط ردیف‌های آزاد باسکول برای طرف حساب انتخاب‌شده"/>
+                    <Button x:Name="AddInvoiceWeighbridgeRowButton" Content="افزودن ردیف منتخب" Click="InvoiceWeighbridgeAdd_Click"/>
+                    <Button x:Name="QuickInvoiceWeighbridgeRowButton" Content="ثبت سریع باسکول" Click="InvoiceWeighbridgeQuickAdd_Click" ToolTip="تاریخ و ساعت جاری و طرف حساب فعلی به‌صورت خودکار ثبت می‌شوند"/>
+                    <Button x:Name="UnlinkInvoiceWeighbridgeRowButton" Content="لغو پیوند" Click="InvoiceWeighbridgeUnlink_Click" ToolTip="ردیف را پس از ذخیرهٔ ویرایش‌های جاری از فاکتور جدا می‌کند"/>
+                    <Button x:Name="RefreshInvoiceWeighbridgeRowsButton" Content="بازخوانی" Click="InvoiceWeighbridgeRefresh_Click"/>
+                  </WrapPanel>
+                  <TextBlock x:Name="InvoiceWeighbridgeStatus" Foreground="#62766D" TextWrapping="Wrap" Margin="3,2,3,0"/>
+                </StackPanel>
+                <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed" ContextMenuOpening="LinesGrid_ContextMenuOpening" ToolTip="راستکلیک روی هر ردیف: تکرار، پاک کردن، حذف یا افزودن ردیف">
+                  <DataGrid.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="تکرار این ردیف" Click="DuplicateLine_Click"/>
+                      <MenuItem Header="پاک کردن مقادیر این ردیف" Click="ClearLine_Click"/>
+                      <MenuItem Header="حذف این ردیف" Click="RemoveLine_Click"/>
+                      <Separator/>
+                      <MenuItem Header="افزودن ردیف جدید" Click="AddLine_Click"/>
+                    </ContextMenu>
+                  </DataGrid.ContextMenu>
                   <DataGrid.Columns>
                     <DataGridTemplateColumn Header="نام نمایشی محصول" Width="1.6*" SortMemberPath="CargoId" MinWidth="130">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                          <TextBlock Text="{Binding ProductName}" Margin="6" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                          <StackPanel Margin="6">
+                            <TextBlock Text="{Binding ProductName}" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding WeighbridgeLinkDisplay}" Foreground="#176B5B" FontSize="10" TextWrapping="Wrap"/>
+                          </StackPanel>
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                       <DataGridTemplateColumn.CellEditingTemplate>
@@ -248,7 +273,63 @@
                 <TextBlock Text="هزینه اضافی" Margin="8" VerticalAlignment="Center"/>
               </WrapPanel>
             </Border>
-            <Expander x:Name="PaymentsExpander" Grid.Row="2" Header="پرداخت‌ها و چک‌ها" IsExpanded="False" Margin="0,8" Expanded="PaymentsPane_Changed" Collapsed="PaymentsPane_Changed">
+            <Expander x:Name="BankTransactionsExpander" Grid.Row="2" Header="تخصیص از دفتر تراکنش‌های بانکی" IsExpanded="False" Margin="0,8" Expanded="BankTransactionsPane_Changed" Collapsed="BankTransactionsPane_Changed">
+              <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="منبعی مستقل از پرداخت‌های متصل به فاکتور؛ فقط کد طرف حساب، واحد پول و جهت سازگار پیشنهاد می‌شود. پیوند مبلغ بخشی از تراکنش را رزرو می‌کند؛ باقیمانده برای فاکتورهای دیگر آزاد می‌ماند. در مانده فقط پس از صدور و با وضعیت تأییدشده محاسبه می‌شود." Foreground="#536D64" TextWrapping="Wrap" Margin="2,2,2,4"/>
+                    <WrapPanel>
+                      <Button x:Name="BankTransactionsRefreshButton" Content="بازخوانی تراکنش‌ها" Click="BankTransactionsRefresh_Click"/>
+                      <Button x:Name="ManageBankLedgerButton" Content="مدیریت دفتر بانکی" Click="BankLedger_Click"/>
+                      <TextBlock Text="مبلغ تخصیص" VerticalAlignment="Center" Margin="8,0,2,0"/>
+                      <TextBox x:Name="BankAllocationAmountBox" Width="125" FlowDirection="LeftToRight" Text="0" ToolTip="مبلغی از باقیمانده آزاد تراکنش"/>
+                      <Button x:Name="LinkBankTransactionButton" Content="پیوند مبلغ انتخابی" Click="BankTransactionLink_Click"/>
+                      <Button x:Name="UnlinkBankAllocationButton" Content="لغو پیوند انتخابی" Click="BankAllocationUnlink_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="BankTransactionsStatus" Foreground="#62766D" TextWrapping="Wrap" Margin="3,2,3,4"/>
+                  </StackPanel>
+                  <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="145"/><RowDefinition Height="Auto"/><RowDefinition Height="130"/></Grid.RowDefinitions>
+                    <TextBlock Text="تراکنش‌های هم‌حساب با مانده آزاد · پیوند فعلی به همین فاکتور کم‌رنگ نمایش داده می‌شود" FontWeight="SemiBold" Margin="4,3"/>
+                    <DataGrid x:Name="BankTransactionsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="BankTransactionsGrid_SelectionChanged" RowHeight="32" MinHeight="95">
+                      <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                          <Style.Triggers><DataTrigger Binding="{Binding HasCurrentInvoiceAllocation}" Value="True"><Setter Property="Opacity" Value="0.62"/></DataTrigger></Style.Triggers>
+                        </Style>
+                      </DataGrid.RowStyle>
+                      <DataGrid.Columns>
+                        <DataGridTextColumn Header="تاریخ" Binding="{Binding DateLabel}" Width="105"/>
+                        <DataGridTextColumn Header="جهت" Binding="{Binding DirectionLabel}" Width="120"/>
+                        <DataGridTextColumn Header="بانک" Binding="{Binding Bank}" Width="105"/>
+                        <DataGridTextColumn Header="شناسه / پیگیری" Binding="{Binding Reference}" Width="130"/>
+                        <DataGridTextColumn Header="مبلغ کل" Binding="{Binding AmountLabel}" Width="120"/>
+                        <DataGridTextColumn Header="پیوند به همین فاکتور" Binding="{Binding CurrentInvoiceAmountLabel}" Width="145"/>
+                        <DataGridTextColumn Header="باقیمانده آزاد" Binding="{Binding AvailableAmountLabel}" Width="125"/>
+                        <DataGridTextColumn Header="وضعیت" Binding="{Binding ConfirmationLabel}" Width="115"/>
+                      </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Grid.Row="2" Text="پیوندهای فعال همین پیش‌نویس · هر ردیف مستقل قابل لغو است؛ ردیف پیوندخورده کم‌رنگ است" FontWeight="SemiBold" Margin="4,5,4,2"/>
+                    <DataGrid x:Name="BankAllocationsGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="BankAllocationsGrid_SelectionChanged" RowHeight="32" MinHeight="85">
+                      <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                          <Style.Triggers><DataTrigger Binding="{Binding IsLinked}" Value="True"><Setter Property="Opacity" Value="0.68"/></DataTrigger></Style.Triggers>
+                        </Style>
+                      </DataGrid.RowStyle>
+                      <DataGrid.Columns>
+                        <DataGridTextColumn Header="تاریخ تراکنش" Binding="{Binding DateLabel}" Width="110"/>
+                        <DataGridTextColumn Header="بانک" Binding="{Binding Bank}" Width="105"/>
+                        <DataGridTextColumn Header="شناسه / پیگیری" Binding="{Binding Reference}" Width="135"/>
+                        <DataGridTextColumn Header="شناسه تراکنش" Binding="{Binding TransactionId}" Width="170"/>
+                        <DataGridTextColumn Header="مبلغ پیوندخورده" Binding="{Binding AmountLabel}" Width="135"/>
+                        <DataGridTextColumn Header="واحد پول" Binding="{Binding Currency}" Width="85"/>
+                        <DataGridTextColumn Header="وضعیت" Binding="{Binding ConfirmationLabel}" Width="115"/>
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </Grid>
+                </DockPanel>
+              </Border>
+            </Expander>
+            <Expander x:Name="PaymentsExpander" Grid.Row="3" Header="پرداخت‌ها و چک‌ها" IsExpanded="False" Margin="0,8" Expanded="PaymentsPane_Changed" Collapsed="PaymentsPane_Changed">
               <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8">
                 <DockPanel>
                   <DockPanel DockPanel.Dock="Top">
@@ -285,12 +366,19 @@
                       <DataGridTextColumn Header="توضیحات" Binding="{Binding Notes}" Width="*" MinWidth="80"/>
                       <DataGridCheckBoxColumn Header="تأیید پرداخت / وصول" IsThreeState="True" Binding="{Binding ConfirmationChoice,UpdateSourceTrigger=PropertyChanged}" Width="120" MinWidth="80"/>
                       <DataGridTextColumn Header="وضعیت" Binding="{Binding StateLabel}" IsReadOnly="True" Width="180" MinWidth="80"/>
+                      <DataGridTemplateColumn Header="رسید" Width="140" MinWidth="120">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <Button Content="{Binding ReceiptEvidenceLabel}" Tag="{Binding}" Click="PaymentReceiptEvidence_Click" Padding="5,3"/>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
                     </DataGrid.Columns>
                   </DataGrid>
                 </DockPanel>
               </Border>
             </Expander>
-            <Grid Grid.Row="3" Margin="0,10,0,0">
+            <Grid Grid.Row="4" Margin="0,10,0,0">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*"/>
                 <ColumnDefinition Width="3*"/>

@@ -175,8 +175,8 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Large invoice pagination lost the final item.");
             RunPolicyMigrationRollback();
             RunLegacyMigrationSmokeTest();
-            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();LossSmoke.Run();FinancialImportSmoke.Run();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunDashboardSmoke();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.RunV011Smoke();ui.RunV110Smoke();ui.RunVisualProfilesSmoke();ui.RunMindMazanAboutSmoke();ui.RunGallery();ui.Close();
+            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();LossSmoke.Run();FinancialImportSmoke.Run();WeighbridgeMigrationSmoke.Run();WeighbridgeInvoiceLinkSmoke.Run();BankTransactionAllocationSmoke.Run();AttachmentEvidenceSmoke.Run();
+            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunDashboardSmoke();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.RunV011Smoke();ui.RunV110Smoke();ui.RunWeighbridgeInvoiceSmoke();ui.RunVisualProfilesSmoke();ui.RunMindMazanAboutSmoke();ui.RunGallery();ui.Close();
         }
 
         private static void RunPolicyMigrationRollback()

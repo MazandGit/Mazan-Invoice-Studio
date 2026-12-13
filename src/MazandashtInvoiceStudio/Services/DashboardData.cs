@@ -33,6 +33,9 @@ namespace MazandashtInvoiceStudio.Services
                 bool debtor=purchase?invoice.Balance<0:invoice.Balance>0;
                 if(debtor)data.Receivables+=Math.Abs(invoice.Balance);else data.Payables+=Math.Abs(invoice.Balance);
                 foreach(var payment in invoice.Payments.Where(p=>!p.IsConfirmed))data.Pending.Rows.Add(invoice.InvoiceNumber,invoice.CustomerName,payment.Method,payment.ChequeNumber,payment.DueDate.HasValue?Core.PersianText.Digits(Core.JalaliDate.Format(payment.DueDate.Value)):"تعیین نشده",invoice.Uid,payment.Amount);
+                foreach(var allocation in invoice.BankTransactionAllocations.Where(a=>a.IsLinked && !a.IsConfirmed))
+                    data.Pending.Rows.Add(invoice.InvoiceNumber,invoice.CustomerName,"تخصیص دفتر بانکی",allocation.Reference,
+                        Core.PersianText.Digits(Core.JalaliDate.Format(allocation.TransactionDate)),invoice.Uid,allocation.Amount);
             }
             var purchases=new HashSet<string>(selected.Where(i=>i.Status!="پیش‌نویس"&&!i.Options.KindUnconfirmed&&i.Options.Kind=="purchase").Select(i=>i.Uid));
             foreach(var group in snapshot.Volumes.Values.Where(v=>purchases.Contains(v.InvoiceUid)).GroupBy(v=>new{v.ProductName,v.BasketName}).OrderByDescending(g=>g.Sum(v=>v.Net)))

@@ -15,6 +15,7 @@
 <DrawingImage x:Key="IconCitrus"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M19,13 A8,8 0 1 1 3,13 A8,8 0 1 1 19,13" Brush="{x:Null}"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M11,6 C11,1 17,1 21,2 C19,6 15,8 11,6 M11,6 V10"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="IconFullscreen"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M3,9 V3 H9 M15,3 H21 V9 M21,15 V21 H15 M9,21 H3 V15" Brush="{x:Null}"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M8,8 H16 V16 H8 Z"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="IconJournal"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M3,5 H21 V21 H3 Z M3,5 V3 H18 V5" Brush="#334FD3A7"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M15,10 H22 V16 H15 Z M18,13 H19"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
+<DrawingImage x:Key="IconBank"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M2,8 L12,2 22,8 M4,9 V19 M8,9 V19 M12,9 V19 M16,9 V19 M20,9 V19 M2,21 H22" Brush="{x:Null}"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M2,8 H22" Brush="{x:Null}"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.5" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <SolidColorBrush x:Key="VisualIconBackground" Color="#263E49"/>
 <DrawingImage x:Key="IconHome"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z" Brush="#334FD3A7"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <Style x:Key="NavigationIconPlate" TargetType="Border">
@@ -216,6 +217,18 @@
           <Setter Property="Foreground" Value="#124E43"/>
         </Trigger>
       </Style.Triggers>
+    </Style>
+    <Style TargetType="{x:Type ContextMenu}">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FlowDirection" Value="RightToLeft"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style TargetType="{x:Type MenuItem}">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="FlowDirection" Value="RightToLeft"/>
     </Style>
   </Application.Resources>
 </Application>

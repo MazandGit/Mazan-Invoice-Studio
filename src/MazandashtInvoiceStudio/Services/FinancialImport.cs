@@ -192,7 +192,7 @@ namespace MazandashtInvoiceStudio.Services
                 foreach(var entry in plan.Payments)
                 {
                     var p=entry.Item2;
-                    Exec(c,tx,@"INSERT INTO Payments(InvoiceUid,Method,Amount,AmountExact,PaymentDate,DueDate,ChequeNumber,Bank,TrackingCode,Notes,ConfirmationState) VALUES(@uid,@method,@amount,@exact,@paid,@due,@cheque,@bank,@tracking,@notes,@state)",("@uid",entry.Item1),("@method",p.Method),("@amount",p.Amount),("@exact",p.Amount.ToString(CultureInfo.InvariantCulture)),("@paid",p.PaymentDate?.ToString("s",CultureInfo.InvariantCulture)),("@due",p.DueDate?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)),("@cheque",p.ChequeNumber),("@bank",p.Bank),("@tracking",p.TrackingCode),("@notes",p.Notes),("@state",p.ConfirmationState));
+                    Exec(c,tx,@"INSERT INTO Payments(InvoiceUid,Method,Amount,AmountExact,PaymentDate,DueDate,ChequeNumber,Bank,TrackingCode,Notes,ConfirmationState,EvidenceKey) VALUES(@uid,@method,@amount,@exact,@paid,@due,@cheque,@bank,@tracking,@notes,@state,@evidenceKey)",("@uid",entry.Item1),("@method",p.Method),("@amount",p.Amount),("@exact",p.Amount.ToString(CultureInfo.InvariantCulture)),("@paid",p.PaymentDate?.ToString("s",CultureInfo.InvariantCulture)),("@due",p.DueDate?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)),("@cheque",p.ChequeNumber),("@bank",p.Bank),("@tracking",p.TrackingCode),("@notes",p.Notes),("@state",p.ConfirmationState),("@evidenceKey",p.EvidenceKey));
                 }
                 foreach(var uid in plan.Payments.Select(p=>p.Item1).Distinct())
                 {

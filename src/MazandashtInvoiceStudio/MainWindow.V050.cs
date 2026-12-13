@@ -29,7 +29,7 @@ namespace MazandashtInvoiceStudio
             ShowInline(content,window.Caption);inlineSourceWindow=window;
         }
         private void InlineClose_Click(object sender,RoutedEventArgs e)
-        {StopInlineAnimation();InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();}
+        {StopInlineAnimation();InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();LoadInvoiceBankTransactions();}
         private static TextBlock Label(string text)=>new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,9,4,3)};
         private static TextBox Edit(string value,double height=34)=>new TextBox {Text=value??"",MinHeight=height,AcceptsReturn=height>50,TextWrapping=height>50?TextWrapping.Wrap:TextWrapping.NoWrap};
         private static ComboBox Choice(string[] labels,int index=0)
@@ -41,11 +41,19 @@ namespace MazandashtInvoiceStudio
         private void Kind_Changed(object sender,SelectionChangedEventArgs e)
         {
             if(invoice==null || loadingPolicy)return;
-            if(KindCombo.SelectedIndex<0)return;invoice.Options.KindUnconfirmed=false;invoice.Options.Kind=KindCombo.SelectedIndex==1?"purchase":"sale";UpdatePolicyLabels();ApplyAppearance();RefreshTotals();
+            if(KindCombo.SelectedIndex<0)return;
+            string nextKind=KindCombo.SelectedIndex==1?"purchase":"sale";
+            if(!InvoiceWeighbridgeKindChangeAllowed(nextKind))return;
+            invoice.Options.KindUnconfirmed=false;invoice.Options.Kind=nextKind;UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LoadInvoiceWeighbridgeRows();LoadInvoiceBankTransactions();
         }
         private void Currency_Click(object sender,RoutedEventArgs e)
         {
             if(invoice==null)return;
+            if(invoice.BankTransactionAllocations.Any(allocation=>allocation.IsLinked))
+            {
+                UiNotice.Show("برای تغییر واحد پول، ابتدا تخصیص‌های بانکی فعال را از این پیش‌نویس لغو کنید.","تخصیص بانکی فعال");
+                return;
+            }
             bool toRial=invoice.Options.Currency!="ریال";
             decimal factor=toRial?10m:0.1m;
             if(Database.GetSetting("ConvertCurrencyValues","True")=="True")
@@ -58,7 +66,7 @@ namespace MazandashtInvoiceStudio
                     DiscountBox.Text=Number(discount);ExtraCostBox.Text=Number(extra);invoice.Options.Freight=freight;invoice.Options.MoneyRoundStep=round;PaymentsGrid.Items.Refresh();
                 }catch(OverflowException){ArchiveStatus.Text="تبدیل واحد از محدوده مجاز بیشتر است؛ واحد تغییر نکرد.";return;}
             }
-            invoice.Options.Currency=toRial?"ریال":"تومان";UpdatePolicyLabels();LinesGrid.Items.Refresh();RefreshTotals();
+            invoice.Options.Currency=toRial?"ریال":"تومان";UpdatePolicyLabels();LinesGrid.Items.Refresh();RefreshTotals();LoadInvoiceBankTransactions();
         }
         private void UpdatePolicyLabels()
         {

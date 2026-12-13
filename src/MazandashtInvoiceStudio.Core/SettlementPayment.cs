@@ -9,6 +9,11 @@ namespace MazandashtInvoiceStudio.Core
         private string method = "نقدی", state = "confirmed";
         private decimal amount;
         private string bank,trackingCode,chequeNumber;
+        private string evidenceKey = Guid.NewGuid().ToString("N");
+        private bool hasReceiptEvidence;
+        public string EvidenceKey { get => evidenceKey; set { evidenceKey = string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim(); Changed(); } }
+        public bool HasReceiptEvidence { get => hasReceiptEvidence; set { if (hasReceiptEvidence == value) return; hasReceiptEvidence = value; Changed(); Changed(nameof(ReceiptEvidenceLabel)); } }
+        public string ReceiptEvidenceLabel => HasReceiptEvidence ? "مشاهده / تغییر رسید" : "افزودن تصویر رسید";
         private DateTime? paymentDate = DateTime.Today, dueDate;
         public string Method
         {
