@@ -22,6 +22,7 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private Task<DataTable> _weighbridgeTableReadTask;
+        private System.Windows.Threading.DispatcherOperation _weighbridgeTableReadDispatcherOperation;
         private volatile string _weighbridgeTableReadPhase="not started";
         private bool fullScreen;private WindowState previousState;private ResizeMode previousResize;private WindowStyle previousStyle;
         private int AnimationLevel
@@ -715,7 +716,7 @@ namespace MazandashtInvoiceStudio
                         try
                         {
                             _weighbridgeTableReadPhase="posting result to UI dispatcher";
-                            root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal,new Action(() =>
+                            _weighbridgeTableReadDispatcherOperation=root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal,new Action(() =>
                             {
                                 _weighbridgeTableReadPhase="UI completion callback running";
                                 try
