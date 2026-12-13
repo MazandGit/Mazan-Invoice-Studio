@@ -692,41 +692,66 @@ namespace MazandashtInvoiceStudio
                 foreach(var item in maps)result[item.Key]=item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue);
                 return result;
             };
-            Func<Task> read=async()=>
+            Func<Task> read=() =>
             {
-                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
+                if(file==null||reading)return Task.CompletedTask;
+                reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
                 string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
+                var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
+                    string fileSnapshot=file;
                     _weighbridgeTableReadPhase="queued";
                     _weighbridgeTableReadTask=Task.Run(() =>
                     {
                         _weighbridgeTableReadPhase="worker started on thread "+System.Threading.Thread.CurrentThread.ManagedThreadId;
-                        var table=CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped);
+                        var table=CatalogTransfer.Read(fileSnapshot,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped);
                         _weighbridgeTableReadPhase="worker completed";
                         return table;
                     });
-                    source=await _weighbridgeTableReadTask;
-                    if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
-                    map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
+                    _weighbridgeTableReadTask.ContinueWith(task =>
+                    {
+                        try
+                        {
+                            _weighbridgeTableReadPhase="posting result to UI dispatcher";
+                            root.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal,new Action(() =>
+                            {
+                                _weighbridgeTableReadPhase="UI completion callback running";
+                                try
+                                {
+                                    if(task.IsCanceled)throw new TaskCanceledException(task);
+                                    if(task.IsFaulted)throw task.Exception.GetBaseException();
+                                    source=task.Result;
+                                    if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
+                                    map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
+                                }
+                                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
+                                finally{reading=false;root.IsEnabled=true;completion.TrySetResult(true);}
+                            }));
+                        }
+                        catch(Exception ex){completion.TrySetException(ex);}
+                    },System.Threading.CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+                    return completion.Task;
                 }
-                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
-                finally{reading=false;root.IsEnabled=true;}
+                catch(Exception ex)
+                {
+                    source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;reading=false;root.IsEnabled=true;
+                    completion.TrySetResult(true);return completion.Task;
+                }
             };
-            Func<string,Task> selectFile=async path=>
+            Func<string,Task> selectFile=path=>
             {
                 invalidate();source=null;mapping.Children.Clear();maps.Clear();file=path;
                 try
                 {
                     reading=true;root.IsEnabled=false;message.Text="در حال خواندن نام شیت‌ها…";
-                    // Match the other import wizard: enumerate workbook metadata on the UI dispatcher,
-                    // then keep full table parsing on the background task in read().
+                    // Enumerate workbook metadata on the UI dispatcher, then parse its table in the background.
                     string[] sheets=CatalogTransfer.Worksheets(file);
                     sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
-                    reading=false;root.IsEnabled=true;await read();
+                    reading=false;root.IsEnabled=true;return read();
                 }
-                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;}
+                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;return Task.CompletedTask;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
