@@ -13,7 +13,7 @@ namespace MazandashtInvoiceStudio
     {
         private bool updatingCatalogFilters;
         private bool suppressProductComboAutoFill;
-        private void SetProductComboItems(object items)
+        private void SetProductComboItems(System.Collections.IEnumerable items)
         {
             suppressProductComboAutoFill = true;
             try { ProductCombo.ItemsSource = items; }
