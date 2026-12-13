@@ -710,7 +710,9 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     reading=true;root.IsEnabled=false;message.Text="در حال خواندن نام شیت‌ها…";
-                    string[] sheets=await Task.Run(()=>CatalogTransfer.Worksheets(file));
+                    // Match the other import wizard: enumerate workbook metadata on the UI dispatcher,
+                    // then keep full table parsing on the background task in read().
+                    string[] sheets=CatalogTransfer.Worksheets(file);
                     sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
                     reading=false;root.IsEnabled=true;await read();
                 }
