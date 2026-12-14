@@ -33,6 +33,9 @@
   <ItemGroup>
     <ProjectReference Include="..\MazandashtInvoiceStudio.Core\MazandashtInvoiceStudio.Core.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="Exists('../ReportWeb/Report.html')">
+    <EmbeddedResource Include="../ReportWeb/Report.html" LogicalName="Mazan.Report" />
+  </ItemGroup>
 </Project>
 
 

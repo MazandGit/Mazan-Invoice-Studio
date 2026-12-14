@@ -21,6 +21,19 @@ namespace MazandashtInvoiceStudio
         private UniformGrid dashboardCards;
         private DataGrid dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts;
         private DashboardData dashboardData;
+        private void RevealPanel(FrameworkElement panel)
+        {
+            if(!IsLoaded || !SystemParameters.ClientAreaAnimation)return;
+            int level=appliedVisualLevel;
+            if(level<=0)return;
+            StartVisualAnimation(panel,UIElement.OpacityProperty,0.65,1,level);
+            if(level==2)
+            {
+                var slide=new TranslateTransform();
+                panel.RenderTransform=slide;
+                StartVisualAnimation(slide,TranslateTransform.YProperty,8,0,level);
+            }
+        }
         private void ShowDashboard()
         {
             CloseNavigation();if(InlinePanel.Visibility==Visibility.Visible)InlineClose_Click(this,new RoutedEventArgs());
@@ -29,6 +42,7 @@ namespace MazandashtInvoiceStudio
         private void ShowDashboardCore()
         {
             QuickPanel.Visibility=Visibility.Collapsed;
+            RevealPanel(DashboardHost);
             EnsureDashboard();dashboardActive=true;returnToDashboard=true;
             InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
             DashboardScroll.Visibility=Visibility.Visible;DashboardHost.Visibility=Visibility.Visible;PageCaption.Text="میزکار";RefreshBrand();
@@ -51,6 +65,7 @@ namespace MazandashtInvoiceStudio
             if(returnToDashboard){ShowDashboardCore();return;}
             dashboardActive=false;DashboardScroll.Visibility=Visibility.Collapsed;DashboardHost.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
             InvoiceScroll.Visibility=Visibility.Visible;InvoiceWorkspace.Visibility=Visibility.Visible;InvoiceControls.Visibility=Visibility.Visible;
+            RevealPanel(InvoiceWorkspace);
             PageCaption.Text=invoice?.Options.Kind=="sale"?"فروش":"خرید";RefreshBrand();
         }
         private void RefreshBrand()
@@ -59,16 +74,22 @@ namespace MazandashtInvoiceStudio
         {
             if(DashboardHost.Content!=null)return;
             var root=new StackPanel {Margin=new Thickness(18,10,18,24)};
+
             var title=new TextBlock {Text="مرور عملیات",FontSize=22,FontWeight=FontWeights.Bold,Foreground=Brush("#173F33")};root.Children.Add(title);
             root.Children.Add(new TextBlock {Text="واحد نمایش و بازهٔ زمانی گزارش‌ها را انتخاب کنید.",Foreground=Brush("#62766D"),Margin=new Thickness(0,4,0,14)});
             var tools=new WrapPanel();dashboardCurrency=Choice(new[]{"ریال","تومان","دلار","یورو"});string displayCode=Database.GetSetting("DisplayCurrencyCode","IRR");dashboardCurrency.SelectedItem=displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":"ریال";dashboardPeriod=Choice(new[]{"امروز","ماه جاری","همهٔ تاریخ‌ها"},1);
             var refresh=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphRefresh"), Content="بازخوانی"};var purchase=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphBuy"), Content="ثبت فاکتور خرید",Background=Brush("#176B55"),Foreground=Brushes.White};var sale=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphSell"), Content="ثبت فاکتور فروش"};var resume=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphEdit"), Content="ادامهٔ فاکتور باز"};
+            webExport=new Button {Content="ذخیرهٔ گزارش وب",ToolTip="خروجی آفلاین از اطلاعات همین بازه، شامل نام طرف‌حساب‌ها",IsEnabled=false,
+                Style=(Style)FindResource("SoftAction"),ContentTemplate=(DataTemplate)FindResource("GlyphSave")};
+            webExport.Click+=SaveWebReport;
+            webExport.Visibility=typeof(MainWindow).Assembly.GetManifestResourceInfo("Mazan.Report")==null?Visibility.Collapsed:Visibility.Visible;
             var display=new Button {Content="نمایشگر دوم و اسلایدها",Style=(Style)FindResource("SoftAction"),ContentTemplate=(DataTemplate)FindResource("GlyphEye")};
             display.Click+=(s,e)=>OpenWall();
-            foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume,display})tools.Children.Add(item);root.Children.Add(tools);
+            foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume,display,webExport})tools.Children.Add(item);root.Children.Add(tools);
             purchase.Click+=(s,e)=>{if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}};
             sale.Click+=(s,e)=>{if(TryNewInvoice("sale")){ShowInvoiceEditor();CustomerCombo.Focus();}};resume.Click+=(s,e)=>ShowInvoiceEditor();
             dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,10)};root.Children.Add(dashboardCards);
+            root.SizeChanged+=(s,e)=>{int cols=e.NewSize.Width<780?2:4;if(dashboardCards.Columns!=cols)dashboardCards.Columns=cols;};
             dashboardMessage=Label("در حال خواندن اطلاعات…");root.Children.Add(dashboardMessage);
             dashboardRecent=DashboardTable();dashboardDrafts=DashboardTable();dashboardPending=DashboardTable();dashboardProducts=DashboardTable(false);
             var reports = new TabControl
@@ -127,6 +148,7 @@ namespace MazandashtInvoiceStudio
         }
         private async Task RefreshDashboard()
         {
+            webExport.IsEnabled=false;
             int version=++dashboardGeneration;string currency=Convert.ToString(dashboardCurrency.SelectedItem);int range=dashboardPeriod.SelectedIndex;
             var today=DateTime.Today;var calendar=new PersianCalendar();DateTime? start=range==0?today:range==1?calendar.ToDateTime(calendar.GetYear(today),calendar.GetMonth(today),1,0,0,0,0):(DateTime?)null;
             DateTime? end=range<2?today:(DateTime?)null;dashboardMessage.Text="در حال بازخوانی…";
@@ -142,15 +164,31 @@ namespace MazandashtInvoiceStudio
                 finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
                 dashboardData=result;dashboardCards.Children.Clear();
+                reportUnit=currency;reportPeriod=Convert.ToString(dashboardPeriod.SelectedItem);
+                reportTime=DateTime.Now.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture);
+                int number=0;
+                var tones=new[]{"#08776B","#3456A0","#9D5E18","#65538F","#9D5E18","#08776B","#3456A0","#9C4B50"};
                 foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currency},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency}})
                 {
-                    var text=new StackPanel();text.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#63776C"),FontSize=12});text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#174B38"),FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,9,0,0),TextWrapping=TextWrapping.Wrap});
-                    dashboardCards.Children.Add(new Border {Child=text,MinHeight=78,Padding=new Thickness(12),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#DCE7DF"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14)});
+                    var tone=Brush(tones[number]);
+                    var text=new StackPanel();
+                    var heading=new DockPanel();
+                    var mark=new Border {Width=9,Height=9,Background=tone,CornerRadius=new CornerRadius(4.5),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)};
+                    DockPanel.SetDock(mark,Dock.Right);heading.Children.Add(mark);
+                    heading.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#435E70"),FontSize=13,TextWrapping=TextWrapping.Wrap});
+                    text.Children.Add(heading);
+                    text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#132F40"),FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,8,0,0),TextWrapping=TextWrapping.Wrap});
+                    var tile=new Border {Child=text,MinHeight=84,Padding=new Thickness(14,11,14,10),Margin=new Thickness(4,4,4,6),
+                        Background=Brushes.White,BorderBrush=tone,BorderThickness=new Thickness(0,0,0,3),CornerRadius=new CornerRadius(15)};
+                    dashboardCards.Children.Add(tile);
+                    number++;
                 }
+                RevealPanel(dashboardCards);
+                webExport.IsEnabled=true;
                 dashboardRecent.ItemsSource=result.Recent.DefaultView;dashboardDrafts.ItemsSource=result.Drafts.DefaultView;dashboardPending.ItemsSource=result.Pending.DefaultView;dashboardProducts.ItemsSource=result.Products.DefaultView;
                 dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"مبنای محاسبات تمام اسناد ریال است؛ مبالغ فقط برای نمایش به واحد انتخابی تبدیل می‌شوند و پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");
             }
-            catch(Exception ex){if(!dashboardClosed&&version==dashboardGeneration){dashboardData=null;dashboardCards.Children.Clear();foreach(var grid in new[]{dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts})grid.ItemsSource=null;dashboardMessage.Text="بازخوانی میزکار انجام نشد: "+ex.Message;}}
+            catch(Exception ex){if(!dashboardClosed&&version==dashboardGeneration){webExport.IsEnabled=false;dashboardData=null;dashboardCards.Children.Clear();foreach(var grid in new[]{dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts})grid.ItemsSource=null;dashboardMessage.Text="بازخوانی میزکار انجام نشد: "+ex.Message;}}
         }
     }
 }

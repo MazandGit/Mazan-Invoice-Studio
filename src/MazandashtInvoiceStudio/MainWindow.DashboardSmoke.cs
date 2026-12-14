@@ -40,6 +40,13 @@ namespace MazandashtInvoiceStudio
             if(metrics.Purchases!=210025m||metrics.Paid!=2000m||metrics.Sales!=2000m||metrics.Received!=2500m||metrics.NetPurchased!=300.25m||metrics.GrossPurchased!=305.25m||metrics.Baskets!=10||metrics.Payables!=208525m||metrics.Receivables!=0||metrics.DraftCount!=1||metrics.Pending.Rows.Count!=1)throw new InvalidOperationException("Dashboard mixed pending payments, drafts, currencies or counterparty balances.");
             var archive=Database.LoadInvoices().Rows.Cast<DataRow>().Single(r=>Convert.ToString(r["شناسه یکتا"])==buy.Uid);if((decimal)archive["پرداخت"]!=20000m)throw new InvalidOperationException("Archive still counts unconfirmed cheque as paid.");
             dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);if(dashboardData==null)throw new InvalidOperationException("Dashboard refresh failed.");
+            if(typeof(MainWindow).Assembly.GetManifestResourceInfo("Mazan.Report")!=null)
+            {
+                var report=BuildWebReport(dashboardData);
+                if(report.Contains("__MZN_SNAPSHOT__") || !report.Contains("data:image/webp;base64,"))
+                    throw new InvalidOperationException("Offline report was not bundled correctly.");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(Database.DataDirectory,"ReportDemo.html"),report);
+            }
             ShowSettingsHub(3);InlineClose_Click(this,new RoutedEventArgs());if(!dashboardActive)throw new InvalidOperationException("Closing a dashboard tool returned to invoice instead of dashboard.");
             invoice=null;if(!TryNewInvoice("purchase"))throw new InvalidOperationException("New purchase route was cancelled.");ShowInvoiceEditor();if(dashboardActive||InvoiceScroll.Visibility!=Visibility.Visible||invoice.Options.Kind!="purchase")throw new InvalidOperationException("Invoice registration route failed.");
             PaymentsExpander.IsExpanded=true;Pump();if(InvoiceRowsCard.Visibility!=Visibility.Visible)throw new InvalidOperationException("Opening payments hid invoice lines.");PaymentsExpander.IsExpanded=false;

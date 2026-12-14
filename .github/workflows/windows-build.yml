@@ -48,6 +48,17 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Bundle and test the offline React report
+        working-directory: src/ReportWeb
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts
+          if ($LASTEXITCODE) { throw 'Report dependencies unavailable' }
+          npm run build
+          if ($LASTEXITCODE) { throw 'Web report bundling failed' }
+          npm test
+          if ($LASTEXITCODE) { throw 'Report rendering or interaction test failed' }
+
       - name: Restore and build WPF application
         shell: pwsh
         run: |
@@ -95,6 +106,18 @@ jobs:
           $pass = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test.log"
           if (!(Test-Path $pass)) { throw "Smoke test did not write its PASS marker." }
           Get-Content $pass
+
+      - name: Verify the WPF-generated interactive report
+        shell: pwsh
+        run: |
+          node src/ReportWeb/verify.cjs "$env:RUNNER_TEMP/MazanInvoiceStudio-Smoke/ReportDemo.html"
+          if ($LASTEXITCODE) { throw 'Report integration check failed' }
+      - name: Upload interactive demo with synthetic smoke data
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mazan-Interactive-Report-Demo
+          path: ${{ runner.temp }}/MazanInvoiceStudio-Smoke/ReportDemo.html
+          if-no-files-found: error
 
       - name: Package complete screenshot gallery for this exact installer
         shell: pwsh
@@ -287,4 +310,5 @@ jobs:
             tests/MazandashtInvoiceStudio.Core.Tests/TestResults/**
             tests/MazandashtInvoiceStudio.Import.Tests/TestResults/**
           if-no-files-found: warn
+
 
