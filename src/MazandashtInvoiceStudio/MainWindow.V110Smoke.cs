@@ -46,7 +46,7 @@ namespace MazandashtInvoiceStudio
                 Database.SetSetting("AnimationLevel","0");
                 double workspaceWidth=InvoiceScroll.ActualWidth;
                 TransferNavButton.Focus();OpenNavigation(TransferNavButton);Pump();
-                if(navigationFlyout?.IsOpen!=true||navigationAction==null||navigationAction.ActualWidth!=216||NavigationRail.ActualWidth!=64||InvoiceScroll.ActualWidth!=workspaceWidth)throw new InvalidOperationException("Navigation flyout changed workspace size or failed to expand.");
+                if(navigationFlyout?.IsOpen!=true||navigationAction==null||navigationAction.ActualWidth!=216||NavigationRail.ActualWidth!=72||InvoiceScroll.ActualWidth!=workspaceWidth)throw new InvalidOperationException("Navigation flyout changed workspace size or failed to expand.");
                 var actionLeft=navigationAction.PointToScreen(new Point(0,0));var ownerLeft=TransferNavButton.PointToScreen(new Point(0,0));
                 if(actionLeft.X>=ownerLeft.X-100)throw new InvalidOperationException("RTL navigation did not expand to the physical left.");
                 var image=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);image.Render(navigationAction);
