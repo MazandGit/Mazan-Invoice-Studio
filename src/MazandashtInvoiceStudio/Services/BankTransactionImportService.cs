@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services

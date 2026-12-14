@@ -15,7 +15,7 @@ namespace MazandashtInvoiceStudio
         {
             ShowSettingsHub();Pump();var tabs=InlineContent.Content as TabControl;
             if(tabs==null || tabs.Items.Count!=6 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows or omitted a settings area.");
-            var communicationSettings=((TabItem)tabs.Items[5]).Content as FrameworkElement;
+            var communicationSettings=((TabItem)tabs.Items[5]).Content as DockPanel;
             if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
             if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");

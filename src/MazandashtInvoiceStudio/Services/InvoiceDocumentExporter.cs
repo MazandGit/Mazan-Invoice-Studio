@@ -40,15 +40,11 @@ namespace MazandashtInvoiceStudio.Services
                     ? Path.Combine(directory, baseName + extension)
                     : Path.Combine(directory, baseName + "-page-" + (index + 1).ToString("D2", CultureInfo.InvariantCulture) + extension);
                 DocumentPage page = paginator.GetPage(index);
-                try
-                {
-                    RenderTargetBitmap bitmap = Render(page, ExportDpi);
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                    using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
-                        encoder.Save(stream);
-                }
-                finally { paginator.ReleasePage(index); }
+                RenderTargetBitmap bitmap = Render(page, ExportDpi);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+                    encoder.Save(stream);
             }
             return pageCount;
         }
@@ -96,13 +92,9 @@ namespace MazandashtInvoiceStudio.Services
                         "/Contents " + contentObject.ToString(CultureInfo.InvariantCulture) + " 0 R >>");
 
                     DocumentPage page = paginator.GetPage(index);
-                    try
-                    {
-                        RenderTargetBitmap bitmap = Render(page, ExportDpi);
-                        byte[] jpeg = EncodeJpeg(bitmap);
-                        WriteImageObject(output, offsets, imageObject, bitmap.PixelWidth, bitmap.PixelHeight, jpeg);
-                    }
-                    finally { paginator.ReleasePage(index); }
+                    RenderTargetBitmap bitmap = Render(page, ExportDpi);
+                    byte[] jpeg = EncodeJpeg(bitmap);
+                    WriteImageObject(output, offsets, imageObject, bitmap.PixelWidth, bitmap.PixelHeight, jpeg);
 
                     byte[] content = Encoding.ASCII.GetBytes(
                         "q\n" + width + " 0 0 " + height + " 0 0 cm\n/Im0 Do\nQ\n");
