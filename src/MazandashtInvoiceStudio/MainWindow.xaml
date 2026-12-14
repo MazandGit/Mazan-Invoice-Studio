@@ -3,7 +3,207 @@
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:RialDisplayConverter x:Key="RialConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
-  </Window.Resources>
+    <Style x:Key="ReportTabStyle" TargetType="TabItem">
+      <Setter Property="Foreground" Value="#36584D"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="TabSurface" CornerRadius="9" Padding="16,9" Margin="0,3,6,3"
+                    Background="#E1EBE7" BorderThickness="2" BorderBrush="Transparent">
+              <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="TabSurface" Property="Background" Value="#CDE5DD"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="TabSurface" Property="Background" Value="#155948"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="TabSurface" Property="BorderBrush" Value="#CB902D"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  <Style x:Key="SoftAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="9,7"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Border x:Name="Surface" CornerRadius="11" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" SnapsToDevicePixels="True">
+       <Grid>
+        <Border x:Name="Wash" CornerRadius="10" Background="#259A86" Opacity="0" IsHitTestVisible="False"/>
+        <ContentPresenter x:Name="Caption" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+        <Border x:Name="FocusRing" CornerRadius="9" BorderThickness="2" BorderBrush="#CE8217" Visibility="Collapsed" IsHitTestVisible="False"/>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Wash" Property="Opacity" Value="0.11"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="Wash" Property="Background" Value="#071F29"/>
+        <Setter TargetName="Wash" Property="Opacity" Value="0.21"/>
+        <Setter TargetName="Caption" Property="RenderTransform"><Setter.Value><TranslateTransform Y="1"/></Setter.Value></Setter>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.49"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate></Setter.Value></Setter></Style>
+    <DrawingImage x:Key="RailHome"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailFile"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M5 21V3H15L20 8V21Z M14 3V9H20 M9 15H16 M12.5 11.5V18.5"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailArchive"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M2 3H22V8H2Z M4 8V21H20V8 M9 12H15"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailBook"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M6 3H20V21H6Q3 21 3 18V6Q3 3 6 3Z M3 18Q3 15 6 15H20 M8 7H15 M8 11H13"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailScale"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M2 20H22 M3 16L6 4H18L21 16Z M8 10Q12 6 16 10 M12 13L15 9"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailBox"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7 M12 12V22 M7.5 4.5L16.5 9.5"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailBasket"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M2 9H22L19 20H5Z M6 9L10 3 M18 9L14 3 M9 13V16 M15 13V16"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailFruit"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M12 8C1 3 1 21 10 21L12 20L14 21C23 21 23 3 12 8Z M12 8Q11 2 18 2Q17 7 12 6 M12 8L8 3"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailTune"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M2 6H7 M11 6H22 M2 17H14 M18 17H22 M7 3H11V9H7Z M14 14H18V20H14Z"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailSwap"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M3 7H21L16 2 M21 17H3L8 22"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailInfo"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M12 2A10 10 0 1 1 11.99 2Z M12 11V17 M12 7V7.5"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DrawingImage x:Key="RailFull"><DrawingImage.Drawing>
+     <GeometryDrawing Geometry="M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15"><GeometryDrawing.Pen>
+      <Pen Brush="#DAFFF1" Thickness="1.85" LineJoin="Round" StartLineCap="Round" EndLineCap="Round"/>
+     </GeometryDrawing.Pen></GeometryDrawing>
+    </DrawingImage.Drawing></DrawingImage>
+    <DataTemplate x:Key="GlyphBox">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7 M12 12V22 M7.5 4.5L16.5 9.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphBuy">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 14V21H21V14 M12 2V15 M6 9L12 15L18 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphCalc">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M5 2H19V22H5Z M8 6H16 M9 11H10 M14 11H15 M9 16H10 M14 16H15" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphCheck">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 12L9 18L21 5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphClose">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M5 5L19 19 M5 19L19 5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphDelete">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 6H21 M9 6V3H15V6 M5 6L7 21H17L19 6 M10 10V17 M14 10V17" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphEdit">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M4 15L16 3L21 8L9 20L3 21Z M13 6L18 11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphEye">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M2 12Q12 -3 22 12Q12 27 2 12Z M12 9A3 3 0 1 1 11.99 9Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphHome">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphMoney">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M2 5H22V19H2Z M12 9A3 3 0 1 1 11.99 9Z M5 12H6 M18 12H19" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphPerson">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M9 3A4 4 0 1 1 8.99 3Z M2 21Q2 14 9 14Q16 14 16 21 M16 9H22 M19 6V12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphPlus">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M4 12H20 M12 4V20" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphPrint">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M6 9V3H18V9 M6 17H2V9H22V17H18 M6 14H18V21H6Z M18 11.5H19" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphRefresh">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M21 10A9 9 0 1 0 20 16 M21 4V10H15" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphSave">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 3H16L21 8V21H3Z M8 3V9H15V3 M8 21V14H16V21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="GlyphSell">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path FlowDirection="LeftToRight" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center" Data="M3 14V21H21V14 M12 15V2 M6 8L12 2L18 8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <AccessText Text="{Binding}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DataTemplate>
+</Window.Resources>
   <ScrollViewer x:Name="WorkspaceScroll" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
     <Grid x:Name="WorkspaceRoot" MinWidth="960" MinHeight="650">
       <Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -19,50 +219,54 @@
           <ScrollViewer x:Name="NavigationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center">
               <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میزکار و داشبورد" ToolTip="میزکار و داشبورد" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconHome}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailHome}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="NewInvoiceNavButton" Click="NewInvoice_Click" AutomationProperties.Name="فاکتور جدید · Ctrl+N" ToolTip="فاکتور جدید · Ctrl+N" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconAdd}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailFile}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="ArchiveNavButton" Click="Archive_Click" AutomationProperties.Name="آرشیو و گزارش‌ها" ToolTip="آرشیو و گزارش‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconArchive}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailArchive}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="JournalNavButton" Click="Journal_Click" AutomationProperties.Name="دفتر روزنامه و پرداخت‌ها" ToolTip="دفتر روزنامه و پرداخت‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconJournal}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailBook}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="WeighbridgeNavButton" Click="Weighbridge_Click" AutomationProperties.Name="دفتر باسکول" ToolTip="دفتر باسکول" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconImport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailScale}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconProduct}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailBox}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="BasketNavButton" Click="BasketCatalog_Click" AutomationProperties.Name="مدیریت سبدها" ToolTip="سبدها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailBasket}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="CargoNavButton" Click="CargoCatalog_Click" AutomationProperties.Name="مدیریت انواع بار" ToolTip="انواع بار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconCitrus}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailFruit}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Separator Margin="10,5" Background="#435963"/>
               <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailTune}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconImport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailSwap}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailInfo}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="FullScreenButton" AutomationProperties.Name="تمام‌صفحه · F11" ToolTip="تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconFullscreen}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource RailFull}" Width="21" Height="21" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
       </Border>
-      <Grid Grid.Column="1" Grid.ColumnSpan="2" Margin="70,12,70,12">
+      <Grid Grid.Column="1" Grid.ColumnSpan="2" Margin="70,8,24,8">
         <DockPanel VerticalAlignment="Center">
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="10,0">
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphHome}" Content="میزکار" Click="InvoiceWorkspace_Click" ToolTip="بازگشت به گزارش‌ها"/>
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphEdit}" Content="ادامهٔ فاکتور" Click="ResumeInvoice_Click" ToolTip="نمایش فاکتور جاری بدون ایجاد سند جدید"/>
+          </StackPanel>
           <Border DockPanel.Dock="Left" Background="#E0EBE4" CornerRadius="14" Padding="14,7" VerticalAlignment="Center"><TextBlock x:Name="PageCaption" Text="میزکار" Foreground="#315A47" FontWeight="SemiBold"/></Border>
-          <StackPanel><TextBlock x:Name="BrandTitle" Text="مازندشت" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>
+          <StackPanel><TextBlock x:Name="BrandTitle" TextTrimming="CharacterEllipsis" Text="مازندشت" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" TextTrimming="CharacterEllipsis" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>
         </DockPanel>
       </Grid>
       <ScrollViewer x:Name="DashboardScroll" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ContentControl x:Name="DashboardHost"/></ScrollViewer>
@@ -90,11 +294,11 @@
             </TabControl>
             <WrapPanel Orientation="Horizontal">
               <Button x:Name="CurrencyButton" ToolTip="واحد پول" Content="تومان ⇄ ریال" Click="Currency_Click"/>
-              <Button x:Name="SaveDraftButton" Content="ذخیره" Click="SaveDraft_Click" ToolTip="ذخیره · Ctrl+S"/>
-              <Button Content="پیش‌نمایش" Click="Preview_Click"/>
-              <Button x:Name="IssuePrintButton" Content="صدور" Click="IssueOnly_Click" FontWeight="Bold" FontSize="14" Background="#176B5B" Foreground="White" ToolTip="ثبت نهایی فاکتور"/>
-              <Button x:Name="PrintButton" Content="چاپ" Click="PrintCurrent_Click"/>
-              <Button Content="تسویه" Click="Settlement_Click" ToolTip="ثبت تسویه پس از صدور، بدون تغییر اقلام فاکتور"/>
+              <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphSave}" x:Name="SaveDraftButton" Content="ذخیره" Click="SaveDraft_Click" ToolTip="ذخیره · Ctrl+S"/>
+              <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphEye}" Content="پیش‌نمایش" Click="Preview_Click"/>
+              <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphCheck}" x:Name="IssuePrintButton" Content="صدور" Click="IssueOnly_Click" FontWeight="Bold" FontSize="14" Background="#176B5B" Foreground="White" ToolTip="ثبت نهایی فاکتور"/>
+              <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphPrint}" x:Name="PrintButton" Content="چاپ" Click="PrintCurrent_Click"/>
+              <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphMoney}" Content="تسویه" Click="Settlement_Click" ToolTip="ثبت تسویه پس از صدور، بدون تغییر اقلام فاکتور"/>
             </WrapPanel>
           </StackPanel>
           <Border Grid.Row="1" Background="White" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
@@ -112,7 +316,7 @@
               <StackPanel Grid.Column="1">
                 <TextBlock x:Name="PartyLabel" Text="خریدار / طرف حساب"/>
                 <DockPanel>
-                  <Button DockPanel.Dock="Left" Content="+" Click="QuickCustomer_Click" ToolTip="تعریف سریع طرف حساب"/>
+                  <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphPerson}" DockPanel.Dock="Left" Content="" AutomationProperties.Name="تعریف سریع طرف حساب" Click="QuickCustomer_Click" ToolTip="تعریف سریع طرف حساب"/>
                   <ComboBox x:Name="CustomerCombo" IsEditable="True" DisplayMemberPath="Name" SelectionChanged="CustomerCombo_SelectionChanged"/>
                 </DockPanel>
               </StackPanel>
@@ -143,9 +347,9 @@
                   <TextBlock Text="اقلام فاکتور" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   <WrapPanel>
                     <ComboBox x:Name="ProductCombo" Width="280" DisplayMemberPath="DisplayLabel" ToolTip="محصول ثبت‌شده را انتخاب کنید؛ مرکبات، سبد و وزن خالی از کاتالوگ گرفته می‌شوند"/>
-                    <Button x:Name="AddProductButton" Content="افزودن محصول" Click="AddSelectedProduct_Click"/>
-                    <Button x:Name="SimilarButton" Content="+ مشابه" Click="AddLine_Click"/>
-                    <Button x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
+                    <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphBox}" x:Name="AddProductButton" Content="افزودن محصول" Click="AddSelectedProduct_Click"/>
+                    <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphPlus}" x:Name="SimilarButton" Content="مشابه" Click="AddLine_Click"/>
+                    <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphDelete}" Foreground="#A42D32" Background="#FFF1EF" x:Name="RemoveLineButton" Content="حذف ردیف" Click="RemoveLine_Click"/>
                   </WrapPanel>
                 </StackPanel>
                 <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed">
@@ -256,7 +460,7 @@
               <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8">
                 <DockPanel>
                   <DockPanel DockPanel.Dock="Top">
-                    <Button x:Name="AddPaymentButton" Content="+ ثبت پرداخت" DockPanel.Dock="Left" Click="AddPayment_Click"/>
+                    <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphMoney}" x:Name="AddPaymentButton" Content="ثبت پرداخت" DockPanel.Dock="Left" Click="AddPayment_Click"/>
                     <TextBlock Text="۲  پرداخت‌ها و اسناد تسویه" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   </DockPanel>
                   <DataGrid x:Name="PaymentsGrid" Height="180" AutoGenerateColumns="False" CanUserDeleteRows="True" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
@@ -321,7 +525,7 @@
                       <WrapPanel>
                         <TextBlock Text="ارزش افزوده ٪" Foreground="#172536" VerticalAlignment="Center" Width="105"/>
                         <TextBox x:Name="TaxRateBox" Text="0" Width="65" FlowDirection="LeftToRight"/>
-                        <Button Content="اعمال" Click="ApplyInvoiceTax_Click" ToolTip="اعمال نرخ مالیات فقط به همین فاکتور"/>
+                        <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphCheck}" Content="اعمال" Click="ApplyInvoiceTax_Click" ToolTip="اعمال نرخ مالیات فقط به همین فاکتور"/>
                         <TextBlock x:Name="TaxAmountText" Foreground="#172536" VerticalAlignment="Center" TextWrapping="Wrap"/>
                       </WrapPanel>
                     </Border>
@@ -348,7 +552,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <DockPanel>
-              <Button Content="بستن · Esc" DockPanel.Dock="Left" Click="QuickClose_Click"/>
+              <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphClose}" Content="بستن · Esc" DockPanel.Dock="Left" Click="QuickClose_Click"/>
               <TextBlock x:Name="QuickTitle" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
             </DockPanel>
             <TextBlock Text="ثبت اطلاعات پایه در همین صفحه؛ تغییر تعریف‌ها، فاکتورهای قبلی را تغییر نمی‌دهد." TextWrapping="Wrap" Foreground="#526762" Margin="0,16"/>
@@ -379,14 +583,14 @@
               <ComboBox x:Name="QuickBasketChoice"/>
             </StackPanel>
             <TextBlock x:Name="QuickError" Foreground="#9B2525" TextWrapping="Wrap" Margin="0,16"/>
-            <Button Content="ذخیره اطلاعات پایه" Click="QuickSave_Click" Background="#176B5B" Foreground="White"/>
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphSave}" Content="ذخیره اطلاعات پایه" Click="QuickSave_Click" Background="#176B5B" Foreground="White"/>
           </StackPanel>
         </ScrollViewer>
       </Border>
       <Border x:Name="InlinePanel" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Background="#FAFFFFFF" BorderBrush="#176B5B" BorderThickness="2" Padding="14" Margin="8" Panel.ZIndex="20" Grid.ColumnSpan="2">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top">
-            <Button Content="بستن پنل" DockPanel.Dock="Left" Click="InlineClose_Click"/>
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphClose}" Content="بستن پنل" DockPanel.Dock="Left" Click="InlineClose_Click"/>
             <TextBlock x:Name="InlineTitle" FontSize="20" FontWeight="Bold" Margin="8"/>
           </DockPanel>
           <ScrollViewer x:Name="InlineScroll" VerticalScrollBarVisibility="Auto">
@@ -418,8 +622,8 @@
             <TextBox x:Name="PanelLossBox" Text="0" FlowDirection="LeftToRight"/>
             <TextBlock Text="وزن خالی سبد" FontSize="11" Foreground="#718293" Margin="0,6,0,0"/>
             <TextBlock x:Name="PanelTareText" Text="—" FontSize="12"/>
-            <Button Content="اعمال به ردیف" Click="ApplyRowControls_Click" Background="#167862" Foreground="White" Margin="0,12,0,3"/>
-            <Button Content="اعمال به همه" Click="ApplyAllControls_Click"/>
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphCheck}" Content="اعمال به ردیف" Click="ApplyRowControls_Click" Background="#167862" Foreground="White" Margin="0,12,0,3"/>
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphCheck}" Content="اعمال به همه" Click="ApplyAllControls_Click"/>
             <TextBlock x:Name="PanelErrorText" TextWrapping="Wrap" Foreground="#9B352E" FontSize="11"/>
             <TextBlock Text="گردکردن وزن" Margin="0,8,0,0"/>
             <ComboBox x:Name="RoundingCombo" SelectedIndex="0" SelectionChanged="Rounding_Changed">
@@ -437,7 +641,7 @@
 
             <TextBlock Text="هزینهٔ جانبی" Margin="0,8,0,0"/>
             <TextBox x:Name="ExtraCostBox" Text="0" TextChanged="TotalsInput_Changed"/>
-            <Button x:Name="FinanceInvoiceButton" Content="مالیات و هزینه‌ها" Click="Finance_Click"/>
+            <Button Style="{StaticResource SoftAction}" ContentTemplate="{StaticResource GlyphCalc}" x:Name="FinanceInvoiceButton" Content="مالیات و هزینه‌ها" Click="Finance_Click"/>
             <ComboBox x:Name="SaleModeChoice" Width="170" SelectedIndex="0" SelectionChanged="SaleMode_SelectionChanged">
               <ComboBoxItem Content="فروش عادی"/>
               <ComboBoxItem Content="فروش امانی"/>

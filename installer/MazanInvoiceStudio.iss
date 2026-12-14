@@ -1,4 +1,4 @@
-#define MyAppName "مازندشت - میز کار صورتحساب"
+﻿#define MyAppName "مازندشت - میز کار صورتحساب"
 #define MyAppVersion "1.4.0"
 #define MyAppPublisher "مجید عیسی پور | مازندشت"
 #define MyAppExeName "MazandashtInvoiceStudio.exe"
@@ -23,6 +23,9 @@ OutputBaseFilename=MazanInvoiceStudio-Setup-x64-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+DisableWelcomePage=no
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=mark.bmp
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoVersion=1.4.0.0
@@ -30,7 +33,7 @@ VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "persian"; MessagesFile: "compiler:Default.isl,Persian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "ایجاد میانبر روی دسکتاپ"; GroupDescription: "میانبرها:"; Flags: unchecked
