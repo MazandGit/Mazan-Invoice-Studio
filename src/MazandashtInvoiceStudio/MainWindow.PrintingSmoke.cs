@@ -97,7 +97,7 @@ namespace MazandashtInvoiceStudio
 
                 FlowDocument paymentReceipt = PaymentReceiptDocument.Printable(internalInvoice, cheque);
                 string paymentReceiptText = new TextRange(paymentReceipt.ContentStart, paymentReceipt.ContentEnd).Text;
-                if (!paymentReceiptText.Contains("CHK-PRINT-02") || !paymentReceiptText.Contains("در انتظار پرداخت / وصول") ||
+                if (!paymentReceiptText.Contains("CHK-PRINT-02") || !paymentReceiptText.Contains("برگهٔ ثبت چک در انتظار وصول") ||
                     !paymentReceiptText.Contains("وصول یا تسویه نیست") || !paymentReceiptText.Contains("تحویل‌دهندهٔ چک / سند") || !paymentReceiptText.Contains("مدرک معتبر و ثبت وضعیت تأییدشده"))
                     throw new InvalidOperationException("Pending cheque receipt did not identify the selected row or protect against implying settlement.");
 
