@@ -1,26 +1,35 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
         private bool dashboardActive,returnToDashboard,dashboardClosed;
-        private int dashboardGeneration;
-        private Task dashboardLoading=Task.CompletedTask;
+        private int dashboardGeneration,dashboardFeedGeneration;
+        private Task dashboardLoading=Task.CompletedTask,dashboardFeedsLoading=Task.CompletedTask;
+        private CancellationTokenSource dashboardFeedCancellation;
         private readonly System.Threading.SemaphoreSlim dashboardReadGate=new System.Threading.SemaphoreSlim(1,1);
         private ComboBox dashboardCurrency,dashboardPeriod;
         private TextBlock dashboardMessage;
         private UniformGrid dashboardCards;
         private DataGrid dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts;
         private DashboardData dashboardData;
+        private UniformGrid dashboardCharts;
+        private TextBlock dashboardSlideTitle,dashboardSlideBody,dashboardSlideCountdown,dashboardWeatherSummary,dashboardWeatherStatus,dashboardNewsSummary,dashboardNewsStatus;
+        private DispatcherTimer dashboardSlideTimer;
+        private List<Tuple<string,string>> dashboardSlides=new List<Tuple<string,string>>();
+        private int dashboardSlideIndex,dashboardSecondsToNextSlide=12;
         private void ShowDashboard()
         {
             CloseNavigation();if(InlinePanel.Visibility==Visibility.Visible)InlineClose_Click(this,new RoutedEventArgs());
@@ -29,14 +38,14 @@ namespace MazandashtInvoiceStudio
         private void ShowDashboardCore()
         {
             QuickPanel.Visibility=Visibility.Collapsed;
-            EnsureDashboard();dashboardActive=true;returnToDashboard=true;
+            EnsureDashboard();dashboardActive=true;returnToDashboard=true;dashboardSlideTimer?.Start();
             InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
             DashboardScroll.Visibility=Visibility.Visible;DashboardHost.Visibility=Visibility.Visible;PageCaption.Text="میزکار";RefreshBrand();
-            if(IsLoaded)dashboardLoading=RefreshDashboard();
+            if(IsLoaded){dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();}
         }
         private void ShowInvoiceEditor()
         {
-            returnToDashboard=false;dashboardActive=false;
+            returnToDashboard=false;dashboardActive=false;dashboardSlideTimer?.Stop();CancelDashboardFeedRefresh();
             if(InlinePanel.Visibility==Visibility.Visible)InlineClose_Click(this,new RoutedEventArgs());
             RestoreWorkspaceRoute();
         }
@@ -60,15 +69,26 @@ namespace MazandashtInvoiceStudio
             foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume})tools.Children.Add(item);root.Children.Add(tools);
             purchase.Click+=(s,e)=>{if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}};
             sale.Click+=(s,e)=>{if(TryNewInvoice("sale")){ShowInvoiceEditor();CustomerCombo.Focus();}};resume.Click+=(s,e)=>ShowInvoiceEditor();
-            dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,10)};root.Children.Add(dashboardCards);
+            dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,8)};root.Children.Add(dashboardCards);
+            var analytics=new Grid {Margin=new Thickness(0,2,0,8)};
+            analytics.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(2,GridUnitType.Star)});
+            analytics.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
+            dashboardCharts=new UniformGrid {Columns=2,Margin=new Thickness(0,0,6,0)};
+            Grid.SetColumn(dashboardCharts,0);analytics.Children.Add(dashboardCharts);
+            var slides=DashboardSlideCard();Grid.SetColumn(slides,1);analytics.Children.Add(slides);root.Children.Add(analytics);
+            var feeds=new UniformGrid {Columns=2,Margin=new Thickness(0,0,0,8)};
+            feeds.Children.Add(DashboardFeedCard("☼","آب‌وهوا","دادهٔ زنده در این نسخه وصل نیست.","برای نمایش واقعی، شهر و منبع هواشناسی باید انتخاب شود.",out dashboardWeatherSummary,out dashboardWeatherStatus));
+            feeds.Children.Add(DashboardFeedCard("▤","اخبار","فید زنده تنظیم نشده است.","منبع خبر هنوز انتخاب نشده؛ خبری بدون منبع نمایش داده نمی‌شود.",out dashboardNewsSummary,out dashboardNewsStatus));
+            root.Children.Add(feeds);
             dashboardMessage=Label("در حال خواندن اطلاعات…");root.Children.Add(dashboardMessage);
             dashboardRecent=DashboardTable();dashboardDrafts=DashboardTable();dashboardPending=DashboardTable();dashboardProducts=DashboardTable();
+            dashboardPending.RowStyle=(Style)FindResource("PendingListRowStyle");dashboardPending.CellStyle=(Style)FindResource("PendingListCellStyle");
             root.Children.Add(DashboardSection("پیش‌نویس‌های قابل ادامه",dashboardDrafts,true));
             root.Children.Add(DashboardSection("فاکتورهای اخیر",dashboardRecent,true));
             root.Children.Add(DashboardSection("حجم خرید به تفکیک محصول",dashboardProducts,false));
             root.Children.Add(DashboardSection("اسناد در انتظار پرداخت / وصول",dashboardPending,true));
             DashboardHost.Content=root;
-            refresh.Click+=(s,e)=>dashboardLoading=RefreshDashboard();dashboardCurrency.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};dashboardPeriod.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
+            refresh.Click+=(s,e)=>{dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();};dashboardCurrency.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};dashboardPeriod.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
         }
         private static Brush Brush(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         private DataGrid DashboardTable()
@@ -115,7 +135,7 @@ namespace MazandashtInvoiceStudio
                 }
                 finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
-                dashboardData=result;dashboardCards.Children.Clear();
+                dashboardData=result;RenderDashboardAnalytics(result,currency);dashboardCards.Children.Clear();
                 foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currency},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency}})
                 {
                     var text=new StackPanel();text.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#63776C"),FontSize=12});text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#174B38"),FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,9,0,0),TextWrapping=TextWrapping.Wrap});

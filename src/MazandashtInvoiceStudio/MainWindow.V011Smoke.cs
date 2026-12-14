@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Data;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -35,7 +36,7 @@ namespace MazandashtInvoiceStudio
                 if(doc.FlowDirection!=FlowDirection.RightToLeft)throw new InvalidOperationException("Customer print lost its right-to-left direction.");
                 if(text.Contains("وزن افت") || text.Contains("افت ٪") || text.Contains("درصد افت") || !text.Contains("اینجانب رضا احمدی") || !text.Contains("تخفیف") || !text.Contains("مالیات بر ارزش افزوده") || text.Contains("مانده صفر"))throw new InvalidOperationException("Customer print disclosure or named acknowledgement is incorrect.");
                 var items=doc.Blocks.OfType<Table>().Skip(2).First();if(items.Columns.Count!=7)throw new InvalidOperationException("Customer print must have seven visible item columns.");
-                if(kind=="sale" && !text.Contains("صحیح و سالم تحویل گرفتم") || kind=="purchase" && !text.Contains("کلیه ردیف‌ها و ملاحظات"))throw new InvalidOperationException("Named acknowledgement does not match the invoice kind.");
+                if(kind=="sale" && !text.Contains("صحیح و سالم تحویل گرفتم") || kind=="purchase" && !text.Contains("کلیهٔ ردیف‌ها و ملاحظات"))throw new InvalidOperationException("Named acknowledgement does not match the invoice kind.");
                 var signatureTable=doc.Blocks.OfType<Table>().Last();var signatureRow=signatureTable.RowGroups[0].Rows[0];
                 var goodsParagraphs=signatureRow.Cells[0].Blocks.OfType<Paragraph>().ToArray();var financeParagraphs=signatureRow.Cells[1].Blocks.OfType<Paragraph>().ToArray();
                 if(goodsParagraphs.Length<3 || financeParagraphs.Length<2 || goodsParagraphs[1].TextAlignment!=TextAlignment.Right || goodsParagraphs[2].TextAlignment!=TextAlignment.Right || financeParagraphs[1].TextAlignment!=TextAlignment.Right)
@@ -47,6 +48,7 @@ namespace MazandashtInvoiceStudio
                 if(amountWords==null || amountWords.TextAlignment!=TextAlignment.Right)
                     throw new InvalidOperationException("Aligning the commitment unexpectedly changed the amount-in-words paragraph.");
             }
+            RunPaymentPrintBoxSmoke();
             PaymentsExpander.IsExpanded=true;Pump();InvoiceScroll.ScrollToBottom();Pump();
             var paymentToValidate=invoice.Payments.Single();DateTime? originalPaymentDate=paymentToValidate.PaymentDate;
             var paymentDateColumn=PaymentsGrid.Columns[2];PaymentsGrid.SelectedItem=paymentToValidate;PaymentsGrid.CurrentCell=new DataGridCellInfo(paymentToValidate,paymentDateColumn);PaymentsGrid.ScrollIntoView(paymentToValidate,paymentDateColumn);Pump();
@@ -69,6 +71,32 @@ namespace MazandashtInvoiceStudio
             if(line.LossPercent!=2.75m || !LinesGrid.Columns.Any(c=>Convert.ToString(c.Header).Contains("وزن افت")))throw new InvalidOperationException("Internal invoice-entry loss details were removed.");
             invoice.Status="صادرشده";SetEditorState();if(TotalsAdjustments.IsEnabled)throw new InvalidOperationException("Issued invoice adjustment controls remained editable.");
             invoice.Status="پیش‌نویس";SetEditorState();
+        }
+
+        private static void RunPaymentPrintBoxSmoke()
+        {
+            var sample=new Invoice {InvoiceNumber="PAYMENT-BOX",CustomerName="طرف آزمایشی"};
+            sample.Options.Kind="purchase";sample.Options.ShowPayments=true;
+            sample.Lines.Add(new InvoiceLine {ProductName="کالای آزمایشی",GrossWeight=10m,Price=100m});
+            sample.Payments.Add(new Payment {Method="چک",Amount=500m,Bank="ملت",ChequeNumber="C-1",TrackingCode="T-1",DueDate=DateTime.Today.AddDays(7),PaymentDate=null,Notes="نوبت اول",HasReceiptEvidence=true,ConfirmationState="pending"});
+            sample.Payments.Add(new Payment {Method="واریز",Amount=250m,ConfirmationState="legacy"});
+            var document=InvoiceDocument.Printable(sample);
+            string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
+            foreach(string expected in new[]{"ریز همهٔ پرداخت‌ها","شمارهٔ چک","کد پیگیری","توضیحات: نوبت اول","در انتظار پرداخت / وصول","ثبت قدیمی؛ نیازمند تطبیق","بانک","تصویر رسید"})
+                if(!text.Contains(expected))throw new InvalidOperationException("Printed payment box lost detail: "+expected);
+            var frameCell=document.Blocks.OfType<Table>()
+                .SelectMany(table=>table.RowGroups.Cast<TableRowGroup>())
+                .SelectMany(group=>group.Rows.Cast<TableRow>())
+                .SelectMany(row=>row.Cells.Cast<TableCell>())
+                .FirstOrDefault(cell=>cell.Blocks.OfType<Paragraph>().Any(paragraph=>new TextRange(paragraph.ContentStart,paragraph.ContentEnd).Text.Contains("ریز همهٔ پرداخت‌ها")));
+            if(frameCell==null || frameCell.BorderThickness.Left<1 || frameCell.Blocks.OfType<Table>().Count()!=1)
+                throw new InvalidOperationException("All payment rows are not enclosed by one continuous print frame.");
+            var table=frameCell.Blocks.OfType<Table>().Single();
+            if(table.RowGroups[0].Rows.Count!=3)throw new InvalidOperationException("The print frame did not include every payment row.");
+            Color pendingColor=Color.FromRgb(255,241,184);
+            foreach(int rowIndex in new[]{1,2})
+                if(table.RowGroups[0].Rows[rowIndex].Cells.Cast<TableCell>().Any(cell=>!(cell.Background is SolidColorBrush brush) || brush.Color!=pendingColor))
+                    throw new InvalidOperationException("Unresolved/legacy payment rows lost their high-contrast pale-yellow print treatment.");
         }
     }
 }

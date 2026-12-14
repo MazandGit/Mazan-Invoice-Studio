@@ -13,6 +13,7 @@ namespace MazandashtInvoiceStudio
         private void SetEditorState()
         {
             bool edit=invoice.Status=="پیش‌نویس";InvoiceControls.IsEnabled=edit;TotalsAdjustments.IsEnabled=edit;InvoiceKindTabs.IsEnabled=edit;SaveDraftButton.IsEnabled=edit;AddPaymentButton.IsEnabled=edit;ProductCombo.IsEnabled=edit;LinesGrid.IsReadOnly=!edit;PaymentsGrid.IsReadOnly=!edit;CustomerCombo.IsEnabled=edit;KindCombo.IsEnabled=edit;CurrencyButton.IsEnabled=edit;FinanceInvoiceButton.IsEnabled=edit;IssueDateBox.IsReadOnly=!edit;NotesBox.IsReadOnly=!edit;IssuePrintButton.IsEnabled=edit;PrintButton.IsEnabled=!edit;
+            UpdatePaymentTemplateControls();
             UpdateBankAllocationButtons();
         }
         private void IssueOnly_Click(object sender,RoutedEventArgs e)

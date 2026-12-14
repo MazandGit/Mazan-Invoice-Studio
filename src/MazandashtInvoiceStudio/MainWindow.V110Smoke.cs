@@ -295,7 +295,7 @@ namespace MazandashtInvoiceStudio
                 if(journalLoading==null||!journalLoading.IsCompleted)throw new InvalidOperationException("Journal did not finish loading.");
                 if(!InlineTitle.Text.Contains("روزنامه")||Application.Current.Windows.Count!=1)throw new InvalidOperationException("Journal failed to open inline.");
                 SaveWorkspaceImage("v110-journal.png");InlineClose_Click(this,new RoutedEventArgs());
-                FullScreenButton.Focus();Pump();if(navigationOwner!=FullScreenButton||navigationFlyout.IsOpen!=true)throw new InvalidOperationException("Keyboard focus did not expose the icon label.");
+                if(MinimizeWindowButton==null || CloseWindowButton==null || System.Windows.Automation.AutomationProperties.GetName(MinimizeWindowButton)!="کمینه‌کردن نرم‌افزار" || System.Windows.Automation.AutomationProperties.GetName(CloseWindowButton)!="بستن نرم‌افزار")throw new InvalidOperationException("Fullscreen window controls are missing accessible names.");
                 CloseNavigation();
                 Database.SetSetting("AnimationLevel","2");ProductNavButton.Focus();OpenNavigation(ProductNavButton);Pump();
                 if(!navigationAction.HasAnimatedProperties)throw new InvalidOperationException("Enabled navigation animation was not started.");

@@ -26,6 +26,9 @@ namespace MazandashtInvoiceStudio.Services
         private static readonly Brush PurchaseTint=FrozenBrush(240,246,252);
         private static readonly Brush SaleTint=FrozenBrush(239,247,243);
         private static readonly Brush FinanceTint=FrozenBrush(246,248,250);
+        private static readonly Brush PendingPaymentTint=FrozenBrush(255,241,184);
+        private static readonly Brush PendingPaymentText=FrozenBrush(61,48,4);
+        private static readonly Brush PendingPaymentStroke=FrozenBrush(166,125,16);
         private static readonly Brush MutedText=FrozenBrush(81,101,119);
         private static readonly Brush NeutralBorder=FrozenBrush(202,213,222);
         private static readonly Brush ColorAlternateRow=FrozenBrush(240,246,243);
@@ -118,31 +121,67 @@ namespace MazandashtInvoiceStudio.Services
             total("مبلغ قابل پرداخت","",f.Payable,true);
             if(i.Options.ShowPayments){total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);if(f.Balance!=0)total(BalanceLabel(i),"",Math.Abs(f.Balance),true);else {var settled=new TableRow();totals.RowGroups[0].Rows.Add(settled);var label=Cell(settled,"وضعیت حساب",true,padding);label.ColumnSpan=2;Cell(settled,"تسویه",true,padding);}}
             doc.Blocks.Add(totals);doc.Blocks.Add(P("به حروف: "+PersianMoneyWords.Format(f.Payable,i.Options.Currency,i.Options.ShowDecimals),fs-1,true));
+            if(i.Options.ShowPayments && Flag("PrintShowPayments") && i.Payments.Count>0)
+            {
+                var paymentFrame=Table(usable);paymentFrame.Margin=new Thickness(0,3,0,5);
+                var frameRow=new TableRow();paymentFrame.RowGroups[0].Rows.Add(frameRow);
+                var frame=new TableCell {Padding=new Thickness(7),BorderBrush=NeutralBorder,BorderThickness=new Thickness(1),Background=Brushes.White};
+                string paymentTitle="ریز همهٔ پرداخت‌ها و اسناد تسویه — "+(purchase?"پرداخت به فروشنده":"دریافت از خریدار")+" ("+i.Payments.Count.ToString(CultureInfo.InvariantCulture)+" ردیف)";
+                var heading=P(paymentTitle,fs,true);heading.Foreground=purchase?PurchaseAccent:SaleAccent;heading.Margin=new Thickness(0,0,0,4);frame.Blocks.Add(heading);
+                double tableWidth=Math.Max(100,usable-16);
+                var payments=Table(tableWidth*.11,tableWidth*.12,tableWidth*.12,tableWidth*.14,tableWidth*.12,tableWidth*.23,tableWidth*.16);
+                var h=new TableRow();payments.RowGroups[0].Rows.Add(h);
+                foreach(string title in new[]{"روش","مبلغ","سررسید","تاریخ پرداخت / وصول","بانک","شماره چک، پیگیری و توضیحات","وضعیت"})
+                {
+                    var cell=Cell(h,title,true,padding);cell.Background=mono?Brushes.LightGray:(purchase?PurchaseAccent:SaleAccent);cell.Foreground=mono?Brushes.Black:Brushes.White;cell.BorderBrush=NeutralBorder;
+                }
+                foreach(var pay in i.Payments)
+                {
+                    bool unresolved=pay.ConfirmationState=="pending" || pay.ConfirmationState=="legacy";
+                    string details=string.Join("\n",new[]{
+                        string.IsNullOrWhiteSpace(pay.ChequeNumber)?"":"شمارهٔ چک: "+pay.ChequeNumber,
+                        string.IsNullOrWhiteSpace(pay.TrackingCode)?"":"کد پیگیری: "+pay.TrackingCode,
+                        string.IsNullOrWhiteSpace(pay.Notes)?"":"توضیحات: "+pay.Notes,
+                        pay.HasReceiptEvidence?"تصویر رسید: پیوست شده":""
+                    }.Where(value=>!string.IsNullOrWhiteSpace(value)));
+                    if(string.IsNullOrWhiteSpace(details))details="—";
+                    var r=new TableRow();payments.RowGroups[0].Rows.Add(r);
+                    var cells=new[]{
+                        Cell(r,pay.Method,false,padding),
+                        Cell(r,Money(i,i.Options.CalculateDecimals?pay.Amount:decimal.Truncate(pay.Amount))+" "+i.Options.Currency,false,padding),
+                        Cell(r,pay.DueDate.HasValue?JalaliDate.Format(pay.DueDate.Value):"—",false,padding),
+                        Cell(r,pay.PaymentDate.HasValue?JalaliDate.Format(pay.PaymentDate.Value):"ثبت نشده",false,padding),
+                        Cell(r,string.IsNullOrWhiteSpace(pay.Bank)?"—":pay.Bank,false,padding),
+                        Cell(r,details,false,padding),
+                        Cell(r,pay.StateLabel,false,padding)
+                    };
+                    foreach(var cell in cells)
+                    {
+                        cell.Background=unresolved?PendingPaymentTint:Brushes.White;
+                        cell.Foreground=unresolved?PendingPaymentText:Brushes.Black;
+                        cell.BorderBrush=unresolved?PendingPaymentStroke:NeutralBorder;
+                        cell.BorderThickness=new Thickness(unresolved ? .75 : .35);
+                    }
+                }
+                frame.Blocks.Add(payments);
+                decimal pending=i.Payments.Where(pay=>pay.ConfirmationState=="pending").Sum(pay=>pay.Amount);
+                int legacyCount=i.Payments.Count(pay=>pay.ConfirmationState=="legacy");
+                if(pending>0)
+                {
+                    var pendingNote=P("مبلغ در انتظار پرداخت یا وصول: "+Money(i,pending)+" "+i.Options.Currency+"؛ تا ثبت و تأیید پرداخت واقعی، در مبلغ پرداخت‌شده منظور نمی‌شود.",fs-1,true);
+                    pendingNote.Foreground=PendingPaymentText;pendingNote.Margin=new Thickness(0,4,0,0);frame.Blocks.Add(pendingNote);
+                }
+                if(legacyCount>0)
+                {
+                    var legacyNote=P(""+legacyCount.ToString(CultureInfo.InvariantCulture)+" ردیف با وضعیت «ثبت قدیمی» برای تأیید نهایی نیازمند تطبیق با اسناد مثبته است.",fs-2,false);
+                    legacyNote.Foreground=PendingPaymentText;legacyNote.Margin=new Thickness(0,3,0,0);frame.Blocks.Add(legacyNote);
+                }
+                frameRow.Cells.Add(frame);doc.Blocks.Add(paymentFrame);
+            }
             if(i.Options.Kind=="sale" && i.Options.SaleMode=="consignment")
             {
                 doc.Blocks.Add(P("صورت صاحب بار: "+i.Options.OwnerName,fs,true));
                 doc.Blocks.Add(P("فروش پس از تخفیف: "+Money(i,f.Subtotal-f.Discount)+" | کارمزد ("+Money(i,i.Options.CommissionPercent)+"٪): "+Money(i,f.Commission)+" | خالص صاحب بار: "+Money(i,f.OwnerSettlement)+" "+i.Options.Currency,fs-1,true));
-            }
-            if(i.Options.ShowPayments && Flag("PrintShowPayments") && i.Payments.Count>0)
-            {
-                doc.Blocks.Add(P("ریز پرداخت‌ها — "+(purchase?"پرداخت به فروشنده":"دریافت از خریدار"),fs,true));
-                var payments=Table(usable*.12,usable*.15,usable*.15,usable*.15,usable*.23,usable*.20);
-                var h=new TableRow();payments.RowGroups[0].Rows.Add(h);
-                foreach(string t in new[]{"روش","مبلغ","سررسید چک","پرداخت / وصول","بانک / شماره چک / پیگیری","وضعیت"})Cell(h,t,true,padding);
-                foreach(var pay in i.Payments)
-                {
-                    var r=new TableRow();payments.RowGroups[0].Rows.Add(r);
-                    Cell(r,pay.Method,false,padding);Cell(r,Money(i,i.Options.CalculateDecimals?pay.Amount:decimal.Truncate(pay.Amount)),false,padding);
-                    Cell(r,pay.DueDate.HasValue?JalaliDate.Format(pay.DueDate.Value):"—",false,padding);
-                    Cell(r,pay.PaymentDate.HasValue?JalaliDate.Format(pay.PaymentDate.Value):"ثبت نشده",false,padding);
-                    Cell(r,(pay.Bank??"")+"\n"+(pay.ChequeNumber??"")+" "+(pay.TrackingCode??""),false,padding);
-                    Cell(r,pay.StateLabel,false,padding);
-                }
-                doc.Blocks.Add(payments);
-                if(i.Payments.Any(pay=>pay.ConfirmationState=="legacy"))doc.Blocks.Add(P("پرداخت‌های دارای وضعیت «ثبت قدیمی» تابع تطبیق اسناد مثبته هستند و تأیید جدید وصول محسوب نمی‌شوند.",fs-2,false));
-                decimal pending=i.Payments.Where(pay=>!pay.IsConfirmed).Sum(pay=>pay.Amount);
-                if(pending>0)doc.Blocks.Add(P("اسناد در انتظار پرداخت / وصول: "+Money(i,pending)+" "+i.Options.Currency+" — در پرداخت قطعی لحاظ نشده‌اند.",fs-1,true));
-
             }
             var bankAllocations=i.BankTransactionAllocations.Where(allocation=>allocation.IsLinked).ToList();
             if(i.Status!="پیش‌نویس" && i.Options.ShowPayments && Flag("PrintShowPayments") && bankAllocations.Count>0)
@@ -257,12 +296,12 @@ namespace MazandashtInvoiceStudio.Services
         }
         private static Paragraph Meta(string label,string value,double size,bool bold)
         {
-            var paragraph=P("",size,bold);paragraph.Inlines.Clear();paragraph.Inlines.Add(new Run(label+": "));
-            paragraph.Inlines.Add(new Span(new Run(PersianText.Digits(value??""))){FlowDirection=FlowDirection.LeftToRight});return paragraph;
+            var paragraph=P("",size,bold);paragraph.Inlines.Clear();paragraph.Inlines.Add(new Run(PersianTypography.Digits(label+": ")));
+            paragraph.Inlines.Add(new Span(new Run(PersianTypography.Digits(value??""))){FlowDirection=FlowDirection.LeftToRight});return paragraph;
         }
         private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)
         {
-            var p=new Paragraph(new Run(PersianText.Digits(text??""))) {FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment,LineStackingStrategy=LineStackingStrategy.BlockLineHeight};
+            var p=new Paragraph(new Run(PersianTypography.Digits(text??""))) {FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment,LineStackingStrategy=LineStackingStrategy.BlockLineHeight};
             // Final line heights are resolved after all cells inherit their print font sizes.
             return p;
         }

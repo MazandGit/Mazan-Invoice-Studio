@@ -21,7 +21,7 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
-        private bool fullScreen;private WindowState previousState;private ResizeMode previousResize;private WindowStyle previousStyle;
+
         private int AnimationLevel
         {
             get
@@ -48,8 +48,9 @@ namespace MazandashtInvoiceStudio
         private void FullScreen_Click(object sender,RoutedEventArgs e)
         {
             CloseNavigation();
-            if(!fullScreen){previousState=WindowState;previousResize=ResizeMode;previousStyle=WindowStyle;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;WindowState=WindowState.Maximized;fullScreen=true;FullScreenButton.ToolTip="بازگشت از تمام‌صفحه · F11";}
-            else{WindowState=WindowState.Normal;WindowStyle=previousStyle;ResizeMode=previousResize;WindowState=previousState;fullScreen=false;FullScreenButton.ToolTip="تمام‌صفحه · F11";}
+            WindowStyle=WindowStyle.None;
+            ResizeMode=ResizeMode.NoResize;
+            WindowState=WindowState.Maximized;
         }
         private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>ShowDashboard();
         private static TabItem Tab(string title,object content)=>new TabItem {Header=title,Content=content,Padding=new Thickness(12,9,12,9)};

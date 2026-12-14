@@ -17,6 +17,13 @@
 <DrawingImage x:Key="IconJournal"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M3,5 H21 V21 H3 Z M3,5 V3 H18 V5" Brush="#334FD3A7"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M15,10 H22 V16 H15 Z M18,13 H19"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="IconBank"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M2,8 L12,2 22,8 M4,9 V19 M8,9 V19 M12,9 V19 M16,9 V19 M20,9 V19 M2,21 H22" Brush="{x:Null}"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M2,8 H22" Brush="{x:Null}"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.5" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <SolidColorBrush x:Key="VisualIconBackground" Color="#263E49"/>
+<SolidColorBrush x:Key="PendingPaymentBackground" Color="#FFF1B8"/>
+<SolidColorBrush x:Key="PendingPaymentForeground" Color="#3D3004"/>
+<SolidColorBrush x:Key="PendingPaymentBorder" Color="#A67D10"/>
+<SolidColorBrush x:Key="SummarySurface" Color="#EDF4EF"/>
+<SolidColorBrush x:Key="SummaryForeground" Color="#324B3D"/>
+<DrawingImage x:Key="IconMinimize"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M4,12 H20"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="2" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
+<DrawingImage x:Key="IconClose"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M6,6 L18,18 M18,6 L6,18"><GeometryDrawing.Pen><Pen Brush="#FFE7E8" Thickness="2" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="IconHome"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z" Brush="#334FD3A7"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <Style x:Key="NavigationIconPlate" TargetType="Border">
   <Setter Property="Width" Value="38"/><Setter Property="Height" Value="38"/><Setter Property="CornerRadius" Value="19"/>
@@ -174,6 +181,15 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
 
+    <Style TargetType="{x:Type ScrollBar}">
+      <Setter Property="Width" Value="9"/><Setter Property="MinWidth" Value="9"/><Setter Property="Height" Value="Auto"/><Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Background" Value="#EDF2EF"/><Setter Property="Foreground" Value="#91A79A"/><Setter Property="Opacity" Value="0.78"/><Setter Property="Margin" Value="1"/>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="MinWidth" Value="0"/><Setter Property="Height" Value="9"/><Setter Property="MinHeight" Value="9"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="1"/><Setter Property="Foreground" Value="#547966"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.28"/></Trigger>
+      </Style.Triggers>
+    </Style>
     <Style TargetType="{x:Type DataGrid}">
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
@@ -216,6 +232,39 @@
           <Setter Property="Background" Value="#E7F1EE"/>
           <Setter Property="Foreground" Value="#124E43"/>
         </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="PendingPaymentRowStyle" TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding ConfirmationState}" Value="pending"><Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/><Setter Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="BorderThickness" Value="0,0,0,1"/></DataTrigger>
+        <DataTrigger Binding="{Binding ConfirmationState}" Value="legacy"><Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/><Setter Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="BorderThickness" Value="0,0,0,1"/></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="PendingListRowStyle" TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/><Setter Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="PendingListCellStyle" TargetType="{x:Type DataGridCell}" BasedOn="{StaticResource {x:Type DataGridCell}}">
+      <Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/><Setter Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type DataGridCell}"><Border x:Name="CellBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="CellBorder" Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter TargetName="CellBorder" Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="PendingPaymentCellStyle" TargetType="{x:Type DataGridCell}" BasedOn="{StaticResource {x:Type DataGridCell}}">
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="{x:Type DataGridCell}">
+          <Border x:Name="CellBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+            <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True"><Setter TargetName="CellBorder" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/></Trigger>
+            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding ConfirmationState}" Value="pending"/><Condition Binding="{Binding IsSelected,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/></MultiDataTrigger.Conditions><Setter TargetName="CellBorder" Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter TargetName="CellBorder" Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/></MultiDataTrigger>
+            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding ConfirmationState}" Value="legacy"/><Condition Binding="{Binding IsSelected,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/></MultiDataTrigger.Conditions><Setter TargetName="CellBorder" Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter TargetName="CellBorder" Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/></MultiDataTrigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="CellBorder" Property="BorderBrush" Value="#176B5B"/><Setter TargetName="CellBorder" Property="BorderThickness" Value="1"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding ConfirmationState}" Value="pending"><Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/><Setter Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="BorderThickness" Value="0,0,0,1"/></DataTrigger>
+        <DataTrigger Binding="{Binding ConfirmationState}" Value="legacy"><Setter Property="Background" Value="{StaticResource PendingPaymentBackground}"/><Setter Property="Foreground" Value="{StaticResource PendingPaymentForeground}"/><Setter Property="BorderBrush" Value="{StaticResource PendingPaymentBorder}"/><Setter Property="BorderThickness" Value="0,0,0,1"/></DataTrigger>
       </Style.Triggers>
     </Style>
     <Style TargetType="{x:Type ContextMenu}">

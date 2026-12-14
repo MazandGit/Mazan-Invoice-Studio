@@ -16,6 +16,7 @@ namespace MazandashtInvoiceStudio
         private WorkspaceView inlineSourceWindow;
         private void ShowInline(object content,string title)
         {
+            if(dashboardActive)CancelDashboardFeedRefresh();
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
             if(InlinePanel.Visibility!=Visibility.Visible)returnToDashboard=dashboardActive;
             QuickPanel.Visibility=Visibility.Collapsed;
@@ -44,7 +45,7 @@ namespace MazandashtInvoiceStudio
             if(KindCombo.SelectedIndex<0)return;
             string nextKind=KindCombo.SelectedIndex==1?"purchase":"sale";
             if(!InvoiceWeighbridgeKindChangeAllowed(nextKind))return;
-            invoice.Options.KindUnconfirmed=false;invoice.Options.Kind=nextKind;UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LoadInvoiceWeighbridgeRows();LoadInvoiceBankTransactions();
+            invoice.Options.KindUnconfirmed=false;invoice.Options.Kind=nextKind;LoadPaymentTemplatePreference();UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LoadInvoiceWeighbridgeRows();LoadInvoiceBankTransactions();
         }
         private void Currency_Click(object sender,RoutedEventArgs e)
         {
@@ -66,7 +67,7 @@ namespace MazandashtInvoiceStudio
                     DiscountBox.Text=Number(discount);ExtraCostBox.Text=Number(extra);invoice.Options.Freight=freight;invoice.Options.MoneyRoundStep=round;PaymentsGrid.Items.Refresh();
                 }catch(OverflowException){ArchiveStatus.Text="تبدیل واحد از محدوده مجاز بیشتر است؛ واحد تغییر نکرد.";return;}
             }
-            invoice.Options.Currency=toRial?"ریال":"تومان";UpdatePolicyLabels();LinesGrid.Items.Refresh();RefreshTotals();LoadInvoiceBankTransactions();
+            invoice.Options.Currency=toRial?"ریال":"تومان";LoadPaymentTemplatePreference();UpdatePolicyLabels();LinesGrid.Items.Refresh();RefreshTotals();LoadInvoiceBankTransactions();
         }
         private void UpdatePolicyLabels()
         {

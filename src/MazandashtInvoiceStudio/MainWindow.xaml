@@ -1,4 +1,4 @@
-<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۴٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" StateChanged="MainWindow_StateChanged" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۴٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -14,7 +14,15 @@
       <Border x:Name="NavigationRail" Grid.Column="0" Grid.RowSpan="2" Width="64" Background="#103F35" BorderBrush="#253C48" BorderThickness="0,0,1,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="3,7">
           <Border DockPanel.Dock="Top" Height="112" IsHitTestVisible="False"/>
-          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۴٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,10" FontSize="8"/>
+          <TextBlock DockPanel.Dock="Bottom" Text="۱٫۴٫۰" TextWrapping="Wrap" TextAlignment="Center" Foreground="#BBCDC8" Margin="2,8" FontSize="8"/>
+          <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6">
+            <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن" Click="MinimizeWindow_Click" Style="{StaticResource NavigationRailButton}">
+              <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Border>
+            </Button>
+            <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource NavigationRailButton}" Background="#572B32" BorderBrush="#9A525C">
+              <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Border>
+            </Button>
+          </StackPanel>
           <ScrollViewer x:Name="NavigationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center">
               <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میزکار و داشبورد" ToolTip="میزکار و داشبورد" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
@@ -50,9 +58,6 @@
               </Button>
               <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
-              </Button>
-              <Button x:Name="FullScreenButton" AutomationProperties.Name="تمام‌صفحه · F11" ToolTip="تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconFullscreen}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
             </StackPanel>
           </ScrollViewer>
@@ -333,10 +338,16 @@
               <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8">
                 <DockPanel>
                   <DockPanel DockPanel.Dock="Top">
-                    <Button x:Name="AddPaymentButton" Content="+ ثبت پرداخت" DockPanel.Dock="Left" Click="AddPayment_Click"/>
-                    <TextBlock Text="۲  پرداخت‌ها و اسناد تسویه" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Button x:Name="AddPaymentButton" Content="＋ ثبت پرداخت" DockPanel.Dock="Left" Click="AddPayment_Click"/>
+                    <TextBlock Text="پرداخت‌ها و اسناد تسویه" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   </DockPanel>
-                  <DataGrid x:Name="PaymentsGrid" Height="180" AutoGenerateColumns="False" CanUserDeleteRows="True" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
+                  <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,6">
+                    <Button x:Name="SavePaymentTemplateButton" Content="ذخیرهٔ الگوی پرداخت" Click="SavePaymentTemplate_Click" ToolTip="الگوی هم‌نوع و هم‌واحد پول را ذخیره می‌کند؛ ماندهٔ قبلی، تاریخ واقعی، شمارهٔ چک و رسید منتقل نمی‌شود."/>
+                    <Button x:Name="ApplyPaymentTemplateButton" Content="افزودن از الگو" Click="ApplyPaymentTemplate_Click" ToolTip="ردیف‌ها را فقط به‌صورت در انتظار تأیید به این پیش‌نویس اضافه می‌کند؛ مانده یا اعتبار فاکتور دیگری منتقل نمی‌شود."/>
+                    <Button x:Name="DeletePaymentButton" Content="حذف ردیف منتخب" Click="DeletePayment_Click"/>
+                    <CheckBox x:Name="AutoApplyPaymentsCheck" Content="افزودن خودکار الگو به فاکتورهای جدید" ToolTip="الگوی ذخیره‌شدهٔ همین نوع فاکتور و واحد پول را به‌صورت پرداخت در انتظار به پیش‌نویس‌های جدید اضافه می‌کند." VerticalAlignment="Center" Margin="8,4" Checked="AutoApplyPayments_Changed" Unchecked="AutoApplyPayments_Changed"/>
+                  </WrapPanel>
+                  <DataGrid x:Name="PaymentsGrid" Height="180" AutoGenerateColumns="False" CanUserDeleteRows="False" RowStyle="{StaticResource PendingPaymentRowStyle}" CellStyle="{StaticResource PendingPaymentCellStyle}" SelectionChanged="PaymentsGrid_SelectionChanged" CellEditEnding="LinesGrid_CellEditEnding" RowHeight="48" MinHeight="150" MaxHeight="250">
                     <DataGrid.Columns>
                       <DataGridComboBoxColumn Header="روش" SelectedItemBinding="{Binding Method,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:PaymentMethods.Items}}" MinWidth="80"/>
                       <DataGridTextColumn Header="مبلغ" Width="*" MinWidth="80">
@@ -387,11 +398,11 @@
                 <TextBlock Text="توضیحات فاکتور"/>
                 <TextBox x:Name="NotesBox" Height="60" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
               </StackPanel>
-              <Border Grid.Column="1" Background="#182C2A" Padding="14" CornerRadius="8" Margin="12,0,0,0">
+              <Border Grid.Column="1" Background="#F5F9F6" BorderBrush="#CCDCD2" BorderThickness="1" Padding="14" CornerRadius="12" Margin="12,0,0,0">
                 <StackPanel>
                   <WrapPanel>
-                    <TextBlock x:Name="WeightSummary" Foreground="White" Margin="0,0,18,4"/>
-                    <TextBlock x:Name="SubtotalSummary" FontWeight="Bold" FontSize="14" Foreground="White"/>
+                    <TextBlock x:Name="WeightSummary" Foreground="#62766D" Margin="0,0,18,4"/>
+                    <TextBlock x:Name="SubtotalSummary" FontWeight="Bold" FontSize="14" Foreground="#39574A"/>
                   </WrapPanel>
                   <StackPanel x:Name="TotalsAdjustments" Margin="0,8">
                     <Border Background="White" CornerRadius="7" Padding="7" Margin="0,2">
@@ -409,15 +420,16 @@
                         <TextBlock x:Name="TaxAmountText" Foreground="#172536" VerticalAlignment="Center" TextWrapping="Wrap"/>
                       </WrapPanel>
                     </Border>
-                    <TextBlock x:Name="TotalsAdjustmentError" Foreground="#FFD4D4" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TotalsAdjustmentError" Foreground="#A52A2A" TextWrapping="Wrap"/>
                   </StackPanel>
-                  <WrapPanel>
-                    <TextBlock x:Name="TotalSummary" Foreground="White" FontSize="22" FontWeight="Bold" Margin="0,0,18,4"/>
-                    <TextBlock x:Name="PaidSummary" Foreground="White"/>
-                  </WrapPanel>
-                  <TextBlock x:Name="AmountWordsSummary" Foreground="White" FontWeight="Bold" FontSize="13" TextWrapping="Wrap" Margin="0,4"/>
-                  <TextBlock x:Name="TaxSummary" Foreground="White" TextWrapping="Wrap"/>
-                  <TextBlock x:Name="BalanceSummary" Foreground="White" FontSize="16" FontWeight="Bold"/>
+                  <Separator Background="#DCE7DF" Margin="0,3"/>
+                  <TextBlock x:Name="TotalSummary" Foreground="#174B38" FontSize="23" FontWeight="Bold" Margin="0,4"/>
+                  <Border x:Name="PaidSummaryFrame" Background="#EDF4EF" BorderBrush="#C9DBD0" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,3">
+                    <TextBlock x:Name="PaidSummary" Foreground="#3D320A" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  </Border>
+                  <TextBlock x:Name="AmountWordsSummary" Foreground="#294B3C" FontWeight="Bold" FontSize="13" TextWrapping="Wrap" Margin="0,5"/>
+                  <TextBlock x:Name="TaxSummary" Foreground="#526762" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="BalanceSummary" Foreground="#174B38" FontSize="16" FontWeight="Bold" Margin="0,3"/>
                 </StackPanel>
               </Border>
             </Grid>

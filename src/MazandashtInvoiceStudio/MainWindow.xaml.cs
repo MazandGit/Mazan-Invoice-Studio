@@ -27,8 +27,8 @@ namespace MazandashtInvoiceStudio
             ReloadCatalog();
             NewInvoice();
             ShowDashboardCore();
-            Loaded+=(sender,args)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
-            Closed+=(sender,args)=>{dashboardClosed=true;++dashboardGeneration;};
+            Loaded+=(sender,args)=>{if(dashboardActive){dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();}};
+            Closed+=(sender,args)=>{dashboardClosed=true;++dashboardGeneration;dashboardSlideTimer?.Stop();CancelDashboardFeedRefresh();};
         }
 
         private void LoadCustomers()
@@ -93,6 +93,12 @@ namespace MazandashtInvoiceStudio
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
             foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
+            LoadPaymentTemplatePreference();
+            if (IsLoaded && AutoApplyPaymentsCheck.IsChecked == true && PaymentTemplateService.HasTemplate(invoice.Options.Kind, invoice.Options.Currency))
+            {
+                AddPaymentTemplateRows();
+                ArchiveStatus.Text = "الگوی پرداخت به‌صورت ردیف‌های در انتظار به پیش‌نویس جدید افزوده شد؛ مبلغ یا ماندهٔ فاکتور دیگری منتقل نشده است.";
+            }
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDateBox.Text = PersianText.Digits(JalaliDate.Format(DateTime.Today));
             ClearIssueDateError();
@@ -182,12 +188,23 @@ namespace MazandashtInvoiceStudio
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
             SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
             TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            string paidSummary = "پرداخت قطعی / ثبت قدیمی: " + invoice.Paid.ToString("#,0.############################", CultureInfo.InvariantCulture);
+            var pendingPayments = invoice.Payments.Where(payment => payment.ConfirmationState == "pending").ToList();
+            var legacyPayments = invoice.Payments.Where(payment => payment.ConfirmationState == "legacy").ToList();
+            string paidSummary = "مبلغ منظورشده در مانده: " + InvoiceDocument.Money(invoice, invoice.Paid) + " " + invoice.Options.Currency;
+            if (pendingPayments.Count > 0)
+                paidSummary += "\nدر انتظار تعیین‌تکلیف (" + pendingPayments.Count.ToString(CultureInfo.InvariantCulture) + " ردیف): " +
+                    InvoiceDocument.Money(invoice, pendingPayments.Sum(payment => payment.Amount)) + " " + invoice.Options.Currency + "؛ تا تأیید پرداخت یا وصول در مانده منظور نمی‌شود.";
+            if (legacyPayments.Count > 0)
+                paidSummary += "\nثبت قدیمیِ نیازمند تطبیق: " + InvoiceDocument.Money(invoice, legacyPayments.Sum(payment => payment.Amount)) + " " + invoice.Options.Currency + " (" + legacyPayments.Count.ToString(CultureInfo.InvariantCulture) + " ردیف).";
             if (invoice.BankAllocatedAmount > 0m)
-                paidSummary += " | تخصیص بانکی: " + invoice.BankAllocatedAmount.ToString("#,0.############################", CultureInfo.InvariantCulture) +
-                    " (تأییدشده: " + invoice.ConfirmedBankAllocatedAmount.ToString("#,0.############################", CultureInfo.InvariantCulture) + ")" +
+                paidSummary += "\nتخصیص بانکی: " + InvoiceDocument.Money(invoice, invoice.BankAllocatedAmount) + " (تأییدشده: " +
+                    InvoiceDocument.Money(invoice, invoice.ConfirmedBankAllocatedAmount) + ")" +
                     (invoice.Status == "پیش‌نویس" ? " — فقط پس از صدور در مانده اثر دارد" : "");
-            PaidSummary.Text = PersianText.Digits(paidSummary);
+            bool paymentNeedsReview = pendingPayments.Count > 0 || legacyPayments.Count > 0;
+            PaidSummary.Text = PersianTypography.Digits(paidSummary);
+            PaidSummary.Foreground = (System.Windows.Media.Brush)FindResource(paymentNeedsReview ? "PendingPaymentForeground" : "SummaryForeground");
+            PaidSummaryFrame.Background = (System.Windows.Media.Brush)FindResource(paymentNeedsReview ? "PendingPaymentBackground" : "SummarySurface");
+            PaidSummaryFrame.BorderBrush = (System.Windows.Media.Brush)FindResource(paymentNeedsReview ? "PendingPaymentBorder" : "SummarySurface");
             AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
             CurrentLine_Changed(this,EventArgs.Empty);
             BalanceSummary.Text = InvoiceDocument.BalanceSummaryText(invoice);
@@ -478,6 +495,7 @@ namespace MazandashtInvoiceStudio
             if(e.OldItems!=null)foreach(Payment payment in e.OldItems)payment.PropertyChanged-=PaymentValueChanged;
             if(e.NewItems!=null)foreach(Payment payment in e.NewItems)payment.PropertyChanged+=PaymentValueChanged;
             RefreshTotals();
+            UpdatePaymentTemplateControls();
         }
         private void PaymentValueChanged(object sender,System.ComponentModel.PropertyChangedEventArgs e)=>RefreshTotals();
 
@@ -600,6 +618,8 @@ namespace MazandashtInvoiceStudio
             DataContext = invoice;
             LinesGrid.ItemsSource = invoice.Lines;
             PaymentsGrid.ItemsSource = invoice.Payments;
+            PaymentsGrid.SelectedItem = null;
+            LoadPaymentTemplatePreference();
             InvoiceNumberBox.Text = invoice.InvoiceNumber;
             IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
             ClearIssueDateError();

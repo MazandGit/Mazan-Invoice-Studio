@@ -18,7 +18,7 @@ namespace MazandashtInvoiceStudio
                 var session=PaymentSettlementService.Load(invoice.Uid);
                 var panel=new StackPanel {Margin=new Thickness(12)};
                 panel.Children.Add(Label("ثبت پرداخت، وصول چک و اصلاح وضعیت تسویه؛ اقلام و مبالغ فاکتور صادرشده تغییر نمی‌کنند. تاریخ سررسید تعهد است و تاریخ پرداخت/وصول، تاریخ واقعی انجام آن است."));
-                var grid=new DataGrid {ItemsSource=session.Invoice.Payments,AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=240,RowHeight=48};
+                var grid=new DataGrid {ItemsSource=session.Invoice.Payments,AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=240,RowHeight=48,RowStyle=(Style)FindResource("PendingPaymentRowStyle"),CellStyle=(Style)FindResource("PendingPaymentCellStyle")};
                 grid.Columns.Add(new DataGridComboBoxColumn {Header="روش",ItemsSource=PaymentMethods.Items,SelectedItemBinding=new Binding("Method"),Width=100});
                 var amountBinding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true};
                 amountBinding.ValidationRules.Add(new LocalizedNumberValidationRule());
@@ -30,6 +30,7 @@ namespace MazandashtInvoiceStudio
                 grid.Columns.Add(new DataGridCheckBoxColumn {Header="تأیید پرداخت / وصول",IsThreeState=true,Binding=new Binding("ConfirmationChoice") {UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},Width=100});
                 grid.Columns.Add(new DataGridTextColumn {Header="وضعیت",Binding=new Binding("StateLabel"),IsReadOnly=true,Width=170});
                 grid.Columns.Add(new DataGridTextColumn {Header="پیگیری",Binding=new Binding("TrackingCode"),Width=100});
+                grid.Columns.Add(new DataGridTextColumn {Header="توضیحات",Binding=new Binding("Notes"),Width=170});
                 var receiptTemplate=new DataTemplate();
                 var receiptButton=new FrameworkElementFactory(typeof(Button));
                 receiptButton.SetBinding(ContentControl.ContentProperty,new Binding("ReceiptEvidenceLabel"));
