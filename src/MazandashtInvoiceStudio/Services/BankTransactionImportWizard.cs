@@ -570,7 +570,7 @@ namespace MazandashtInvoiceStudio.Services
         {
             string title = string.IsNullOrWhiteSpace(header) ? "ستون مبدأ" : header.Trim();
             description.Add(title + " (مقدار نامعتبر): " + (raw ?? "").Trim());
-            warnings.Add("مقدار «" + title + "» برای " + kind + " معتبر نبود؛ فیلد مقصد خالی نگه داشته شد.");
+            warnings.Add("مقدار نامعتبر در ستون «" + title + "» برای " + kind + "؛ فیلد مقصد خالی نگه داشته شد.");
         }
 
         private static bool TryParseDate(string raw, out DateTime date)

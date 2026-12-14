@@ -108,7 +108,8 @@ namespace MazandashtInvoiceStudio.Models
             if (string.IsNullOrWhiteSpace(exact)) return "";
             decimal value;
             if (!decimal.TryParse(exact, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return "";
-            return PersianText.Digits(value.ToString("#,0.############################", CultureInfo.InvariantCulture));
+            string formatted = value.ToString("#,0.############################", CultureInfo.InvariantCulture).Replace('.', '٫');
+            return PersianText.Digits(formatted);
         }
     }
 
