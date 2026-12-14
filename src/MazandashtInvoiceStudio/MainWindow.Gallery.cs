@@ -102,11 +102,18 @@ namespace MazandashtInvoiceStudio
                     transfer.SelectedIndex=mode;Pump();object content=((TabItem)transfer.Items[mode]).Content;
                     if(mode==2)
                     {
+                        var multiLedger=content as DockPanel;
+                        var ledgerContent=multiLedger?.Children.OfType<ContentControl>().SingleOrDefault();
+                        if(ledgerContent?.Content is not DockPanel)throw new InvalidOperationException("Multi-ledger import workspace is missing its default weighbridge importer.");
+                        CaptureGallery("10-import-2-0","واردسازی چندشیتی دفاتر · جادوگر ورود باسکول",InlineScroll);
+                        continue;
+                    }
+                    if(mode==3)
+                    {
                         var weighbridgeTabs=content as TabControl;
-                        if(weighbridgeTabs==null||weighbridgeTabs.Items.Count!=3)throw new InvalidOperationException("Weighbridge operational ledger, contract and Excel gallery tabs are missing.");
-                        weighbridgeTabs.SelectedIndex=0;Pump();CaptureGallery("10-import-2-0","باسکول و رویدادها · قرارداد ستونها و قالب نمونه",InlineScroll);
-                        weighbridgeTabs.SelectedIndex=1;Pump();CaptureGallery("10-import-2-1","باسکول و رویدادها · جادوگر ورود و پیشنمایش",InlineScroll);
-                        weighbridgeTabs.SelectedIndex=2;Pump();CaptureGallery("10-weighbridge-ledger","دفتر عملیاتی باسکول با دادهٔ ساختگی",InlineScroll);
+                        if(weighbridgeTabs==null||weighbridgeTabs.Items.Count!=2)throw new InvalidOperationException("Weighbridge contract and operational ledger tabs are missing.");
+                        weighbridgeTabs.SelectedIndex=0;Pump();CaptureGallery("10-import-3-0","باسکول و رویدادها · قرارداد ستونها و قالب نمونه",InlineScroll);
+                        weighbridgeTabs.SelectedIndex=1;Pump();CaptureGallery("10-weighbridge-ledger","دفتر عملیاتی باسکول با دادهٔ ساختگی",InlineScroll);
                         weighbridgeTabs.SelectedIndex=0;Pump();continue;
                     }
                     var panel=content as StackPanel;if(panel==null)throw new InvalidOperationException("Import gallery panel is missing.");
