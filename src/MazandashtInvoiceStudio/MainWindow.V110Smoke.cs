@@ -123,15 +123,16 @@ namespace MazandashtInvoiceStudio
                 weighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 var resolvedPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
-                if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!stageWeighbridge.IsEnabled)
                 {
                     string details=resolvedPlan==null?"plan missing":
                         "HasErrors="+resolvedPlan.HasErrors+"; ValidRows="+resolvedPlan.ValidRows+"; ErrorRows="+resolvedPlan.ErrorRows+
                         "; DuplicateRows="+resolvedPlan.DuplicateRows+"; MergedRows="+resolvedPlan.MergedRows+"; CanCommit="+resolvedPlan.CanCommit+
+                        "; StageEnabled="+stageWeighbridge.IsEnabled+"; CommitEnabled="+commitWeighbridge.IsEnabled+
                         "; DatabaseDuplicateRows="+resolvedPlan.DatabaseDuplicateRows+"; DatabaseErrorRows="+resolvedPlan.DatabaseErrorRows+
                         "; GlobalErrors="+string.Join(" | ",resolvedPlan.GlobalErrors)+
                         "; Rows="+string.Join(" | ",resolvedPlan.Preview.Rows.Cast<System.Data.DataRow>().Select(row=>Convert.ToString(row[WeighbridgeImportWizard.StatusColumn])+": "+Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])));
-                    throw new InvalidOperationException("Weighbridge duplicate merge did not validate or enable a safe database commit. "+details);
+                    throw new InvalidOperationException("Weighbridge duplicate merge did not validate or enable staging in the reviewed import queue. "+details);
                 }
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(importTop.Children.OfType<ListBox>().SingleOrDefault(list=>list.Name=="WeighbridgeImportStagedSheets")?.Items.Count!=1)
