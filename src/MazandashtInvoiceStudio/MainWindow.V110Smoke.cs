@@ -161,8 +161,9 @@ namespace MazandashtInvoiceStudio
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {command.CommandText=@"CREATE TRIGGER FailWeighbridgeEvent BEFORE INSERT ON OperationEvents WHEN NEW.Module='Weighbridge' BEGIN SELECT RAISE(ABORT,'weighbridge atomicity fixture'); END";command.ExecuteNonQuery();}
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(commitWeighbridge.IsEnabled||countRows("WeighbridgeRows")!=0||countRows("OperationEvents")!=0)
-                    throw new InvalidOperationException("A failed event_log write did not roll back the associated weighbridge row.");
+                var stagedQueue=importTop.Children.OfType<ListBox>().SingleOrDefault(list=>list.Name=="WeighbridgeImportStagedSheets");
+                if(countRows("WeighbridgeRows")!=0||countRows("OperationEvents")!=0||stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("A failed event_log write did not roll back the associated weighbridge row or keep the staged sheet ready for retry.");
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {command.CommandText="DROP TRIGGER FailWeighbridgeEvent";command.ExecuteNonQuery();}
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
