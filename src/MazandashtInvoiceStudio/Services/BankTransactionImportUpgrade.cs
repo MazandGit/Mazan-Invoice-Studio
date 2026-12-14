@@ -116,13 +116,14 @@ SELECT TransactionId,COALESCE(CustomerCode,''),COALESCE(CustomerName,''),Transac
        Amount,COALESCE(AmountExact,''),Currency,COALESCE(Bank,''),COALESCE(Reference,''),
        COALESCE(Description,''),ConfirmationState,CreatedAt,UpdatedAt
 FROM BankTransactions;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TABLE BankTransactions;
 ALTER TABLE BankTransactionsV15 RENAME TO BankTransactions;
 CREATE INDEX IX_BankTransactions_CustomerDate ON BankTransactions(CustomerCode,TransactionDate);
 CREATE INDEX IX_BankTransactions_CurrencyDirection ON BankTransactions(Currency,Direction,ConfirmationState);
 CREATE UNIQUE INDEX UX_BankTransactions_SourceKey ON BankTransactions(SourceKey) WHERE length(trim(SourceKey))>0;
-DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
-DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
 CREATE TRIGGER TR_BankTransactionAllocations_InsertGuard
 BEFORE INSERT ON BankTransactionAllocations WHEN NEW.IsLinked=1
 BEGIN

@@ -187,10 +187,28 @@ CREATE TABLE BankTransactionsV14(
 );
 INSERT INTO BankTransactionsV14(TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency,Bank,Reference,Description,ConfirmationState,CreatedAt,UpdatedAt)
 SELECT TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency,Bank,Reference,Description,ConfirmationState,CreatedAt,UpdatedAt FROM BankTransactions;
+DROP TRIGGER TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER TR_BankTransactionAllocations_RelinkGuard;
 DROP TABLE BankTransactions;
 ALTER TABLE BankTransactionsV14 RENAME TO BankTransactions;
 CREATE INDEX IX_BankTransactions_CustomerDate ON BankTransactions(CustomerCode,TransactionDate);
 CREATE INDEX IX_BankTransactions_CurrencyDirection ON BankTransactions(Currency,Direction,ConfirmationState);
+CREATE TRIGGER TR_BankTransactionAllocations_InsertGuard
+BEFORE INSERT ON BankTransactionAllocations WHEN NEW.IsLinked=1
+BEGIN
+    SELECT CASE WHEN NOT EXISTS(
+        SELECT 1 FROM BankTransactions t JOIN Invoices i ON i.Uid=NEW.InvoiceUid
+        WHERE t.TransactionId=NEW.TransactionId AND i.Status='پیش‌نویس' AND t.CustomerCode=i.CustomerCode
+    ) THEN RAISE(ABORT,'bank allocation requires a draft invoice with the same customer code') END;
+END;
+CREATE TRIGGER TR_BankTransactionAllocations_RelinkGuard
+BEFORE UPDATE OF IsLinked,TransactionId,InvoiceUid ON BankTransactionAllocations WHEN NEW.IsLinked=1 AND (OLD.IsLinked=0 OR NEW.TransactionId<>OLD.TransactionId OR NEW.InvoiceUid<>OLD.InvoiceUid)
+BEGIN
+    SELECT CASE WHEN NOT EXISTS(
+        SELECT 1 FROM BankTransactions t JOIN Invoices i ON i.Uid=NEW.InvoiceUid
+        WHERE t.TransactionId=NEW.TransactionId AND i.Status='پیش‌نویس' AND t.CustomerCode=i.CustomerCode
+    ) THEN RAISE(ABORT,'bank allocation requires a draft invoice with the same customer code') END;
+END;
 CREATE TRIGGER TR_BankTransactions_AllocatedIdentityGuard
 BEFORE UPDATE OF CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency ON BankTransactions
 WHEN EXISTS(SELECT 1 FROM BankTransactionAllocations a WHERE a.TransactionId=OLD.TransactionId)
