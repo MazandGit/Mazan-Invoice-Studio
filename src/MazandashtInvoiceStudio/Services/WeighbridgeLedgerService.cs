@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace MazandashtInvoiceStudio.Services
+{
+    public sealed class WeighbridgeLedgerEntry
+    {
+        public string EventDateFA { get; set; }
+        public string EventTime { get; set; }
+        public string OperationDisplay { get; set; }
+        public string AccountCode { get; set; }
+        public string AccountDisplay { get; set; }
+        public string ProductGroupDisplay { get; set; }
+        public string ProductSubgroupDisplay { get; set; }
+        public string ProductDisplay { get; set; }
+        public string BasketCount { get; set; }
+        public string GrossWeight { get; set; }
+        public string VehiclePlate { get; set; }
+        public string TransportCost { get; set; }
+        public string Description { get; set; }
+    }
+
+    public sealed class WeighbridgeLedgerRecord
+    {
+        public string RecordId { get; set; }
+        public string EventDateFA { get; set; }
+        public string EventTime { get; set; }
+        public string OperationDisplay { get; set; }
+        public string DirectionDisplay => OperationDisplay == "فروش" ? "خروجی" : OperationDisplay == "خرید" ? "ورودی" : "";
+        public string AccountCode { get; set; }
+        public string AccountDisplay { get; set; }
+        public string ProductGroupDisplay { get; set; }
+        public string ProductSubgroupDisplay { get; set; }
+        public string ProductDisplay { get; set; }
+        public string BasketCount { get; set; }
+        public string GrossWeight { get; set; }
+        public string VehiclePlate { get; set; }
+        public string CumulativeOutboundWeight { get; set; }
+        public string TransportCost { get; set; }
+        public string Description { get; set; }
+        public string WorkflowStatus { get; set; }
+        public string InvoiceUid { get; set; }
+        public bool HasSettlementImage { get; set; }
+        public string PayloadHash { get; set; }
+        public string InvoiceSelectionLabel => string.Join(" · ", new[]
+        {
+            EventDateFA,
+            EventTime,
+            OperationDisplay,
+            AccountDisplay,
+            ProductDisplay,
+            "سبد " + BasketCount + " · " + GrossWeight + " کیلو",
+            string.IsNullOrWhiteSpace(InvoiceUid) ? WorkflowStatus : "پیوند همین فاکتور"
+        }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    }
+
+    /// <summary>
+    /// Read-only operational ledger projection and manual-entry boundary. Manual writes
+    /// reuse the same v11 row/audit transaction as workbook imports.
+    /// </summary>
+    public static class WeighbridgeLedgerService
+    {
+        public static List<WeighbridgeLedgerRecord> LoadRows()
+        {
+            var rows = new List<WeighbridgeLedgerRecord>();
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = @"SELECT RecordID,EventDateFA,EventTime,OperationDisplay,AccountCode,AccountDisplay,
+ProductDisplay,BasketCountExact,GrossWeightExact,PayloadJson,PayloadHash,WorkflowStatus,InvoiceUid,
+EXISTS(SELECT 1 FROM EvidenceAttachments e WHERE e.OwnerType='WEIGHBRIDGE' AND e.OwnerId=WeighbridgeRows.RecordID AND e.AttachmentKind='SETTLEMENT')
+FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        Dictionary<string, string> payload = WeighbridgeImportService.ReadStoredPayload(reader.GetString(9), reader.GetString(10));
+                        rows.Add(new WeighbridgeLedgerRecord
+                        {
+                            RecordId = reader.GetString(0),
+                            EventDateFA = reader.GetString(1),
+                            EventTime = reader.GetString(2),
+                            OperationDisplay = reader.GetString(3),
+                            AccountCode = reader.GetString(4),
+                            AccountDisplay = reader.GetString(5),
+                            ProductDisplay = reader.GetString(6),
+                            BasketCount = reader.GetString(7),
+                            GrossWeight = reader.GetString(8),
+                            ProductGroupDisplay = Value(payload, "WEIGH.PRODUCT_GROUP_DISPLAY"),
+                            ProductSubgroupDisplay = Value(payload, "WEIGH.PRODUCT_SUBGROUP_DISPLAY"),
+                            VehiclePlate = Value(payload, "WEIGH.VEHICLE_PLATE"),
+                            TransportCost = Value(payload, "WEIGH.TRANSPORT_COST_IRR"),
+                            Description = Value(payload, "WEIGH.DESCRIPTION"),
+                            PayloadHash = reader.GetString(10),
+                            WorkflowStatus = reader.GetString(11),
+                            InvoiceUid = reader.IsDBNull(12) ? "" : reader.GetString(12),
+                            HasSettlementImage = Convert.ToInt32(reader[13], CultureInfo.InvariantCulture) == 1
+                        });
+                    }
+                }
+            }
+
+            decimal cumulative = 0m;
+            foreach (WeighbridgeLedgerRecord row in rows)
+            {
+                if (row.OperationDisplay != "فروش") continue;
+                cumulative += decimal.Parse(row.GrossWeight, NumberStyles.Number, CultureInfo.InvariantCulture);
+                row.CumulativeOutboundWeight = cumulative.ToString("0.############################", CultureInfo.InvariantCulture);
+            }
+            return rows.OrderByDescending(row => row.EventDateFA, StringComparer.Ordinal)
+                .ThenByDescending(row => row.EventTime, StringComparer.Ordinal)
+                .ThenByDescending(row => row.RecordId, StringComparer.Ordinal).ToList();
+        }
+
+        public static string SaveManual(WeighbridgeLedgerEntry entry)
+        {
+            return WeighbridgeImportService.SaveManualEntry(entry);
+        }
+
+        private static string Value(IDictionary<string, string> payload, string key)
+        {
+            string value;
+            return payload != null && payload.TryGetValue(key, out value) ? value ?? "" : "";
+        }
+    }
+}

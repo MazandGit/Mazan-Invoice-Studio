@@ -10,6 +10,11 @@ dotnet test tests/MazandashtInvoiceStudio.Import.Tests/MazandashtInvoiceStudio.I
 if ($LASTEXITCODE -ne 0) { throw 'Workbook import tests failed.' }
 $env:MAZAN_INVOICE_DATA_DIR = Join-Path (Get-Location) ('artifacts\smoke-' + [Guid]::NewGuid().ToString('N'))
 $app = Join-Path (Get-Location) 'src\MazandashtInvoiceStudio\bin\Release\net48\MazandashtInvoiceStudio.exe'
+[xml]$versionConfig = Get-Content version.props -Raw
+$expectedVersion = [string]$versionConfig.Project.PropertyGroup.MazanProductVersion
+$appVersionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($app)
+$appVersion = ($appVersionInfo.ProductVersion -split '\+')[0]
+if ([string]::IsNullOrWhiteSpace($expectedVersion) -or $appVersion -ne $expectedVersion -or $appVersionInfo.FileVersion -ne ($expectedVersion + '.0')) { throw 'Built executable version does not match version.props.' }
 $process = Start-Process -FilePath $app -ArgumentList '--self-test' -WindowStyle Hidden -PassThru
 if (!$process.WaitForExit(180000)) { $process.Kill(); throw 'WPF smoke test timed out.' }
 $process.Refresh()
@@ -21,6 +26,9 @@ $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 if (!(Test-Path $compiler)) { throw 'Install Inno Setup 6.7.1 before packaging.' }
 & $compiler installer/MazanInvoiceStudio.iss
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+$setupName = "MazanInvoiceStudio-Setup-x64-$appVersion.exe"
+if (!(Test-Path (Join-Path 'artifacts/installer' $setupName))) { throw 'Installer version does not match the built executable.' }
+if (!(Select-String -Path installer/INSTALL.bat -SimpleMatch 'MazanInvoiceStudio-Setup-x64-*.exe' -Quiet)) { throw 'INSTALL.bat does not discover the versioned installer.' }
 Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
     $hash = Get-FileHash $_.FullName -Algorithm SHA256
     "$($hash.Hash)  $($_.Name)" | Set-Content -LiteralPath ($_.FullName + '.sha256') -Encoding ascii
@@ -31,8 +39,8 @@ $gallery = Join-Path $env:MAZAN_INVOICE_DATA_DIR "Screenshots"
 foreach ($required in @('manifest.json', 'guide.html', 'index.html')) {
     if (!(Test-Path (Join-Path $gallery $required))) { throw "Required screenshot package file is missing: $required" }
 }
-Compress-Archive -Path "$gallery/*" -DestinationPath artifacts/installer/MazanInvoiceStudio-Screenshots-1.4.0.zip -Force
-$galleryPackage = 'artifacts/installer/MazanInvoiceStudio-Screenshots-1.4.0.zip'
+Compress-Archive -Path "$gallery/*" -DestinationPath "artifacts/installer/MazanInvoiceStudio-Screenshots-$appVersion.zip" -Force
+$galleryPackage = "artifacts/installer/MazanInvoiceStudio-Screenshots-$appVersion.zip"
 $galleryHash = Get-FileHash $galleryPackage -Algorithm SHA256
 "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Set-Content -LiteralPath ($galleryPackage + '.sha256') -Encoding ascii
 Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
@@ -40,4 +48,4 @@ Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -
 Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
 Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
 $commit = git rev-parse HEAD
-@{commit=$commit;version='1.4.0';target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json
+@{commit=$commit;version=$appVersion;target='net48-x64';kind='local-build'} | ConvertTo-Json | Set-Content artifacts/installer/build-provenance.json

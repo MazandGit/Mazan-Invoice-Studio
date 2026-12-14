@@ -11,9 +11,11 @@ namespace MazandashtInvoiceStudio.Services
         internal static void Run()
         {
             string original=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string testDirectory=Path.Combine(Path.GetTempPath(),"Mazan-Settlement-Smoke-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(testDirectory);
             try
             {
-                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(Database.DataDirectory,"settlement-fixture"));Database.Initialize();
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",testDirectory);Database.Initialize();
                 var invoice=new Invoice {InvoiceNumber="SETTLEMENT-001",CustomerName="طرف حساب آزمون",Status="صادرشده"};
                 invoice.Lines.Add(new InvoiceLine {ProductName="نام دلخواه محصول",GrossWeight=100m,BasketCount=10,TarePerBasket=.5m,LossPercent=2.75m,Price=1000m});
                 invoice.Payments.Add(new Payment {Method="نقدی",Amount=100m});Database.SaveInvoice(invoice);
@@ -45,7 +47,7 @@ namespace MazandashtInvoiceStudio.Services
                 // Verify a real v6 schema upgrade preserves prior paid amounts, including old cheques.
                 using(var c=Database.Open())using(var q=c.CreateCommand())
                 {
-                    q.CommandText="ALTER TABLE Payments DROP COLUMN ConfirmationState; ALTER TABLE Customers DROP COLUMN FirstName; ALTER TABLE Customers DROP COLUMN LastName; ALTER TABLE Customers DROP COLUMN NationalId; ALTER TABLE Customers DROP COLUMN Address; DROP TABLE AccountSequence; ALTER TABLE InvoiceLines DROP COLUMN AbsoluteLossExact; DROP TABLE FinancialImportKeys; DELETE FROM SchemaMigrations WHERE Version>=7;";q.ExecuteNonQuery();
+                    q.CommandText="ALTER TABLE Payments DROP COLUMN ConfirmationState; DROP INDEX UX_Payments_EvidenceKey; ALTER TABLE Payments DROP COLUMN EvidenceKey; ALTER TABLE Customers DROP COLUMN FirstName; ALTER TABLE Customers DROP COLUMN LastName; ALTER TABLE Customers DROP COLUMN NationalId; ALTER TABLE Customers DROP COLUMN Address; DROP TABLE AccountSequence; ALTER TABLE InvoiceLines DROP COLUMN AbsoluteLossExact; DROP TABLE BankTransactionAllocations; DROP TABLE BankTransactions; DROP TABLE WeighbridgeSettlementLines; DROP TABLE EvidenceAttachments; DROP TABLE FinancialImportKeys; DROP TABLE WeighbridgeRows; DROP TABLE OperationEvents; DELETE FROM SchemaMigrations WHERE Version>=7;";q.ExecuteNonQuery();
                 }
                 Database.Initialize();stored=Database.LoadInvoiceByUid(invoice.Uid);
                 Assert(stored.Paid==600m && stored.Payments.All(p=>p.ConfirmationState=="legacy"),"v7 migration reclassified historical paid amounts.");
@@ -58,7 +60,12 @@ namespace MazandashtInvoiceStudio.Services
                 try { rejected=false;try{PaymentSettlementService.Save(noBackup);}catch(Exception){rejected=true;}Assert(rejected && Database.LoadInvoiceByUid(invoice.Uid).Paid==600m,"Backup failure allowed settlement mutation."); }
                 finally {File.Delete(backupDir);Directory.Move(savedDir,backupDir);}
             }
-            finally {Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Database.Initialize();}
+            finally
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);
+                Database.Initialize();
+                try{if(Directory.Exists(testDirectory))Directory.Delete(testDirectory,true);}catch{}
+            }
         }
     }
 }

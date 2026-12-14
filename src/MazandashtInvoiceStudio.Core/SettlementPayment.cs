@@ -9,6 +9,11 @@ namespace MazandashtInvoiceStudio.Core
         private string method = "نقدی", state = "confirmed";
         private decimal amount;
         private string bank,trackingCode,chequeNumber;
+        private string evidenceKey = Guid.NewGuid().ToString("N");
+        private bool hasReceiptEvidence;
+        public string EvidenceKey { get => evidenceKey; set { evidenceKey = string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim(); Changed(); } }
+        public bool HasReceiptEvidence { get => hasReceiptEvidence; set { if (hasReceiptEvidence == value) return; hasReceiptEvidence = value; Changed(); Changed(nameof(ReceiptEvidenceLabel)); } }
+        public string ReceiptEvidenceLabel => HasReceiptEvidence ? "مشاهده / تغییر رسید" : "افزودن تصویر رسید";
         private DateTime? paymentDate = DateTime.Today, dueDate;
         public string Method
         {
@@ -47,8 +52,10 @@ namespace MazandashtInvoiceStudio.Core
             if (state == "legacy") return;
             if (Amount <= 0m) throw new ArgumentException("مبلغ پرداخت باید مثبت باشد.");
             if (string.IsNullOrWhiteSpace(Method)) throw new ArgumentException("روش پرداخت را انتخاب کنید.");
-            if (IsCheque && (string.IsNullOrWhiteSpace(ChequeNumber) || !DueDate.HasValue))
-                throw new ArgumentException("برای چک، شماره و تاریخ سررسید را وارد کنید.");
+            if (IsCheque && !DueDate.HasValue)
+                throw new ArgumentException("برای چک، تاریخ سررسید را وارد کنید.");
+            if (IsCheque && IsConfirmed && string.IsNullOrWhiteSpace(ChequeNumber))
+                throw new ArgumentException("برای تأیید چک، شمارهٔ آن را وارد کنید.");
             if (IsConfirmed && !PaymentDate.HasValue) throw new ArgumentException("برای تأیید پرداخت یا وصول، تاریخ واقعی آن را وارد کنید.");
             if (IsConfirmed && PaymentDate.Value.Date > DateTime.Today) throw new ArgumentException("تاریخ پرداخت تأییدشده نمی‌تواند در آینده باشد؛ سررسید را جدا ثبت کنید.");
         }

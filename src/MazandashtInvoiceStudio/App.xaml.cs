@@ -46,7 +46,9 @@ namespace MazandashtInvoiceStudio
                 if (selfTest)
                 {
                     Directory.CreateDirectory(Database.DataDirectory);
-                    File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test-failure.txt"), ex.ToString());
+                    string failurePath=Path.Combine(Database.DataDirectory,"self-test-failure.txt");
+                    if(File.Exists(failurePath))File.AppendAllText(failurePath,Environment.NewLine+"--- Smoke runner failure ---"+Environment.NewLine+ex);
+                    else File.WriteAllText(failurePath,ex.ToString());
                     Shutdown(1);
                 }
                 else
@@ -58,8 +60,14 @@ namespace MazandashtInvoiceStudio
             }
         }
 
+        internal static void SetSmokeProgress(string phase)
+        {
+            try{File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-progress.txt"),DateTime.UtcNow.ToString("o")+" "+phase+Environment.NewLine);}catch{}
+        }
+
         private static void RunSmokeTest()
         {
+            SetSmokeProgress("self-test started");
             decimal parsed;
             if (!LocalizedNumberParser.TryParseDecimal("۱٬۲۳۴٫۵۶", out parsed) || parsed != 1234.56m)
                 throw new InvalidOperationException("Localized number parser smoke test failed.");
@@ -146,6 +154,7 @@ namespace MazandashtInvoiceStudio
             if (count != 2)
                 throw new InvalidOperationException("Excel archive rebuild smoke test failed.");
 
+            SetSmokeProgress("database/archive smoke complete; print document smoke starting");
             var document = InvoiceDocument.Build(loaded);
             var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
             paginator.ComputePageCount();
@@ -159,7 +168,7 @@ namespace MazandashtInvoiceStudio
                 var viewer=new System.Windows.Controls.FlowDocumentPageViewer {Document=single};
                 viewer.Measure(new Size(1000,900));viewer.Arrange(new Rect(0,0,1000,900));viewer.UpdateLayout();
                 var text=new TextRange(single.ContentStart,single.ContentEnd).Text;
-                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("امضای تحویل کالا به‌تنهایی"))throw new InvalidOperationException("Persian print / receipt separation failed.");
+                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("تحویل کالا به‌تنهایی تأیید دریافت وجه یا تسویه نیست"))throw new InvalidOperationException("Persian print / receipt separation failed.");
                 var pp=((IDocumentPaginatorSource)single).DocumentPaginator;pp.ComputePageCount();
                 var visual=pp.GetPage(0).Visual;
                 var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)single.PageWidth,(int)single.PageHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(visual);
@@ -173,10 +182,39 @@ namespace MazandashtInvoiceStudio
             var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
             if(oversizedPages.PageCount<2 || !new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text.Contains("Overflow۹۹"))
                 throw new InvalidOperationException("Large invoice pagination lost the final item.");
+            SetSmokeProgress("print pagination smoke complete; policy migration rollback starting");
             RunPolicyMigrationRollback();
+            SetSmokeProgress("legacy migration smoke starting");
             RunLegacyMigrationSmokeTest();
-            RoleMigrationSmoke.Run();TransferSmoke.Run();SettlementSmoke.Run();AccountSmoke.Run();LossSmoke.Run();FinancialImportSmoke.Run();
-            var ui=new MainWindow();ui.Show();ui.Activate();ui.RunDashboardSmoke();ui.RunProfessionalSmokeTest();ui.RunV050Smoke();ui.RunWorkspaceSmoke();ui.RunV080Smoke();ui.RunV081Smoke();ui.RunV011Smoke();ui.RunV110Smoke();ui.RunVisualProfilesSmoke();ui.RunMindMazanAboutSmoke();ui.RunGallery();ui.Close();
+            foreach(var smoke in new Action[]
+            {
+                RoleMigrationSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
+                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
+                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run
+            })
+            {
+                SetSmokeProgress("service smoke: "+smoke.Method.DeclaringType.Name);
+                smoke();
+            }
+            SetSmokeProgress("creating main window");
+            var ui=new MainWindow();ui.Show();ui.Activate();
+            var uiSmokes=new System.Collections.Generic.KeyValuePair<string,Action>[]
+            {
+                new System.Collections.Generic.KeyValuePair<string,Action>("dashboard",ui.RunDashboardSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("professional UI",ui.RunProfessionalSmokeTest),
+                new System.Collections.Generic.KeyValuePair<string,Action>("v0.5",ui.RunV050Smoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("workspace",ui.RunWorkspaceSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("v0.8",ui.RunV080Smoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("v0.8.1",ui.RunV081Smoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("v0.11",ui.RunV011Smoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("v1.1 imports",ui.RunV110Smoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("weighbridge invoice link",ui.RunWeighbridgeInvoiceSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("visual profiles",ui.RunVisualProfilesSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("MindMazan about",ui.RunMindMazanAboutSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("gallery",ui.RunGallery)
+            };
+            foreach(var smoke in uiSmokes){SetSmokeProgress("UI smoke: "+smoke.Key);smoke.Value();}
+            SetSmokeProgress("closing main window");ui.Close();SetSmokeProgress("self-test complete");
         }
 
         private static void RunPolicyMigrationRollback()

@@ -45,11 +45,12 @@ namespace MazandashtInvoiceStudio.Core.Tests
             p.Validate();Assert.IsNull(p.ConfirmationChoice);Assert.AreEqual(987.65m,p.EffectiveAmount(true));StringAssert.Contains(p.StateLabel,"ثبت قدیمی");
             p.IsConfirmed=false;Assert.AreEqual(0m,p.EffectiveAmount(true));
         }
-        [TestMethod] public void ChequeMustHaveBothNumberAndDueDate()
+        [TestMethod] public void PlannedPendingChequeNeedsDueDateButCanOmitUnissuedChequeNumber()
         {
             var p=new SettlementPayment {Method="چک",Amount=10};Assert.ThrowsException<ArgumentException>(()=>p.Validate());
-            p.ChequeNumber="001";Assert.ThrowsException<ArgumentException>(()=>p.Validate());
             p.DueDate=DateTime.Today;p.Validate();
+            p.IsConfirmed=true;Assert.ThrowsException<ArgumentException>(()=>p.Validate());
+            p.ChequeNumber="001";p.PaymentDate=DateTime.Today;p.Validate();
         }
         [TestMethod] public void HistoricalZeroRowDoesNotBlockReadingOrReprinting()
         {
@@ -71,11 +72,15 @@ namespace MazandashtInvoiceStudio.Core.Tests
         {
             StringAssert.Contains(ReceiptWording.Goods("sale","رضا احمدی"),"اینجانب رضا احمدی");
             StringAssert.Contains(ReceiptWording.Goods("sale","رضا احمدی"),"صحیح و سالم تحویل گرفتم");
-            StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی"),"کلیه ردیف‌ها و ملاحظات");
-            StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی","شرکت نمونه"),"تحویل کالا به شرکت نمونه");
+            StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی"),"کلیهٔ ردیف‌ها و ملاحظات");
+            StringAssert.Contains(ReceiptWording.Goods("purchase","رضا احمدی","شرکت نمونه"),"تحویل کالا به «شرکت نمونه»");
             Assert.IsFalse(ReceiptWording.Goods("purchase","رضا احمدی").Contains("وزن افت"));
             StringAssert.Contains(ReceiptWording.Payments,"به‌تنهایی به معنای وصول یا تسویه نیست");
             StringAssert.Contains(ReceiptWording.GoodsCaveat,"به‌تنهایی تأیید دریافت وجه یا تسویه");
+            StringAssert.Contains(ReceiptWording.PendingPaymentReceiptCaveat,"پرداخت یا وصول");
+            StringAssert.Contains(ReceiptWording.LegacyPaymentReceiptCaveat,"تطبیق با مدرک اولیه لازم است");
+            StringAssert.Contains(ReceiptWording.CustomerInvoiceCaveat,"مغایرت یا شرط متفاوت را پیش از امضا");
+            StringAssert.Contains(ReceiptWording.ManagementReview,"چک و تعهد تا زمان وصول قطعی تسویه محسوب نمی‌شوند");
         }
         [TestMethod] public void FractionalPersianLossRemainsDecimalInCalculation()
         {

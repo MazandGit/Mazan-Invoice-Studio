@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
@@ -36,23 +37,40 @@ namespace MazandashtInvoiceStudio.Services
             {
                 string before=Snapshot(c,tx,session.Invoice.Uid);
                 if(before!=session.Revision)throw new InvalidOperationException("سند یا پرداخت‌ها از زمان بازشدن پنل تغییر کرده‌اند؛ پنل را دوباره باز کنید. چیزی ذخیره نشد.");
+                var previousEvidenceKeys=new HashSet<string>(StringComparer.Ordinal);
+                using(var q=c.CreateCommand())
+                {
+                    q.Transaction=tx;q.CommandText="SELECT EvidenceKey FROM Payments WHERE InvoiceUid=@uid";q.Parameters.AddWithValue("@uid",session.Invoice.Uid);
+                    using(var r=q.ExecuteReader())while(r.Read())if(!r.IsDBNull(0)&&!string.IsNullOrWhiteSpace(r.GetString(0)))previousEvidenceKeys.Add(r.GetString(0));
+                }
                 using(var q=c.CreateCommand())
                 {
                     q.Transaction=tx;q.CommandText="DELETE FROM Payments WHERE InvoiceUid=@uid";q.Parameters.AddWithValue("@uid",session.Invoice.Uid);q.ExecuteNonQuery();
                 }
+                var retainedEvidenceKeys=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var payment in session.Invoice.Payments)
                 using(var q=c.CreateCommand())
                 {
                     q.Transaction=tx;
-                    q.CommandText=@"INSERT INTO Payments(InvoiceUid,Method,Amount,AmountExact,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,ConfirmationState)
-VALUES(@uid,@method,@amount,@exact,@paid,@bank,@tracking,@cheque,@due,@notes,@state)";
+                    if(string.IsNullOrWhiteSpace(payment.EvidenceKey))payment.EvidenceKey=Guid.NewGuid().ToString("N");
+                    retainedEvidenceKeys.Add(payment.EvidenceKey);
+                    q.CommandText=@"INSERT INTO Payments(InvoiceUid,Method,Amount,AmountExact,PaymentDate,Bank,TrackingCode,ChequeNumber,DueDate,Notes,ConfirmationState,EvidenceKey)
+VALUES(@uid,@method,@amount,@exact,@paid,@bank,@tracking,@cheque,@due,@notes,@state,@evidenceKey)";
                     q.Parameters.AddWithValue("@uid",session.Invoice.Uid);q.Parameters.AddWithValue("@method",payment.Method);
                     q.Parameters.AddWithValue("@amount",payment.Amount);q.Parameters.AddWithValue("@exact",payment.Amount.ToString(CultureInfo.InvariantCulture));
                     q.Parameters.AddWithValue("@paid",(object)payment.PaymentDate?.ToString("s",CultureInfo.InvariantCulture)??DBNull.Value);
                     q.Parameters.AddWithValue("@bank",payment.Bank??"");q.Parameters.AddWithValue("@tracking",payment.TrackingCode??"");
                     q.Parameters.AddWithValue("@cheque",payment.ChequeNumber??"");q.Parameters.AddWithValue("@due",(object)payment.DueDate?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)??DBNull.Value);
-                    q.Parameters.AddWithValue("@notes",payment.Notes??"");q.Parameters.AddWithValue("@state",payment.ConfirmationState);q.ExecuteNonQuery();
+                    q.Parameters.AddWithValue("@notes",payment.Notes??"");q.Parameters.AddWithValue("@state",payment.ConfirmationState);
+                    q.Parameters.AddWithValue("@evidenceKey",payment.EvidenceKey);q.ExecuteNonQuery();
                 }
+                foreach(string evidenceKey in previousEvidenceKeys)
+                    if(!retainedEvidenceKeys.Contains(evidenceKey))
+                    using(var q=c.CreateCommand())
+                    {
+                        q.Transaction=tx;q.CommandText="DELETE FROM EvidenceAttachments WHERE OwnerType='PAYMENT' AND OwnerId=@key AND AttachmentKind='RECEIPT'";
+                        q.Parameters.AddWithValue("@key",evidenceKey);q.ExecuteNonQuery();
+                    }
                 using(var q=c.CreateCommand())
                 {
                     q.Transaction=tx;q.CommandText="UPDATE Invoices SET UpdatedAt=@now WHERE Uid=@uid";

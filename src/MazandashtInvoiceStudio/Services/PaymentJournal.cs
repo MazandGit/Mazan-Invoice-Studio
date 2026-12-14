@@ -1,11 +1,12 @@
 using System;
 using System.Data;
 using System.Globalization;
+using System.Linq;
 using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services
 {
-    // Projection of the authoritative invoice/payment records: there is no second payment ledger to drift.
+    // Projects invoice-owned Payments and explicit bank allocations without merging their source records.
     internal static class PaymentJournal
     {
         internal static DataTable Load(bool includeDrafts=false)
@@ -31,6 +32,16 @@ namespace MazandashtInvoiceStudio.Services
                     DateTime date=payment.IsConfirmed?(payment.PaymentDate??invoice.IssueDate):(payment.DueDate??invoice.IssueDate);
                     Add(table,invoice,date,purchase?"پرداخت":"دریافت",text,payment.EffectiveAmount(invoice.Options.CalculateDecimals),purchase,payment.IsConfirmed?0:payment.Amount,payment.StateLabel);
                 }
+                if(invoice.Status!="پیش‌نویس")
+                    foreach(var allocation in invoice.BankTransactionAllocations.Where(item=>item.IsLinked))
+                    {
+                        string text="دفتر تراکنش بانکی"+(string.IsNullOrWhiteSpace(allocation.Bank)?"":" · "+allocation.Bank)+
+                            (string.IsNullOrWhiteSpace(allocation.Reference)?"":" · پیگیری "+allocation.Reference)+" · تراکنش "+allocation.TransactionId+
+                            (string.IsNullOrWhiteSpace(allocation.Description)?"":" · "+allocation.Description);
+                        Add(table,invoice,allocation.TransactionDate,purchase?"پرداخت بانکی":"دریافت بانکی",text,
+                            allocation.EffectiveAmount(invoice.Options.CalculateDecimals),purchase,allocation.IsConfirmed?0:allocation.Amount,
+                            allocation.ConfirmationLabel);
+                    }
             }
             table.DefaultView.Sort="[تاریخ مرتب‌سازی] DESC, [شماره فاکتور] DESC";return table;
         }

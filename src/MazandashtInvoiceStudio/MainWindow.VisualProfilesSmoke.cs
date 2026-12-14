@@ -21,6 +21,7 @@ namespace MazandashtInvoiceStudio
             {
                 for(int level=0;level<3;level++)
                 {
+                    App.SetSmokeProgress("visual profiles: level "+level+" setup; dispatcher shutdown="+Dispatcher.HasShutdownStarted);
                     Database.SetSetting("AnimationLevel",level.ToString());ApplyVisualProfile();Pump();
                     var background=Application.Current.Resources["VisualIconBackground"] as Brush;
                     if(background==null||!background.IsFrozen||(level==0)!=(background is SolidColorBrush))throw new InvalidOperationException("Visual profile did not select a shared frozen icon surface.");
@@ -29,6 +30,7 @@ namespace MazandashtInvoiceStudio
                     long peak=baseline;var clock=Stopwatch.StartNew();
                     for(int i=0;i<15;i++)
                     {
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" opening flyout");
                         TransferNavButton.Focus();OpenNavigation(TransferNavButton);Pump();
                         var action=navigationAction;
                         if(action==null||action.HasAnimatedProperties!=(level>0)||(navigationIconMotion!=null)!=(level==2))throw new InvalidOperationException("Navigation animation budget disagrees with profile.");
@@ -39,12 +41,30 @@ namespace MazandashtInvoiceStudio
                             var bitmap=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);bitmap.Render(action);
                             using(var output=File.Create(Path.Combine(Database.DataDirectory,"v120-profile-"+level+".png"))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));encoder.Save(output);}
                         }
-                        CloseNavigation();Pump();
-                        if(action.HasAnimatedProperties||navigationFlyout.Child!=null)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
-                        using(var process=Process.GetCurrentProcess())peak=Math.Max(peak,process.WorkingSet64);
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" before CloseNavigation");
+                        CloseNavigation();
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after CloseNavigation");
+                        Pump();
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after close pump; checking animation clocks");
+                        bool retainedAnimation=action.HasAnimatedProperties;
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" animation-clock check complete; checking popup child");
+                        bool retainedVisual=navigationFlyout.Child!=null;
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" popup-child check complete");
+                        if(retainedAnimation||retainedVisual)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" sampling working set");
+                        long currentWorkingSet;using(var process=Process.GetCurrentProcess())currentWorkingSet=process.WorkingSet64;
+                        peak=Math.Max(peak,currentWorkingSet);
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" complete");
                     }
-                    AnimateInlinePanel();if(InlinePanel.HasAnimatedProperties!=(level>0))throw new InvalidOperationException("Panel did not follow profile animation budget.");
-                    InlineClose_Click(this,new RoutedEventArgs());if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
+                    App.SetSmokeProgress("visual profiles: level "+level+" interactions complete; starting inline-panel animation");
+                    AnimateInlinePanel();
+                    App.SetSmokeProgress("visual profiles: level "+level+" inline-panel animation call returned; checking budget");
+                    bool panelAnimated=InlinePanel.HasAnimatedProperties;
+                    App.SetSmokeProgress("visual profiles: level "+level+" inline-panel animation check returned ("+panelAnimated+"); closing panel");
+                    if(panelAnimated!=(level>0))throw new InvalidOperationException("Panel did not follow profile animation budget.");
+                    InlineClose_Click(this,new RoutedEventArgs());
+                    App.SetSmokeProgress("visual profiles: level "+level+" inline-panel close returned; checking clock release");
+                    if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
                     clock.Stop();records.Add("{\"level\":"+level+",\"fps_limit\":"+VisualProfilePolicy.FramesPerSecond(level)+",\"baseline_working_set_bytes\":"+baseline+",\"peak_working_set_bytes\":"+peak+",\"interaction_ms\":"+clock.ElapsedMilliseconds+",\"closed_popup_released\":true}");
                 }
                 Appearance_Click(this,new RoutedEventArgs());Pump();var panel=InlineContent.Content as StackPanel;

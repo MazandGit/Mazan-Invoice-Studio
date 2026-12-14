@@ -22,7 +22,7 @@ namespace MazandashtInvoiceStudio
             invoice=new Invoice {InvoiceNumber="LAYOUT-080",CustomerName="طرف حساب آزمایشی",CustomerCode="۰۰۰۷",CustomerPhone="۰۹۱۱۰۰۰۰۰۰۰"};
             int b=Catalog.SaveBasket("سبد آبی صادراتی",.625m,null,"#3478B8");int c=Catalog.SaveCargo("پرتقال تامسون",2.75m,45000m);
             Catalog.SaveProductCombination(c,b,"تامسون ممتاز باغ شمال");ReloadCatalog();LoadDraft(invoice);
-            ProductCombo.SelectedItem=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);AddSelectedProduct_Click(this,new RoutedEventArgs());
+            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b));AddSelectedProduct_Click(this,new RoutedEventArgs());
             var line=invoice.Lines.Single();line.BasketCount=24;line.GrossWeight=420.5m;
             FocusLine(0,0);Pump();var name=FindChild<TextBox>(LinesGrid.Columns[0].GetCellContent(line));name.Text="تامسون دست‌چین — نام نمایشی سفارش";
             if(!CommitGrid(LinesGrid))throw new InvalidOperationException("Display name edit failed.");
@@ -47,7 +47,7 @@ namespace MazandashtInvoiceStudio
                 {
                     Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintMonochrome",(paper=="A5").ToString());var doc=InvoiceDocument.Printable(invoice);
                     string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
-                    if(text.Contains("افت ٪") || text.Contains("وزن افت") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای پرداخت‌کننده") || !text.Contains("امضای "+invoice.CustomerName))
+                    if(text.Contains("افت ٪") || text.Contains("وزن افت") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای "+invoice.CustomerName) || !text.Contains("امضای حسابدار / نمایندهٔ مجموعه"))
                         throw new InvalidOperationException("Customer print exposed internal loss or omitted cheque dates/named signatures.");
                     var paginator=((IDocumentPaginatorSource)doc).DocumentPaginator;paginator.ComputePageCount();
                     for(int page=0;page<paginator.PageCount;page++)
@@ -63,6 +63,7 @@ namespace MazandashtInvoiceStudio
             for(int index=0;index<35;index++)invoice.Lines.Add(new InvoiceLine {ProductName="محصول آزمایشی چندصفحه‌ای "+index,BasketName="سبد",GrossWeight=10m,Price=100m});
             var multiple=InvoiceDocument.Printable(invoice);var pages=((IDocumentPaginatorSource)multiple).DocumentPaginator;pages.ComputePageCount();
             if(pages.PageCount<2 || !new TextRange(multiple.ContentStart,multiple.ContentEnd).Text.Contains(ReceiptWording.Payments))throw new InvalidOperationException("Multi-page invoice lost content/signatures.");
+            RunManagementPrintDocumentsSmoke();
         }
     }
 }

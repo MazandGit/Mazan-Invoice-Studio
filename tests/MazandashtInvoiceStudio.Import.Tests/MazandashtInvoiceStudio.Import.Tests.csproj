@@ -16,5 +16,10 @@
     <!-- Execute the actual portable production reader, without a WPF or native SQLite runtime. -->
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/CatalogDefinitions.cs" Link="Production/CatalogDefinitions.cs" />
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/CatalogWorkbook.cs" Link="Production/CatalogWorkbook.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Services/WeighbridgeColumnCatalog.cs" Link="Production/WeighbridgeColumnCatalog.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Services/WeighbridgeTemplate.cs" Link="Production/WeighbridgeTemplate.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Services/WeighbridgeImportWizard.cs" Link="Production/WeighbridgeImportWizard.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Models/BankTransactionModels.cs" Link="Production/BankTransactionModels.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Services/BankTransactionImportWizard.cs" Link="Production/BankTransactionImportWizard.cs" />
   </ItemGroup>
 </Project>

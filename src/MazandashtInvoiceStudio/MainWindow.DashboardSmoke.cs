@@ -10,10 +10,37 @@ namespace MazandashtInvoiceStudio
     {
         internal void RunDashboardSmoke()
         {
-            WaitForImport(()=>dashboardLoading.IsCompleted);Pump();
+            WaitForImport(()=>dashboardLoading.IsCompleted&&dashboardFeedsLoading.IsCompleted);Pump();
             if(!dashboardActive||DashboardScroll.Visibility!=Visibility.Visible||InvoiceScroll.Visibility!=Visibility.Collapsed||InvoiceControls.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Startup is not the independent dashboard.");
+            if(dashboardCharts==null||dashboardCharts.Children.Count!=3||dashboardSlides.Count<2||dashboardSlideTimer==null||dashboardWeatherStatus==null||dashboardNewsStatus==null||dashboardPending.RowStyle!=(Style)FindResource("PendingListRowStyle"))throw new InvalidOperationException("Dashboard analytics, rotating slides, feed widgets, or pending-row contrast are missing.");
+            if(!DashboardFeedService.IsValidEndpoint("https://example.com/feed.json")||DashboardFeedService.IsValidEndpoint("http://example.com/feed.json")||DashboardFeedService.IsValidEndpoint("https://localhost/feed.json")||DashboardFeedService.IsValidEndpoint("https://example.com/feed.json?api_key=secret"))throw new InvalidOperationException("Dashboard feed validation accepted an insecure or credential-bearing endpoint.");
+            string weather=DashboardFeedService.FormatWeather("{\"current\":{\"temperature_2m\":18.5,\"weather_code\":0},\"current_units\":{\"temperature_2m\":\"°C\"}}","ساری");
+            if(!weather.Contains("ساری")||!weather.Contains("۱۸.۵")||!weather.Contains("آسمان صاف")||!DashboardFeedService.FormatNews("{\"articles\":[{\"title\":\"خبر آزمایشی\",\"summary\":\"شرح کوتاه\"}]}").Contains("خبر آزمایشی"))throw new InvalidOperationException("Configured dashboard JSON feeds did not parse the supported weather/news fields.");
+            dashboardSlideTimer.Stop();
+            int slideBefore=dashboardSlideIndex;
+            dashboardSecondsToNextSlide=12;
+            for(int second=0;second<12;second++)DashboardSlideTimer_Tick(this,EventArgs.Empty);
+            if(dashboardSlideIndex!=(slideBefore+1)%dashboardSlides.Count||dashboardSecondsToNextSlide!=12)
+                throw new InvalidOperationException("Dashboard live countdown did not advance the next slide.");
+            dashboardSlideTimer.Start();
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
-            if(BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Min(railPoint.X,railOther.X))>3)throw new InvalidOperationException("Brand badge is not twice size and centered across the rail/workspace boundary.");
+            var commandOrigin=WindowCommands.PointToScreen(new Point(0,0));var logoOrigin=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth,0));
+            if(NavigationRail.ActualWidth<68||NavigationRail.ActualWidth>76||BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Max(railPoint.X,railOther.X))>3)throw new InvalidOperationException("The left navigation rail is not compact or the brand badge is not centered across its workspace boundary.");
+            if(commandOrigin.X<logoOrigin.X-3||WindowCommands.ActualHeight>60||SecondMonitorDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window and second-display controls are not visible and separated at the upper-left frame.");
+            if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
+            if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
+                System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)
+                throw new InvalidOperationException("The pinned invoice action bar is not hidden on the dashboard or placed outside the invoice scroll area.");
+            var currencyHeader=System.Windows.Media.VisualTreeHelper.GetParent(CurrencyButton) as System.Windows.Controls.Grid;
+            if(currencyHeader==null || System.Windows.Controls.Grid.GetColumn(CurrencyButton)!=1 || currencyHeader.ColumnDefinitions.Count!=3 ||
+                currencyHeader.ColumnDefinitions[0].Width.GridUnitType!=GridUnitType.Star || currencyHeader.ColumnDefinitions[2].Width.GridUnitType!=GridUnitType.Star ||
+                Math.Abs(currencyHeader.ColumnDefinitions[0].Width.Value-currencyHeader.ColumnDefinitions[2].Width.Value)>0.001 ||
+                currencyHeader.ColumnDefinitions[1].Width.GridUnitType!=GridUnitType.Auto || CurrencyButton.HorizontalAlignment!=HorizontalAlignment.Center ||
+                string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(CurrencyButton)))
+                throw new InvalidOperationException("The single accessible currency control is not centered in the invoice header.");
+            DependencyObject currencyAncestor=CurrencyButton;
+            while(currencyAncestor!=null && !ReferenceEquals(currencyAncestor,InvoiceActionBar))currencyAncestor=System.Windows.Media.VisualTreeHelper.GetParent(currencyAncestor);
+            if(ReferenceEquals(currencyAncestor,InvoiceActionBar))throw new InvalidOperationException("The invoice currency control is still inside the bottom action bar.");
             NavigationScroll.ScrollToBottom();Pump();
             var menuTop=NavigationScroll.PointToScreen(new Point(0,0));var logoBottom=BrandBadge.PointToScreen(new Point(0,BrandBadge.ActualHeight));
             if(menuTop.Y<logoBottom.Y+3)throw new InvalidOperationException("Scrolling navigation can move controls under the brand badge.");NavigationScroll.ScrollToTop();Pump();
@@ -27,10 +54,80 @@ namespace MazandashtInvoiceStudio
             if(metrics.Purchases!=100250m||metrics.Paid!=20000m||metrics.Sales!=20000m||metrics.Received!=25000m||metrics.NetPurchased!=100.25m||metrics.GrossPurchased!=105.25m||metrics.Baskets!=10||metrics.Payables!=85250m||metrics.Receivables!=0||metrics.DraftCount!=1||metrics.Pending.Rows.Count!=1)throw new InvalidOperationException("Dashboard mixed pending payments, drafts, currencies or counterparty balances.");
             var archive=Database.LoadInvoices().Rows.Cast<DataRow>().Single(r=>Convert.ToString(r["شناسه یکتا"])==buy.Uid);if((decimal)archive["پرداخت"]!=20000m)throw new InvalidOperationException("Archive still counts unconfirmed cheque as paid.");
             dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);if(dashboardData==null)throw new InvalidOperationException("Dashboard refresh failed.");
-            ShowSettingsHub(3);InlineClose_Click(this,new RoutedEventArgs());if(!dashboardActive)throw new InvalidOperationException("Closing a dashboard tool returned to invoice instead of dashboard.");
-            invoice=null;if(!TryNewInvoice("purchase"))throw new InvalidOperationException("New purchase route was cancelled.");ShowInvoiceEditor();if(dashboardActive||InvoiceScroll.Visibility!=Visibility.Visible||invoice.Options.Kind!="purchase")throw new InvalidOperationException("Invoice registration route failed.");
+            ShowSettingsHub(3);InlineClose_Click(this,new RoutedEventArgs());if(!dashboardActive)throw new InvalidOperationException("Closing a dashboard tool did not return to the dashboard.");
+            RunPaymentTemplateSmoke();
+            invoice=null;if(!TryNewInvoice("purchase"))throw new InvalidOperationException("New purchase route was cancelled.");ShowInvoiceEditor();Pump();if(dashboardActive||InvoiceScroll.Visibility!=Visibility.Visible||invoice.Options.Kind!="purchase")throw new InvalidOperationException("Invoice registration route failed.");if(InvoiceActionBar.Visibility!=Visibility.Visible)throw new InvalidOperationException("The pinned invoice actions did not follow the active invoice workspace.");
             PaymentsExpander.IsExpanded=true;Pump();if(InvoiceRowsCard.Visibility!=Visibility.Visible)throw new InvalidOperationException("Opening payments hid invoice lines.");PaymentsExpander.IsExpanded=false;
             OpenQuick("basket");ShowDashboard();if(QuickPanel.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Quick editor remained over the dashboard.");ShowInvoiceEditor();
+            RunInvoiceActionsSmoke();
+        }
+
+        private void RunInvoiceActionsSmoke()
+        {
+            var saved = new Invoice { InvoiceNumber = "ACTION-REFRESH-DELETE", CustomerName = "حساب آزمون عملیات", Status = "پیش‌نویس" };
+            saved.Options.Kind = "purchase";
+            saved.Lines.Add(new InvoiceLine { ProductName = "قلم آزمون", GrossWeight = 2m, Price = 10m });
+            Database.SaveInvoice(saved);
+            LoadDraft(saved);
+            decimal savedPrice = invoice.Lines[0].Price;
+            invoice.Lines[0].Price = 999m;
+
+            Action chooseNotice = () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (NoticeLayer.Visibility != Visibility.Visible || NoticeButtons.Children.Count < 2)
+                    throw new InvalidOperationException("Invoice-action confirmation did not appear.");
+                ((System.Windows.Controls.Button)NoticeButtons.Children[0]).RaiseEvent(
+                    new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }));
+            chooseNotice();
+            RefreshInvoice_Click(this, new RoutedEventArgs());
+            if (invoice.Lines[0].Price != savedPrice)
+                throw new InvalidOperationException("Confirmed invoice refresh did not discard unsaved edits and reload the stored draft.");
+
+            invoice.Lines[0].Price = 777m;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (NoticeLayer.Visibility != Visibility.Visible || NoticeButtons.Children.Count < 2)
+                    throw new InvalidOperationException("Invoice refresh confirmation did not appear for the decline test.");
+                ((System.Windows.Controls.Button)NoticeButtons.Children[1]).RaiseEvent(
+                    new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }));
+            RefreshInvoice_Click(this, new RoutedEventArgs());
+            if (invoice.Lines[0].Price != 777m)
+                throw new InvalidOperationException("Declining invoice refresh discarded the current edits.");
+
+            string uid = invoice.Uid;
+            chooseNotice();
+            DeleteInvoice_Click(this, new RoutedEventArgs());
+            if (Database.LoadInvoiceByUid(uid) != null || invoice.Uid == uid)
+                throw new InvalidOperationException("Confirmed draft deletion did not remove the saved invoice and reset the editor.");
+        }
+
+        private void RunPaymentTemplateSmoke()
+        {
+            string currency=NewPolicy("purchase").Currency;
+            string templateKey=PaymentTemplateService.StorageSettingKey("purchase",currency);
+            string autoKey=PaymentTemplateService.AutoApplySettingKey("purchase",currency);
+            string oldTemplate=Database.GetSetting(templateKey,"");
+            string oldAuto=Database.GetSetting(autoKey,"False");
+            try
+            {
+                var planned=new Payment {Method="چک",Amount=1250m,Bank="ملت",Notes="قسط نخست",ChequeNumber="OLD-CHEQUE",TrackingCode="OLD-TRACK",DueDate=DateTime.Today.AddDays(7),PaymentDate=DateTime.Today,IsConfirmed=true};
+                PaymentTemplateService.Save(new[]{planned},DateTime.Today,"purchase",currency);
+                Database.SetSetting(autoKey,"True");
+                invoice=null;NewInvoice("purchase");
+                if(invoice.Payments.Count!=1)throw new InvalidOperationException("A matching auto-apply payment plan was not added to the new draft.");
+                var created=invoice.Payments[0];
+                if(created.ConfirmationState!="pending"||created.IsConfirmed||created.PaymentDate.HasValue||!string.IsNullOrWhiteSpace(created.ChequeNumber)||!string.IsNullOrWhiteSpace(created.TrackingCode)||created.HasReceiptEvidence||created.EvidenceKey==planned.EvidenceKey||created.Amount!=1250m||created.DueDate!=invoice.IssueDate.Date.AddDays(7)||invoice.Paid!=0m)
+                    throw new InvalidOperationException("A payment plan copied real settlement evidence or affected the paid balance.");
+                created.Validate();
+            }
+            finally
+            {
+                Database.SetSetting(templateKey,oldTemplate);
+                Database.SetSetting(autoKey,oldAuto);
+                invoice=null;
+            }
         }
     }
 }
