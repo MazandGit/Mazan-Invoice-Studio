@@ -88,7 +88,11 @@ namespace MazandashtInvoiceStudio
             var styled=InvoiceDocument.Printable(invoice);var amountCell=styled.Blocks.OfType<Table>().Skip(2).First().RowGroups[0].Rows[1].Cells.Last();
             if(amountCell.FontSize!=14 || ((SolidColorBrush)amountCell.Foreground).Color!=(Color)ColorConverter.ConvertFromString("#176B5B"))throw new InvalidOperationException("Per-kind column typography/color failed.");
             SavePrint(styled,"v05-configured-column-A4.png");Database.SetSetting("Column.sale.8.size","12");Database.SetSetting("Column.sale.8.color","#172536");Database.SetSetting("PrintMonochrome","True");ApplyAppearance();Pump();
-            Preview_Click(this,new RoutedEventArgs());Pump();if(InlinePanel.Visibility!=Visibility.Visible || !(InlineContent.Content is System.Windows.Controls.FlowDocumentPageViewer))throw new InvalidOperationException("Actual inline preview failed.");InlineClose_Click(this,new RoutedEventArgs());
+            Preview_Click(this,new RoutedEventArgs());Pump();
+            var actualPreview=InlineContent.Content as System.Windows.Controls.DockPanel;
+            var actualPreviewViewer=actualPreview?.Children.OfType<System.Windows.Controls.FlowDocumentPageViewer>().SingleOrDefault();
+            if(InlinePanel.Visibility!=Visibility.Visible || actualPreviewViewer?.Document==null)throw new InvalidOperationException("Actual inline preview failed.");
+            InlineClose_Click(this,new RoutedEventArgs());
             Dispatcher.BeginInvoke(new Action(()=>{if(NoticeLayer.Visibility!=Visibility.Visible)throw new InvalidOperationException("Inline confirmation not shown.");RaiseKey(System.Windows.Input.Key.Enter);if(NoticeLayer.Visibility!=Visibility.Visible)throw new InvalidOperationException("Enter accepted confirmation.");((System.Windows.Controls.Button)NoticeButtons.Children[NoticeButtons.Children.Count-1]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));}));
             if(UiNotice.Show("آزمون تأیید درون‌صفحه‌ای","آزمون",MessageBoxButton.YesNo)!=MessageBoxResult.No || Application.Current.Windows.Cast<Window>().Count(w=>w.IsVisible)!=1)throw new InvalidOperationException("Inline confirmation default-No failed.");Pump();
             var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(this);
