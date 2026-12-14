@@ -18,6 +18,7 @@ namespace MazandashtInvoiceStudio
         private readonly ObservableCollection<Customer> customers = new ObservableCollection<Customer>();
         private readonly ObservableCollection<Product> products = new ObservableCollection<Product>();
         private Invoice invoice;
+        private bool loadingCustomers;
 
         public MainWindow()
         {
@@ -33,24 +34,29 @@ namespace MazandashtInvoiceStudio
         private void LoadCustomers()
         {
             int selectedId=invoice?.CustomerId??0;
-            customers.Clear();
-            using (var connection = Database.Open())
-            using (var command = connection.CreateCommand())
+            loadingCustomers=true;
+            try
             {
-                command.CommandText = "SELECT Id,Code,Name,Phone,Details,PartyRole FROM Customers ORDER BY Name";
-                using (var reader = command.ExecuteReader())
-                    while (reader.Read())
-                        customers.Add(new Customer
-                        {
-                            Id = reader.GetInt32(0),
-                            Code = reader.GetString(1),
-                            Name = reader.GetString(2),
-                            Details=reader.IsDBNull(4)?"":reader.GetString(4),PartyRole=reader.IsDBNull(5)?"نامشخص":reader.GetString(5),
-                            Phone = reader.IsDBNull(3) ? "" : reader.GetString(3)
-                        });
+                customers.Clear();
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT Id,Code,Name,Phone,Details,PartyRole FROM Customers ORDER BY Name";
+                    using (var reader = command.ExecuteReader())
+                        while (reader.Read())
+                            customers.Add(new Customer
+                            {
+                                Id = reader.GetInt32(0),
+                                Code = reader.GetString(1),
+                                Name = reader.GetString(2),
+                                Details=reader.IsDBNull(4)?"":reader.GetString(4),PartyRole=reader.IsDBNull(5)?"نامشخص":reader.GetString(5),
+                                Phone = reader.IsDBNull(3) ? "" : reader.GetString(3)
+                            });
+                }
+                CustomerCombo.ItemsSource = customers;
+                if(selectedId>0)CustomerCombo.SelectedItem=customers.FirstOrDefault(c=>c.Id==selectedId);
             }
-            CustomerCombo.ItemsSource = customers;
-            if(selectedId>0)CustomerCombo.SelectedItem=customers.FirstOrDefault(c=>c.Id==selectedId);
+            finally{loadingCustomers=false;}
         }
 
         private void LoadProducts()
@@ -486,6 +492,7 @@ namespace MazandashtInvoiceStudio
 
         private void CustomerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if(loadingCustomers)return;
             InvoicePartySelectionChanged();
             LoadInvoiceBankTransactions();
         }
