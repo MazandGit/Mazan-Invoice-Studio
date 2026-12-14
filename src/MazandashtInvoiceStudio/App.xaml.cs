@@ -168,7 +168,7 @@ namespace MazandashtInvoiceStudio
                 var viewer=new System.Windows.Controls.FlowDocumentPageViewer {Document=single};
                 viewer.Measure(new Size(1000,900));viewer.Arrange(new Rect(0,0,1000,900));viewer.UpdateLayout();
                 var text=new TextRange(single.ContentStart,single.ContentEnd).Text;
-                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("امضای تحویل کالا به‌تنهایی"))throw new InvalidOperationException("Persian print / receipt separation failed.");
+                if(text.Any(ch=>ch>='0' && ch<='9') || !text.Contains("تحویل کالا به‌تنهایی تأیید دریافت وجه یا تسویه نیست"))throw new InvalidOperationException("Persian print / receipt separation failed.");
                 var pp=((IDocumentPaginatorSource)single).DocumentPaginator;pp.ComputePageCount();
                 var visual=pp.GetPage(0).Visual;
                 var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)single.PageWidth,(int)single.PageHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(visual);
