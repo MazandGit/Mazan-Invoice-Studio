@@ -82,7 +82,8 @@ namespace MazandashtInvoiceStudio.Services
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = @"INSERT INTO BankTransactions(TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency,Bank,Reference,Description,ConfirmationState,CreatedAt,UpdatedAt)
+                    command.CommandText = @"INSERT INTO Customers(Code,Name,Phone,PartyRole) VALUES('DELETE-BANK','حساب آزمون','','هر دو');
+INSERT INTO BankTransactions(TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency,Bank,Reference,Description,ConfirmationState,CreatedAt,UpdatedAt)
 VALUES('DELETE-BANK-TX','DELETE-BANK','حساب آزمون','2026-12-13','debit',10,'10','تومان','','DELETE-BANK-REF','','pending',@now,@now);
 INSERT INTO BankTransactionAllocations(TransactionId,InvoiceUid,Amount,AmountExact,CreatedAt,UpdatedAt)
 VALUES('DELETE-BANK-TX',@uid,10,'10',@now,@now);";
