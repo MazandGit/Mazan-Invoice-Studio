@@ -10,6 +10,19 @@ namespace MazandashtInvoiceStudio
     {
         internal void RunDashboardSmoke()
         {
+            var example=new DataTable();example.Columns.Add("Id",typeof(int));
+            example.Rows.Add(1);example.Rows.Add(2);example.Rows.Add(3);
+            var excluded=new System.Collections.Generic.HashSet<DataRow>{example.Rows[1]};
+            var subsetRows=IncludedRows(example,excluded);
+            if(subsetRows.Rows.Count!=2 || (int)subsetRows.Rows[1][0]!=3 || example.Rows.Count!=3)
+                throw new InvalidOperationException("Row exclusion changed source data or order.");
+            excluded.Clear();
+            if(IncludedRows(example,excluded).Rows.Count!=3)throw new InvalidOperationException("Row restoration failed.");
+            if(!WallPanel.Metric(Enumerable.Range(1,15).Select(i=>(decimal)i).ToArray(),2).Contains("100.0"))
+                throw new InvalidOperationException("RSI calculation failed.");
+            OpenWall();Pump();
+            if(!(InlineContent.Content is WallPanel) || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Wall preview must stay inline.");
+            InlineClose_Click(this,new RoutedEventArgs());
             WaitForImport(()=>dashboardLoading.IsCompleted);Pump();
             if(!dashboardActive||DashboardScroll.Visibility!=Visibility.Visible||InvoiceScroll.Visibility!=Visibility.Collapsed||InvoiceControls.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Startup is not the independent dashboard.");
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
@@ -34,3 +47,4 @@ namespace MazandashtInvoiceStudio
         }
     }
 }
+

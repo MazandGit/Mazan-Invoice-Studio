@@ -63,7 +63,9 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(new TextBlock {Text="واحد نمایش و بازهٔ زمانی گزارش‌ها را انتخاب کنید.",Foreground=Brush("#62766D"),Margin=new Thickness(0,4,0,14)});
             var tools=new WrapPanel();dashboardCurrency=Choice(new[]{"ریال","تومان","دلار","یورو"});string displayCode=Database.GetSetting("DisplayCurrencyCode","IRR");dashboardCurrency.SelectedItem=displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":"ریال";dashboardPeriod=Choice(new[]{"امروز","ماه جاری","همهٔ تاریخ‌ها"},1);
             var refresh=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphRefresh"), Content="بازخوانی"};var purchase=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphBuy"), Content="ثبت فاکتور خرید",Background=Brush("#176B55"),Foreground=Brushes.White};var sale=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphSell"), Content="ثبت فاکتور فروش"};var resume=new Button {Style=(Style)FindResource("SoftAction"), ContentTemplate=(DataTemplate)FindResource("GlyphEdit"), Content="ادامهٔ فاکتور باز"};
-            foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume})tools.Children.Add(item);root.Children.Add(tools);
+            var display=new Button {Content="نمایشگر دوم و اسلایدها",Style=(Style)FindResource("SoftAction"),ContentTemplate=(DataTemplate)FindResource("GlyphEye")};
+            display.Click+=(s,e)=>OpenWall();
+            foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume,display})tools.Children.Add(item);root.Children.Add(tools);
             purchase.Click+=(s,e)=>{if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}};
             sale.Click+=(s,e)=>{if(TryNewInvoice("sale")){ShowInvoiceEditor();CustomerCombo.Focus();}};resume.Click+=(s,e)=>ShowInvoiceEditor();
             dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,10)};root.Children.Add(dashboardCards);
@@ -152,3 +154,4 @@ namespace MazandashtInvoiceStudio
         }
     }
 }
+

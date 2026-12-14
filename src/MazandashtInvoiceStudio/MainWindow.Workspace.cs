@@ -362,6 +362,39 @@ namespace MazandashtInvoiceStudio
             var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;FinancialImportPlan financialPlan=null;string file=null;bool reading=false;
             Func<string> mode=()=>policy.SelectedIndex==1?"replace":policy.SelectedIndex==2?"new":"merge";
             Action invalidate=()=>{plan=null;financialPlan=null;apply.IsEnabled=false;result.ItemsSource=null;};
+            var ignored=new HashSet<DataRow>();
+            raw.SelectionMode=DataGridSelectionMode.Single;
+            raw.Name=financial?"FinanceSourceRows":"CatalogSourceRows";
+            raw.RowHeaderWidth=62;
+            var filterBar=new WrapPanel();
+            var toggle=new Button {Content="کنار گذاشتن / بازگرداندن ردیف · Esc"};
+            var count=Label("");
+            filterBar.Children.Add(toggle);filterBar.Children.Add(count);
+            root.Children.Insert(root.Children.IndexOf(raw),filterBar);
+            Action recount=()=>count.Text=source==null?"":(source.Rows.Count-ignored.Count)+" ردیف برای ورود  ·  "+ignored.Count+" کنار گذاشته شده";
+            Action<DataGridRow> paint=row=>{
+                var item=row.Item as DataRowView;
+                bool excluded=item!=null && ignored.Contains(item.Row);
+                row.Header=excluded?"صرف‌نظر":"ورود";
+                row.Opacity=excluded?0.55:1;
+            };
+            raw.LoadingRow+=(s,e)=>paint(e.Row);
+            Action changeRow=()=>{
+                if(source==null || !(raw.SelectedItem is DataRowView item))return;
+                if(queue.Any(x=>x.Original==source))
+                {
+                    message.Text="این جدول در صف است. ابتدا مورد قبلی را از صف حذف کنید و پس از تغییر دوباره به صف بیفزایید.";
+                    message.BringIntoView();return;
+                }
+                if(!ignored.Add(item.Row))ignored.Remove(item.Row);
+                invalidate();recount();
+                if(raw.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow row)paint(row);
+            };
+            toggle.Click+=(s,e)=>changeRow();
+            raw.PreviewKeyDown+=(s,e)=>{
+                if(e.Key==Key.Escape){e.Handled=true;if(!e.IsRepeat)changeRow();}
+                if(e.Key==Key.Enter){e.Handled=true;stage.Focus();stage.BringIntoView();}
+            };
             Action map=()=>
             {
                 invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;var schema=(CatalogSchema)group.SelectedItem;
@@ -373,7 +406,7 @@ namespace MazandashtInvoiceStudio
                     var match=schema.Fields.FirstOrDefault(f=>CatalogImportNames.Matches(col.ColumnName,f.Key,f.Title)) ?? (financial?null:schema.Fields.FirstOrDefault(f=>f.Key==CatalogImportNames.Field(schema.Key,col.ColumnName)));
                     if(match!=null)box.SelectedItem=match;box.SelectionChanged+=(sender,args)=>invalidate();line.Children.Add(box);mapping.Children.Add(line);maps[col.ColumnName]=box;
                 }
-                raw.ItemsSource=source.DefaultView;raw.Visibility=Visibility.Visible;
+                recount();raw.ItemsSource=source.DefaultView;raw.Visibility=Visibility.Visible;
                 message.Text="ستون‌های الزامی: "+string.Join("، ",schema.Fields.Where(f=>f.Required).Select(f=>f.Title));
             };
             Func<ImportRequest> current=()=>
@@ -383,7 +416,8 @@ namespace MazandashtInvoiceStudio
                 foreach(var m in maps)if(m.Value.SelectedItem is CatalogField field && field.Key.Length>0)request.Mapping[m.Key]=field.Key;
                 if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count)throw new FormatException("هر ستون مقصد فقط یک‌بار نگاشت شود.");
                 foreach(var f in schema.Fields.Where(f=>f.Required))if(!request.Mapping.Values.Contains(f.Key))throw new FormatException("ستون الزامی نگاشت نشده: "+f.Title);
-                request.Data=CatalogWorkbook.MappedData(source,request.Mapping);return request;
+                var included=IncludedRows(source,ignored);
+                request.Data=CatalogWorkbook.MappedData(included,request.Mapping);return request;
             };
             Func<Task> read=async()=>
             {
@@ -392,7 +426,7 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));map();
+                    ignored.Clear();source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));map();
                     message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
                 catch(Exception ex){source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
@@ -413,7 +447,7 @@ namespace MazandashtInvoiceStudio
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();policy.SelectionChanged+=(sender,args)=>invalidate();currency.SelectionChanged+=(sender,args)=>invalidate();
             stage.Click+=(sender,args)=>
             {
-                try{var request=current();string identity=StagedImport.Identity(file,Convert.ToString(sheet.SelectedItem),request);if(queue.Any(q=>q.Fingerprint==identity))throw new InvalidOperationException("همین شیت و نگاشت در صف وجود دارد؛ برای اصلاح، مورد قبلی را حذف کنید.");queue.Add(new StagedImport {Fingerprint=identity,Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";}
+                try{var request=current();string identity=StagedImport.Identity(file,Convert.ToString(sheet.SelectedItem),request);if(queue.Any(q=>q.Fingerprint==identity))throw new InvalidOperationException("همین شیت و نگاشت در صف وجود دارد؛ برای اصلاح، مورد قبلی را حذف کنید.");queue.Add(new StagedImport {Original=source,Fingerprint=identity,Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";}
                 catch(Exception ex){message.Text=ex.Message;}
             };
             remove.Click+=(sender,args)=>{if(queued.SelectedItem is StagedImport item)queue.Remove(item);invalidate();};clear.Click+=(sender,args)=>{queue.Clear();invalidate();};
@@ -457,9 +491,16 @@ namespace MazandashtInvoiceStudio
             all.Click+=(sender,args)=>{var dialog=new SaveFileDialog {Filter="Excel|*.xlsx",FileName="Mazan-Catalogs.xlsx"};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.Export(dialog.FileName);message.Text="بسته همه اطلاعات پایه ذخیره شد.";}catch(Exception ex){message.Text=ex.Message;}};
             root.Children.Add(Label(financial?"اطلاعات پایه را پیش از اسناد مالی وارد کنید. ورود دوباره شناسه و محتوای یکسان، ثبت جدید ایجاد نمی‌کند؛ تغییر محتوای شناسه قبلی رد می‌شود. پرداخت‌های در انتظار در مانده حساب منظور نمی‌شوند. پیش‌نویس‌های واردشده را در آرشیو کنترل و سپس صادر کنید.":"وزن سبد را با واحد کیلوگرم نگاشت کنید. ستون‌های انتخاب‌نشده وارد نمی‌شوند. هر مورد صف، نسخه ثابت نگاشت و سیاست ادغام زمان افزودن را نگه می‌دارد. ثبت کل صف با پشتیبان و در یک تراکنش است."));return root;
         }
+        private static DataTable IncludedRows(DataTable source,HashSet<DataRow> ignored)
+        {
+            var included=source.Clone();
+            foreach(DataRow row in source.Rows)if(!ignored.Contains(row))included.ImportRow(row);
+            if(included.Rows.Count==0)throw new FormatException("هیچ ردیفی برای ورود انتخاب نشده است.");
+            return included;
+        }
         private sealed class StagedImport
         {
-            internal ImportRequest Request;internal string Description,Fingerprint;
+            internal DataTable Original;internal ImportRequest Request;internal string Description,Fingerprint;
             internal static string Identity(string path,string sheet,ImportRequest request)
             {
                 var text=new System.Text.StringBuilder();
@@ -473,3 +514,4 @@ namespace MazandashtInvoiceStudio
         }
     }
 }
+

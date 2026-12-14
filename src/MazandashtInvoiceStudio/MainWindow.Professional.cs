@@ -51,11 +51,45 @@ namespace MazandashtInvoiceStudio
         {
             while(node!=null) { if(node is T found)return found;node=VisualTreeHelper.GetParent(node); } return null;
         }
+        private DateTime issueArmedUntil;
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
             if(e.Key==Key.Escape && navigationFlyout?.IsOpen==true){CloseNavigation();e.Handled=true;return;}
             if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}
-            if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
+            if(NoticeLayer.Visibility==Visibility.Visible)return;
+            var target=Keyboard.FocusedElement as DependencyObject;
+            var button=Ancestor<Button>(target);
+            var input=Ancestor<TextBox>(target);
+            var list=Ancestor<ComboBox>(target);
+            if(list!=null && list.IsDropDownOpen && (e.Key==Key.Enter || e.Key==Key.Escape))return;
+            if(e.Key!=Key.Enter || button!=IssuePrintButton)issueArmedUntil=DateTime.MinValue;
+            if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.None && button!=null)
+            {
+                e.Handled=true;
+                if(e.IsRepeat || !button.IsEnabled)return;
+                if(button==IssuePrintButton && DateTime.UtcNow>issueArmedUntil)
+                {
+                    issueArmedUntil=DateTime.UtcNow.AddSeconds(4);
+                    ArchiveStatus.Text="برای صدور قطعی ظرف ۴ ثانیه دوباره Enter بزنید. لغو با Esc";
+                    return;
+                }
+                issueArmedUntil=DateTime.MinValue;
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,button));
+                return;
+            }
+            if(QuickPanel.IsKeyboardFocusWithin && e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.None && input?.AcceptsReturn!=true)
+            {
+                e.Handled=true;
+                if(!e.IsRepeat)QuickSave_Click(this,new RoutedEventArgs());
+                return;
+            }
+            if(QuickPanel.Visibility==Visibility.Visible && Keyboard.Modifiers==ModifierKeys.Control)return;
+            if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control && InvoiceWorkspace.IsVisible && !InlinePanel.IsVisible)
+            {
+                e.Handled=true;
+                if(!e.IsRepeat && SaveDraftButton.IsEnabled)SaveDraft_Click(this,new RoutedEventArgs());
+                return;
+            }
             if(invoice==null)return;
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control)
@@ -67,18 +101,49 @@ namespace MazandashtInvoiceStudio
             if(e.Key==Key.Escape && QuickPanel.Visibility==Visibility.Visible) { QuickPanel.Visibility=Visibility.Collapsed;e.Handled=true;return; }
             var focused=Keyboard.FocusedElement as DependencyObject;
             var grid=Ancestor<DataGrid>(focused);
+            if(grid!=null && grid!=LinesGrid && grid!=PaymentsGrid)return;
+            if((grid==LinesGrid || grid==PaymentsGrid) && list==null && mods==ModifierKeys.None &&
+               (e.Key==Key.Up || e.Key==Key.Down || e.Key==Key.Left || e.Key==Key.Right))
+            {
+                bool vertical=e.Key==Key.Up || e.Key==Key.Down;
+                if(!vertical && input!=null && input.SelectionLength==0 && input.Text.Length>0)return;
+                var column=grid.CurrentColumn;
+                int row=grid.Items.IndexOf(grid.CurrentItem);
+                if(column==null || row<0)return;
+                e.Handled=true;
+                if(!CommitGrid(grid))return;
+                if(vertical)row+=e.Key==Key.Down?1:-1;
+                else
+                {
+                    var editable=grid.Columns.Where(c=>c.Visibility==Visibility.Visible && !c.IsReadOnly).OrderBy(c=>c.DisplayIndex).ToList();
+                    int index=editable.IndexOf(column)+((e.Key==Key.Left)==(grid.FlowDirection==FlowDirection.RightToLeft)?1:-1);
+                    if(index<0 || index>=editable.Count)return;
+                    column=editable[index];
+                }
+                if(row<0 || row>=grid.Items.Count)return;
+                var item=grid.Items[row];
+                grid.SelectedItem=item;grid.CurrentCell=new DataGridCellInfo(item,column);grid.ScrollIntoView(item,column);
+                grid.Dispatcher.BeginInvoke(new Action(()=>{grid.Focus();grid.BeginEdit();FocusEditor(grid);}),System.Windows.Threading.DispatcherPriority.Input);
+                return;
+            }
             if(grid==LinesGrid && e.Key==Key.Insert && mods==ModifierKeys.None)
             { e.Handled=true;if(CommitGrid(LinesGrid)){AddLine_Click(this,new RoutedEventArgs());FocusLine(invoice.Lines.Count-1,2);}return; }
             if(grid==LinesGrid && e.Key==Key.Delete && mods==ModifierKeys.None && Ancestor<TextBox>(focused)==null && Ancestor<ComboBox>(focused)==null)
             { e.Handled=true;RemoveLine_Click(this,new RoutedEventArgs());return; }
             if(e.Key==Key.Decimal && Ancestor<TextBox>(focused) is TextBox numberBox && (grid==LinesGrid || grid==PaymentsGrid || numberBox==PanelPriceBox || numberBox==PanelLossBox || numberBox==DiscountBox || numberBox==TaxRateBox || numberBox==ExtraCostBox || numberBox==QuickTare || numberBox==QuickLoss || numberBox==QuickPrice))
             {int caret=numberBox.SelectionStart;numberBox.SelectedText=".";numberBox.Select(caret+1,0);e.Handled=true;return;}
+            if(e.Key==Key.Tab && grid!=null && (mods==ModifierKeys.None || mods==ModifierKeys.Shift))
+            {
+                if(!CommitGrid(grid))e.Handled=true;
+                return;
+            }
             if(e.Key!=Key.Enter || (mods!=ModifierKeys.None && mods!=ModifierKeys.Shift))return;
+            if(InlinePanel.IsKeyboardFocusWithin && input==null)return;
             var combo=Ancestor<ComboBox>(focused);
             if(combo!=null && combo.IsDropDownOpen) { combo.IsDropDownOpen=false;e.Handled=true;return; }
             var text=Ancestor<TextBox>(focused);
             if(text!=null && text.AcceptsReturn)return;
-            e.Handled=true; // No button, including issue/save, is activated by Enter.
+            e.Handled=true;
             if(grid==LinesGrid || grid==PaymentsGrid)NavigateGrid(grid,mods==ModifierKeys.Shift);
             else (Keyboard.FocusedElement as UIElement)?.MoveFocus(new TraversalRequest(mods==ModifierKeys.Shift?FocusNavigationDirection.Previous:FocusNavigationDirection.Next));
         }
@@ -225,3 +290,4 @@ namespace MazandashtInvoiceStudio
         private void QuickClose_Click(object sender,RoutedEventArgs e)=>QuickPanel.Visibility=Visibility.Collapsed;
     }
 }
+
