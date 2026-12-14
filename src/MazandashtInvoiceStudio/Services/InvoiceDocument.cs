@@ -207,7 +207,7 @@ namespace MazandashtInvoiceStudio.Services
             }
             if(!i.Options.ShowDecimals || !i.Options.CalculateDecimals)doc.Blocks.Add(P(i.Options.CalculateDecimals?"اعشار فقط در نمایش پنهان است؛ محاسبات با دقت کامل انجام شده‌اند.":"وزن صورتحساب، فی و مبالغ طبق تنظیمات اعشار ثبت‌شده در سند محاسبه شده‌اند.",fs-2,false));
             if(!string.IsNullOrWhiteSpace(i.Notes) && Flag("PrintShowNotes"))doc.Blocks.Add(P("توضیحات: "+i.Notes,fs-1,false));
-            if(Flag("PrintShowSignatures"))
+            if(i.Status!="پیش‌نویس" || Flag("PrintShowSignatures"))
             {
                 var consent=Table(usable*.50,usable*.50);consent.Margin=new Thickness(0,12,0,8);
                 var row=new TableRow();consent.RowGroups[0].Rows.Add(row);
@@ -216,12 +216,19 @@ namespace MazandashtInvoiceStudio.Services
                 var goodsTitle=P("بررسی فاکتور و تحویل / دریافت کالا",fs-1,true,TextAlignment.Center);goodsTitle.Foreground=accent;goodsTitle.Margin=new Thickness(0,0,0,4);goods.Blocks.Add(goodsTitle);
                 var goodsStatement=P(ReceiptWording.Goods(i.Options.Kind,i.CustomerName,i.Options.IssuerName),fs-2,false);goodsStatement.Margin=new Thickness(0,2,0,4);goods.Blocks.Add(goodsStatement);
                 var goodsCaveat=P(ReceiptWording.GoodsCaveat,fs-2,false);goodsCaveat.Foreground=MutedText;goodsCaveat.Margin=new Thickness(0,1,0,3);goods.Blocks.Add(goodsCaveat);
+                var invoiceCaveat=P(ReceiptWording.CustomerInvoiceCaveat,fs-2,false);invoiceCaveat.Foreground=MutedText;invoiceCaveat.Margin=new Thickness(0,1,0,3);goods.Blocks.Add(invoiceCaveat);
                 goods.Blocks.Add(Meta("فاکتور",i.InvoiceNumber,fs-2,true));
                 goods.Blocks.Add(P("نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,false));
-                foreach(string signer in new[]{i.CustomerName})
-                {
-                    var space=P("امضای "+signer+":",fs-1,false);space.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);goods.Blocks.Add(space);
-                }
+                var goodsSignatures=Table(Math.Max(100,usable*.50-16),.50,.50);
+                var goodsSignatureRow=new TableRow();goodsSignatures.RowGroups[0].Rows.Add(goodsSignatureRow);
+                var counterpartySignature=new TableCell {Padding=new Thickness(3,2,3,2)};
+                var counterpartySpace=P("امضای "+i.CustomerName+" · "+(purchase?"تحویل‌دهنده":"تحویل‌گیرنده")+": ........................",fs-2,true,TextAlignment.Center);
+                counterpartySpace.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);counterpartySignature.Blocks.Add(counterpartySpace);
+                goodsSignatureRow.Cells.Add(counterpartySignature);
+                var companySignature=new TableCell {Padding=new Thickness(3,2,3,2)};
+                var companySpace=P("امضای حسابدار / نمایندهٔ مجموعه: ........................",fs-2,true,TextAlignment.Center);
+                companySpace.Margin=new Thickness(0,3,0,Math.Max(5,Math.Min(30,Setting("PrintSignatureGapMm",12)))*96/25.4);companySignature.Blocks.Add(companySpace);
+                goodsSignatureRow.Cells.Add(companySignature);goods.Blocks.Add(goodsSignatures);
                 row.Cells.Add(goods);
                 var financial=new TableCell {Padding=new Thickness(7),BorderBrush=NeutralBorder,BorderThickness=new Thickness(1),Background=FinanceTint};
                 var financialTitle=P("تأیید جداگانهٔ پرداخت‌ها و دریافت‌ها",fs-1,true,TextAlignment.Center);financialTitle.Foreground=accent;financialTitle.Margin=new Thickness(0,0,0,4);financial.Blocks.Add(financialTitle);

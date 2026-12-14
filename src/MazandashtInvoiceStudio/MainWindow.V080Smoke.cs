@@ -47,7 +47,7 @@ namespace MazandashtInvoiceStudio
                 {
                     Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintMonochrome",(paper=="A5").ToString());var doc=InvoiceDocument.Printable(invoice);
                     string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
-                    if(text.Contains("افت ٪") || text.Contains("وزن افت") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای پرداخت‌کننده") || !text.Contains("امضای "+invoice.CustomerName))
+                    if(text.Contains("افت ٪") || text.Contains("وزن افت") || !text.Contains("سررسید چک") || !text.Contains("پرداخت / وصول") || !text.Contains("امضای پرداخت‌کننده") || !text.Contains("امضای "+invoice.CustomerName) || !text.Contains("امضای حسابدار / نمایندهٔ مجموعه"))
                         throw new InvalidOperationException("Customer print exposed internal loss or omitted cheque dates/named signatures.");
                     var paginator=((IDocumentPaginatorSource)doc).DocumentPaginator;paginator.ComputePageCount();
                     for(int page=0;page<paginator.PageCount;page++)
@@ -63,6 +63,7 @@ namespace MazandashtInvoiceStudio
             for(int index=0;index<35;index++)invoice.Lines.Add(new InvoiceLine {ProductName="محصول آزمایشی چندصفحه‌ای "+index,BasketName="سبد",GrossWeight=10m,Price=100m});
             var multiple=InvoiceDocument.Printable(invoice);var pages=((IDocumentPaginatorSource)multiple).DocumentPaginator;pages.ComputePageCount();
             if(pages.PageCount<2 || !new TextRange(multiple.ContentStart,multiple.ContentEnd).Text.Contains(ReceiptWording.Payments))throw new InvalidOperationException("Multi-page invoice lost content/signatures.");
+            RunManagementPrintDocumentsSmoke();
         }
     }
 }

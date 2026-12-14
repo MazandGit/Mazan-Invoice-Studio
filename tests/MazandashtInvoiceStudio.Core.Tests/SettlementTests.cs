@@ -77,6 +77,10 @@ namespace MazandashtInvoiceStudio.Core.Tests
             Assert.IsFalse(ReceiptWording.Goods("purchase","رضا احمدی").Contains("وزن افت"));
             StringAssert.Contains(ReceiptWording.Payments,"به‌تنهایی به معنای وصول یا تسویه نیست");
             StringAssert.Contains(ReceiptWording.GoodsCaveat,"به‌تنهایی تأیید دریافت وجه یا تسویه");
+            StringAssert.Contains(ReceiptWording.PendingPaymentReceiptCaveat,"پرداخت یا وصول");
+            StringAssert.Contains(ReceiptWording.LegacyPaymentReceiptCaveat,"تطبیق با مدرک اولیه لازم است");
+            StringAssert.Contains(ReceiptWording.CustomerInvoiceCaveat,"مغایرت یا شرط متفاوت را پیش از امضا");
+            StringAssert.Contains(ReceiptWording.ManagementReview,"چک و تعهد تا زمان وصول قطعی تسویه محسوب نمی‌شوند");
         }
         [TestMethod] public void FractionalPersianLossRemainsDecimalInCalculation()
         {

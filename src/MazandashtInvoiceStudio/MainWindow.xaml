@@ -95,9 +95,11 @@
             <WrapPanel Orientation="Horizontal">
               <Button x:Name="CurrencyButton" ToolTip="واحد پول" Content="تومان ⇄ ریال" Click="Currency_Click"/>
               <Button x:Name="SaveDraftButton" Content="ذخیره" Click="SaveDraft_Click" ToolTip="ذخیره · Ctrl+S"/>
-              <Button Content="پیش‌نمایش" Click="Preview_Click"/>
+              <Button Content="پیش‌نمایش مشتری" Click="Preview_Click"/>
+              <Button x:Name="PreviewManagementButton" Content="پیش‌نمایش مدیریت" Click="PreviewManagement_Click" ToolTip="گزارش داخلی محاسبات و اسناد؛ جدا از نسخه مشتری"/>
               <Button x:Name="IssuePrintButton" Content="صدور" Click="IssueOnly_Click" FontWeight="Bold" FontSize="14" Background="#176B5B" Foreground="White" ToolTip="ثبت نهایی فاکتور"/>
-              <Button x:Name="PrintButton" Content="چاپ" Click="PrintCurrent_Click"/>
+              <Button x:Name="PrintButton" Content="چاپ مشتری" Click="PrintCurrent_Click"/>
+              <Button x:Name="PrintManagementButton" Content="چاپ مدیریت" Click="PrintManagement_Click" ToolTip="چاپ نسخه داخلی برای حسابدار و مدیر / سرپرست"/>
               <Button Content="تسویه" Click="Settlement_Click" ToolTip="ثبت تسویه پس از صدور، بدون تغییر اقلام فاکتور"/>
             </WrapPanel>
           </StackPanel>
@@ -377,7 +379,7 @@
                       <DataGridTextColumn Header="توضیحات" Binding="{Binding Notes}" Width="*" MinWidth="80"/>
                       <DataGridCheckBoxColumn Header="تأیید پرداخت / وصول" IsThreeState="True" Binding="{Binding ConfirmationChoice,UpdateSourceTrigger=PropertyChanged}" Width="120" MinWidth="80"/>
                       <DataGridTextColumn Header="وضعیت" Binding="{Binding StateLabel}" IsReadOnly="True" Width="180" MinWidth="80"/>
-                      <DataGridTemplateColumn Header="رسید" Width="140" MinWidth="120">
+                      <DataGridTemplateColumn Header="تصویر رسید" Width="140" MinWidth="120">
                         <DataGridTemplateColumn.CellTemplate>
                           <DataTemplate>
                             <Button Content="{Binding ReceiptEvidenceLabel}" Tag="{Binding}" Click="PaymentReceiptEvidence_Click" Padding="5,3"/>
