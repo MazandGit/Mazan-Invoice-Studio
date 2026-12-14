@@ -7,7 +7,7 @@ namespace MazandashtInvoiceStudio.Core
 {
     public static class TabularText
     {
-        public static List<string[]> Csv(string text,char delimiter=',')
+        public static List<string[]> Csv(string text,char delimiter=',',bool preserveEmptyRows=false)
         {
             var rows=new List<string[]>();var row=new List<string>();var cell=new StringBuilder();bool quoted=false,ended=false;
             for(int i=0;i<text.Length;i++)
@@ -15,11 +15,11 @@ namespace MazandashtInvoiceStudio.Core
                 char c=text[i];if(quoted){if(c=='"'){if(i+1<text.Length && text[i+1]=='"'){cell.Append('"');i++;}else{quoted=false;ended=true;}}else cell.Append(c);continue;}
                 if(c=='"' && cell.Length==0 && !ended){quoted=true;continue;}
                 if(c==delimiter){row.Add(cell.ToString());cell.Clear();ended=false;}
-                else if(c=='\r' || c=='\n'){if(c=='\r' && i+1<text.Length && text[i+1]=='\n')i++;row.Add(cell.ToString());if(row.Exists(v=>!string.IsNullOrWhiteSpace(v)))rows.Add(row.ToArray());row.Clear();cell.Clear();ended=false;}
+                else if(c=='\r' || c=='\n'){if(c=='\r' && i+1<text.Length && text[i+1]=='\n')i++;row.Add(cell.ToString());if(preserveEmptyRows||row.Exists(v=>!string.IsNullOrWhiteSpace(v)))rows.Add(row.ToArray());row.Clear();cell.Clear();ended=false;}
                 else {if(ended && !char.IsWhiteSpace(c))throw new FormatException("پس از پایان نقل‌قول، جداکننده ستون لازم است.");if(!ended)cell.Append(c);}
                 if(rows.Count>20000 || row.Count>100 || cell.Length>20000)throw new FormatException("حد ورودی: ۲۰۰۰۰ ردیف، ۱۰۰ ستون و ۲۰۰۰۰ نویسه در سلول.");
             }
-            if(quoted)throw new FormatException("نقل‌قول CSV بسته نشده است.");if(cell.Length>0 || row.Count>0 || ended){row.Add(cell.ToString());if(row.Exists(v=>!string.IsNullOrWhiteSpace(v)))rows.Add(row.ToArray());}if(rows.Count>20000 || rows.Exists(r=>r.Length>100))throw new FormatException("جدول بیش از حد بزرگ است.");return rows;
+            if(quoted)throw new FormatException("نقل‌قول CSV بسته نشده است.");if(cell.Length>0 || row.Count>0 || ended){row.Add(cell.ToString());if(preserveEmptyRows||row.Exists(v=>!string.IsNullOrWhiteSpace(v)))rows.Add(row.ToArray());}if(rows.Count>20000 || rows.Exists(r=>r.Length>100))throw new FormatException("جدول بیش از حد بزرگ است.");return rows;
         }
         public static List<string[]> Html(string text)
         {

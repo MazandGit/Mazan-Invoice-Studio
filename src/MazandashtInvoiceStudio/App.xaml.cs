@@ -189,8 +189,8 @@ namespace MazandashtInvoiceStudio
             foreach(var smoke in new Action[]
             {
                 RoleMigrationSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
-                FinancialImportSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
-                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run
+                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
+                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run
             })
             {
                 SetSmokeProgress("service smoke: "+smoke.Method.DeclaringType.Name);

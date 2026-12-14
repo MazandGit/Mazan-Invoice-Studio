@@ -106,7 +106,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             BankLedgerUpgrade.Migrate();
             Assert(SchemaVersion() == 13, "The v13 bank-ledger migration did not complete idempotently.");
             AttachmentUpgrade.Migrate();
-            Assert(SchemaVersion() == 14, "The isolated bank smoke database did not restore its v14 evidence schema.");
+            BankTransactionImportUpgrade.Migrate();
+            Assert(SchemaVersion() == 15, "The isolated bank smoke database did not reach its v15 import schema.");
         }
 
         private static int SchemaVersion()

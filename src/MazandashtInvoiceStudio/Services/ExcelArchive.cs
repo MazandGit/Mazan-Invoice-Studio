@@ -78,6 +78,31 @@ namespace MazandashtInvoiceStudio.Services
             return uids.Count;
         }
 
+        public static bool RemoveInvoice(string uid)
+        {
+            if (string.IsNullOrWhiteSpace(uid)) throw new ArgumentException("شناسهٔ فاکتور الزامی است.", nameof(uid));
+            string path = EffectivePath;
+            if (!File.Exists(path)) return false;
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (string.IsNullOrWhiteSpace(directory)) throw new InvalidOperationException("مسیر آرشیو معتبر نیست.");
+            string temporary = Path.Combine(directory, Path.GetFileNameWithoutExtension(path) + ".remove-" + Guid.NewGuid().ToString("N") + Path.GetExtension(path));
+            try
+            {
+                using (var workbook = new XLWorkbook(path))
+                {
+                    foreach (string name in new[] { "فاکتورها", "خرید", "فروش", "بررسی نوع", "اقلام", "پرداخت‌ها", "تخصیص‌های بانکی" })
+                        if (workbook.Worksheets.Contains(name)) RemoveRowsByUid(workbook.Worksheet(name), uid, 1);
+                    workbook.SaveAs(temporary);
+                }
+                File.Replace(temporary, path, null);
+                return true;
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+        }
+
         private static void ApplyInvoice(XLWorkbook workbook, Invoice invoice)
         {
             var lines = invoice.Lines.Where(x => !string.IsNullOrWhiteSpace(x.ProductName)).ToList();

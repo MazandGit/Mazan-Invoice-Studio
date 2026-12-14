@@ -72,7 +72,7 @@ namespace MazandashtInvoiceStudio
         private void UpdatePolicyLabels()
         {
             if(!dashboardActive && InlinePanel.Visibility!=Visibility.Visible)PageCaption.Text=invoice.Options.Kind=="purchase"?"خرید":"فروش";
-            loadingPolicy=true;KindCombo.SelectedIndex=invoice.Options.KindUnconfirmed?-1:invoice.Options.Kind=="purchase"?1:0;CurrencyButton.Content="واحد: "+invoice.Options.Currency+" ⇄";
+            loadingPolicy=true;KindCombo.SelectedIndex=invoice.Options.KindUnconfirmed?-1:invoice.Options.Kind=="purchase"?1:0;CurrencyChipText.Text=invoice.Options.Currency;CurrencyButton.ToolTip="واحد فعلی: "+invoice.Options.Currency+" · برای تغییر کلیک کنید";
             PartyLabel.Text=invoice.Options.Kind=="purchase"?"فروشنده / طرف حساب":"خریدار / طرف حساب";UpdateInvoiceHeader();loadingPolicy=false;
         }
         private InvoiceOptions NewPolicy(string requestedKind=null)

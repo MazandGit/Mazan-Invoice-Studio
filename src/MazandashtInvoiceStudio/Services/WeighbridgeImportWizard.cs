@@ -10,6 +10,10 @@ namespace MazandashtInvoiceStudio.Services
 {
     public sealed class WeighbridgeImportPlan
     {
+        public string SourceFileName { get; set; } = "";
+        public string SourceSheet { get; set; } = "";
+        public string SourceLabel => (string.IsNullOrWhiteSpace(SourceFileName) ? "فایل نامشخص" : System.IO.Path.GetFileName(SourceFileName)) +
+            (string.IsNullOrWhiteSpace(SourceSheet) ? "" : " / " + SourceSheet);
         public DataTable Preview { get; internal set; }
         public DataTable ResolvedRows { get; internal set; }
         public bool HasErrors { get; internal set; }

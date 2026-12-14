@@ -30,7 +30,7 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
                 VerifyV14RollbackAndIdempotence(testDirectory);
-                Assert(SchemaVersion() == 14, "The isolated evidence smoke database did not reach schema v14.");
+                Assert(SchemaVersion() == 15, "The isolated evidence smoke database did not reach schema v15.");
 
                 const string customerCode = "EVIDENCE-SMOKE-001";
                 const string customerName = "طرف حساب آزمون پیوست";
@@ -236,7 +236,7 @@ UPDATE Invoices SET UpdatedAt=@now WHERE Uid=@uid";
 DROP TABLE EvidenceAttachments;
 DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
-DELETE FROM SchemaMigrations WHERE Version=14;
+DELETE FROM SchemaMigrations WHERE Version>=14;
 CREATE TRIGGER FailEvidenceV14 BEFORE INSERT ON SchemaMigrations WHEN NEW.Version=14
 BEGIN SELECT RAISE(ABORT,'synthetic local evidence migration rollback'); END";
                     command.ExecuteNonQuery();

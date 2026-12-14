@@ -29,8 +29,8 @@ namespace MazandashtInvoiceStudio
             TaxRateBox.Text="9";ApplyInvoiceTax_Click(this,new RoutedEventArgs());invoice.Options.Freight=123;
             invoice.Options.CommissionPercent=5;invoice.Options.MoneyRoundStep=100;
             decimal price=invoice.Lines[0].Price;Currency_Click(this,new RoutedEventArgs());
-            if(invoice.Options.Currency!="ریال" || invoice.Lines[0].Price!=price*10 || invoice.Options.Freight!=1230)throw new InvalidOperationException("Currency conversion to rial failed.");
-            Currency_Click(this,new RoutedEventArgs());if(invoice.Lines[0].Price!=price || invoice.Options.Freight!=123)throw new InvalidOperationException("Currency roundtrip failed.");
+            if(invoice.Options.Currency!="ریال" || CurrencyChipText.Text!="ریال" || invoice.Lines[0].Price!=price*10 || invoice.Options.Freight!=1230)throw new InvalidOperationException("Currency conversion to rial or the header currency label failed.");
+            Currency_Click(this,new RoutedEventArgs());if(invoice.Options.Currency!="تومان" || CurrencyChipText.Text!="تومان" || invoice.Lines[0].Price!=price || invoice.Options.Freight!=123)throw new InvalidOperationException("Currency roundtrip or the header currency label failed.");
             IssueDateBox.Text="0508";Date_LostFocus(this,new RoutedEventArgs());if(!JalaliDate.Format(invoice.IssueDate).EndsWith("/05/08",StringComparison.Ordinal))throw new InvalidOperationException("Jalali shortcut UI failed.");
             RefreshTotals();decimal exact=invoice.Total;invoice.Options.ShowDecimals=false;
             if(invoice.Total!=exact)throw new InvalidOperationException("Display decimals changed calculations.");

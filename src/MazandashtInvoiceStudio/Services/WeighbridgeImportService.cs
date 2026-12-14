@@ -230,13 +230,41 @@ namespace MazandashtInvoiceStudio.Services
             return Commit(plan);
         }
 
-        public static string Commit(WeighbridgeImportPlan plan)
+        public static string Commit(WeighbridgeImportPlan plan) => CommitBatch(new[] { plan });
+
+        /// <summary>Commits independently reviewed sheets as one all-or-nothing ledger batch.</summary>
+        public static string CommitBatch(IEnumerable<WeighbridgeImportPlan> plans)
         {
-            if (plan == null || !plan.PersistenceAnalyzed || !plan.CanCommit || plan.HasErrors ||
-                plan.PersistenceOperations == null || plan.PersistenceOperations.Count == 0)
-                throw new InvalidOperationException("پیش‌نمایش معتبر، بازبینی‌شده و دارای عملیات لازم است؛ ابتدا اعتبارسنجی کنید.");
-            if (!string.Equals(plan.PersistencePreviewHash, HashPreview(plan.Preview), StringComparison.Ordinal))
-                throw new InvalidOperationException("پیش‌نمایش پس از اعتبارسنجی تغییر کرده است؛ دوباره اعتبارسنجی کنید. هیچ ردیفی ثبت نشد.");
+            if (plans == null) throw new ArgumentNullException(nameof(plans));
+            List<WeighbridgeImportPlan> batches = plans.ToList();
+            if (batches.Count == 0) throw new InvalidOperationException("صف واردسازی باسکول خالی است.");
+
+            var operations = new List<WeighbridgeImportOperation>();
+            var naturalKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (WeighbridgeImportPlan plan in batches)
+            {
+                if (plan == null || !plan.PersistenceAnalyzed || !plan.CanCommit || plan.HasErrors ||
+                    plan.PersistenceOperations == null || plan.PersistenceOperations.Count == 0)
+                    throw new InvalidOperationException("همهٔ شیت‌های صف باید جداگانه بازبینی، اعتبارسنجی و دارای عملیات مجاز باشند.");
+                if (!string.Equals(plan.PersistencePreviewHash, HashPreview(plan.Preview), StringComparison.Ordinal))
+                    throw new InvalidOperationException("پیش‌نمایش یکی از شیت‌ها پس از اعتبارسنجی تغییر کرده است؛ دوباره اعتبارسنجی کنید. هیچ ردیفی ثبت نشد.");
+
+                foreach (WeighbridgeImportOperation operation in plan.PersistenceOperations)
+                {
+                    string naturalKey = operation.EventDate + "\u001f" + operation.EventTime;
+                    if (!naturalKeys.Add(naturalKey))
+                        throw new InvalidOperationException("چند شیت ردیف باسکول یکسان با کلید تاریخ + ساعت دارند؛ ادغام خودکار بین شیت‌ها انجام نمی‌شود. ردیف‌ها را جداگانه بازبینی کنید.");
+                    if (string.IsNullOrWhiteSpace(operation.EventDescription))
+                    {
+                        string source = string.Join(" / ", new[] { Path.GetFileName(plan.SourceFileName), plan.SourceSheet }
+                            .Where(value => !string.IsNullOrWhiteSpace(value)));
+                        operation.EventDescription = "ورود مستقل باسکول" + (source.Length == 0 ? "" : " · " + source) +
+                            " · ردیف(های) مبدأ: " + (string.IsNullOrWhiteSpace(operation.SourceRows) ? "نامشخص" : operation.SourceRows);
+                    }
+                    operations.Add(operation);
+                }
+            }
+            if (operations.Count == 0) throw new InvalidOperationException("هیچ عملیات معتبری برای ثبت در صف وجود ندارد.");
 
             string backupPath;
             try
@@ -251,12 +279,12 @@ namespace MazandashtInvoiceStudio.Services
             using (var connection = Database.Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
-                foreach (WeighbridgeImportOperation operation in plan.PersistenceOperations)
+                foreach (WeighbridgeImportOperation operation in operations)
                     VerifyExpectedState(connection, transaction, operation);
 
                 string committedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
                 string actor = Environment.UserName ?? "";
-                foreach (WeighbridgeImportOperation operation in plan.PersistenceOperations)
+                foreach (WeighbridgeImportOperation operation in operations)
                 {
                     if (operation.CalculateCumulativeOutbound &&
                         string.Equals(Value(operation.Payload, "WEIGH.OPERATION_DISPLAY"), "فروش", StringComparison.Ordinal))

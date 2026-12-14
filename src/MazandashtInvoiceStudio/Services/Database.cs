@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>14)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>15)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -155,6 +155,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             WeighbridgeUpgrade.Migrate();
             BankLedgerUpgrade.Migrate();
             AttachmentUpgrade.Migrate();
+            BankTransactionImportUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -494,6 +495,91 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExa
                 throw;
             }
             finally { if(owns){transaction.Dispose();connection.Dispose();} }
+        }
+
+        public static bool HasFinancialImportReference(string uid)
+        {
+            if (string.IsNullOrWhiteSpace(uid)) return false;
+            using (var connection = Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(1) FROM FinancialImportKeys WHERE InvoiceUid=@uid";
+                command.Parameters.AddWithValue("@uid", uid);
+                return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0;
+            }
+        }
+
+        public static string DeleteDraftInvoice(string uid)
+        {
+            if (string.IsNullOrWhiteSpace(uid)) throw new ArgumentException("شناسه فاکتور الزامی است.", nameof(uid));
+            string backup = DatabaseBackupService.CreateBackup();
+            using (var connection = Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                string number = null;
+                string status = null;
+                using (var invoice = connection.CreateCommand())
+                {
+                    invoice.Transaction = transaction;
+                    invoice.CommandText = "SELECT InvoiceNumber,Status FROM Invoices WHERE Uid=@uid";
+                    invoice.Parameters.AddWithValue("@uid", uid);
+                    using (var reader = invoice.ExecuteReader())
+                        if (reader.Read())
+                        {
+                            number = reader.IsDBNull(0) ? "" : reader.GetString(0);
+                            status = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                        }
+                }
+                if (number == null) throw new InvalidOperationException("فاکتور برای حذف پیدا نشد؛ فهرست را بازخوانی کنید.");
+                if (!string.Equals(status, "پیش‌نویس", StringComparison.Ordinal))
+                    throw new InvalidOperationException("فقط پیش‌نویس حذف‌پذیر است؛ فاکتور صادرشده یا چاپ‌شده برای حفظ سابقه باقی می‌ماند.");
+
+                string restriction = null;
+                foreach (var check in new[]
+                {
+                    Tuple.Create("SELECT COUNT(1) FROM Payments WHERE InvoiceUid=@uid", "این فاکتور ردیف پرداخت یا رسید دارد"),
+                    Tuple.Create("SELECT COUNT(1) FROM BankTransactionAllocations WHERE InvoiceUid=@uid", "این فاکتور سابقهٔ تخصیص بانکی دارد"),
+                    Tuple.Create("SELECT COUNT(1) FROM FinancialImportKeys WHERE InvoiceUid=@uid", "این فاکتور با شناسهٔ واردسازی خارجی ثبت شده است"),
+                    Tuple.Create("SELECT COUNT(1) FROM InvoiceLines WHERE InvoiceUid=@uid AND COALESCE(WeighbridgeRecordId,'')<>''", "این فاکتور ردیف پیوندخوردهٔ باسکول دارد"),
+                    Tuple.Create("SELECT COUNT(1) FROM WeighbridgeRows WHERE InvoiceUid=@uid", "دفتر باسکول به این فاکتور ارجاع می‌دهد")
+                })
+                {
+                    using (var checkCommand = connection.CreateCommand())
+                    {
+                        checkCommand.Transaction = transaction;
+                        checkCommand.CommandText = check.Item1;
+                        checkCommand.Parameters.AddWithValue("@uid", uid);
+                        if (Convert.ToInt64(checkCommand.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+                        {
+                            restriction = check.Item2;
+                            break;
+                        }
+                    }
+                }
+                if (restriction != null)
+                    throw new InvalidOperationException(restriction + "؛ برای حفظ سوابق مالی و عملیاتی، حذف این سند مجاز نیست.");
+
+                string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+                using (var history = connection.CreateCommand())
+                {
+                    history.Transaction = transaction;
+                    history.CommandText = "INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'DELETE_DRAFT',@details,@now)";
+                    history.Parameters.AddWithValue("@uid", uid);
+                    history.Parameters.AddWithValue("@details", "Draft deleted by user; InvoiceNumber=" + number + "; Backup=" + backup);
+                    history.Parameters.AddWithValue("@now", now);
+                    history.ExecuteNonQuery();
+                }
+                using (var delete = connection.CreateCommand())
+                {
+                    delete.Transaction = transaction;
+                    delete.CommandText = "DELETE FROM Invoices WHERE Uid=@uid AND Status='پیش‌نویس'";
+                    delete.Parameters.AddWithValue("@uid", uid);
+                    if (delete.ExecuteNonQuery() != 1)
+                        throw new InvalidOperationException("وضعیت فاکتور هم‌زمان تغییر کرده است؛ هیچ سندی حذف نشد.");
+                }
+                transaction.Commit();
+            }
+            return backup;
         }
 
         private static string Exact(decimal value) => value.ToString(CultureInfo.InvariantCulture);

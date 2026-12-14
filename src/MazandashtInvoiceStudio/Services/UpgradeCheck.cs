@@ -49,11 +49,13 @@ namespace MazandashtInvoiceStudio.Services
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeWeighbridgeMigration-v11-*.db").Any())throw new InvalidOperationException("Weighbridge schema migration backup is missing.");
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBankLedgerMigration-v13-*.db").Any())throw new InvalidOperationException("Bank ledger migration backup is missing.");
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeLocalEvidenceMigration-v14-*.db").Any())throw new InvalidOperationException("Local evidence migration backup is missing.");
+            if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBankTransactionImport-v15-*.db").Any())throw new InvalidOperationException("Bank transaction import migration backup is missing.");
             using(var c=Database.Open())using(var q=c.CreateCommand())
             {
-                q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())<14)throw new InvalidOperationException("Local evidence migration did not reach schema v14.");
+                q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())<15)throw new InvalidOperationException("Bank transaction import migration did not reach schema v15.");
                 q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('BankTransactions','BankTransactionAllocations','EvidenceAttachments','WeighbridgeSettlementLines')";if(Convert.ToInt32(q.ExecuteScalar())!=4)throw new InvalidOperationException("Independent bank ledger or local evidence tables are missing.");
                 q.CommandText="SELECT COUNT(*) FROM Payments WHERE length(trim(EvidenceKey))=0";if(Convert.ToInt32(q.ExecuteScalar())!=0)throw new InvalidOperationException("The v14 migration did not assign stable evidence keys to legacy payments.");
+                q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='UX_BankTransactions_SourceKey'";if(Convert.ToInt32(q.ExecuteScalar())!=1)throw new InvalidOperationException("The v15 bank import idempotency index is missing.");
             }
             var smokeCargo = Catalog.Loads().FirstOrDefault(item => item.Name == "UI smoke cargo");
             var product = smokeCargo == null ? null : Catalog.Baskets(smokeCargo.Id).FirstOrDefault();

@@ -56,17 +56,21 @@ namespace MazandashtInvoiceStudio.Services
                             var cell=ws.Cell(r,col);
                             if(cell.HasFormula)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
                             string title=ws.Cell(skipRows+1,col).GetString();
+                            string normalizedTitle=WeighbridgeColumnCatalog.NormalizeHeader(title);
                             WeighbridgeColumnDefinition weighField=header?WeighbridgeColumnCatalog.Match(title):null;
                             bool weighTime=weighField?.Key=="WEIGH.EVENT_TIME";
                             bool weighDate=weighField?.Key=="WEIGH.EVENT_DATE";
+                            bool bankTime=header && new[]{"ساعت","ساعتتراکنش","time","transactiontime","eventtime"}.Contains(normalizedTitle);
+                            bool bankDate=header && new[]{"تاریخ","تاریختراکنش","date","transactiondate","eventdate"}.Contains(normalizedTitle);
+                            bool bankNumeric=header && new[]{"واریز","deposit","deposits","credit","credits","برداشت","withdrawal","withdrawals","debit","debits","مانده","ماندهحساب","balance","accountbalance","مبلغ","مبلغتراکنش","amount","transactionamount"}.Contains(normalizedTitle);
                             bool weighNumeric=weighField!=null && new[]{"Decimal","Currency","Integer"}.Contains(weighField.DataType);
-                            bool numeric=header && r>skipRows+1 && (weighNumeric || new[]{"Baskets","Cargo","CargoBaskets"}.Any(entity=>new[]{"TareExact","LossExact","PriceExact","SortOrder"}.Contains(CatalogImportNames.Field(entity,title))));
-                            if(cell.DataType==XLDataType.Number && weighDate)
+                            bool numeric=header && r>skipRows+1 && (weighNumeric || bankNumeric || new[]{"Baskets","Cargo","CargoBaskets"}.Any(entity=>new[]{"TareExact","LossExact","PriceExact","SortOrder"}.Contains(CatalogImportNames.Field(entity,title))));
+                            if(cell.DataType==XLDataType.Number && (weighDate || bankDate))
                             {
                                 try{numbers[col-1]=DateTime.FromOADate(cell.GetDouble()).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
                                 catch(ArgumentException){numbers[col-1]=cell.GetFormattedString();}
                             }
-                            else if(cell.DataType==XLDataType.Number && weighTime)
+                            else if(cell.DataType==XLDataType.Number && (weighTime || bankTime))
                             {
                                 try{numbers[col-1]=DateTime.FromOADate(cell.GetDouble()).ToString("HH:mm:ss",CultureInfo.InvariantCulture);}
                                 catch(ArgumentException){numbers[col-1]=cell.GetFormattedString();}
@@ -75,10 +79,10 @@ namespace MazandashtInvoiceStudio.Services
                             else if(cell.DataType==XLDataType.DateTime)
                             {
                                 DateTime dateValue=cell.GetDateTime();
-                                numbers[col-1]=weighTime?dateValue.ToString("HH:mm:ss",CultureInfo.InvariantCulture):dateValue.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+                                numbers[col-1]=(weighTime||bankTime)?dateValue.ToString("HH:mm:ss",CultureInfo.InvariantCulture):dateValue.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
                             }
                             else numbers[col-1]=null;
-                            values[col-1]=(numeric||weighDate||weighTime) && numbers[col-1]!=null?numbers[col-1]:cell.GetFormattedString();
+                            values[col-1]=(numeric||weighDate||weighTime||bankDate||bankTime) && numbers[col-1]!=null?numbers[col-1]:cell.GetFormattedString();
                         }
                         rows.Add(values);numericRows.Add(numbers);
                     }
@@ -88,7 +92,7 @@ namespace MazandashtInvoiceStudio.Services
             {
                 Encoding enc=encoding=="windows-1256"?Encoding.GetEncoding(1256):new UTF8Encoding(false,true);
                 string text;using(var reader=new StreamReader(path,enc,true))text=reader.ReadToEnd();
-                if(Path.GetExtension(path).Equals(".csv",StringComparison.OrdinalIgnoreCase))rows=TabularText.Csv(text,delimiter);
+                if(Path.GetExtension(path).Equals(".csv",StringComparison.OrdinalIgnoreCase))rows=TabularText.Csv(text,delimiter,preserveEmptyRows:true);
                 else
                 {
                     var tables=HtmlTables(text);int index=0;
@@ -107,22 +111,24 @@ namespace MazandashtInvoiceStudio.Services
                 if(name.Length==0)name="ستون "+(col+1);string unique=name;int n=2;
                 while(table.Columns.Contains(unique))unique=name+" ("+(n++)+")";table.Columns.Add(unique);
             }
-            var raw=table.Clone();
+            var raw=table.Clone();var sourceRowNumbers=new List<int>();
             for(int r=header?1:0;r<rows.Count;r++)
             {
                 var values=new object[columns];var exact=new object[columns];
                 for(int c=0;c<columns;c++){values[c]=c<rows[r].Length?rows[r][c]:"";exact[c]=c<numericRows[r].Length?(object)numericRows[r][c]??DBNull.Value:DBNull.Value;}
-                if(values.Any(v=>!string.IsNullOrWhiteSpace(Text(v)))){table.Rows.Add(values);raw.Rows.Add(exact);}
+                if(values.Any(v=>!string.IsNullOrWhiteSpace(Text(v)))){table.Rows.Add(values);raw.Rows.Add(exact);sourceRowNumbers.Add(skipRows+r+1);}
             }
             table.ExtendedProperties["RawNumbers"]=raw;
+            table.ExtendedProperties["SourceRowNumbers"]=sourceRowNumbers.ToArray();
             return table;
         }
         // Formatting is retained for identifiers; mapped numeric columns use the unrounded cell value.
         public static DataTable MappedData(DataTable source,IDictionary<string,string> mapping)
         {
-            var copy=source.Copy();copy.ExtendedProperties.Clear();var raw=source.ExtendedProperties["RawNumbers"] as DataTable;
+            var copy=source.Copy();object sourceRowNumbers=source.ExtendedProperties["SourceRowNumbers"];copy.ExtendedProperties.Clear();if(sourceRowNumbers!=null)copy.ExtendedProperties["SourceRowNumbers"]=sourceRowNumbers;var raw=source.ExtendedProperties["RawNumbers"] as DataTable;
+            if(raw!=null)copy.ExtendedProperties["RawNumbers"]=raw;
             if(raw==null)return copy;
-            var numeric=new HashSet<string>{"TareExact","LossExact","PriceExact","SortOrder","GrossWeight","BasketCount","Price","LossPercent","LossWeight","Discount","TaxPercent","Amount","IssueDate","PaymentDate","DueDate","WEIGH.EVENT_DATE","WEIGH.EVENT_TIME","WEIGH.ROW_NO","WEIGH.BASKET_COUNT","WEIGH.GROSS_WEIGHT_KG","WEIGH.CUMULATIVE_WEIGHT_KG","WEIGH.MANUAL_TARE_KG","WEIGH.TARE_TOTAL_KG","WEIGH.NET_AFTER_TARE_KG","WEIGH.LOSS_PERCENT","WEIGH.TRADE_WEIGHT_KG","WEIGH.AMOUNT_IRR","WEIGH.TRANSPORT_COST_IRR","WEIGH.OTHER_COST_IRR"};
+            var numeric=new HashSet<string>{"TareExact","LossExact","PriceExact","SortOrder","GrossWeight","BasketCount","Price","LossPercent","LossWeight","Discount","TaxPercent","Amount","IssueDate","PaymentDate","DueDate","WEIGH.EVENT_DATE","WEIGH.EVENT_TIME","WEIGH.ROW_NO","WEIGH.BASKET_COUNT","WEIGH.GROSS_WEIGHT_KG","WEIGH.CUMULATIVE_WEIGHT_KG","WEIGH.MANUAL_TARE_KG","WEIGH.TARE_TOTAL_KG","WEIGH.NET_AFTER_TARE_KG","WEIGH.LOSS_PERCENT","WEIGH.TRADE_WEIGHT_KG","WEIGH.AMOUNT_IRR","WEIGH.TRANSPORT_COST_IRR","WEIGH.OTHER_COST_IRR","BANK.DATE","BANK.TIME","BANK.DEPOSIT","BANK.WITHDRAWAL","BANK.BALANCE","BANK.AMOUNT"};
             foreach(var pair in mapping.Where(p=>numeric.Contains(p.Value)))
                 for(int r=0;r<copy.Rows.Count;r++)if(!raw.Rows[r].IsNull(pair.Key))copy.Rows[r][pair.Key]=raw.Rows[r][pair.Key];
             return copy;

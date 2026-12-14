@@ -8,6 +8,8 @@ using System.Windows.Data;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
+using Microsoft.Win32;
+using System.Windows.Media;
 
 namespace MazandashtInvoiceStudio
 {
@@ -154,7 +156,7 @@ namespace MazandashtInvoiceStudio
         {
             var root = new DockPanel { Margin = new Thickness(10) };
             var top = new StackPanel();
-            top.Children.Add(Label("این دفتر منبع بانکی مستقل از جدول پرداخت‌های فاکتورهاست. هر تراکنش به کد یک طرف حساب، واحد پول و جهت دریافت/پرداخت متصل می‌شود. تأیید تراکنش روی ماندهٔ فاکتورهای صادرشده‌ای اثر دارد که تخصیص فعال به آن دارند."));
+            top.Children.Add(Label("این دفتر مستقل از پرداخت‌های فاکتور است. تراکنش کاملِ دارای طرف حساب، جهت، مبلغ و واحد پول می‌تواند جداگانه به پیش‌نویس تخصیص یابد؛ ردیف ناقص واردشده هم با فیلدهای خالی و برچسب «ناقص» نگهداری می‌شود و قابل تخصیص نیست. وضعیت تأیید از وضعیت تکمیل جداست."));
 
             var form = new StackPanel { Margin = new Thickness(3, 4, 3, 8) };
             var firstRow = new WrapPanel();
@@ -187,8 +189,9 @@ namespace MazandashtInvoiceStudio
             var toggle = new Button { Name = "ToggleBankTransactionConfirmationButton", Content = "تغییر وضعیت تأیید", MinWidth = 145 };
             var delete = new Button { Name = "DeleteBankTransactionButton", Content = "حذف تراکنش بدون تخصیص", MinWidth = 165 };
             var receipt = new Button { Name = "BankTransactionReceiptEvidenceButton", Content = "تصویر رسید تراکنش", MinWidth = 140, IsEnabled = false };
+            var import = new Button { Name = "ImportBankTransactionsButton", Content = "واردسازی از فایل بانکی", MinWidth = 150 };
             var refresh = new Button { Name = "RefreshBankLedgerButton", Content = "بازخوانی دفتر", MinWidth = 115 };
-            actions.Children.Add(add); actions.Children.Add(save); actions.Children.Add(toggle); actions.Children.Add(delete); actions.Children.Add(receipt); actions.Children.Add(refresh);
+            actions.Children.Add(add); actions.Children.Add(save); actions.Children.Add(toggle); actions.Children.Add(delete); actions.Children.Add(receipt); actions.Children.Add(import); actions.Children.Add(refresh);
             form.Children.Add(actions);
             var message = Label("برای فاکتورهای صادرشده، تغییر وضعیت تأیید تراکنش‌های تخصیص‌یافته می‌تواند مانده را به‌روزرسانی کند.");
             message.TextWrapping = TextWrapping.Wrap;
@@ -204,16 +207,30 @@ namespace MazandashtInvoiceStudio
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             AddBankLedgerColumn(grid, "تاریخ", "DateLabel", 100);
+            AddBankLedgerColumn(grid, "ساعت", "TimeLabel", 75);
+            AddBankLedgerColumn(grid, "عملیات", "OperationType", 105);
             AddBankLedgerColumn(grid, "طرف حساب", "CustomerName", 145);
             AddBankLedgerColumn(grid, "کد حساب", "CustomerCode", 105);
+            AddBankLedgerColumn(grid, "گروه", "GroupName", 95);
+            AddBankLedgerColumn(grid, "زیرگروه", "SubgroupName", 100);
             AddBankLedgerColumn(grid, "جهت", "DirectionLabel", 120);
             AddBankLedgerColumn(grid, "بانک", "Bank", 105);
             AddBankLedgerColumn(grid, "شناسه / پیگیری", "Reference", 125);
-            AddBankLedgerColumn(grid, "مبلغ کل", "AmountLabel", 115);
+            AddBankLedgerColumn(grid, "واریز", "DepositLabel", 100);
+            AddBankLedgerColumn(grid, "برداشت", "WithdrawalLabel", 100);
+            AddBankLedgerColumn(grid, "مانده حساب", "BalanceLabel", 110);
+            AddBankLedgerColumn(grid, "مبلغ قابل تخصیص", "AmountLabel", 115);
             AddBankLedgerColumn(grid, "تخصیص فعال", "AllocatedAmountLabel", 115);
             AddBankLedgerColumn(grid, "آزاد", "AvailableAmountLabel", 105);
             AddBankLedgerColumn(grid, "واحد", "Currency", 75);
-            AddBankLedgerColumn(grid, "وضعیت", "ConfirmationLabel", 110);
+            AddBankLedgerColumn(grid, "وضعیت تأیید", "ConfirmationLabel", 110);
+            AddBankLedgerCompletionColumn(grid);
+            AddBankLedgerColumn(grid, "ردیف تراکنش", "SourceRecordNumber", 90);
+            AddBankLedgerColumn(grid, "فایل مبدأ", "SourceFileName", 145);
+            AddBankLedgerColumn(grid, "شیت مبدأ", "SourceSheet", 100);
+            AddBankLedgerColumn(grid, "ردیف فایل", "SourceRowNumber", 80);
+            AddBankLedgerColumn(grid, "شرح و ستون‌های مکمل", "Description", 260);
+            AddBankLedgerColumn(grid, "هشدار واردسازی", "ImportWarnings", 240);
             string selectedId = "";
             string selectedUpdatedAt = "";
             decimal selectedAllocatedAmount = 0m;
@@ -222,7 +239,7 @@ namespace MazandashtInvoiceStudio
             {
                 if (!(grid.SelectedItem is BankTransaction selected)) return;
                 customer.SelectedValue = selected.CustomerCode;
-                date.Text = PersianText.Digits(JalaliDate.Format(selected.TransactionDate));
+                date.Text = selected.TransactionDate.HasValue ? PersianText.Digits(JalaliDate.Format(selected.TransactionDate.Value)) : "";
                 direction.SelectedIndex = selected.Direction == "debit" ? 1 : 0;
                 amount.Text = PersianText.Digits(selected.Amount.ToString("0.############################", CultureInfo.InvariantCulture));
                 currency.SelectedItem = selected.Currency;
@@ -231,19 +248,24 @@ namespace MazandashtInvoiceStudio
                 state.SelectedIndex = selected.IsConfirmed ? 1 : 0;
                 description.Text = selected.Description;
                 selectedId = selected.TransactionId;
+                save.IsEnabled = !selected.IsImported;
+                toggle.IsEnabled = selected.ConfirmationState == "pending" || selected.ConfirmationState == "confirmed";
                 receipt.IsEnabled = true;
                 receipt.Content = selected.ReceiptEvidenceLabel;
                 selectedUpdatedAt = selected.UpdatedAt;
                 selectedAllocatedAmount = selected.AllocatedAmount;
                 selectedConfirmationState = selected.ConfirmationState;
-                message.Text = selected.AllocatedAmount > 0m
-                    ? "این تراکنش تخصیص فعال دارد؛ مبلغ، تاریخ، طرف حساب، جهت و واحد آن قفل است. تغییر وضعیت تأیید بر ماندهٔ فاکتورهای صادرشده اثر می‌گذارد."
-                    : "تراکنش انتخاب‌شده تخصیص فعال ندارد. سابقهٔ تخصیص، حتی پس از لغو پیوند، هویت مالی آن را قفل می‌کند.";
+                message.Text = selected.IsIncomplete
+                    ? "این ردیف «ناقص» است و تا تکمیل فیلدهای لازم قابل تخصیص نیست. وضعیت تأیید («" + selected.ConfirmationLabel + "») جداگانه نگهداری می‌شود. " + selected.CompletionLabel +
+                      (string.IsNullOrWhiteSpace(selected.ImportWarnings) ? "" : " هشدارها: " + selected.ImportWarnings)
+                    : selected.AllocatedAmount > 0m
+                        ? "این تراکنش تخصیص فعال دارد؛ مبلغ، تاریخ، طرف حساب، جهت و واحد آن قفل است. تغییر وضعیت تأیید بر ماندهٔ فاکتورهای صادرشده اثر می‌گذارد."
+                        : "تراکنش انتخاب‌شده تخصیص فعال ندارد. سابقهٔ تخصیص، حتی پس از لغو پیوند، هویت مالی آن را قفل می‌کند.";
             };
             DockPanel.SetDock(grid, Dock.Bottom); root.Children.Add(grid);
             Action clearForm = () =>
             {
-                selectedId = ""; receipt.IsEnabled = false; receipt.Content = "تصویر رسید تراکنش"; selectedUpdatedAt = ""; selectedAllocatedAmount = 0m; selectedConfirmationState = ""; grid.SelectedItem = null; customer.SelectedItem = null;
+                selectedId = ""; receipt.IsEnabled = false; receipt.Content = "تصویر رسید تراکنش"; save.IsEnabled = true; toggle.IsEnabled = false; selectedUpdatedAt = ""; selectedAllocatedAmount = 0m; selectedConfirmationState = ""; grid.SelectedItem = null; customer.SelectedItem = null;
                 date.Text = PersianText.Digits(JalaliDate.Format(DateTime.Today)); direction.SelectedIndex = 0;
                 amount.Text = "0"; currency.SelectedItem = invoice?.Options?.Currency ?? Database.GetSetting("CurrencyUnit", "تومان");
                 bank.Clear(); reference.Clear(); description.Clear(); state.SelectedIndex = 0;
@@ -258,6 +280,32 @@ namespace MazandashtInvoiceStudio
                 if (rows.Count == 0) message.Text = "دفتر بانکی خالی است؛ برای شروع «تراکنش جدید» را بزنید.";
             };
             root.Tag = (Action)reload;
+            import.Click += (sender, args) =>
+            {
+                var file = new OpenFileDialog
+                {
+                    Title = "انتخاب فایل صورت‌حساب بانکی",
+                    Filter = "فایل‌های Excel، CSV و HTML|*.xlsx;*.csv;*.html;*.htm|Excel Workbook (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",
+                    CheckFileExists = true,
+                    Multiselect = false
+                };
+                if (file.ShowDialog(this) != true) return;
+                try
+                {
+                    var importWindow = new BankTransactionImportWindow(file.FileName) { Owner = this };
+                    if (importWindow.ShowDialog() == true)
+                    {
+                        reload();
+                        BankTransactionImportResult result = importWindow.Result;
+                        message.Text = "واردسازی دفتر بانکی انجام شد: " + PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture)) +
+                            " ردیف جدید؛ " + PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture)) +
+                            " ردیف ناقص. تکراری: " + PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture)) +
+                            "؛ تعارض شناسه مبدأ: " + PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture)) +
+                            ". پشتیبان: " + (string.IsNullOrWhiteSpace(result.BackupPath) ? "لازم نبود" : System.IO.Path.GetFileName(result.BackupPath));
+                    }
+                }
+                catch (Exception ex) { message.Text = "واردسازی انجام نشد: " + ex.Message; }
+            };
             receipt.Click += (sender, args) =>
             {
                 string directionLabel = direction.SelectedIndex == 1 ? "پرداخت / برداشت" : "دریافت / واریز";
@@ -335,6 +383,23 @@ namespace MazandashtInvoiceStudio
             {
                 Header = header, Binding = new Binding(property), IsReadOnly = true,
                 Width = new DataGridLength(width), MinWidth = Math.Max(65, width - 20)
+            });
+        }
+
+        private static void AddBankLedgerCompletionColumn(DataGrid grid)
+        {
+            var style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new SolidColorBrush(Color.FromRgb(35, 122, 75))));
+            style.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+            var incomplete = new DataTrigger { Binding = new Binding("IsIncomplete"), Value = true };
+            incomplete.Setters.Add(new Setter(TextBlock.ForegroundProperty, new SolidColorBrush(Color.FromRgb(176, 42, 55))));
+            incomplete.Setters.Add(new Setter(TextBlock.BackgroundProperty, new SolidColorBrush(Color.FromRgb(255, 239, 239))));
+            incomplete.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+            style.Triggers.Add(incomplete);
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "وضعیت تکمیل", Binding = new Binding("CompletionLabel"), IsReadOnly = true,
+                Width = new DataGridLength(240), MinWidth = 180, ElementStyle = style
             });
         }
     }

@@ -14,7 +14,9 @@ namespace MazandashtInvoiceStudio
         internal void RunWorkspaceSmoke()
         {
             ShowSettingsHub();Pump();var tabs=InlineContent.Content as TabControl;
-            if(tabs==null || tabs.Items.Count!=5 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows.");
+            if(tabs==null || tabs.Items.Count!=6 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows or omitted a settings area.");
+            var communicationSettings=((TabItem)tabs.Items[5]).Content as FrameworkElement;
+            if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
             if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");
             ((CustomerManagerWindow)((TabItem)definitions.Items[0]).Content).RunAccountUiSmoke();Pump();SaveWorkspaceImage("v090-accounts.png");
@@ -55,7 +57,10 @@ namespace MazandashtInvoiceStudio
             IssueOnly_Click(this,new RoutedEventArgs());Pump();if(invoice.Status!="صادرشده" || !LinesGrid.IsReadOnly || !PrintButton.IsEnabled || !PrintManagementButton.IsEnabled || !PreviewManagementButton.IsEnabled)throw new InvalidOperationException("Issuance did not persist, lock editing, or enable the customer and management print modes.");
             if(ProductCombo.IsEnabled)throw new InvalidOperationException("Issued invoice still allows product selection.");
             int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
-            Preview_Click(this,new RoutedEventArgs());Pump();if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Read-only issued preview failed.");InlineClose_Click(this,new RoutedEventArgs());
+            var messagePanel=BuildInvoiceCommunicationPanel(invoice);var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();var messageFields=(StackPanel)messageScroll.Content;var messageText=messageFields.Children.OfType<TextBox>().Last();
+            if(!messageText.Text.Contains(invoice.InvoiceNumber))throw new InvalidOperationException("Invoice communication composer does not include the invoice summary.");
+            Preview_Click(this,new RoutedEventArgs());Pump();var invoicePreview=InlineContent.Content as DockPanel;var previewButtons=invoicePreview?.Children.OfType<WrapPanel>().SelectMany(panel=>panel.Children.OfType<Button>()).Select(button=>Convert.ToString(button.Content)).ToArray();
+            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1 || previewButtons==null || !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF"))throw new InvalidOperationException("Read-only invoice preview or PNG/PDF export controls failed.");InlineClose_Click(this,new RoutedEventArgs());
             PreviewManagement_Click(this,new RoutedEventArgs());Pump();var managementViewer=InlineContent.Content as FlowDocumentPageViewer;var managementDocument=managementViewer?.Document as System.Windows.Documents.FlowDocument;
             if(managementDocument==null || !new System.Windows.Documents.TextRange(managementDocument.ContentStart,managementDocument.ContentEnd).Text.Contains("نسخهٔ داخلی مدیریت"))throw new InvalidOperationException("Internal management preview did not open the persisted report.");InlineClose_Click(this,new RoutedEventArgs());
             Settlement_Click(this,new RoutedEventArgs());Pump();var settlementPanel=InlineContent.Content as StackPanel;var settlementGrids=settlementPanel?.Children.OfType<DataGrid>().ToArray();

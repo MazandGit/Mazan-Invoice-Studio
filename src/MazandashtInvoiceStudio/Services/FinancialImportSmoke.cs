@@ -27,28 +27,30 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",testDirectory);Database.Initialize();
                 Sql("INSERT INTO Customers(Code,Name,Phone,PartyRole) VALUES('0007','طرف حساب آزمون','09110000007','هر دو')");
                 int cargo=Catalog.SaveCargo("مرکبات آزمون مالی",0,0),basket=Catalog.SaveBasket("سبد آزمون مالی",0.625m);Catalog.SaveProductCombination(cargo,basket,"محصول آزمون مالی");
-                var invoiceRequest=Request("PurchaseInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"),InvoiceRow("FI-001","0007","محصول آزمون مالی"));
+                var invoiceRequest=Request("PurchaseInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"),InvoiceRow("FI-002","0007","محصول آزمون مالی"));
                 var paymentRequest=Request("Payments",new[]{"source-0001","FI-001","نقدی","1000.125","confirmed",DateTime.Today.ToString("yyyy-MM-dd"),"","","","007","آزمون"});
                 var plan=FinancialImport.Prepare(new[]{invoiceRequest,paymentRequest},"تومان");
-                Assert(!plan.HasErrors&&plan.Invoices.Count==1&&plan.Payments.Count==1&&Database.LoadInvoices().Rows.Count==0,"Financial preview mutated DB or failed: "+string.Join(";",plan.Preview.Rows.Cast<DataRow>().Select(r=>r["شرح"])));
+                Assert(!plan.HasErrors&&plan.Invoices.Count==2&&plan.Payments.Count==1&&Database.LoadInvoices().Rows.Count==0,"Financial preview mutated DB or did not keep each row independent: "+string.Join(";",plan.Preview.Rows.Cast<DataRow>().Select(r=>r["شرح"])));
+                var repeatedNumber=Request("PurchaseInvoices",InvoiceRow("DUP-ROW","0007","محصول آزمون مالی"),InvoiceRow("DUP-ROW","0007","محصول آزمون مالی"));
+                Assert(FinancialImport.Prepare(new[]{repeatedNumber},"تومان").HasErrors,"Rows with a repeated invoice number were silently grouped.");
                 string backup=FinancialImport.Commit(plan);Assert(File.Exists(backup),"Financial import omitted backup.");
-                var saved=Database.LoadInvoiceByUid(plan.Invoices[0].Uid);
-                Assert(saved.Status=="پیش‌نویس"&&saved.Lines.Count==2&&saved.Lines[0].GrossWeight==100.125m&&saved.Lines[0].TarePerBasket==0.625m&&saved.Lines[0].LossPercent==2.75m&&saved.Paid==1000.125m&&saved.DiscountAmount==100.50m&&saved.Options.TaxPercent==10m&&saved.Payments.Count==1&&!string.IsNullOrWhiteSpace(saved.Payments[0].EvidenceKey),"Imported financial exact snapshots or the stable payment evidence key were lost.");
+                var saved=Database.LoadInvoiceByUid(plan.Invoices.Single(invoice=>invoice.InvoiceNumber=="FI-001").Uid);
+                Assert(saved.Status=="پیش‌نویس"&&saved.Lines.Count==1&&saved.Lines[0].GrossWeight==100.125m&&saved.Lines[0].TarePerBasket==0.625m&&saved.Lines[0].LossPercent==2.75m&&saved.Paid==1000.125m&&saved.DiscountAmount==100.50m&&saved.Options.TaxPercent==10m&&saved.Payments.Count==1&&!string.IsNullOrWhiteSpace(saved.Payments[0].EvidenceKey),"Imported single-row invoice snapshots or the stable payment evidence key were lost.");
                 var duplicate=FinancialImport.Prepare(new[]{invoiceRequest,paymentRequest},"تومان");Assert(!duplicate.HasErrors&&duplicate.Keys.Count==0,"Repeat import duplicated financial records.");
                 paymentRequest.Data.Rows[0]["Amount"]="1001";Assert(FinancialImport.Prepare(new[]{paymentRequest},"تومان").HasErrors,"Changed existing payment identifier was overwritten.");paymentRequest.Data.Rows[0]["Amount"]="1000.125";
                 var conflict=Request("SaleInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"));Assert(FinancialImport.Prepare(new[]{conflict},"تومان").HasErrors,"Existing purchase was rewritten as sale.");
                 Assert(FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("BAD-ACCOUNT","missing","محصول آزمون مالی"))},"تومان").HasErrors,"Missing account was guessed.");
                 var broken=InvoiceRow("BAD-DATE","0007","محصول آزمون مالی");broken[1]="5/1";Assert(FinancialImport.Prepare(new[]{Request("PurchaseInvoices",broken)},"تومان").HasErrors,"Partial date was guessed.");
-                var staged=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("STALE","0007","محصول آزمون مالی"))},"تومان");Sql("UPDATE Customers SET Phone='09112223344' WHERE Code='0007'");bool rejected=false;try{FinancialImport.Commit(staged);}catch(InvalidOperationException){rejected=true;}Assert(rejected&&Database.LoadInvoices().Rows.Count==1,"Stale financial preview committed.");
+                var staged=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("STALE","0007","محصول آزمون مالی"))},"تومان");Sql("UPDATE Customers SET Phone='09112223344' WHERE Code='0007'");bool rejected=false;try{FinancialImport.Commit(staged);}catch(InvalidOperationException){rejected=true;}Assert(rejected&&Database.LoadInvoices().Rows.Count==2,"Stale financial preview committed.");
                 var blocked=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("NO-BACKUP","0007","محصول آزمون مالی"))},"تومان");
                 string backupDir=DatabaseBackupService.BackupDirectory,moved=backupDir+"-fixture";Directory.Move(backupDir,moved);File.WriteAllText(backupDir,"block backup creation");
-                try{rejected=false;try{FinancialImport.Commit(blocked);}catch{rejected=true;}Assert(rejected&&Database.LoadInvoices().Rows.Count==1,"Backup failure allowed financial mutation.");}
+                try{rejected=false;try{FinancialImport.Commit(blocked);}catch{rejected=true;}Assert(rejected&&Database.LoadInvoices().Rows.Count==2,"Backup failure allowed financial mutation.");}
                 finally{File.Delete(backupDir);Directory.Move(moved,backupDir);}
                 var rollback=FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("ROLLBACK","0007","محصول آزمون مالی")),Request("Payments",new[]{"rollback-payment","ROLLBACK","نقدی","20","confirmed",DateTime.Today.ToString("yyyy-MM-dd")})},"تومان");
                 Sql("CREATE TRIGGER RejectFinancialPayment BEFORE INSERT ON Payments WHEN NEW.AmountExact='20' BEGIN SELECT RAISE(ABORT,'fixture payment failure'); END");rejected=false;try{FinancialImport.Commit(rollback);}catch{rejected=true;}Sql("DROP TRIGGER RejectFinancialPayment");
-                Assert(rejected&&Database.LoadInvoices().Rows.Count==1,"Payment failure did not roll back invoice and keys atomically.");
+                Assert(rejected&&Database.LoadInvoices().Rows.Count==2,"Payment failure did not roll back invoice and keys atomically.");
                 FinancialImport.Commit(FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("ROLLBACK","0007","محصول آزمون مالی")),Request("Payments",new[]{"rollback-payment","ROLLBACK","نقدی","20","confirmed",DateTime.Today.ToString("yyyy-MM-dd")})},"تومان"));
-                Assert(Database.LoadInvoices().Rows.Count==2,"Rolled-back external keys were not retryable.");
+                Assert(Database.LoadInvoices().Rows.Count==3,"Rolled-back external keys were not retryable.");
                 saved=Database.LoadInvoiceByUid(saved.Uid);saved.Status="صادرشده";Database.SaveInvoice(saved);
                 string oldOptions=saved.Options.ToJson();decimal oldAmount=saved.Lines[0].Amount;
                 var cheque=Request("Payments",new[]{"cheque-001","FI-001","چک","500.5","pending","","1406/01/01","00123","بانک آزمون"});

@@ -50,7 +50,7 @@ namespace MazandashtInvoiceStudio.Services
             using(var book=new ClosedXML.Excel.XLWorkbook())
             {
                 var guide=book.Worksheets.Add("راهنما");guide.RightToLeft=true;
-                string[] lines={"هر ردیف شیت فاکتور یک قلم است؛ شماره، کد حساب، تاریخ، تخفیف کل، درصد ارزش افزوده و ملاحظات در تمام اقلام یک فاکتور یکسان تکرار شوند.","نام نمایشی محصول باید با یک محصول فعال منطبق باشد؛ حساب و محصول را ابتدا از اطلاعات پایه وارد کنید.","تخفیف مبلغ کل فاکتور است، نه تخفیف هر قلم. درصد ارزش افزوده می‌تواند صفر باشد. واحد پول هنگام ورود انتخاب می‌شود.","تاریخ کامل شمسی ۱۴۰۵/۰۱/۰۱ یا میلادی 2026-03-21 وارد شود. اعداد بدون جداکننده هزارگان و فرمول باشند.","پرداخت: شناسه یکتای مبدأ ثابت و شماره فاکتور الزامی است. وضعیت فقط confirmed یا pending؛ برای confirmed تاریخ پرداخت لازم است.","چک: شماره چک و سررسید لازم است. پرداخت در انتظار بر مانده اثر ندارد. واردکردن مجدد شناسه با محتوای متفاوت رد می‌شود.","همه فاکتورها پیش‌نویس وارد می‌شوند؛ پس از بازبینی در آرشیو صادر کنید. پرداخت به فاکتور موجود یا فاکتور همین صف متصل می‌شود."};
+                string[] lines={"وقتی مقصد را صریحاً «فاکتور خرید» یا «فاکتور فروش» انتخاب و ستون شماره فاکتور را نگاشت کنید، هر ردیف ورودی یک پیش‌نویس مستقل و تک‌قلم می‌سازد.","ردیف‌های دارای شماره فاکتور تکراری هرگز خودکار گروه‌بندی نمی‌شوند و برای جلوگیری از ابهام خطا می‌گیرند. برای ثبت مستقل در دفتر، از برگهٔ «واردسازی چندشیتی دفاتر» استفاده کنید.","نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد؛ طرف حساب و محصول را ابتدا از اطلاعات پایه وارد کنید.","تخفیف مبلغ کل همان ردیف فاکتور است، نه تخفیف چند قلم. درصد ارزش افزوده می‌تواند صفر باشد. واحد پول هنگام ورود انتخاب می‌شود.","تاریخ کامل شمسی ۱۴۰۵/۰۱/۰۱ یا میلادی 2026-03-21 وارد شود. اعداد بدون جداکننده هزارگان و فرمول باشند.","پرداخت: شناسه یکتای مبدأ ثابت و شماره فاکتور الزامی است. وضعیت فقط confirmed یا pending؛ برای confirmed تاریخ پرداخت لازم است.","چک: شماره چک و سررسید لازم است. پرداخت در انتظار بر مانده اثر ندارد. واردکردن مجدد شناسه با محتوای متفاوت رد می‌شود.","همه فاکتورهای ساخته‌شده پیش‌نویس می‌مانند؛ پس از بازبینی در آرشیو صادر کنید. پرداخت به فاکتور موجود یا فاکتورِ صریحاً ساخته‌شده در همین صف متصل می‌شود."};
                 for(int r=0;r<lines.Length;r++)guide.Cell(r+1,1).Value=lines[r];guide.Column(1).Width=100;guide.Column(1).Style.Alignment.WrapText=true;
                 foreach(var schema in Schemas)
                 {
@@ -116,42 +116,38 @@ namespace MazandashtInvoiceStudio.Services
                 }
             }
             var staged=new Dictionary<string,Invoice>(StringComparer.Ordinal);
-            foreach(var group in rows.Where(r=>r.Item1!="Payments").GroupBy(r=>r.Item3["InvoiceNumber"]))
+            var seenInvoiceNumbers=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var r in rows.Where(r=>r.Item1!="Payments"))
             {
-                string number=group.Key;int row=group.First().Item2;string entity=group.First().Item1;
+                string number=r.Item3["InvoiceNumber"];int row=r.Item2;string entity=r.Item1;var values=r.Item3;
                 try
                 {
                     if(string.IsNullOrWhiteSpace(number))throw new FormatException("شماره فاکتور خالی است.");
-                    if(group.Select(r=>r.Item1).Distinct().Count()!=1)throw new FormatException("شماره فاکتور خرید و فروش باید یکتا باشد.");
-                    var first=group.First().Item3;
-                    foreach(var r in group)foreach(string field in new[]{"CustomerCode","IssueDate","Discount","TaxPercent","Notes"})
-                        if(r.Item3[field]!=first[field])throw new FormatException("اطلاعات سربرگ برای تمام ردیف‌های یک فاکتور باید یکسان تکرار شود: "+field);
-                    if(!accounts.TryGetValue(first["CustomerCode"],out var account))throw new FormatException("کد حساب در اطلاعات پایه وجود ندارد.");
-                    var invoice=new Invoice {InvoiceNumber=number,IssueDate=ParseDate(first["IssueDate"]),CustomerId=account.Id,CustomerCode=account.Code,CustomerName=account.Name,CustomerPhone=account.Phone,Notes=first["Notes"],DiscountAmount=Number(first["Discount"])};
-                    invoice.Options=new InvoiceOptions{Kind=entity=="PurchaseInvoices"?"purchase":"sale",Currency=currency,PartyDetails=account.Details,TaxPercent=Number(first["TaxPercent"]),TaxEnabled=Number(first["TaxPercent"])>0};
+                    if(!seenInvoiceNumbers.Add(number))throw new FormatException("شماره فاکتور در چند ردیف/شیت تکرار شده است؛ ردیف‌ها خودکار در یک فاکتور گروه‌بندی نمی‌شوند. برای ورود مستقل، شماره‌ها را یکتا کنید یا مقصد دفتر جداگانه را انتخاب کنید.");
+                    if(!accounts.TryGetValue(values["CustomerCode"],out var account))throw new FormatException("کد حساب در اطلاعات پایه وجود ندارد.");
+                    decimal taxPercent=Number(values["TaxPercent"]);
+                    var invoice=new Invoice {InvoiceNumber=number,IssueDate=ParseDate(values["IssueDate"]),CustomerId=account.Id,CustomerCode=account.Code,CustomerName=account.Name,CustomerPhone=account.Phone,Notes=values["Notes"],DiscountAmount=Number(values["Discount"])};
+                    invoice.Options=new InvoiceOptions{Kind=entity=="PurchaseInvoices"?"purchase":"sale",Currency=currency,PartyDetails=account.Details,TaxPercent=taxPercent,TaxEnabled=taxPercent>0};
                     invoice.Options.IssuerName=Database.GetSetting("IssuerName","مازندشت");
                     invoice.Options.IssuerDetails=string.Join("\n",new[]{Database.GetSetting("IssuerAddress",""),Database.GetSetting("IssuerPhone",""),Database.GetSetting("IssuerDetails","")}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-                    foreach(var r in group)
-                    {
-                        row=r.Item2;var values=r.Item3;var candidates=products.Where(p=>p.Name==values["ProductName"]).ToArray();
-                        if(candidates.Length!=1)throw new FormatException("نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد: "+values["ProductName"]);
-                        var product=candidates[0];decimal count=Number(values["BasketCount"],true);
-                        if(count!=decimal.Truncate(count)||count>int.MaxValue)throw new FormatException("تعداد سبد باید عدد صحیح باشد.");
-                        var line=new InvoiceLine{ProductName=product.Name,CargoId=product.CargoId,BasketId=product.BasketId,BasketName=product.BasketName,TarePerBasket=product.TareKg,GrossWeight=Number(values["GrossWeight"],true),BasketCount=(int)count,Price=Number(values["Price"],true),LossPercent=Number(values["LossPercent"])};
-                        if(values["LossWeight"].Length>0){if(values["LossPercent"].Length>0)throw new FormatException("فقط یکی از وزن افت یا درصد افت را نگاشت کنید.");line.LossWeight=Number(values["LossWeight"]);}
-                        if(!string.IsNullOrWhiteSpace(line.CalculationError))throw new FormatException(line.CalculationError);invoice.Lines.Add(line);
-                    }
-                    invoice.ApplyRounding();decimal total=invoice.Total;
+                    var candidates=products.Where(p=>p.Name==values["ProductName"]).ToArray();
+                    if(candidates.Length!=1)throw new FormatException("نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد: "+values["ProductName"]);
+                    var product=candidates[0];decimal count=Number(values["BasketCount"],true);
+                    if(count!=decimal.Truncate(count)||count>int.MaxValue)throw new FormatException("تعداد سبد باید عدد صحیح باشد.");
+                    var line=new InvoiceLine{ProductName=product.Name,CargoId=product.CargoId,BasketId=product.BasketId,BasketName=product.BasketName,TarePerBasket=product.TareKg,GrossWeight=Number(values["GrossWeight"],true),BasketCount=(int)count,Price=Number(values["Price"],true),LossPercent=Number(values["LossPercent"])};
+                    if(values["LossWeight"].Length>0){if(values["LossPercent"].Length>0)throw new FormatException("فقط یکی از وزن افت یا درصد افت را نگاشت کنید.");line.LossWeight=Number(values["LossWeight"]);}
+                    if(!string.IsNullOrWhiteSpace(line.CalculationError))throw new FormatException(line.CalculationError);
+                    invoice.Lines.Add(line);invoice.ApplyRounding();decimal total=invoice.Total;
                     string key="invoice:"+number;
-                    string hash=Hash(Pack(new[]{entity,currency}.Concat(group.Select(r=>Pack(Schemas.Single(s=>s.Key==entity).Fields.Select(f=>r.Item3[f.Key]))))));
+                    string hash=Hash(Pack(new[]{entity,currency}.Concat(Schemas.Single(s=>s.Key==entity).Fields.Select(f=>values[f.Key]))));
                     if(keys.TryGetValue(key,out var old))
                     {
                         if(old.Item1!=hash || !existing.TryGetValue(number,out var uid)||uid!=old.Item2)throw new FormatException("این شناسه قبلاً با محتوای دیگری وارد شده یا سند آن حذف شده است؛ بازنویسی مجاز نیست.");
-                        plan.Row(entity,row,number,"تکراری؛ بدون تغییر","قبلاً با همین شناسه و محتوا وارد شده است.");continue;
+                        plan.Row(entity,row,number,"تکراری؛ بدون تغییر","قبلاً همین ردیف مستقل با همین محتوا وارد شده است.");continue;
                     }
                     if(existing.ContainsKey(number))throw new FormatException("شماره فاکتور از قبل وجود دارد؛ اسناد قبلی بازنویسی نمی‌شوند.");
                     staged.Add(number,invoice);plan.Invoices.Add(invoice);plan.Keys.Add(Tuple.Create(key,hash,invoice.Uid,"invoice"));
-                    plan.Row(entity,row,number,"پیش‌نویس جدید",group.Count()+" ردیف | جمع: "+total.ToString(CultureInfo.InvariantCulture)+" | تخفیف: "+invoice.Financial.Discount.ToString(CultureInfo.InvariantCulture)+" | ارزش افزوده: "+invoice.Financial.Tax.ToString(CultureInfo.InvariantCulture)+" "+currency);plan.Details(invoice);
+                    plan.Row(entity,row,number,"پیش‌نویس مستقل", "یک ردیف مستقل | جمع: "+total.ToString(CultureInfo.InvariantCulture)+" | تخفیف: "+invoice.Financial.Discount.ToString(CultureInfo.InvariantCulture)+" | ارزش افزوده: "+invoice.Financial.Tax.ToString(CultureInfo.InvariantCulture)+" "+currency);plan.Details(invoice);
                 }
                 catch(Exception ex){plan.Row(entity,row,number,"خطا",ex.Message);}
             }

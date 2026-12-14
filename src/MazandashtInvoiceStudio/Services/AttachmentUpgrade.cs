@@ -9,7 +9,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal static class AttachmentUpgrade
     {
-        internal const int CurrentVersion = 14;
+        internal const int CurrentVersion = 15;
 
         internal static void Migrate()
         {
@@ -57,7 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 if (version > CurrentVersion)
                     throw new InvalidOperationException("پایگاه داده هنگام مهاجرت به نسخه جدیدتری تغییر کرد؛ این نسخه اجازه تغییر آن را ندارد.");
-                if (version == CurrentVersion)
+                if (version >= 14)
                 {
                     transaction.Commit();
                     ValidateV14Objects();

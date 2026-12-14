@@ -38,7 +38,7 @@ namespace MazandashtInvoiceStudio.Services
             string direction = DirectionForKind(kind);
             using (var connection = Database.Open())
                 return ReadTransactions(connection, null, customerCode, currency, direction, invoiceUid ?? "")
-                    .Where(transaction => transaction.AvailableAmount > 0m)
+                    .Where(transaction => transaction.CanAllocate && transaction.AvailableAmount > 0m)
                     .ToList();
         }
 
@@ -143,7 +143,10 @@ WHERE a.InvoiceUid=@uid AND a.IsLinked=1";
         public static string Save(BankTransaction transaction)
         {
             if (transaction == null) throw new ArgumentNullException(nameof(transaction));
+            if (transaction.IsImported)
+                throw new InvalidOperationException("ردیف واردشده از فایل از فرم ثبت دستی ویرایش نمی‌شود؛ برای جلوگیری از حذف فرادادهٔ مبدأ، آن را از مسیر واردسازی بازبینی کنید.");
             Validate(transaction);
+            transaction.AmountExact = Exact(transaction.Amount);
             string backup = DatabaseBackupService.CreateBackup();
             string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
             bool isNew = string.IsNullOrWhiteSpace(transaction.TransactionId);
@@ -179,7 +182,7 @@ FROM BankTransactions WHERE TransactionId=@id";
                         {
                             exists = true;
                             oldCustomerCode = reader.GetString(0);
-                            oldDate = reader.GetString(1);
+                            oldDate = reader.IsDBNull(1) ? "" : reader.GetString(1);
                             oldDirection = reader.GetString(2);
                             oldAmount = reader.GetString(3);
                             oldCurrency = reader.GetString(4);
@@ -199,7 +202,7 @@ FROM BankTransactions WHERE TransactionId=@id";
 
                 if (exists && allocationHistory > 0 &&
                     (!string.Equals(oldCustomerCode, transaction.CustomerCode.Trim(), StringComparison.Ordinal) ||
-                     !string.Equals(oldDate, transaction.TransactionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), StringComparison.Ordinal) ||
+                     !string.Equals(oldDate, DateText(transaction.TransactionDate), StringComparison.Ordinal) ||
                      !string.Equals(oldDirection, transaction.Direction, StringComparison.Ordinal) ||
                      ParseDecimal(oldAmount) != transaction.Amount ||
                      !string.Equals(oldCurrency, transaction.Currency, StringComparison.Ordinal)))
@@ -211,7 +214,7 @@ FROM BankTransactions WHERE TransactionId=@id";
 (TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency,Bank,Reference,Description,ConfirmationState,CreatedAt,UpdatedAt)
 VALUES(@id,@code,@name,@date,@direction,@amount,@exact,@currency,@bank,@reference,@description,@state,@now,@now)",
                         ("@id", transaction.TransactionId), ("@code", transaction.CustomerCode.Trim()), ("@name", customerName),
-                        ("@date", transaction.TransactionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@direction", transaction.Direction),
+                        ("@date", DateText(transaction.TransactionDate)), ("@direction", transaction.Direction),
                         ("@amount", transaction.Amount), ("@exact", Exact(transaction.Amount)), ("@currency", transaction.Currency),
                         ("@bank", transaction.Bank), ("@reference", transaction.Reference), ("@description", transaction.Description),
                         ("@state", transaction.ConfirmationState), ("@now", now));
@@ -229,7 +232,7 @@ ConfirmationState=@state,UpdatedAt=@now WHERE TransactionId=@id",
 Direction=@direction,Amount=@amount,AmountExact=@exact,Currency=@currency,Bank=@bank,Reference=@reference,
 Description=@description,ConfirmationState=@state,UpdatedAt=@now WHERE TransactionId=@id",
                         ("@id", transaction.TransactionId), ("@code", transaction.CustomerCode.Trim()), ("@name", customerName),
-                        ("@date", transaction.TransactionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ("@direction", transaction.Direction),
+                        ("@date", DateText(transaction.TransactionDate)), ("@direction", transaction.Direction),
                         ("@amount", transaction.Amount), ("@exact", Exact(transaction.Amount)), ("@currency", transaction.Currency),
                         ("@bank", transaction.Bank), ("@reference", transaction.Reference), ("@description", transaction.Description),
                         ("@state", transaction.ConfirmationState), ("@now", now));
@@ -340,13 +343,44 @@ Description=@description,ConfirmationState=@state,UpdatedAt=@now WHERE Transacti
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = tx;
-                    command.CommandText = "SELECT CustomerCode,Currency,Direction,ConfirmationState,AmountExact FROM BankTransactions WHERE TransactionId=@id";
+                    command.CommandText = @"SELECT TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,
+CASE WHEN AmountExact IS NULL OR length(trim(AmountExact))=0 THEN CASE WHEN Amount>0 THEN CAST(Amount AS TEXT) ELSE '' END ELSE AmountExact END,Currency,Bank,Reference,Description,ConfirmationState,TransactionTime,
+OperationType,GroupName,SubgroupName,SourceBalanceExact,SourceFileName,
+EXISTS(SELECT 1 FROM Customers c WHERE c.Code=BankTransactions.CustomerCode)
+FROM BankTransactions WHERE TransactionId=@id";
                     command.Parameters.AddWithValue("@id", transactionId);
                     using (var reader = command.ExecuteReader())
                     {
                         if (!reader.Read()) throw new InvalidOperationException("تراکنش بانکی دیگر وجود ندارد؛ دفتر را بازخوانی کنید.");
-                        customerCode = reader.GetString(0); currency = reader.GetString(1); direction = reader.GetString(2);
-                        state = reader.GetString(3); transactionAmount = ParseDecimal(reader.GetString(4));
+                        var candidate = new BankTransaction
+                        {
+                            TransactionId = reader.GetString(0),
+                            CustomerCode = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                            CustomerName = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                            TransactionDate = reader.IsDBNull(3) ? (DateTime?)null : DateTime.ParseExact(reader.GetString(3), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            Direction = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                            AmountExact = reader.IsDBNull(5) ? "" : Convert.ToString(reader[5], CultureInfo.InvariantCulture),
+                            Currency = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                            Bank = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                            Reference = reader.IsDBNull(8) ? "" : reader.GetString(8),
+                            Description = reader.IsDBNull(9) ? "" : reader.GetString(9),
+                            ConfirmationState = reader.IsDBNull(10) ? "" : reader.GetString(10),
+                            TransactionTime = reader.IsDBNull(11) ? "" : reader.GetString(11),
+                            OperationType = reader.IsDBNull(12) ? "" : reader.GetString(12),
+                            GroupName = reader.IsDBNull(13) ? "" : reader.GetString(13),
+                            SubgroupName = reader.IsDBNull(14) ? "" : reader.GetString(14),
+                            SourceBalanceExact = reader.IsDBNull(15) ? "" : reader.GetString(15),
+                            SourceFileName = reader.IsDBNull(16) ? "" : reader.GetString(16),
+                            IsPartyRegistered = Convert.ToInt32(reader[17], CultureInfo.InvariantCulture) == 1
+                        };
+                        candidate.Amount = ParseDecimal(candidate.AmountExact);
+                        if (!candidate.CanAllocate)
+                            throw new InvalidOperationException("تراکنش ناقص یا فاقد طرف حساب ثبت‌شده قابل تخصیص نیست؛ ابتدا اطلاعات مبدأ و فیلدهای لازم را بازبینی کنید.");
+                        customerCode = candidate.CustomerCode;
+                        currency = candidate.Currency;
+                        direction = candidate.Direction;
+                        state = candidate.ConfirmationState;
+                        transactionAmount = candidate.Amount;
                     }
                 }
                 using (var command = connection.CreateCommand())
@@ -435,11 +469,14 @@ WHERE a.Id=@id AND a.InvoiceUid=@uid AND a.IsLinked=1";
             {
                 command.Transaction = transaction;
                 command.CommandText = @"SELECT TransactionId,CustomerCode,CustomerName,TransactionDate,Direction,
-COALESCE(AmountExact,CAST(Amount AS TEXT)),Currency,Bank,Reference,Description,ConfirmationState,UpdatedAt,
-EXISTS(SELECT 1 FROM EvidenceAttachments e WHERE e.OwnerType='BANK_TRANSACTION' AND e.OwnerId=BankTransactions.TransactionId AND e.AttachmentKind='RECEIPT')
+CASE WHEN AmountExact IS NULL OR length(trim(AmountExact))=0 THEN CASE WHEN Amount>0 THEN CAST(Amount AS TEXT) ELSE '' END ELSE AmountExact END,Currency,Bank,Reference,Description,ConfirmationState,UpdatedAt,
+TransactionTime,OperationType,GroupName,SubgroupName,DepositExact,WithdrawalExact,SourceBalanceExact,
+SourceFileName,SourceSheet,SourceRowNumber,SourceRecordNumber,ExternalTransactionId,SourceKey,SourcePayloadHash,ImportWarnings,
+EXISTS(SELECT 1 FROM EvidenceAttachments e WHERE e.OwnerType='BANK_TRANSACTION' AND e.OwnerId=BankTransactions.TransactionId AND e.AttachmentKind='RECEIPT'),
+EXISTS(SELECT 1 FROM Customers c WHERE c.Code=BankTransactions.CustomerCode)
 FROM BankTransactions" +
                     (customerCode == null ? "" : " WHERE CustomerCode=@code AND Currency=@currency AND Direction=@direction") +
-                    " ORDER BY TransactionDate DESC,TransactionId";
+                    " ORDER BY TransactionDate DESC,SourceRowNumber,TransactionId";
                 if (customerCode != null)
                 {
                     command.Parameters.AddWithValue("@code", customerCode);
@@ -450,19 +487,41 @@ FROM BankTransactions" +
                 {
                     while (reader.Read())
                     {
+                        string amountExact = reader.IsDBNull(5) ? "" : Convert.ToString(reader[5], CultureInfo.InvariantCulture);
                         var item = new BankTransaction
                         {
-                            TransactionId = reader.GetString(0), CustomerCode = reader.GetString(1),
+                            TransactionId = reader.GetString(0),
+                            CustomerCode = reader.IsDBNull(1) ? "" : reader.GetString(1),
                             CustomerName = reader.IsDBNull(2) ? "" : reader.GetString(2),
-                            TransactionDate = DateTime.ParseExact(reader.GetString(3), "yyyy-MM-dd", CultureInfo.InvariantCulture),
-                            Direction = reader.GetString(4), Amount = ParseDecimal(Convert.ToString(reader[5], CultureInfo.InvariantCulture)),
-                            Currency = reader.GetString(6), Bank = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                            TransactionDate = reader.IsDBNull(3) ? (DateTime?)null : DateTime.ParseExact(reader.GetString(3), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            Direction = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                            Amount = ParseDecimal(amountExact), AmountExact = amountExact,
+                            Currency = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                            Bank = reader.IsDBNull(7) ? "" : reader.GetString(7),
                             Reference = reader.IsDBNull(8) ? "" : reader.GetString(8),
                             Description = reader.IsDBNull(9) ? "" : reader.GetString(9),
-                            ConfirmationState = reader.GetString(10), UpdatedAt = reader.GetString(11),
-                            HasReceiptEvidence = Convert.ToInt32(reader[12], CultureInfo.InvariantCulture) == 1
+                            ConfirmationState = reader.IsDBNull(10) ? "" : reader.GetString(10),
+                            UpdatedAt = reader.IsDBNull(11) ? "" : reader.GetString(11),
+                            TransactionTime = reader.IsDBNull(12) ? "" : reader.GetString(12),
+                            OperationType = reader.IsDBNull(13) ? "" : reader.GetString(13),
+                            GroupName = reader.IsDBNull(14) ? "" : reader.GetString(14),
+                            SubgroupName = reader.IsDBNull(15) ? "" : reader.GetString(15),
+                            DepositExact = reader.IsDBNull(16) ? "" : reader.GetString(16),
+                            WithdrawalExact = reader.IsDBNull(17) ? "" : reader.GetString(17),
+                            SourceBalanceExact = reader.IsDBNull(18) ? "" : reader.GetString(18),
+                            SourceFileName = reader.IsDBNull(19) ? "" : reader.GetString(19),
+                            SourceSheet = reader.IsDBNull(20) ? "" : reader.GetString(20),
+                            SourceRowNumber = reader.IsDBNull(21) ? 0 : reader.GetInt32(21),
+                            SourceRecordNumber = reader.IsDBNull(22) ? "" : reader.GetString(22),
+                            ExternalTransactionId = reader.IsDBNull(23) ? "" : reader.GetString(23),
+                            SourceKey = reader.IsDBNull(24) ? "" : reader.GetString(24),
+                            SourcePayloadHash = reader.IsDBNull(25) ? "" : reader.GetString(25),
+                            ImportWarnings = reader.IsDBNull(26) ? "" : reader.GetString(26),
+                            HasReceiptEvidence = Convert.ToInt32(reader[27], CultureInfo.InvariantCulture) == 1,
+                            IsPartyRegistered = Convert.ToInt32(reader[28], CultureInfo.InvariantCulture) == 1
                         };
-                        result.Add(item); byId.Add(item.TransactionId, item);
+                        result.Add(item);
+                        byId.Add(item.TransactionId, item);
                     }
                 }
             }
@@ -502,7 +561,7 @@ WHERE a.IsLinked=1" + filter + " ORDER BY a.Id";
             using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
-                command.CommandText = "SELECT COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM BankTransactionAllocations WHERE TransactionId=@id AND IsLinked=1";
+                command.CommandText = "SELECT CASE WHEN AmountExact IS NULL OR length(trim(AmountExact))=0 THEN CASE WHEN Amount>0 THEN CAST(Amount AS TEXT) ELSE '' END ELSE AmountExact END FROM BankTransactionAllocations WHERE TransactionId=@id AND IsLinked=1";
                 command.Parameters.AddWithValue("@id", transactionId);
                 using (var reader = command.ExecuteReader())
                     while (reader.Read()) sum += ParseDecimal(Convert.ToString(reader[0], CultureInfo.InvariantCulture));
@@ -527,6 +586,7 @@ WHERE a.IsLinked=1" + filter + " ORDER BY a.Id";
 
         private static void Validate(BankTransaction transaction)
         {
+            if (!transaction.TransactionDate.HasValue) throw new ArgumentException("تاریخ تراکنش دستی را وارد کنید.");
             if (string.IsNullOrWhiteSpace(transaction.CustomerCode)) throw new ArgumentException("طرف حساب ثبت‌شده را انتخاب کنید.");
             if (transaction.Amount <= 0m) throw new ArgumentException("مبلغ تراکنش بانکی باید مثبت باشد.");
             if (transaction.Direction != "credit" && transaction.Direction != "debit") throw new ArgumentException("جهت تراکنش بانکی معتبر نیست.");
@@ -565,6 +625,7 @@ VALUES(@now,@event,'bank-ledger',@type,@id,'',@description,NULL,NULL,'')",
             }
         }
 
+        private static string DateText(DateTime? value) => value.HasValue ? value.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
         private static string Exact(decimal value) => value.ToString(CultureInfo.InvariantCulture);
         private static decimal ParseDecimal(string value) => string.IsNullOrWhiteSpace(value) ? 0m : decimal.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
     }

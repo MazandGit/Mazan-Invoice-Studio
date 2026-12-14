@@ -24,7 +24,23 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Dashboard live countdown did not advance the next slide.");
             dashboardSlideTimer.Start();
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
-            if(BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Min(railPoint.X,railOther.X))>3)throw new InvalidOperationException("Brand badge is not twice size and centered across the rail/workspace boundary.");
+            var commandOrigin=WindowCommands.PointToScreen(new Point(0,0));var logoOrigin=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth,0));
+            if(NavigationRail.ActualWidth<68||NavigationRail.ActualWidth>76||BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Max(railPoint.X,railOther.X))>3)throw new InvalidOperationException("The left navigation rail is not compact or the brand badge is not centered across its workspace boundary.");
+            if(commandOrigin.X<logoOrigin.X-3||WindowCommands.ActualHeight>60||SecondMonitorDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window and second-display controls are not visible and separated at the upper-left frame.");
+            if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
+            if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
+                System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)
+                throw new InvalidOperationException("The pinned invoice action bar is not hidden on the dashboard or placed outside the invoice scroll area.");
+            var currencyHeader=System.Windows.Media.VisualTreeHelper.GetParent(CurrencyButton) as System.Windows.Controls.Grid;
+            if(currencyHeader==null || System.Windows.Controls.Grid.GetColumn(CurrencyButton)!=1 || currencyHeader.ColumnDefinitions.Count!=3 ||
+                currencyHeader.ColumnDefinitions[0].Width.GridUnitType!=GridUnitType.Star || currencyHeader.ColumnDefinitions[2].Width.GridUnitType!=GridUnitType.Star ||
+                Math.Abs(currencyHeader.ColumnDefinitions[0].Width.Value-currencyHeader.ColumnDefinitions[2].Width.Value)>0.001 ||
+                currencyHeader.ColumnDefinitions[1].Width.GridUnitType!=GridUnitType.Auto || CurrencyButton.HorizontalAlignment!=HorizontalAlignment.Center ||
+                string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(CurrencyButton)))
+                throw new InvalidOperationException("The single accessible currency control is not centered in the invoice header.");
+            DependencyObject currencyAncestor=CurrencyButton;
+            while(currencyAncestor!=null && !ReferenceEquals(currencyAncestor,InvoiceActionBar))currencyAncestor=System.Windows.Media.VisualTreeHelper.GetParent(currencyAncestor);
+            if(ReferenceEquals(currencyAncestor,InvoiceActionBar))throw new InvalidOperationException("The invoice currency control is still inside the bottom action bar.");
             NavigationScroll.ScrollToBottom();Pump();
             var menuTop=NavigationScroll.PointToScreen(new Point(0,0));var logoBottom=BrandBadge.PointToScreen(new Point(0,BrandBadge.ActualHeight));
             if(menuTop.Y<logoBottom.Y+3)throw new InvalidOperationException("Scrolling navigation can move controls under the brand badge.");NavigationScroll.ScrollToTop();Pump();
@@ -40,9 +56,51 @@ namespace MazandashtInvoiceStudio
             dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);if(dashboardData==null)throw new InvalidOperationException("Dashboard refresh failed.");
             ShowSettingsHub(3);InlineClose_Click(this,new RoutedEventArgs());if(!dashboardActive)throw new InvalidOperationException("Closing a dashboard tool did not return to the dashboard.");
             RunPaymentTemplateSmoke();
-            invoice=null;if(!TryNewInvoice("purchase"))throw new InvalidOperationException("New purchase route was cancelled.");ShowInvoiceEditor();if(dashboardActive||InvoiceScroll.Visibility!=Visibility.Visible||invoice.Options.Kind!="purchase")throw new InvalidOperationException("Invoice registration route failed.");
+            invoice=null;if(!TryNewInvoice("purchase"))throw new InvalidOperationException("New purchase route was cancelled.");ShowInvoiceEditor();Pump();if(dashboardActive||InvoiceScroll.Visibility!=Visibility.Visible||invoice.Options.Kind!="purchase")throw new InvalidOperationException("Invoice registration route failed.");if(InvoiceActionBar.Visibility!=Visibility.Visible)throw new InvalidOperationException("The pinned invoice actions did not follow the active invoice workspace.");
             PaymentsExpander.IsExpanded=true;Pump();if(InvoiceRowsCard.Visibility!=Visibility.Visible)throw new InvalidOperationException("Opening payments hid invoice lines.");PaymentsExpander.IsExpanded=false;
             OpenQuick("basket");ShowDashboard();if(QuickPanel.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Quick editor remained over the dashboard.");ShowInvoiceEditor();
+            RunInvoiceActionsSmoke();
+        }
+
+        private void RunInvoiceActionsSmoke()
+        {
+            var saved = new Invoice { InvoiceNumber = "ACTION-REFRESH-DELETE", CustomerName = "حساب آزمون عملیات", Status = "پیش‌نویس" };
+            saved.Options.Kind = "purchase";
+            saved.Lines.Add(new InvoiceLine { ProductName = "قلم آزمون", GrossWeight = 2m, Price = 10m });
+            Database.SaveInvoice(saved);
+            LoadDraft(saved);
+            decimal savedPrice = invoice.Lines[0].Price;
+            invoice.Lines[0].Price = 999m;
+
+            Action chooseNotice = () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (NoticeLayer.Visibility != Visibility.Visible || NoticeButtons.Children.Count < 2)
+                    throw new InvalidOperationException("Invoice-action confirmation did not appear.");
+                ((System.Windows.Controls.Button)NoticeButtons.Children[0]).RaiseEvent(
+                    new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }));
+            chooseNotice();
+            RefreshInvoice_Click(this, new RoutedEventArgs());
+            if (invoice.Lines[0].Price != savedPrice)
+                throw new InvalidOperationException("Confirmed invoice refresh did not discard unsaved edits and reload the stored draft.");
+
+            invoice.Lines[0].Price = 777m;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (NoticeLayer.Visibility != Visibility.Visible || NoticeButtons.Children.Count < 2)
+                    throw new InvalidOperationException("Invoice refresh confirmation did not appear for the decline test.");
+                ((System.Windows.Controls.Button)NoticeButtons.Children[1]).RaiseEvent(
+                    new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }));
+            RefreshInvoice_Click(this, new RoutedEventArgs());
+            if (invoice.Lines[0].Price != 777m)
+                throw new InvalidOperationException("Declining invoice refresh discarded the current edits.");
+
+            string uid = invoice.Uid;
+            chooseNotice();
+            DeleteInvoice_Click(this, new RoutedEventArgs());
+            if (Database.LoadInvoiceByUid(uid) != null || invoice.Uid == uid)
+                throw new InvalidOperationException("Confirmed draft deletion did not remove the saved invoice and reset the editor.");
         }
 
         private void RunPaymentTemplateSmoke()

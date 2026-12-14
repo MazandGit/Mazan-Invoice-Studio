@@ -542,17 +542,26 @@ namespace MazandashtInvoiceStudio
 
         private void Preview_Click(object sender, RoutedEventArgs e)
         {
+            if (invoice == null) return;
             if (invoice.Status=="پیش‌نویس" && !ValidateInvoice()) return;
-            var window = new WorkspaceView
+            try
             {
-                Caption = "پیش‌نمایش فاکتور",
-                Width = 1000,
-                Height = 900,
-                MinHeight=500
-            };
-            try { window.Content = new FlowDocumentPageViewer { Document = invoice.Status=="پیش‌نویس"?Document():InvoiceDocument.Printable(Database.LoadInvoiceByUid(invoice.Uid)),Height=Math.Max(500,ActualHeight-140),MinWidth=600,Zoom=85 }; }
-            catch(Exception ex) { UiNotice.Show(ex.Message,"پیش‌نمایش چاپ");return; }
-            ShowInlineWindow(window);
+                Invoice previewInvoice;
+                FlowDocument document;
+                if (invoice.Status == "پیش‌نویس")
+                {
+                    document = Document();
+                    previewInvoice = invoice;
+                }
+                else
+                {
+                    previewInvoice = Database.LoadInvoiceByUid(invoice.Uid);
+                    if (previewInvoice == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
+                    document = InvoiceDocument.Printable(previewInvoice);
+                }
+                ShowInvoicePreview(previewInvoice, document, false);
+            }
+            catch(Exception ex) { UiNotice.Show(ex.Message,"پیش‌نمایش چاپ"); }
         }
 
         private void IssuePrint_Click(object sender, RoutedEventArgs e)

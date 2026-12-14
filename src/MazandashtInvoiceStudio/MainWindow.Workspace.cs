@@ -61,7 +61,7 @@ namespace MazandashtInvoiceStudio
             {
                 if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
             };
-            tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
+            tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
         }
         private FrameworkElement AccountEditor()
         {
@@ -346,21 +346,74 @@ namespace MazandashtInvoiceStudio
             var tabs=new TabControl();
             tabs.Items.Add(Tab("اطلاعات پایه",TransferTableEditor(false)));
             tabs.Items.Add(Tab("فاکتور و پرداخت",TransferTableEditor(true)));
-            tabs.Items.Add(Tab("باسکول و رویدادها",WeighbridgeTemplateEditor()));
+            tabs.Items.Add(Tab("واردسازی چندشیتی دفاتر",MultiSheetLedgerImportEditor()));
+            tabs.Items.Add(Tab("قالب و دفتر باسکول",WeighbridgeTemplateEditor()));
             return tabs;
+        }
+
+        private FrameworkElement MultiSheetLedgerImportEditor()
+        {
+            var root=new DockPanel {Margin=new Thickness(8)};
+            var top=new StackPanel();
+            top.Children.Add(Label("دفتر مقصد را انتخاب کنید، سپس یک یا چند شیت را به صف بیفزایید. هر ردیف یک رکورد مستقل می‌ماند؛ پیش از ثبت، موارد تکراری و نیازمند اصلاح را بررسی کنید. ثبت دفترها نسخهٔ پشتیبان و گزارش منبع دارد."));
+            var destinationBar=new WrapPanel {Margin=new Thickness(0,2,0,8)};
+            destinationBar.Children.Add(new TextBlock {Text="دفتر مقصد",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,3,8,3)});
+            var destination=Choice(new[]{"دفتر باسکول","دفتر تراکنش‌های بانکی"});
+            destination.MinWidth=220;
+            destinationBar.Children.Add(destination);
+            top.Children.Add(destinationBar);
+            DockPanel.SetDock(top,Dock.Top);
+            root.Children.Add(top);
+            var content=new ContentControl();
+            FrameworkElement weighbridge=WeighbridgeImportEditor();
+            FrameworkElement bank=BankTransactionImportLauncherEditor();
+            content.Content=weighbridge;
+            root.Children.Add(content);
+            destination.SelectionChanged+=(sender,args)=>content.Content=destination.SelectedIndex==1?bank:weighbridge;
+            return root;
+        }
+
+        private FrameworkElement BankTransactionImportLauncherEditor()
+        {
+            var root=new StackPanel {Margin=new Thickness(8)};
+            root.Children.Add(Label("واردسازی دفتر مستقل بانکی: شیت‌های یک فایل را جداگانه نگاشت و به صف اضافه کنید. ردیف ناقص با هشدار در دفتر می‌ماند و تا تکمیل، قابل تخصیص به فاکتور نیست؛ پرداخت فاکتوری ساخته نمی‌شود."));
+            var open=new Button {Name="OpenBankLedgerImportButton",Content="۱ · انتخاب فایل گردش بانکی",MinWidth=210,Margin=new Thickness(3),ToolTip="فایل Excel، CSV یا HTML را انتخاب کنید؛ در پنجره بعد شیت‌های لازم را به یک صف واردسازی می‌افزایید."};
+            var message=Label("فایل انتخاب نشده است.");
+            message.TextWrapping=TextWrapping.Wrap;
+            root.Children.Add(open);
+            root.Children.Add(message);
+            open.Click+=(sender,args)=>
+            {
+                var dialog=new OpenFileDialog {Title="انتخاب فایل صورت‌حساب بانکی",Filter="فایل‌های Excel، CSV و HTML|*.xlsx;*.csv;*.html;*.htm|Excel Workbook (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",CheckFileExists=true,Multiselect=false};
+                if(dialog.ShowDialog(this)!=true)return;
+                try
+                {
+                    var importWindow=new BankTransactionImportWindow(dialog.FileName) {Owner=this};
+                    if(importWindow.ShowDialog()==true)
+                    {
+                        var result=importWindow.Result;
+                        message.Text="گزارش دفتر بانکی: "+PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture))+" ردیف جدید؛ "+
+                            PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture))+" ناقص؛ "+
+                            PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture))+" تکراری؛ "+
+                            PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture))+" تعارض. منابع: "+result.SourceSummary+
+                            " پشتیبان: "+(string.IsNullOrWhiteSpace(result.BackupPath)?"لازم نبود":Path.GetFileName(result.BackupPath));
+                    }
+                }
+                catch(Exception ex){message.Text="واردسازی انجام نشد: "+ex.Message;}
+            };
+            return root;
         }
         private FrameworkElement WeighbridgeTemplateEditor()
         {
             var tabs=new TabControl();
             tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor()));
-            tabs.Items.Add(Tab("ورود اکسل",WeighbridgeImportEditor()));
             FrameworkElement ledger=WeighbridgeLedgerEditor();
             tabs.Items.Add(Tab("دفتر عملیاتی",ledger));
             tabs.SelectionChanged+=(sender,args)=>
             {
-                if(args.Source==tabs&&tabs.SelectedIndex==2&&ledger.Tag is Action reload)reload();
+                if(args.Source==tabs&&tabs.SelectedIndex==1&&ledger.Tag is Action reload)reload();
             };
-            tabs.SelectedIndex=2;
+            tabs.SelectedIndex=1;
             return tabs;
         }
         private FrameworkElement WeighbridgeLedgerEditor()
@@ -637,9 +690,9 @@ namespace MazandashtInvoiceStudio
         {
             var root=new DockPanel {Margin=new Thickness(8)};
             var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
-            top.Children.Add(Label("۱ · فایل/شیت را انتخاب کنید. ۲ · ستونها را نگاشت کنید. ۳ · پیشنمایش قابل ویرایش و خطاها را بررسی کنید. تکرار بر اساس تاریخ + ساعت است؛ برای ردیف تکراری ادغام، جایگزینی یا رد را صریح انتخاب کنید. ثبت فقط با پشتیبان و رویداد عملیات در یک تراکنش انجام میشود؛ این مسیر فاکتور، پرداخت یا محاسبات مالی را تغییر نمیدهد."));
+            top.Children.Add(Label("هر ردیف باسکول یک رکورد مستقل است و به‌طور خودکار فاکتور یا پرداخت نمی‌سازد. فایل/شیت دلخواه را انتخاب و نگاشت را بازبینی کنید؛ پس از اعتبارسنجی، هر شیت را جداگانه به صف بیفزایید. کل صف با یک پشتیبان و تراکنش ثبت می‌شود. تکرار تاریخ + ساعت بین شیت‌ها خودکار گروه‌بندی نمی‌شود و برای بررسی جداگانه گزارش خواهد شد."));
             var fileBar=new WrapPanel();
-            var open=new Button {Name="WeighbridgeImportOpenButton",Content="۱ · انتخاب فایل اکسل/CSV",MinWidth=170,Margin=new Thickness(3)};
+            var open=new Button {Name="WeighbridgeImportOpenButton",Content="۱ · انتخاب فایل / شیت",MinWidth=170,Margin=new Thickness(3),ToolTip="هر شیت و هر عنوان ستونی قابل انتخاب و نگاشت دستی است."};
             var sheet=new ComboBox {Name="WeighbridgeImportSheet",Visibility=Visibility.Collapsed,MinWidth=180,ToolTip="شیت یا جدول مبدأ",Margin=new Thickness(3)};
             fileBar.Children.Add(open);fileBar.Children.Add(sheet);top.Children.Add(fileBar);
             var options=new WrapPanel();
@@ -653,16 +706,26 @@ namespace MazandashtInvoiceStudio
             var mappingScroll=new ScrollViewer {Content=mapping,MaxHeight=155,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
             top.Children.Add(mappingScroll);
             var actions=new WrapPanel();
-            var build=new Button {Name="WeighbridgeImportPreviewButton",Content="۲ · ساخت پیشنمایش قابل ویرایش",MinWidth=205,Margin=new Thickness(3)};
+            var build=new Button {Name="WeighbridgeImportPreviewButton",Content="۲ · ساخت پیشنمایش شیت",MinWidth=190,Margin=new Thickness(3)};
             var validate=new Button {Name="WeighbridgeImportValidateButton",Content="۳ · اعتبارسنجی پس از اصلاح",MinWidth=190,IsEnabled=false,Margin=new Thickness(3)};
-            var commit=new Button {Name="WeighbridgeImportCommitButton",Content="۴ · ثبت با پشتیبان و رویداد",IsEnabled=false,ToolTip="ثبت دادهٔ باسکول و event log در یک تراکنش؛ هیچ فاکتور یا پرداختی ساخته نمیشود.",Margin=new Thickness(3)};
-            actions.Children.Add(build);actions.Children.Add(validate);actions.Children.Add(commit);top.Children.Add(actions);
+            var stage=new Button {Name="WeighbridgeImportStageSheetButton",Content="۴ · افزودن شیت معتبر به صف",MinWidth=190,IsEnabled=false,Margin=new Thickness(3)};
+            var commit=new Button {Name="WeighbridgeImportCommitButton",Content="۵ · ثبت کل صف با پشتیبان",IsEnabled=false,ToolTip="ثبت همه شیت‌های صف در یک تراکنش؛ هیچ فاکتور یا پرداختی ساخته نمیشود.",Margin=new Thickness(3)};
+            actions.Children.Add(build);actions.Children.Add(validate);actions.Children.Add(stage);actions.Children.Add(commit);top.Children.Add(actions);
+            var stagedPlans=new List<WeighbridgeImportPlan>();
+            var stagedLabels=new ObservableCollection<string>();
+            var stagedList=new ListBox {Name="WeighbridgeImportStagedSheets",ItemsSource=stagedLabels,MinHeight=30,MaxHeight=72,Margin=new Thickness(3),ToolTip="هر شیت پس از اعتبارسنجی مستقل در این صف ثبت می‌شود."};
+            top.Children.Add(stagedList);
+            var stagedActions=new WrapPanel();
+            var removeStaged=new Button {Content="حذف شیت منتخب از صف",IsEnabled=false,Margin=new Thickness(3)};
+            var clearStaged=new Button {Content="پاک‌کردن صف",IsEnabled=false,Margin=new Thickness(3)};
+            stagedActions.Children.Add(removeStaged);stagedActions.Children.Add(clearStaged);top.Children.Add(stagedActions);
+            stagedList.SelectionChanged+=(sender,args)=>removeStaged.IsEnabled=stagedList.SelectedIndex>=0;
             var message=Label("فایل انتخاب نشده است.");message.TextWrapping=TextWrapping.Wrap;top.Children.Add(message);
             var preview=new DataGrid {Name="WeighbridgeImportPreviewGrid",AutoGenerateColumns=true,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,Height=340,MinHeight=240,RowHeight=34,HeadersVisibility=DataGridHeadersVisibility.Column,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
             preview.AutoGeneratingColumn+=WeighbridgeImportPreviewColumn;root.Children.Add(preview);
 
             var maps=new Dictionary<string,ComboBox>(StringComparer.Ordinal);DataTable source=null;WeighbridgeImportPlan plan=null;string file=null;bool reading=false;bool previewNeedsValidation=true;
-            Action invalidate=()=>{plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;commit.IsEnabled=false;previewNeedsValidation=true;};
+            Action invalidate=()=>{plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;stage.IsEnabled=false;commit.IsEnabled=stagedPlans.Count>0;previewNeedsValidation=true;};
             Action map=()=>
             {
                 invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;
@@ -728,17 +791,22 @@ namespace MazandashtInvoiceStudio
             delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();
             header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();
             skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
-            preview.CellEditEnding+=(sender,args)=>{previewNeedsValidation=true;commit.IsEnabled=false;};
+            preview.CellEditEnding+=(sender,args)=>{previewNeedsValidation=true;stage.IsEnabled=false;commit.IsEnabled=stagedPlans.Count>0;};
             build.Click+=async(sender,args)=>
             {
                 try
                 {
                     if(source==null)throw new InvalidOperationException("ابتدا یک فایل معتبر بخوانید.");
-                    Dictionary<string,string> selected=currentMapping();DataTable sourceSnapshot=source;
+                    Dictionary<string,string> selected=currentMapping();DataTable sourceSnapshot=source;string sourceFileName=Path.GetFileName(file);string sourceSheet=Convert.ToString(sheet.SelectedItem);
                     invalidate();root.IsEnabled=false;message.Text="در حال ساخت پیش‌نمایش و تطبیق تاریخ + ساعت…";
-                    plan=await Task.Run(()=>WeighbridgeImportService.Analyze(WeighbridgeImportWizard.BuildPreview(CatalogWorkbook.MappedData(sourceSnapshot,selected),selected)));
+                    plan=await Task.Run(() =>
+                    {
+                        WeighbridgeImportPlan currentPlan=WeighbridgeImportWizard.BuildPreview(CatalogWorkbook.MappedData(sourceSnapshot,selected),selected);
+                        currentPlan.SourceFileName=sourceFileName;currentPlan.SourceSheet=sourceSheet;
+                        return WeighbridgeImportService.Analyze(currentPlan);
+                    });
                     preview.ItemsSource=plan.Preview.DefaultView;preview.Tag=plan;validate.IsEnabled=true;
-                    previewNeedsValidation=false;commit.IsEnabled=plan.CanCommit;
+                    previewNeedsValidation=false;stage.IsEnabled=plan.CanCommit;commit.IsEnabled=stagedPlans.Count>0;
                     message.Text=WeighbridgeImportSummary(plan);
                 }
                 catch(Exception ex){invalidate();message.Text=ex.Message;}
@@ -750,39 +818,70 @@ namespace MazandashtInvoiceStudio
                 {
                     if(plan==null)throw new InvalidOperationException("پیشنمایش را ابتدا بسازید.");
                     preview.CommitEdit(DataGridEditingUnit.Cell,true);preview.CommitEdit(DataGridEditingUnit.Row,true);
-                    DataTable currentPreview=plan.Preview;preview.ItemsSource=null;root.IsEnabled=false;previewNeedsValidation=true;commit.IsEnabled=false;
-                    plan=await Task.Run(()=>WeighbridgeImportService.Analyze(WeighbridgeImportWizard.Validate(currentPreview)));
-                    preview.ItemsSource=plan.Preview.DefaultView;preview.Tag=plan;previewNeedsValidation=false;commit.IsEnabled=plan.CanCommit;
+                    DataTable currentPreview=plan.Preview;string sourceFileName=plan.SourceFileName,sourceSheet=plan.SourceSheet;preview.ItemsSource=null;root.IsEnabled=false;previewNeedsValidation=true;stage.IsEnabled=false;
+                    plan=await Task.Run(() =>
+                    {
+                        WeighbridgeImportPlan validated=WeighbridgeImportWizard.Validate(currentPreview);
+                        validated.SourceFileName=sourceFileName;validated.SourceSheet=sourceSheet;
+                        return WeighbridgeImportService.Analyze(validated);
+                    });
+                    preview.ItemsSource=plan.Preview.DefaultView;preview.Tag=plan;previewNeedsValidation=false;stage.IsEnabled=plan.CanCommit;commit.IsEnabled=stagedPlans.Count>0;
                     message.Text=WeighbridgeImportSummary(plan);
                 }
-                catch(Exception ex){previewNeedsValidation=true;message.Text=ex.Message;commit.IsEnabled=false;}
+                catch(Exception ex){previewNeedsValidation=true;stage.IsEnabled=false;message.Text=ex.Message;commit.IsEnabled=stagedPlans.Count>0;}
                 finally
                 {
                     if(plan!=null&&preview.ItemsSource==null)preview.ItemsSource=plan.Preview.DefaultView;
                     root.IsEnabled=true;
                 }
             };
-            commit.Click+=async(sender,args)=>
+            stage.Click+=(sender,args)=>
             {
                 if(plan==null||previewNeedsValidation||!plan.CanCommit)
                 {
-                    commit.IsEnabled=false;message.Text="پس از هر اصلاح، پیش‌نمایش را دوباره اعتبارسنجی کنید.";return;
+                    stage.IsEnabled=false;message.Text="برای افزودن شیت به صف، پیش‌نمایش را اصلاح و دوباره اعتبارسنجی کنید.";return;
+                }
+                string identity=(plan.SourceFileName??"")+"\u001f"+(plan.SourceSheet??"");
+                if(stagedPlans.Any(item=>string.Equals((item.SourceFileName??"")+"\u001f"+(item.SourceSheet??""),identity,StringComparison.Ordinal)))
+                {
+                    message.Text="این فایل و شیت از پیش در صف است؛ برای جلوگیری از ورود دوباره، مورد قبلی را حذف کنید.";return;
+                }
+                WeighbridgeImportPlan staged=plan;
+                stagedPlans.Add(staged);
+                stagedLabels.Add(staged.SourceLabel+" · "+staged.DatabaseAddedRows+" ردیف جدید آماده");
+                plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;stage.IsEnabled=false;previewNeedsValidation=true;
+                removeStaged.IsEnabled=false;clearStaged.IsEnabled=stagedPlans.Count>0;commit.IsEnabled=stagedPlans.Count>0;
+                message.Text="شیت معتبر به صف اضافه شد. شیت دیگری را انتخاب و جداگانه بررسی کنید؛ ثبت کل صف یکجا و تراکنشی انجام می‌شود.";
+            };
+            removeStaged.Click+=(sender,args)=>
+            {
+                int index=stagedList.SelectedIndex;if(index<0||index>=stagedPlans.Count)return;
+                stagedPlans.RemoveAt(index);stagedLabels.RemoveAt(index);removeStaged.IsEnabled=false;
+                clearStaged.IsEnabled=stagedPlans.Count>0;commit.IsEnabled=stagedPlans.Count>0;
+                message.Text="شیت منتخب از صف حذف شد؛ شیت‌های باقی‌مانده همچنان به‌صورت یک تراکنش ثبت می‌شوند.";
+            };
+            clearStaged.Click+=(sender,args)=>
+            {
+                stagedPlans.Clear();stagedLabels.Clear();removeStaged.IsEnabled=false;clearStaged.IsEnabled=false;commit.IsEnabled=false;
+                message.Text="صف شیت‌ها پاک شد؛ هیچ تغییری در دفتر انجام نشد.";
+            };
+            commit.Click+=async(sender,args)=>
+            {
+                if(stagedPlans.Count==0)
+                {
+                    commit.IsEnabled=false;message.Text="ابتدا یک شیت معتبر را به صف بیفزایید.";return;
                 }
                 try
                 {
-                    preview.CommitEdit(DataGridEditingUnit.Cell,true);preview.CommitEdit(DataGridEditingUnit.Row,true);
-                    if(previewNeedsValidation)throw new InvalidOperationException("پس از هر اصلاح، پیش‌نمایش را دوباره اعتبارسنجی کنید.");
-                    WeighbridgeImportPlan currentPlan=plan;preview.ItemsSource=null;root.IsEnabled=false;commit.IsEnabled=false;
-                    string backup=await Task.Run(()=>WeighbridgeImportService.Commit(currentPlan));
-                    plan.CanCommit=false;preview.Tag=plan;
-                    message.Text="ثبت تراکنشی انجام شد؛ رویداد باسکول همراه ردیفها ذخیره شد و فاکتور/پرداختی تغییر نکرد. پشتیبان: "+Path.GetFileName(backup);
+                    var batch=stagedPlans.ToList();int sheetCount=batch.Count;int rowCount=batch.Sum(item=>item.DatabaseAddedRows);
+                    root.IsEnabled=false;commit.IsEnabled=false;
+                    string backup=await Task.Run(()=>WeighbridgeImportService.CommitBatch(batch));
+                    stagedPlans.Clear();stagedLabels.Clear();plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;stage.IsEnabled=false;
+                    removeStaged.IsEnabled=false;clearStaged.IsEnabled=false;
+                    message.Text="ثبت همه شیت‌ها در یک تراکنش کامل شد؛ "+sheetCount+" شیت و "+rowCount+" ردیف مستقل ثبت شدند. هیچ فاکتور یا پرداختی ساخته نشد. پشتیبان: "+Path.GetFileName(backup);
                 }
-                catch(Exception ex){previewNeedsValidation=true;message.Text=ex.Message;}
-                finally
-                {
-                    if(plan!=null&&preview.ItemsSource==null)preview.ItemsSource=plan.Preview.DefaultView;
-                    commit.IsEnabled=false;root.IsEnabled=true;
-                }
+                catch(Exception ex){message.Text="صف باسکول ثبت نشد؛ تراکنش کامل بازگردانده شد. "+ex.Message;}
+                finally{commit.IsEnabled=stagedPlans.Count>0;root.IsEnabled=true;}
             };
             root.Tag=selectFile;
             return root;
@@ -849,13 +948,13 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement TransferTableEditor(bool financial)
         {
             var root=new StackPanel {Margin=new Thickness(8)};
-            root.Children.Add(Label(financial?"فاکتورها به‌صورت پیش‌نویس وارد می‌شوند. هر سطر فایل یک قلم فاکتور است؛ اطلاعات سربرگ در سطرهای همان شماره یکسان باشد. پرداخت به شماره فاکتور و شناسه یکتای مبدأ نیاز دارد. مبلغ‌ها به واحد پول انتخابی هستند.":"۱. فایل و شیت یا جدول را انتخاب کنید. ۲. ستون‌ها را به مقصد نسبت دهید و به صف بیفزایید. ۳. پیش‌نمایش همه ردیف‌ها را بررسی و ادغام کنید."));
+            root.Children.Add(Label(financial?"فقط با انتخاب صریح مقصد «فاکتور خرید/فروش» و نگاشت شماره فاکتور، هر ردیف یک پیش‌نویس مستقل و تک‌قلم می‌سازد؛ ردیف‌های هم‌شماره هرگز گروه‌بندی نمی‌شوند و خطا می‌گیرند. برای مقصدهای مستقل دفتر باسکول/بانک، از واردسازی چندشیتی دفاتر استفاده کنید. پرداخت به شماره فاکتور و شناسه یکتای مبدأ نیاز دارد.":"فایل، شیت یا جدول را آزادانه انتخاب کنید؛ نام و ترتیب شیت و ستون‌ها ثابت نیست. ستون‌ها را دستی به مقصد نسبت دهید و به صف بیفزایید؛ سپس پیش‌نمایش همه ردیف‌ها را بررسی و ادغام کنید."));
             var group=new ComboBox {Name=financial?"FinancialImportGroup":"CatalogImportGroup",ItemsSource=financial?FinancialImport.Schemas:CatalogTransfer.Schemas,SelectedIndex=0};root.Children.Add(group);
             var policy=Choice(new[]{"ادغام فیلدهای پُر","جایگزینی فیلدهای انتخاب‌شده","فقط افزودن جدید"});policy.Visibility=financial?Visibility.Collapsed:Visibility.Visible;root.Children.Add(policy);
             var currency=Choice(new[]{"تومان","ریال"});currency.Visibility=financial?Visibility.Visible:Visibility.Collapsed;root.Children.Add(currency);
             var options=new WrapPanel();var encoding=Choice(new[]{"UTF-8 / Unicode","Windows-1256"});var delimiter=Choice(new[]{"ویرگول ,","نقطه‌ویرگول ;","Tab"});var header=Check("ردیف اول پس از حذف، عنوان ستون است",true);var skip=new TextBox {Text="0",Width=65,ToolTip="تعداد ردیف‌های ابتدایی که خوانده نمی‌شوند",FlowDirection=FlowDirection.LeftToRight};
             options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);options.Children.Add(new TextBlock{Text="حذف ردیف ابتدایی:",VerticalAlignment=VerticalAlignment.Center});options.Children.Add(skip);root.Children.Add(options);
-            var bar=new WrapPanel();var open=new Button {Content="۱ · انتخاب فایل"};var package=new Button {Content="افزودن بسته استاندارد چندشیتی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var template=new Button {Content="دریافت قالب Excel"};var export=new Button {Content="خروجی گروه انتخابی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var all=new Button {Content="خروجی همه اطلاعات پایه",Visibility=financial?Visibility.Collapsed:Visibility.Visible};foreach(var button in new[]{open,package,template,export,all})bar.Children.Add(button);root.Children.Add(bar);
+            var bar=new WrapPanel();var open=new Button {Content="۱ · انتخاب فایل و شیت",ToolTip="هر فایل و هر شیت را انتخاب کنید؛ سپس سرستون‌ها را دستی نگاشت کنید."};var package=new Button {Content="ورود بستهٔ قالب استاندارد",ToolTip="میانبر فایل‌های خروجی قالب مازندشت؛ برای شیت‌ها یا ستون‌های دلخواه از «انتخاب فایل و شیت» استفاده کنید.",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var template=new Button {Content="دریافت قالب Excel"};var export=new Button {Content="خروجی گروه انتخابی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var all=new Button {Content="خروجی همه اطلاعات پایه",Visibility=financial?Visibility.Collapsed:Visibility.Visible};foreach(var button in new[]{open,package,template,export,all})bar.Children.Add(button);root.Children.Add(bar);
             var sheet=new ComboBox {Name=financial?"FinancialImportSheet":"CatalogImportSheet",Visibility=Visibility.Collapsed,ToolTip="شیت یا جدول مبدأ"};root.Children.Add(sheet);
             var mapping=new WrapPanel();var mappingScroll=new ScrollViewer{Content=mapping,MaxHeight=220,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};root.Children.Add(mappingScroll);
             var raw=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=150,CanUserAddRows=false,Visibility=Visibility.Collapsed};raw.AutoGeneratingColumn+=ReadableTableColumn;root.Children.Add(raw);
@@ -927,7 +1026,7 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     var batch=queue.Select(q=>q.Request).ToList();if(batch.Count==0)throw new InvalidOperationException("ابتدا نگاشت را به صف اضافه کنید.");
-                    if(financial){string unit=Convert.ToString(currency.SelectedItem);financialPlan=await Task.Run(()=>FinancialImport.Prepare(batch,unit));result.ItemsSource=financialPlan.Preview.DefaultView;message.Text=financialPlan.HasErrors?"خطاهای صف را اصلاح کنید؛ هیچ موردی قابل ثبت نیست.":financialPlan.Keys.Count+" ثبت جدید؛ فاکتورها پیش‌نویس هستند. پرداخت‌های تأییدشده بر مانده اثر می‌گذارند.";apply.IsEnabled=!financialPlan.HasErrors&&financialPlan.Keys.Count>0;}
+                    if(financial){string unit=Convert.ToString(currency.SelectedItem);financialPlan=await Task.Run(()=>FinancialImport.Prepare(batch,unit));result.ItemsSource=financialPlan.Preview.DefaultView;message.Text=financialPlan.HasErrors?"خطاهای صف را اصلاح کنید؛ هیچ موردی قابل ثبت نیست.":financialPlan.Keys.Count+" ثبت جدید؛ هر ردیف نگاشت‌شدهٔ فاکتور یک پیش‌نویس مستقل است. شماره‌های تکراری خودکار گروه‌بندی نمی‌شوند. پرداخت‌های تأییدشده بر مانده اثر می‌گذارند.";apply.IsEnabled=!financialPlan.HasErrors&&financialPlan.Keys.Count>0;}
                     else{plan=await Task.Run(()=>CatalogTransfer.Prepare(batch));result.ItemsSource=plan.Preview.DefaultView;message.Text=Summary(plan);apply.IsEnabled=!plan.HasErrors&&plan.Changes.Count>0;}
                 }
                 catch(Exception ex){message.Text=ex.Message;}
@@ -959,7 +1058,7 @@ namespace MazandashtInvoiceStudio
             };
             export.Click+=(sender,args)=>{var dialog=new SaveFileDialog {Filter="Excel|*.xlsx|CSV UTF-8|*.csv|HTML|*.html",FileName=((CatalogSchema)group.SelectedItem).Key};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.Export(dialog.FileName,((CatalogSchema)group.SelectedItem).Key);message.Text="خروجی ذخیره شد.";}catch(Exception ex){message.Text=ex.Message;}};
             all.Click+=(sender,args)=>{var dialog=new SaveFileDialog {Filter="Excel|*.xlsx",FileName="Mazan-Catalogs.xlsx"};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.Export(dialog.FileName);message.Text="بسته همه اطلاعات پایه ذخیره شد.";}catch(Exception ex){message.Text=ex.Message;}};
-            root.Children.Add(Label(financial?"اطلاعات پایه را پیش از اسناد مالی وارد کنید. ورود دوباره شناسه و محتوای یکسان، ثبت جدید ایجاد نمی‌کند؛ تغییر محتوای شناسه قبلی رد می‌شود. پرداخت‌های در انتظار در مانده حساب منظور نمی‌شوند. پیش‌نویس‌های واردشده را در آرشیو کنترل و سپس صادر کنید.":"وزن سبد را با واحد کیلوگرم نگاشت کنید. ستون‌های انتخاب‌نشده وارد نمی‌شوند. هر مورد صف، نسخه ثابت نگاشت و سیاست ادغام زمان افزودن را نگه می‌دارد. ثبت کل صف با پشتیبان و در یک تراکنش است."));return root;
+            root.Children.Add(Label(financial?"اطلاعات پایه را پیش از اسناد مالی وارد کنید. انتخاب شیت فاکتور و نگاشت شماره آن به‌معنای درخواست صریح ساخت فاکتور است؛ هر ردیف یک فاکتور مستقل می‌سازد و شماره‌های تکراری خطا می‌گیرند. ورود دوبارهٔ شناسه و محتوای یکسان ثبت جدید ایجاد نمی‌کند؛ تغییر محتوای شناسه قبلی رد می‌شود. پرداخت‌های در انتظار در مانده منظور نمی‌شوند.":"وزن سبد را با واحد کیلوگرم نگاشت کنید. ستون‌های انتخاب‌نشده وارد نمی‌شوند. هر مورد صف، نسخه ثابت نگاشت و سیاست ادغام زمان افزودن را نگه می‌دارد. ثبت کل صف با پشتیبان و در یک تراکنش است."));return root;
         }
         private sealed class WeighbridgeLedgerUiRow : INotifyPropertyChanged
         {
