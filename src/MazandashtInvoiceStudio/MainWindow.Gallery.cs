@@ -104,7 +104,7 @@ namespace MazandashtInvoiceStudio
                     {
                         var multiLedger=content as DockPanel;
                         var ledgerContent=multiLedger?.Children.OfType<ContentControl>().SingleOrDefault();
-                        if(ledgerContent?.Content is not DockPanel)throw new InvalidOperationException("Multi-ledger import workspace is missing its default weighbridge importer.");
+                        if(ledgerContent==null||!(ledgerContent.Content is DockPanel))throw new InvalidOperationException("Multi-ledger import workspace is missing its default weighbridge importer.");
                         CaptureGallery("10-import-2-0","واردسازی چندشیتی دفاتر · جادوگر ورود باسکول",InlineScroll);
                         continue;
                     }
