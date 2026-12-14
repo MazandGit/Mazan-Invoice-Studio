@@ -56,9 +56,15 @@ namespace MazandashtInvoiceStudio
                         peak=Math.Max(peak,currentWorkingSet);
                         App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" complete");
                     }
-                    App.SetSmokeProgress("visual profiles: level "+level+" interactions complete; opening inline panel");
-                    AnimateInlinePanel();if(InlinePanel.HasAnimatedProperties!=(level>0))throw new InvalidOperationException("Panel did not follow profile animation budget.");
-                    InlineClose_Click(this,new RoutedEventArgs());if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
+                    App.SetSmokeProgress("visual profiles: level "+level+" interactions complete; starting inline-panel animation");
+                    AnimateInlinePanel();
+                    App.SetSmokeProgress("visual profiles: level "+level+" inline-panel animation call returned; checking budget");
+                    bool panelAnimated=InlinePanel.HasAnimatedProperties;
+                    App.SetSmokeProgress("visual profiles: level "+level+" inline-panel animation check returned ("+panelAnimated+"); closing panel");
+                    if(panelAnimated!=(level>0))throw new InvalidOperationException("Panel did not follow profile animation budget.");
+                    InlineClose_Click(this,new RoutedEventArgs());
+                    App.SetSmokeProgress("visual profiles: level "+level+" inline-panel close returned; checking clock release");
+                    if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
                     clock.Stop();records.Add("{\"level\":"+level+",\"fps_limit\":"+VisualProfilePolicy.FramesPerSecond(level)+",\"baseline_working_set_bytes\":"+baseline+",\"peak_working_set_bytes\":"+peak+",\"interaction_ms\":"+clock.ElapsedMilliseconds+",\"closed_popup_released\":true}");
                 }
                 Appearance_Click(this,new RoutedEventArgs());Pump();var panel=InlineContent.Content as StackPanel;
