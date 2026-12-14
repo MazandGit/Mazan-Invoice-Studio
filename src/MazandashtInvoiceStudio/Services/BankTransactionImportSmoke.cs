@@ -78,7 +78,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(!plan.Rows[0].Transaction.IsIncomplete, "A known and registered statement row was incorrectly marked incomplete.");
                 Assert(plan.Rows[1].Transaction.IsIncomplete, "A row with unknown data was not marked incomplete.");
                 StringAssertContains(plan.Rows[0].Transaction.Description, "Fee: 10");
-                StringAssertContains(plan.Rows[0].Transaction.Description, "وضعیت تطبیق چک: تطبیق شد");
+                StringAssertContains(plan.Rows[0].Transaction.Description, "Check Match Status: matched");
 
                 BankTransactionImportResult saved = BankTransactionImportService.SaveImportedRows(plan);
                 Assert(saved.InsertedRows == 2 && saved.IncompleteRows == 1 && File.Exists(saved.BackupPath),
