@@ -131,7 +131,7 @@ namespace MazandashtInvoiceStudio.Services
                 double tableWidth=Math.Max(100,usable-16);
                 var payments=Table(tableWidth*.11,tableWidth*.12,tableWidth*.12,tableWidth*.14,tableWidth*.12,tableWidth*.23,tableWidth*.16);
                 var h=new TableRow();payments.RowGroups[0].Rows.Add(h);
-                foreach(string title in new[]{"روش","مبلغ","سررسید","تاریخ پرداخت / وصول","بانک","شماره چک، پیگیری و توضیحات","وضعیت"})
+                foreach(string title in new[]{"روش","مبلغ","سررسید چک / تعهد","تاریخ پرداخت / وصول","بانک","شماره چک، پیگیری و توضیحات","وضعیت"})
                 {
                     var cell=Cell(h,title,true,padding);cell.Background=mono?Brushes.LightGray:(purchase?PurchaseAccent:SaleAccent);cell.Foreground=mono?Brushes.Black:Brushes.White;cell.BorderBrush=NeutralBorder;
                 }
