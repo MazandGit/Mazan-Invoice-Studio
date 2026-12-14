@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
 {
@@ -58,7 +59,7 @@ namespace MazandashtInvoiceStudio
             if(ProductCombo.IsEnabled)throw new InvalidOperationException("Issued invoice still allows product selection.");
             int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
             var messagePanel=(DockPanel)BuildInvoiceCommunicationPanel(invoice);var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();var messageFields=(StackPanel)messageScroll.Content;var messageText=messageFields.Children.OfType<TextBox>().Last();
-            if(!messageText.Text.Contains(invoice.InvoiceNumber))throw new InvalidOperationException("Invoice communication composer does not include the invoice summary.");
+            if(!messageText.Text.Contains(PersianText.Digits(invoice.InvoiceNumber)))throw new InvalidOperationException("Invoice communication composer does not include the Persian-formatted invoice number.");
             Preview_Click(this,new RoutedEventArgs());Pump();var invoicePreview=InlineContent.Content as DockPanel;var previewButtons=invoicePreview?.Children.OfType<WrapPanel>().SelectMany(panel=>panel.Children.OfType<Button>()).Select(button=>Convert.ToString(button.Content)).ToArray();
             if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1 || previewButtons==null || !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF"))throw new InvalidOperationException("Read-only invoice preview or PNG/PDF export controls failed.");InlineClose_Click(this,new RoutedEventArgs());
             PreviewManagement_Click(this,new RoutedEventArgs());Pump();var managementViewer=InlineContent.Content as FlowDocumentPageViewer;var managementDocument=managementViewer?.Document as System.Windows.Documents.FlowDocument;
