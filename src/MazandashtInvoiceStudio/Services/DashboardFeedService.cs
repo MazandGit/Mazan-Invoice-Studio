@@ -1,16 +1,17 @@
 using System;
-using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using MazandashtInvoiceStudio.Core;
 
 namespace MazandashtInvoiceStudio.Services
@@ -20,6 +21,88 @@ namespace MazandashtInvoiceStudio.Services
         private const int MaximumResponseBytes = 256 * 1024;
         private static readonly Regex Markup = new Regex("<[^>]*>", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
         private static readonly HttpClient Client = CreateClient();
+
+        [DataContract]
+        private sealed class WeatherFeed
+        {
+            [DataMember(Name = "temperature")] public decimal? Temperature { get; set; }
+            [DataMember(Name = "temperature_c")] public decimal? TemperatureC { get; set; }
+            [DataMember(Name = "temp")] public decimal? Temp { get; set; }
+            [DataMember(Name = "unit")] public string Unit { get; set; }
+            [DataMember(Name = "temperatureUnit")] public string TemperatureUnit { get; set; }
+            [DataMember(Name = "condition")] public string Condition { get; set; }
+            [DataMember(Name = "description")] public string Description { get; set; }
+            [DataMember(Name = "summary")] public string Summary { get; set; }
+            [DataMember(Name = "weather_code")] public int? WeatherCode { get; set; }
+            [DataMember(Name = "current")] public CurrentWeather Current { get; set; }
+            [DataMember(Name = "current_units")] public CurrentWeatherUnits CurrentUnits { get; set; }
+            [DataMember(Name = "main")] public MainWeather Main { get; set; }
+            [DataMember(Name = "weather")] public List<WeatherDescription> Weather { get; set; }
+        }
+
+        [DataContract]
+        private sealed class CurrentWeather
+        {
+            [DataMember(Name = "temperature_2m")] public decimal? Temperature2m { get; set; }
+            [DataMember(Name = "temp_c")] public decimal? TempC { get; set; }
+            [DataMember(Name = "temp")] public decimal? Temp { get; set; }
+            [DataMember(Name = "weather_code")] public int? WeatherCode { get; set; }
+            [DataMember(Name = "condition")] public WeatherCondition Condition { get; set; }
+            [DataMember(Name = "weather")] public List<WeatherDescription> Weather { get; set; }
+        }
+
+        [DataContract]
+        private sealed class CurrentWeatherUnits
+        {
+            [DataMember(Name = "temperature_2m")] public string Temperature2m { get; set; }
+            [DataMember(Name = "temp_c")] public string TempC { get; set; }
+            [DataMember(Name = "temperature")] public string Temperature { get; set; }
+            [DataMember(Name = "unit")] public string Unit { get; set; }
+        }
+
+        [DataContract]
+        private sealed class MainWeather
+        {
+            [DataMember(Name = "temp")] public decimal? Temp { get; set; }
+        }
+
+        [DataContract]
+        private sealed class WeatherCondition
+        {
+            [DataMember(Name = "text")] public string Text { get; set; }
+        }
+
+        [DataContract]
+        private sealed class WeatherDescription
+        {
+            [DataMember(Name = "description")] public string Description { get; set; }
+            [DataMember(Name = "main")] public string Main { get; set; }
+        }
+
+        [DataContract]
+        private sealed class NewsFeed
+        {
+            [DataMember(Name = "articles")] public List<NewsArticle> Articles { get; set; }
+            [DataMember(Name = "items")] public List<NewsArticle> Items { get; set; }
+            [DataMember(Name = "news")] public List<NewsArticle> News { get; set; }
+            [DataMember(Name = "results")] public List<NewsArticle> Results { get; set; }
+            [DataMember(Name = "title")] public string Title { get; set; }
+            [DataMember(Name = "headline")] public string Headline { get; set; }
+            [DataMember(Name = "summary")] public string Summary { get; set; }
+            [DataMember(Name = "description")] public string Description { get; set; }
+        }
+
+        [DataContract]
+        private sealed class NewsArticle
+        {
+            [DataMember(Name = "title")] public string Title { get; set; }
+            [DataMember(Name = "headline")] public string Headline { get; set; }
+            [DataMember(Name = "name")] public string Name { get; set; }
+            [DataMember(Name = "summary")] public string Summary { get; set; }
+            [DataMember(Name = "description")] public string Description { get; set; }
+            [DataMember(Name = "excerpt")] public string Excerpt { get; set; }
+            [DataMember(Name = "content")] public string Content { get; set; }
+        }
 
         private static HttpClient CreateClient()
         {
@@ -72,56 +155,57 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static string FormatWeather(string json, string city)
         {
-            object root = Deserialize(json);
-            object temperatureValue = FirstValue(root,
-                "current.temperature_2m", "current.temp_c", "current.temp", "main.temp",
-                "temperature", "temperature_c", "temp");
-            object conditionValue = FirstValue(root,
-                "current.condition.text", "current.weather[0].description", "current.weather[0].main",
-                "weather[0].description", "weather[0].main", "condition", "description", "summary", "current.weather_code");
-            string temperature = Scalar(temperatureValue);
-            string condition = Scalar(conditionValue);
-            string unit = Scalar(FirstValue(root,
-                "current_units.temperature_2m", "current_units.temp_c", "units.temperature_2m", "units.temperature", "temperatureUnit", "unit"));
+            WeatherFeed root = Deserialize<WeatherFeed>(json);
+            if (root == null) throw new InvalidDataException("پاسخ آب‌وهوا خالی است.");
+            decimal? temperature = root.Current?.Temperature2m ?? root.Current?.TempC ?? root.Current?.Temp ??
+                root.Main?.Temp ?? root.Temperature ?? root.TemperatureC ?? root.Temp;
+            bool celsiusKnown = root.Current?.Temperature2m.HasValue == true || root.Current?.TempC.HasValue == true || root.TemperatureC.HasValue;
+            string unit = CleanText(root.CurrentUnits?.Temperature2m ?? root.CurrentUnits?.TempC ??
+                root.CurrentUnits?.Temperature ?? root.CurrentUnits?.Unit ?? root.TemperatureUnit ?? root.Unit);
+            if (string.IsNullOrWhiteSpace(unit) && celsiusKnown) unit = "°C";
 
-            if (string.IsNullOrWhiteSpace(unit) && FirstValue(root, "current.temperature_2m", "current.temp_c", "temperature_c") != null)
-                unit = "°C";
-            if (IsNumeric(conditionValue) && int.TryParse(condition, NumberStyles.Integer, CultureInfo.InvariantCulture, out int weatherCode))
-                condition = WeatherCodeDescription(weatherCode);
-            if (string.IsNullOrWhiteSpace(temperature) && string.IsNullOrWhiteSpace(condition))
-                throw new InvalidDataException("پاسخ آب‌وهوا باید فیلد دما یا وضعیت هوا را داشته باشد.");
+            string condition = CleanText(root.Current?.Condition?.Text ??
+                root.Current?.Weather?.FirstOrDefault()?.Description ?? root.Current?.Weather?.FirstOrDefault()?.Main ??
+                root.Weather?.FirstOrDefault()?.Description ?? root.Weather?.FirstOrDefault()?.Main ??
+                root.Condition ?? root.Description ?? root.Summary);
+            int? code = root.Current?.WeatherCode ?? root.WeatherCode;
+            if (string.IsNullOrWhiteSpace(condition) && code.HasValue) condition = WeatherCodeDescription(code.Value);
+            if (!temperature.HasValue && string.IsNullOrWhiteSpace(condition))
+                throw new InvalidDataException("پاسخ آب‌وهوا باید دما یا وضعیت هوا را داشته باشد.");
 
-            var parts = new System.Collections.Generic.List<string>();
+            var parts = new List<string>();
             string cityName = SafeText(city, 80);
             if (!string.IsNullOrWhiteSpace(cityName)) parts.Add(cityName);
-            if (!string.IsNullOrWhiteSpace(temperature)) parts.Add(PersianTypography.Digits(temperature) + (string.IsNullOrWhiteSpace(unit) ? "" : " " + SafeText(unit, 16)));
+            if (temperature.HasValue)
+                parts.Add(PersianTypography.Digits(temperature.Value.ToString("0.##", CultureInfo.InvariantCulture)) +
+                    (string.IsNullOrWhiteSpace(unit) ? "" : " " + SafeText(unit, 16)));
             if (!string.IsNullOrWhiteSpace(condition)) parts.Add(PersianTypography.Digits(SafeText(condition, 100)));
             return string.Join(" · ", parts);
         }
 
         internal static string FormatNews(string json)
         {
-            object root = Deserialize(json);
-            object value = FirstValue(root, "articles", "items", "news", "results", "data.articles", "data.items", "data");
-            var rows = value as IList ?? root as IList;
-            var output = new System.Collections.Generic.List<string>();
+            NewsFeed root = Deserialize<NewsFeed>(json);
+            if (root == null) throw new InvalidDataException("پاسخ خبر خالی است.");
+            List<NewsArticle> rows = root.Articles ?? root.Items ?? root.News ?? root.Results;
+            var output = new List<string>();
             if (rows != null)
             {
-                foreach (object item in rows)
+                foreach (NewsArticle item in rows)
                 {
-                    string title = SafeText(Scalar(FirstValue(item, "title", "headline", "name")), 180);
+                    string title = SafeText(item?.Title ?? item?.Headline ?? item?.Name, 180);
                     if (string.IsNullOrWhiteSpace(title)) continue;
-                    string summary = SafeText(Scalar(FirstValue(item, "summary", "description", "excerpt", "content")), 240);
+                    string summary = SafeText(item.Summary ?? item.Description ?? item.Excerpt ?? item.Content, 240);
                     output.Add("• " + PersianTypography.Digits(title) + (string.IsNullOrWhiteSpace(summary) ? "" : "\n  " + PersianTypography.Digits(summary)));
                     if (output.Count == 3) break;
                 }
             }
             else
             {
-                string title = SafeText(Scalar(FirstValue(root, "title", "headline")), 180);
+                string title = SafeText(root.Title ?? root.Headline, 180);
                 if (!string.IsNullOrWhiteSpace(title))
                 {
-                    string summary = SafeText(Scalar(FirstValue(root, "summary", "description", "excerpt")), 240);
+                    string summary = SafeText(root.Summary ?? root.Description, 240);
                     output.Add("• " + PersianTypography.Digits(title) + (string.IsNullOrWhiteSpace(summary) ? "" : "\n  " + PersianTypography.Digits(summary)));
                 }
             }
@@ -163,7 +247,8 @@ namespace MazandashtInvoiceStudio.Services
                                 throw new InvalidDataException("پاسخ منبع از حد ۲۵۶ کیلوبایت بیشتر است.");
                             output.Write(buffer, 0, count);
                         }
-                        return new UTF8Encoding(false, true).GetString(output.ToArray());
+                        string json = new UTF8Encoding(false, true).GetString(output.ToArray());
+                        return json.Length > 0 && json[0] == '\ufeff' ? json.Substring(1) : json;
                     }
                 }
             }
@@ -211,77 +296,17 @@ namespace MazandashtInvoiceStudio.Services
             return true;
         }
 
-        private static object Deserialize(string json)
+        private static T Deserialize<T>(string json) where T : class
         {
             if (string.IsNullOrWhiteSpace(json) || Encoding.UTF8.GetByteCount(json) > MaximumResponseBytes)
                 throw new InvalidDataException("پاسخ JSON خالی یا بزرگ‌تر از حد مجاز است.");
             try
             {
-                var serializer = new JavaScriptSerializer { MaxJsonLength = MaximumResponseBytes, RecursionLimit = 24 };
-                return serializer.DeserializeObject(json);
+                var serializer = new DataContractJsonSerializer(typeof(T));
+                using (var input = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                    return serializer.ReadObject(input) as T;
             }
             catch (Exception ex) { throw new InvalidDataException("ساختار JSON منبع معتبر نیست.", ex); }
-        }
-
-        private static object FirstValue(object source, params string[] paths)
-        {
-            foreach (string path in paths)
-            {
-                object value = PathValue(source, path);
-                if (value != null) return value;
-            }
-            return null;
-        }
-
-        private static object PathValue(object source, string path)
-        {
-            object current = source;
-            foreach (string segment in path.Split('.'))
-            {
-                int bracket = segment.IndexOf('[');
-                string name = bracket < 0 ? segment : segment.Substring(0, bracket);
-                if (!string.IsNullOrEmpty(name)) current = Member(current, name);
-                if (current == null) return null;
-                if (bracket >= 0)
-                {
-                    int close = segment.IndexOf(']', bracket + 1);
-                    if (close < 0 || !int.TryParse(segment.Substring(bracket + 1, close - bracket - 1), out int index)) return null;
-                    var list = current as IList;
-                    current = list != null && index >= 0 && index < list.Count ? list[index] : null;
-                }
-            }
-            return current;
-        }
-
-        private static object Member(object source, string key)
-        {
-            var dictionary = source as IDictionary;
-            if (dictionary == null) return null;
-            foreach (DictionaryEntry entry in dictionary)
-                if (string.Equals(Convert.ToString(entry.Key, CultureInfo.InvariantCulture), key, StringComparison.OrdinalIgnoreCase))
-                    return entry.Value;
-            return null;
-        }
-
-        private static string Scalar(object value)
-        {
-            if (value == null) return "";
-            if (value is string text) return CleanText(text);
-            if (value is bool boolean) return boolean ? "بله" : "خیر";
-            if (value is IConvertible) return Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
-            return "";
-        }
-
-        private static bool IsNumeric(object value)
-        {
-            if (value == null) return false;
-            switch (Type.GetTypeCode(value.GetType()))
-            {
-                case TypeCode.Byte: case TypeCode.SByte: case TypeCode.Int16: case TypeCode.UInt16:
-                case TypeCode.Int32: case TypeCode.UInt32: case TypeCode.Int64: case TypeCode.UInt64:
-                case TypeCode.Single: case TypeCode.Double: case TypeCode.Decimal: return true;
-                default: return false;
-            }
         }
 
         private static string WeatherCodeDescription(int code)
