@@ -81,8 +81,35 @@ jobs:
       - name: Run workbook import tests
         shell: pwsh
         run: |
-          dotnet test tests/MazandashtInvoiceStudio.Import.Tests/MazandashtInvoiceStudio.Import.Tests.csproj --configuration Release --logger "trx;LogFileName=import-tests.trx"
-          if ($LASTEXITCODE -ne 0) { throw "Workbook import tests failed." }
+          $testOutput = & dotnet test tests/MazandashtInvoiceStudio.Import.Tests/MazandashtInvoiceStudio.Import.Tests.csproj --configuration Release --logger "console;verbosity=normal" --logger "trx;LogFileName=import-tests.trx" 2>&1
+          $testExitCode = $LASTEXITCODE
+          $testOutput | ForEach-Object { Write-Output $_.ToString() }
+          if ($testExitCode -ne 0) {
+            $trxFiles = Get-ChildItem "tests/MazandashtInvoiceStudio.Import.Tests/TestResults" -Filter "import-tests.trx" -Recurse -ErrorAction SilentlyContinue
+            $reportedFailures = 0
+            foreach ($trxFile in $trxFiles) {
+              try {
+                [xml]$trx = Get-Content $trxFile.FullName -Raw
+                foreach ($testResult in $trx.SelectNodes("//*[local-name()='UnitTestResult' and @outcome='Failed']")) {
+                  $name = $testResult.GetAttribute("testName")
+                  $errorInfo = $testResult.SelectSingleNode(".//*[local-name()='ErrorInfo']")
+                  $messageNode = if ($errorInfo) { $errorInfo.SelectSingleNode("./*[local-name()='Message']") } else { $null }
+                  $stackNode = if ($errorInfo) { $errorInfo.SelectSingleNode("./*[local-name()='StackTrace']") } else { $null }
+                  $detail = "$name — $($messageNode.InnerText) $($stackNode.InnerText)"
+                  $detail = ($detail -replace '[\r\n]+', ' | ') -replace '%', '%25' -replace ':', '%3A' -replace ',', '%2C'
+                  Write-Output "::error title=Workbook import test failed::$detail"
+                  $reportedFailures++
+                }
+              } catch { Write-Output "::error title=Workbook test report could not be parsed::$($_.Exception.Message)" }
+            }
+            if ($reportedFailures -eq 0) {
+              foreach ($line in ($testOutput | Where-Object { $_.ToString() -match 'error|failed|exception' } | Select-Object -Last 30)) {
+                $detail = ($line.ToString() -replace '[\r\n]+', ' | ') -replace '%', '%25' -replace ':', '%3A' -replace ',', '%2C'
+                Write-Output "::error title=Workbook import test output::$detail"
+              }
+            }
+            throw "Workbook import tests failed."
+          }
 
       - name: Run application end-to-end smoke test
         shell: pwsh
