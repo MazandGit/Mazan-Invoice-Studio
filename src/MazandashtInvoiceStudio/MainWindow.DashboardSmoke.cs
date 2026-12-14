@@ -16,7 +16,13 @@ namespace MazandashtInvoiceStudio
             if(!DashboardFeedService.IsValidEndpoint("https://example.com/feed.json")||DashboardFeedService.IsValidEndpoint("http://example.com/feed.json")||DashboardFeedService.IsValidEndpoint("https://localhost/feed.json")||DashboardFeedService.IsValidEndpoint("https://example.com/feed.json?api_key=secret"))throw new InvalidOperationException("Dashboard feed validation accepted an insecure or credential-bearing endpoint.");
             string weather=DashboardFeedService.FormatWeather("{\"current\":{\"temperature_2m\":18.5,\"weather_code\":0},\"current_units\":{\"temperature_2m\":\"°C\"}}","ساری");
             if(!weather.Contains("ساری")||!weather.Contains("۱۸.۵")||!weather.Contains("آسمان صاف")||!DashboardFeedService.FormatNews("{\"articles\":[{\"title\":\"خبر آزمایشی\",\"summary\":\"شرح کوتاه\"}]}").Contains("خبر آزمایشی"))throw new InvalidOperationException("Configured dashboard JSON feeds did not parse the supported weather/news fields.");
-            dashboardSlideTimer.Stop();int slideBefore=dashboardSlideIndex;for(int second=0;second<12;second++)DashboardSlideTimer_Tick(this,EventArgs.Empty);if(dashboardSlideIndex!=(slideBefore+1)%dashboardSlides.Count||dashboardSecondsToNextSlide!=12)throw new InvalidOperationException("Dashboard live countdown did not advance the next slide.");dashboardSlideTimer.Start();
+            dashboardSlideTimer.Stop();
+            int slideBefore=dashboardSlideIndex;
+            dashboardSecondsToNextSlide=12;
+            for(int second=0;second<12;second++)DashboardSlideTimer_Tick(this,EventArgs.Empty);
+            if(dashboardSlideIndex!=(slideBefore+1)%dashboardSlides.Count||dashboardSecondsToNextSlide!=12)
+                throw new InvalidOperationException("Dashboard live countdown did not advance the next slide.");
+            dashboardSlideTimer.Start();
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
             if(BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Min(railPoint.X,railOther.X))>3)throw new InvalidOperationException("Brand badge is not twice size and centered across the rail/workspace boundary.");
             NavigationScroll.ScrollToBottom();Pump();
