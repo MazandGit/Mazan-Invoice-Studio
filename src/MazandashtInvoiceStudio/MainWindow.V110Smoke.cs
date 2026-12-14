@@ -211,6 +211,9 @@ namespace MazandashtInvoiceStudio
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbMergePlan)||dbMergePlan.HasErrors||dbMergePlan.DatabaseMergedRows!=1||!dbMergePlan.CanCommit)
                     throw new InvalidOperationException("Compatible database merge did not validate.");
+                stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+                if(stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Validated database merge was not added to the commit queue.");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=2)
                     throw new InvalidOperationException("Database merge created a second weighbridge record or failed to log the merge.");
@@ -247,6 +250,9 @@ namespace MazandashtInvoiceStudio
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan replacePlan)||replacePlan.HasErrors||replacePlan.DatabaseReplacedRows!=1||!replacePlan.CanCommit)
                     throw new InvalidOperationException("Explicit database replacement did not validate.");
+                stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+                if(stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Validated database replacement was not added to the commit queue.");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=3)
                     throw new InvalidOperationException("Database replacement created a duplicate or failed to record an operation event.");
@@ -270,8 +276,11 @@ namespace MazandashtInvoiceStudio
                 dbDuplicatePlan.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.RejectDuplicateAction;
                 dbDuplicatePlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan rejectPlan)||rejectPlan.HasErrors||rejectPlan.DatabaseRejectedRows!=1||rejectPlan.DatabaseAddedRows!=0||!rejectPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan rejectPlan)||rejectPlan.HasErrors||rejectPlan.DatabaseRejectedRows!=1||rejectPlan.DatabaseAddedRows!=0||!rejectPlan.CanCommit)
                     throw new InvalidOperationException("Explicitly rejecting a duplicate database row did not produce a valid audited operation.");
+                stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+                if(stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("Validated duplicate rejection was not added to the commit queue.");
                 SaveWorkspaceImage("v140-weighbridge-import-preview.png");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=4)
