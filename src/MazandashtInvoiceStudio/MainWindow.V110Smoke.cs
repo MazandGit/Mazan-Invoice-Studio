@@ -122,8 +122,17 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate.");
                 weighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan resolvedPlan)||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!commitWeighbridge.IsEnabled)
-                    throw new InvalidOperationException("Weighbridge duplicate merge did not validate or enable a safe database commit.");
+                var resolvedPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
+                if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                {
+                    string details=resolvedPlan==null?"plan missing":
+                        "HasErrors="+resolvedPlan.HasErrors+"; ValidRows="+resolvedPlan.ValidRows+"; ErrorRows="+resolvedPlan.ErrorRows+
+                        "; DuplicateRows="+resolvedPlan.DuplicateRows+"; MergedRows="+resolvedPlan.MergedRows+"; CanCommit="+resolvedPlan.CanCommit+
+                        "; DatabaseDuplicateRows="+resolvedPlan.DatabaseDuplicateRows+"; DatabaseErrorRows="+resolvedPlan.DatabaseErrorRows+
+                        "; GlobalErrors="+string.Join(" | ",resolvedPlan.GlobalErrors)+
+                        "; Rows="+string.Join(" | ",resolvedPlan.Preview.Rows.Cast<System.Data.DataRow>().Select(row=>Convert.ToString(row[WeighbridgeImportWizard.StatusColumn])+": "+Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])));
+                    throw new InvalidOperationException("Weighbridge duplicate merge did not validate or enable a safe database commit. "+details);
+                }
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(importTop.Children.OfType<ListBox>().SingleOrDefault(list=>list.Name=="WeighbridgeImportStagedSheets")?.Items.Count!=1)
                     throw new InvalidOperationException("A validated weighbridge sheet could not be staged in the multi-sheet queue.");
