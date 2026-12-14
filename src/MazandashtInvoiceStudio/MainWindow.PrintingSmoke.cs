@@ -97,13 +97,13 @@ namespace MazandashtInvoiceStudio
 
                 FlowDocument paymentReceipt = PaymentReceiptDocument.Printable(internalInvoice, cheque);
                 string paymentReceiptText = new TextRange(paymentReceipt.ContentStart, paymentReceipt.ContentEnd).Text;
-                if (!paymentReceiptText.Contains("CHK-PRINT-02") || !paymentReceiptText.Contains("برگهٔ ثبت چک در انتظار وصول") ||
+                if (!paymentReceiptText.Contains("CHK-PRINT-۰۲") || !paymentReceiptText.Contains("برگهٔ ثبت چک در انتظار وصول") ||
                     !paymentReceiptText.Contains("وصول یا تسویه نیست") || !paymentReceiptText.Contains("تحویل‌دهندهٔ چک / سند") || !paymentReceiptText.Contains("مدرک معتبر و ثبت وضعیت تأییدشده"))
                     throw new InvalidOperationException("Pending cheque receipt did not identify the selected row or protect against implying settlement.");
 
                 FlowDocument bankReceipt = PaymentReceiptDocument.Printable(internalInvoice, internalInvoice.BankTransactionAllocations.Single());
                 string bankReceiptText = new TextRange(bankReceipt.ContentStart, bankReceipt.ContentEnd).Text;
-                if (!bankReceiptText.Contains("BANK-PRINT-17") || !bankReceiptText.Contains("این مبلغ در پرداخت قطعی منظور نمی‌شود"))
+                if (!bankReceiptText.Contains("BANK-PRINT-۱۷") || !bankReceiptText.Contains("این مبلغ در پرداخت قطعی منظور نمی‌شود"))
                     throw new InvalidOperationException("Bank allocation receipt omitted its transaction identifier or pending status.");
 
                 FlowDocument legacyReceipt = PaymentReceiptDocument.Printable(internalInvoice, legacy);
