@@ -11,17 +11,21 @@ namespace MazandashtInvoiceStudio.Services
             if (table.Rows.Count != 3)
                 throw new InvalidOperationException("Expected the three original v0.6 smoke invoices after upgrade.");
 
+            // The four legacy fixtures use toman. Migration 11 stores amounts in rial.
+            const decimal rialPerToman = 10m;
             bool exact = false;
             bool normal = false;
             foreach (System.Data.DataRow row in table.Rows)
             {
                 var invoice = Database.LoadInvoiceByUid(Convert.ToString(row["شناسه یکتا"]));
+                if (invoice.Options.Currency != "ریال")
+                    throw new InvalidOperationException("Migration 11 did not set the fixture currency to rial.");
                 if (invoice.Lines.Count == 2)
                 {
                     if (invoice.Lines[0].TarePerBasket != 0.5m ||
                         !invoice.Lines[0].BasketId.HasValue ||
                         invoice.Options.TaxPercent != 7 ||
-                        invoice.Options.Freight != 123)
+                        invoice.Options.Freight != 123m * rialPerToman)
                         throw new InvalidOperationException("v0.6 invoice snapshot mismatch: number=" + invoice.InvoiceNumber +
                             "; tare=" + invoice.Lines[0].TarePerBasket.ToString(System.Globalization.CultureInfo.InvariantCulture) +
                             "; basketId=" + (invoice.Lines[0].BasketId.HasValue ? invoice.Lines[0].BasketId.Value.ToString() : "null") +
@@ -34,8 +38,8 @@ namespace MazandashtInvoiceStudio.Services
                     throw new InvalidOperationException("Upgrade changed original invoice line counts.");
 
                 var line = invoice.Lines[0];
-                if (line.Amount == 0.02m && line.TarePerBasket == 0.1m && line.GrossWeight == 0.3m) exact = true;
-                if (line.Amount == 93000m && invoice.Balance == 82500m && line.TarePerBasket == 0.5m) normal = true;
+                if (line.Amount == 0.02m * rialPerToman && line.TarePerBasket == 0.1m && line.GrossWeight == 0.3m) exact = true;
+                if (line.Amount == 93000m * rialPerToman && invoice.Balance == 82500m * rialPerToman && line.TarePerBasket == 0.5m) normal = true;
                 if (line.BasketId.HasValue || line.CargoId.HasValue)
                     throw new InvalidOperationException("Upgrade guessed historical catalog references.");
             }
@@ -54,7 +58,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("Upgrade did not preserve v0.6 invoices and migrate basket color/product definitions.");
 
             File.WriteAllText(Path.Combine(Database.DataDirectory, "upgrade-test.log"),
-                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots and v6/v7 backups and legacy settlement preserved");
+                "PASS previous installation to schema 11 (toman to rial); invoices, exact decimals, catalog products, basket color, snapshots and v6/v7 backups and legacy settlement preserved");
         }
     }
 }
