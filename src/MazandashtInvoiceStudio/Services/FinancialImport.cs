@@ -18,6 +18,8 @@ namespace MazandashtInvoiceStudio.Services
         internal string SourceCurrencyCode;
         internal decimal AmountFactorToRial;
         internal string RateEffectiveAt;
+        internal decimal AmountFactorToRial;
+        internal string RateEffectiveAt;
         internal readonly List<Invoice> Invoices = new List<Invoice>();
         internal readonly List<Tuple<string,Payment>> Payments = new List<Tuple<string,Payment>>();
         internal readonly List<Tuple<string,string,string,string>> Keys = new List<Tuple<string,string,string,string>>();
@@ -223,7 +225,7 @@ namespace MazandashtInvoiceStudio.Services
                     Exec(c,tx,"UPDATE Invoices SET UpdatedAt=@now WHERE Uid=@uid; INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'SETTLEMENT_UPDATE',@details,@now)",("@uid",uid),("@now",DateTime.UtcNow.ToString("o")),("@details","Financial import: "+string.Join(", ",plan.Keys.Where(k=>k.Item3==uid&&k.Item4=="payment").Select(k=>k.Item1+" SHA256="+k.Item2))));
                 }
                 foreach(var key in plan.Keys)Exec(c,tx,"INSERT INTO FinancialImportKeys VALUES(@key,@hash,@uid,@kind,@now)",("@key",key.Item1),("@hash",key.Item2),("@uid",key.Item3),("@kind",key.Item4),("@now",DateTime.UtcNow.ToString("o")));
-                string auditJson="{\\"sourceCurrencyCode\\":\\""+plan.SourceCurrencyCode+"\\",\\"targetCurrencyCode\\":\\"IRR\\",\\"amountFactorToRial\\":\\""+plan.AmountFactorToRial.ToString(CultureInfo.InvariantCulture)+"\\",\\"rateEffectiveAt\\":\\""+(plan.RateEffectiveAt??"")+"\\",\\"invoiceCount\\":"+plan.Invoices.Count.ToString(CultureInfo.InvariantCulture)+",\\"paymentCount\\":"+plan.Payments.Count.ToString(CultureInfo.InvariantCulture)+"}";
+                string auditJson="{\"sourceCurrencyCode\":\""+plan.SourceCurrencyCode+"\",\"targetCurrencyCode\":\"IRR\",\"amountFactorToRial\":\""+plan.AmountFactorToRial.ToString(CultureInfo.InvariantCulture)+"\",\"rateEffectiveAt\":\""+(plan.RateEffectiveAt??"")+"\",\"invoiceCount\":"+plan.Invoices.Count.ToString(CultureInfo.InvariantCulture)+",\"paymentCount\":"+plan.Payments.Count.ToString(CultureInfo.InvariantCulture)+"}";
                 Exec(c,tx,@"INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt)
 VALUES('FinancialImportBatch',@uid,'IMPORT',@json,@reason,@now)",
                     ("@uid",plan.BatchUid),("@json",auditJson),("@reason","مبالغ فایل مبدأ به ریال تبدیل و ذخیره شدند."),("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)));
