@@ -15,8 +15,8 @@ namespace MazandashtInvoiceStudio
         {
             var panel=new DockPanel {Margin=new Thickness(10)};var top=new StackPanel();
             top.Children.Add(Label("دفتر روزنامه · مبالغ از دید طرف حساب | چک‌های در انتظار در بدهکار و بستانکار منظور نمی‌شوند."));
-            var bar=new WrapPanel();var search=new TextBox {Width=220,ToolTip="جست‌وجوی نام، کد حساب یا شماره فاکتور"};var unit=Choice(new[]{"ریال","تومان","دلار","یورو"});var from=new TextBox{Width=115,ToolTip="از تاریخ شمسی یا میلادی کامل"};var to=new TextBox{Width=115,ToolTip="تا تاریخ شمسی یا میلادی کامل"};var drafts=Check("نمایش پیش‌نویس‌ها",false);var refresh=new Button{Content="اعمال فیلتر / بازخوانی"};var open=new Button{Content="مشاهده سند و تسویه"};var import=new Button{Content="ورود پرداخت از فایل"};
-            foreach(var element in new FrameworkElement[]{search,unit,new TextBlock{Text="از",VerticalAlignment=VerticalAlignment.Center},from,new TextBlock{Text="تا",VerticalAlignment=VerticalAlignment.Center},to,drafts,refresh,open,import})bar.Children.Add(element);
+            var bar=new WrapPanel();var search=new TextBox {Width=220,ToolTip="جست‌وجوی نام، کد حساب یا شماره فاکتور"};var from=new TextBox{Width=115,ToolTip="از تاریخ شمسی یا میلادی کامل"};var to=new TextBox{Width=115,ToolTip="تا تاریخ شمسی یا میلادی کامل"};var drafts=Check("نمایش پیش‌نویس‌ها",false);var refresh=new Button{Content="اعمال فیلتر / بازخوانی"};var open=new Button{Content="مشاهده سند و تسویه"};var import=new Button{Content="ورود پرداخت از فایل"};
+            foreach(var element in new FrameworkElement[]{search,new TextBlock{Text="از",VerticalAlignment=VerticalAlignment.Center},from,new TextBlock{Text="تا",VerticalAlignment=VerticalAlignment.Center},to,drafts,refresh,open,import})bar.Children.Add(element);
             top.Children.Add(bar);var totals=Label("");top.Children.Add(totals);DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
             var grid=new DataGrid{IsReadOnly=true,AutoGenerateColumns=true,CanUserAddRows=false,SelectionMode=DataGridSelectionMode.Single};
             grid.AutoGeneratingColumn+=ReadableTableColumn;
@@ -29,13 +29,10 @@ namespace MazandashtInvoiceStudio
                     int version=++requestVersion;bool showDrafts=drafts.IsChecked==true;refresh.IsEnabled=false;totals.Text="در حال خواندن دفتر…";
                     var table=await System.Threading.Tasks.Task.Run(()=>PaymentJournal.Load(showDrafts));if(version!=requestVersion)return;DateTime? start=string.IsNullOrWhiteSpace(from.Text)?(DateTime?)null:FinancialImport.ParseDate(from.Text);DateTime? end=string.IsNullOrWhiteSpace(to.Text)?(DateTime?)null:FinancialImport.ParseDate(to.Text);
                     if(start.HasValue&&end.HasValue&&start>end)throw new FormatException("تاریخ آغاز بعد از پایان است.");
-                    string needle=search.Text.Trim(),currency=Convert.ToString(unit.SelectedItem);var filtered=table.Clone();
+                    string needle=search.Text.Trim();const string currency="ریال";var filtered=table.Clone();
                     foreach(DataRow row in table.Rows)
                     {
                         DateTime rateDate=(DateTime)row["تاریخ مرتب‌سازی"];
-                        row["بدهکار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["بدهکار"],currency,DateTime.Today);
-                        row["بستانکار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["بستانکار"],currency,DateTime.Today);
-                        row["مبلغ در انتظار"]=FinancialLedgerService.ConvertRialForDisplay((decimal)row["مبلغ در انتظار"],currency,DateTime.Today);
                         row["واحد پول"]=currency;
                         if((!start.HasValue||rateDate>=start.Value)&&(!end.HasValue||rateDate<=end.Value)&&(needle.Length==0||new[]{"شماره فاکتور","طرف حساب","کد حساب"}.Any(col=>Convert.ToString(row[col]).IndexOf(needle,StringComparison.CurrentCultureIgnoreCase)>=0)))filtered.ImportRow(row);
                     }
