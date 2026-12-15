@@ -118,7 +118,7 @@ INSERT INTO CargoTypes(Name,LossExact,PriceExact,IsActive) VALUES('محصول ق
                 using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
                 {OperationalFinanceUpgrade.ConvertLegacyAmountsToRial(c,tx);tx.Commit();}
                 rialLegacy=Database.LoadInvoiceByUid(legacy.Uid);
-                Assert(rialLegacy.Lines[0].Price==1000m&&rialLegacy.Payments[0].Amount==250m,"rial migration was not idempotent");
+                Assert(rialLegacy.Lines[0].Price==1000m&&rialLegacy.Lines[0].Amount==1000m&&rialLegacy.Payments[0].Amount==250m&&rialLegacy.DiscountAmount==200m&&rialLegacy.ExtraCost==300m&&rialLegacy.Options.Freight==400m&&rialLegacy.Options.DefaultExtra==500m&&rialLegacy.Options.MoneyRoundStep==100m&&rialLegacy.Options.DiscountValue==150m,"rial migration changed already-normalized invoice, payment or policy amounts on a second pass");
 
                 string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
                 Execute(@"INSERT INTO BankAccounts(Code,BankName,AccountTitle,AccountNumber,Iban,CurrencyCode,OpeningBalanceRialExact,OpeningBalanceDate,CreatedAt,UpdatedAt)
