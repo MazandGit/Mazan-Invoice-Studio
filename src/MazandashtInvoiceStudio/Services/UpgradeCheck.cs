@@ -21,8 +21,9 @@ namespace MazandashtInvoiceStudio.Services
                     if (invoice.Lines[0].TarePerBasket != 0.5m ||
                         !invoice.Lines[0].BasketId.HasValue ||
                         invoice.Options.TaxPercent != 7 ||
-                        invoice.Options.Freight != 123)
-                        throw new InvalidOperationException("v0.6 invoice snapshot mismatch: number=" + invoice.InvoiceNumber +
+                        invoice.Options.Currency != "ریال" ||
+                        invoice.Options.Freight != 1230)
+                        throw new InvalidOperationException("v0.6 invoice snapshot after rial normalization mismatch: number=" + invoice.InvoiceNumber +
                             "; tare=" + invoice.Lines[0].TarePerBasket.ToString(System.Globalization.CultureInfo.InvariantCulture) +
                             "; basketId=" + (invoice.Lines[0].BasketId.HasValue ? invoice.Lines[0].BasketId.Value.ToString() : "null") +
                             "; tax=" + invoice.Options.TaxPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) +
@@ -34,8 +35,10 @@ namespace MazandashtInvoiceStudio.Services
                     throw new InvalidOperationException("Upgrade changed original invoice line counts.");
 
                 var line = invoice.Lines[0];
-                if (line.Amount == 0.02m && line.TarePerBasket == 0.1m && line.GrossWeight == 0.3m) exact = true;
-                if (line.Amount == 93000m && invoice.Balance == 82500m && line.TarePerBasket == 0.5m) normal = true;
+                if (line.Amount == 0.2m && line.TarePerBasket == 0.1m && line.GrossWeight == 0.3m && line.Price == 1m) exact = true;
+                if (line.Amount == 930000m && invoice.Balance == 825000m && line.TarePerBasket == 0.5m &&
+                    line.Price == 10000m && invoice.DiscountAmount == 10000m && invoice.ExtraCost == 5000m &&
+                    invoice.Paid == 100000m && invoice.Options.Currency == "ریال") normal = true;
                 if (line.BasketId.HasValue || line.CargoId.HasValue)
                     throw new InvalidOperationException("Upgrade guessed historical catalog references.");
             }
@@ -54,7 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("Upgrade did not preserve v0.6 invoices and migrate basket color/product definitions.");
 
             File.WriteAllText(Path.Combine(Database.DataDirectory, "upgrade-test.log"),
-                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots and v6/v7 backups and legacy settlement preserved");
+                "PASS previous installation to v0.8; legacy Toman money converted to rial, exact decimals, catalog products, basket color, snapshots and v6/v7 backups and legacy settlement preserved");
         }
     }
 }
