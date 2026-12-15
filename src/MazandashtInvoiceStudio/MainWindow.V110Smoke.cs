@@ -61,6 +61,8 @@ namespace MazandashtInvoiceStudio
                 if(codeCell==null||codeCell.FlowDirection!=FlowDirection.LeftToRight||codeCell.Text!="UI-FI-110")throw new InvalidOperationException("RTL import preview reversed the Latin document identifier.");
                 stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(queued.Items.Count!=2)throw new InvalidOperationException("Arbitrarily named invoice and payment sheets did not stage together.");
+                var sourceCurrency=finance.Children.OfType<ComboBox>().Single(combo=>combo.Items.Cast<object>().Any(item=>Convert.ToString(item)=="— انتخاب واحد پول مبدأ —"));
+                sourceCurrency.SelectedItem="ریال";
                 var preview=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportPreview");
                 var commit=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportCommit");
                 preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsEnabled);
