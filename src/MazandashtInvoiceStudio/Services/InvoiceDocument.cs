@@ -36,15 +36,12 @@ namespace MazandashtInvoiceStudio.Services
         private static double Setting(string key,double fallback)=>double.TryParse(Database.GetSetting(key,fallback.ToString(CultureInfo.InvariantCulture)),NumberStyles.Any,CultureInfo.InvariantCulture,out double x)?x:fallback;
         private static Brush ResolveBrush(string value,Brush fallback)
         {try{var brush=(Brush)new BrushConverter().ConvertFromString(value);if(brush.CanFreeze)brush.Freeze();return brush;}catch{return fallback;}}
-        public static string DisplayCurrencyCode()=>Database.GetSetting("DisplayCurrencyCode","IRR");
+        public static string DisplayCurrencyCode()=>"IRR";
         public static string DisplayCurrencyLabel()
         {
-            string code=DisplayCurrencyCode();
-            if(code=="IRR"||code=="ریال")return "ریال";
-            if(code=="TOMAN"||code=="IRT"||code=="تومان")return "تومان";
-            return Database.GetSetting("DisplayCurrencySymbol",code);
+            return "ریال";
         }
-        public static decimal DisplayMoneyValue(Invoice i,decimal value)=>FinancialLedgerService.ConvertRialForDisplay(value,DisplayCurrencyCode(),DateTime.Today);
+        public static decimal DisplayMoneyValue(Invoice i,decimal value)=>value;
         public static string Money(Invoice i,decimal value)
         {
             value=DisplayMoneyValue(i,value);
