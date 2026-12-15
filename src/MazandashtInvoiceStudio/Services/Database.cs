@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>11)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>OperationalFinanceUpgrade.Version)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
