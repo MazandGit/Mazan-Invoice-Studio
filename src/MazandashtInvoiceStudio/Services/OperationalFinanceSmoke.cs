@@ -55,6 +55,14 @@ namespace MazandashtInvoiceStudio.Services
 
                 OperationalFinanceUpgrade.Migrate();
                 Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==12,"migration is not idempotent");
+                Execute("UPDATE Settings SET Value='USD' WHERE Key='DisplayCurrencyCode'");
+                Execute("UPDATE Settings SET Value='دلار' WHERE Key='DisplayCurrencySymbol'");
+                Execute("DELETE FROM SchemaMigrations WHERE Version=12");
+                OperationalFinanceUpgrade.Migrate();
+                Assert(Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencyCode'"))=="IRR"&&
+                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencySymbol'"))=="ریال"&&
+                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='CurrencyUnit'"))=="ریال",
+                    "rial-only currency migration did not reset legacy display settings.");
 
                 Execute("INSERT INTO Customers(Code,Name,PartyRole) VALUES('WB-FROM','طرف حساب مبدأ','هر دو'),('WB-TO','طرف حساب مقصد','هر دو')");
                 long fromParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-FROM'"),CultureInfo.InvariantCulture);
