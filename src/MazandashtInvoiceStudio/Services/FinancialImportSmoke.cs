@@ -106,7 +106,7 @@ namespace MazandashtInvoiceStudio.Services
                     Assert(Convert.ToDecimal(q.ExecuteScalar(),CultureInfo.InvariantCulture)==1250m,"Catalog price was not converted and persisted in rial.");
                     q.CommandText="SELECT AfterJson FROM AuditEvents WHERE EntityType='CatalogImportBatch' AND EntityUid=@uid";q.Parameters.Clear();q.Parameters.AddWithValue("@uid",catalogPlan.BatchUid);
                     string audit=Convert.ToString(q.ExecuteScalar());
-                    Assert(audit.Contains("\\"sourceCurrencyCode\\":\\"TOMAN\\"")&&audit.Contains("\\"amountFactorToRial\\":\\"10\\""),
+                    Assert(audit.Contains("\"sourceCurrencyCode\":\"TOMAN\"")&&audit.Contains("\"amountFactorToRial\":\"10\""),
                         "Catalog import did not audit the source unit and conversion factor.");
                 }
                 string template=Path.Combine(Database.DataDirectory,"financial-template.xlsx");FinancialImport.ExportTemplate(template);Assert(CatalogWorkbook.Worksheets(template).Length==4,"Financial template missing groups.");
