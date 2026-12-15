@@ -95,7 +95,7 @@ namespace MazandashtInvoiceStudio.Services
             }
             return Hash(b.ToString());
         }
-        private static string NormalizeSourceCurrencyCode(string currency)
+        internal static string NormalizeSourceCurrencyCode(string currency)
         {
             string value=(currency??"").Trim();
             if(value=="ریال"||value.Equals("RIAL",StringComparison.OrdinalIgnoreCase)||value.Equals("IRR",StringComparison.OrdinalIgnoreCase))return "IRR";
