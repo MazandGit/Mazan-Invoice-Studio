@@ -60,18 +60,39 @@ namespace MazandashtInvoiceStudio.Services
                 var unclassified=Database.LoadInvoiceByUid(after.Uid);unclassified.Options.KindUnconfirmed=true;Database.SaveInvoice(unclassified);
                 journal=PaymentJournal.Load();Assert(journal.Rows.Count==1&&Convert.ToString(journal.Rows[0]["رویداد"])=="نوع نامشخص"&&(decimal)journal.Rows[0]["بدهکار"]==0&&(decimal)journal.Rows[0]["بستانکار"]==0,"Unknown legacy invoice kind was guessed in the journal.");
                 // A failed migration leaves its schema marker absent and is safely retryable.
-                Sql("DROP TABLE FinancialImportKeys; DELETE FROM SchemaMigrations WHERE Version IN (10,11); CREATE TABLE FinancialImportKeys(Fixture TEXT)");rejected=false;try{FinancialImport.Migrate();}catch{rejected=true;}Assert(rejected,"Conflicting financial migration was ignored.");
+                Sql("DROP TABLE FinancialImportKeys; DELETE FROM SchemaMigrations WHERE Version IN (10,11,12); CREATE TABLE FinancialImportKeys(Fixture TEXT)");rejected=false;try{FinancialImport.Migrate();}catch{rejected=true;}Assert(rejected,"Conflicting financial migration was ignored.");
                 using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";Assert(Convert.ToInt32(q.ExecuteScalar())==9,"Failed financial migration advanced schema.");}
                 Sql("DROP TABLE FinancialImportKeys");FinancialImport.Migrate();FinancialImport.Migrate();OperationalFinanceUpgrade.Migrate();
                 var tomanInvoice=Request("PurchaseInvoices",InvoiceRow("FI-TOMAN","0007","محصول آزمون مالی"));
                 var tomanPayment=Request("Payments",new[]{"toman-payment-001","FI-TOMAN","نقدی","2.5","confirmed",DateTime.Today.ToString("yyyy-MM-dd")});
                 var tomanPlan=FinancialImport.Prepare(new[]{tomanInvoice,tomanPayment},"تومان");
-                Assert(!tomanPlan.HasErrors&&tomanPlan.Invoices[0].Options.Currency=="ریال"&&tomanPlan.Invoices[0].Lines[0].Price==10002.5m&&tomanPlan.Payments[0].Item2.Amount==25m,
+                Assert(!tomanPlan.HasErrors&&tomanPlan.SourceCurrencyCode=="TOMAN"&&tomanPlan.AmountFactorToRial==10m&&tomanPlan.Invoices[0].Options.Currency=="ریال"&&tomanPlan.Invoices[0].Lines[0].Price==10002.5m&&tomanPlan.Payments[0].Item2.Amount==25m,
                     "Toman import was not normalized to rial in the preview.");
                 FinancialImport.Commit(tomanPlan);
                 var tomanSaved=Database.LoadInvoiceByUid(tomanPlan.Invoices[0].Uid);
                 Assert(tomanSaved.Lines[0].Price==10002.5m&&tomanSaved.Payments[0].Amount==25m&&tomanSaved.DiscountAmount==1005m,
                     "Toman import was not persisted in rial.");
+                using(var c=Database.Open())using(var q=c.CreateCommand())
+                {
+                    q.CommandText="SELECT AfterJson FROM AuditEvents WHERE EntityType='FinancialImportBatch' AND EntityUid=@uid";
+                    q.Parameters.AddWithValue("@uid",tomanPlan.BatchUid);string audit=Convert.ToString(q.ExecuteScalar());
+                    Assert(audit.Contains("\\"sourceCurrencyCode\\":\\"TOMAN\\"")&&audit.Contains("\\"targetCurrencyCode\\":\\"IRR\\"")&&audit.Contains("\\"amountFactorToRial\\":\\"10\\""),
+                        "Financial import did not audit the source unit and rial conversion factor.");
+                }
+                Sql("INSERT OR REPLACE INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,Notes,CreatedAt) VALUES('USD','IRR','650000','"+DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"','manual','smoke rate','"+DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)+"')");
+                var usdRequest=Request("PurchaseInvoices",InvoiceRow("FI-USD-001","0007","محصول آزمون مالی"));
+                var usdPlan=FinancialImport.Prepare(new[]{usdRequest},"دلار");
+                Assert(!usdPlan.HasErrors&&usdPlan.SourceCurrencyCode=="USD"&&usdPlan.AmountFactorToRial==650000m&&usdPlan.Invoices[0].Lines[0].Price==650162500m,
+                    "USD import did not use the configured rial exchange rate.");
+                FinancialImport.Commit(usdPlan);
+                var usdSaved=Database.LoadInvoiceByUid(usdPlan.Invoices[0].Uid);
+                Assert(usdSaved.Options.Currency=="ریال"&&usdSaved.Lines[0].Price==650162500m&&usdSaved.DiscountAmount==65325000m,
+                    "USD import did not persist converted rial amounts.");
+                var usdDuplicate=FinancialImport.Prepare(new[]{usdRequest},"USD");
+                Assert(!usdDuplicate.HasErrors&&usdDuplicate.Keys.Count==0,"Repeated USD import at the same rate was not idempotent.");
+                Sql("UPDATE ExchangeRates SET RateToRialExact='660000' WHERE FromCurrencyCode='USD' AND ToCurrencyCode='IRR'");
+                Assert(FinancialImport.Prepare(new[]{usdRequest},"USD").HasErrors,
+                    "An existing source key was silently accepted after its applied exchange rate changed.");
                 string template=Path.Combine(Database.DataDirectory,"financial-template.xlsx");FinancialImport.ExportTemplate(template);Assert(CatalogWorkbook.Worksheets(template).Length==4,"Financial template missing groups.");
             }
             finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Database.Initialize();}
