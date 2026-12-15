@@ -98,6 +98,7 @@ namespace MazandashtInvoiceStudio.Services
         internal static string NormalizeSourceCurrencyCode(string currency)
         {
             string value=(currency??"").Trim();
+            if(value.Length==0||value=="— انتخاب واحد پول مبدأ —")throw new ArgumentException("واحد پول مبدأ فایل را صریحاً انتخاب کنید.");
             if(value=="ریال"||value.Equals("RIAL",StringComparison.OrdinalIgnoreCase)||value.Equals("IRR",StringComparison.OrdinalIgnoreCase))return "IRR";
             if(value=="تومان"||value.Equals("TOMAN",StringComparison.OrdinalIgnoreCase)||value.Equals("IRT",StringComparison.OrdinalIgnoreCase))return "TOMAN";
             if(value=="دلار"||value.Equals("USD",StringComparison.OrdinalIgnoreCase))return "USD";
