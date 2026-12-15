@@ -76,7 +76,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     q.CommandText="SELECT AfterJson FROM AuditEvents WHERE EntityType='FinancialImportBatch' AND EntityUid=@uid";
                     q.Parameters.AddWithValue("@uid",tomanPlan.BatchUid);string audit=Convert.ToString(q.ExecuteScalar());
-                    Assert(audit.Contains("\\"sourceCurrencyCode\\":\\"TOMAN\\"")&&audit.Contains("\\"targetCurrencyCode\\":\\"IRR\\"")&&audit.Contains("\\"amountFactorToRial\\":\\"10\\""),
+                    Assert(audit.Contains("\"sourceCurrencyCode\":\"TOMAN\"")&&audit.Contains("\"targetCurrencyCode\":\"IRR\"")&&audit.Contains("\"amountFactorToRial\":\"10\""),
                         "Financial import did not audit the source unit and rial conversion factor.");
                 }
                 Sql("INSERT OR REPLACE INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,Notes,CreatedAt) VALUES('USD','IRR','650000','"+DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"','manual','smoke rate','"+DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)+"')");
