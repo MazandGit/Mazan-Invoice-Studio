@@ -48,13 +48,13 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",dir);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG","1");
                 Database.Initialize();
-                Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==11,"schema version is not 11");
+                Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==12,"schema version is not 12");
                 string[] required={"BankAccounts","BankTransactions","ImportProfiles","ImportBatches","ImportRows","DuplicateCandidates","WeighbridgeEntries","Transfers","OperationalEntries","EntityFieldDefinitions","EntityFieldValues","AccountingAccounts","JournalEntries","JournalLines","ExchangeRates","AuditEvents"};
                 foreach(string table in required)
                     Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name",("@name",table)),CultureInfo.InvariantCulture)==1,"missing table "+table);
 
                 OperationalFinanceUpgrade.Migrate();
-                Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==11,"migration is not idempotent");
+                Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==12,"migration is not idempotent");
 
                 Execute("INSERT INTO Customers(Code,Name,PartyRole) VALUES('WB-FROM','طرف حساب مبدأ','هر دو'),('WB-TO','طرف حساب مقصد','هر دو')");
                 long fromParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-FROM'"),CultureInfo.InvariantCulture);
@@ -161,6 +161,8 @@ VALUES('Weighbridge','DriverName','نام راننده','text',0)",("@now",now))
                 Execute(@"INSERT INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,CreatedAt)
 VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
                 Execute("UPDATE Settings SET Value='USD' WHERE Key='DisplayCurrencyCode'");
+                Assert(InvoiceDocument.DisplayCurrencyCode()=="IRR"&&InvoiceDocument.DisplayCurrencyLabel()=="ریال",
+                    "legacy display-currency settings changed the permanent rial unit");
                 Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","changing display currency altered stored rial amount");
 
                 string journal=FinancialLedgerService.PostJournal(new DateTime(2026,1,5),"سند درآمد آزمایشی","smoke","S-1",new[]{
@@ -178,8 +180,8 @@ VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
                 Assert(unbalancedRejected && Convert.ToInt32(Scalar("SELECT COUNT(*) FROM JournalEntries WHERE SourceUid='S-UNBALANCED'"),CultureInfo.InvariantCulture)==0,"unbalanced journal was persisted");
                 var pnl=FinancialLedgerService.GetProfitAndLoss(new DateTime(2026,1,1),new DateTime(2026,1,31));
                 Assert(pnl.Income==18500m && pnl.Expense==3500m && pnl.NetProfit==15000m,"profit and loss did not separate bank-transfer fee from income");
-                Assert(FinancialLedgerService.ConvertRialForDisplay(1000000m,"TOMAN",new DateTime(2026,1,5))==100000m,"Toman display conversion is incorrect");
-                Assert(FinancialLedgerService.ConvertRialForDisplay(650000m,"USD",new DateTime(2026,1,5))==1m,"foreign currency display conversion is incorrect");
+                Assert(FinancialLedgerService.ConvertDisplayToRial(100000m,"TOMAN",new DateTime(2026,1,5))==1000000m,"Toman source import conversion is incorrect");
+                Assert(FinancialLedgerService.ConvertDisplayToRial(1m,"USD",new DateTime(2026,1,5))==650000m,"foreign source import conversion is incorrect");
                 Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","display conversion changed persisted rial values");
 
                 Assert(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankAccounts"),CultureInfo.InvariantCulture)==2,"independent bank books were not retained");
