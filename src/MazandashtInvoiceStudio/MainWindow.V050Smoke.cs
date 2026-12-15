@@ -28,9 +28,14 @@ namespace MazandashtInvoiceStudio
             invoice.Options.SaleMode="consignment";invoice.Options.OwnerName="صاحب بار آزمایشی";
             TaxRateBox.Text="9";ApplyInvoiceTax_Click(this,new RoutedEventArgs());invoice.Options.Freight=123;
             invoice.Options.CommissionPercent=5;invoice.Options.MoneyRoundStep=100;
-            decimal price=invoice.Lines[0].Price;Currency_Click(this,new RoutedEventArgs());
-            if(InvoiceDocument.DisplayCurrencyCode()!="TOMAN" || invoice.Lines[0].Price!=price || invoice.Options.Freight!=123)throw new InvalidOperationException("Display-only Toman conversion changed rial-backed values.");
-            Currency_Click(this,new RoutedEventArgs());if(InvoiceDocument.DisplayCurrencyCode()!="IRR" || invoice.Lines[0].Price!=price || invoice.Options.Freight!=123)throw new InvalidOperationException("Display currency roundtrip changed stored values.");
+            decimal price=invoice.Lines[0].Price;
+            Database.SetSetting("DisplayCurrencyCode","TOMAN");Database.SetSetting("DisplayCurrencySymbol","تومان");
+            if(InvoiceDocument.DisplayCurrencyCode()!="IRR"||InvoiceDocument.DisplayCurrencyLabel()!="ریال"||InvoiceDocument.DisplayMoneyValue(invoice,123m)!=123m||invoice.Lines[0].Price!=price||invoice.Options.Freight!=123)
+                throw new InvalidOperationException("Legacy display-currency settings changed the permanent rial unit.");
+            Database.SetSetting("DisplayCurrencyCode","USD");Database.SetSetting("DisplayCurrencySymbol","دلار");
+            if(InvoiceDocument.DisplayCurrencyCode()!="IRR"||InvoiceDocument.DisplayMoneyValue(invoice,650000m)!=650000m)
+                throw new InvalidOperationException("Foreign display-currency settings changed the permanent rial unit.");
+            Database.SetSetting("DisplayCurrencyCode","IRR");Database.SetSetting("DisplayCurrencySymbol","ریال");
             IssueDateBox.Text="0508";Date_LostFocus(this,new RoutedEventArgs());if(!JalaliDate.Format(invoice.IssueDate).EndsWith("/05/08",StringComparison.Ordinal))throw new InvalidOperationException("Jalali shortcut UI failed.");
             RefreshTotals();decimal exact=invoice.Total;invoice.Options.ShowDecimals=false;
             if(invoice.Total!=exact)throw new InvalidOperationException("Display decimals changed calculations.");
