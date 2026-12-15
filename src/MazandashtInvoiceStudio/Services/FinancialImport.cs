@@ -13,6 +13,11 @@ namespace MazandashtInvoiceStudio.Services
     internal sealed class FinancialImportPlan
     {
         internal string Revision;
+        internal string BatchUid=Guid.NewGuid().ToString("N");
+        internal string SourceCurrencyLabel;
+        internal string SourceCurrencyCode;
+        internal decimal AmountFactorToRial;
+        internal string RateEffectiveAt;
         internal readonly List<Invoice> Invoices = new List<Invoice>();
         internal readonly List<Tuple<string,Payment>> Payments = new List<Tuple<string,Payment>>();
         internal readonly List<Tuple<string,string,string,string>> Keys = new List<Tuple<string,string,string,string>>();
@@ -50,7 +55,7 @@ namespace MazandashtInvoiceStudio.Services
             using(var book=new ClosedXML.Excel.XLWorkbook())
             {
                 var guide=book.Worksheets.Add("راهنما");guide.RightToLeft=true;
-                string[] lines={"هر ردیف شیت فاکتور یک قلم است؛ شماره، کد حساب، تاریخ، تخفیف کل، درصد ارزش افزوده و ملاحظات در تمام اقلام یک فاکتور یکسان تکرار شوند.","نام نمایشی محصول باید با یک محصول فعال منطبق باشد؛ حساب و محصول را ابتدا از اطلاعات پایه وارد کنید.","تخفیف مبلغ کل فاکتور است، نه تخفیف هر قلم. درصد ارزش افزوده می‌تواند صفر باشد. واحد پول هنگام ورود انتخاب می‌شود.","تاریخ کامل شمسی ۱۴۰۵/۰۱/۰۱ یا میلادی 2026-03-21 وارد شود. اعداد بدون جداکننده هزارگان و فرمول باشند.","پرداخت: شناسه یکتای مبدأ ثابت و شماره فاکتور الزامی است. وضعیت فقط confirmed یا pending؛ برای confirmed تاریخ پرداخت لازم است.","چک: شماره چک و سررسید لازم است. پرداخت در انتظار بر مانده اثر ندارد. واردکردن مجدد شناسه با محتوای متفاوت رد می‌شود.","همه فاکتورها پیش‌نویس وارد می‌شوند؛ پس از بازبینی در آرشیو صادر کنید. پرداخت به فاکتور موجود یا فاکتور همین صف متصل می‌شود."};
+                string[] lines={"هر ردیف شیت فاکتور یک قلم است؛ شماره، کد حساب، تاریخ، تخفیف کل، درصد ارزش افزوده و ملاحظات در تمام اقلام یک فاکتور یکسان تکرار شوند.","نام نمایشی محصول باید با یک محصول فعال منطبق باشد؛ حساب و محصول را ابتدا از اطلاعات پایه وارد کنید.","تخفیف مبلغ کل فاکتور است، نه تخفیف هر قلم. درصد ارزش افزوده می‌تواند صفر باشد. واحد پول مبدأ هنگام ورود انتخاب می‌شود؛ تمام مبالغ پس از تبدیل به ریال ذخیره می‌شوند.","تاریخ کامل شمسی ۱۴۰۵/۰۱/۰۱ یا میلادی 2026-03-21 وارد شود. اعداد بدون جداکننده هزارگان و فرمول باشند.","پرداخت: شناسه یکتای مبدأ ثابت و شماره فاکتور الزامی است. وضعیت فقط confirmed یا pending؛ برای confirmed تاریخ پرداخت لازم است.","چک: شماره چک و سررسید لازم است. پرداخت در انتظار بر مانده اثر ندارد. واردکردن مجدد شناسه با محتوای متفاوت رد می‌شود.","همه فاکتورها پیش‌نویس وارد می‌شوند؛ پس از بازبینی در آرشیو صادر کنید. پرداخت به فاکتور موجود یا فاکتور همین صف متصل می‌شود."};
                 for(int r=0;r<lines.Length;r++)guide.Cell(r+1,1).Value=lines[r];guide.Column(1).Width=100;guide.Column(1).Style.Alignment.WrapText=true;
                 foreach(var schema in Schemas)
                 {
@@ -82,7 +87,7 @@ namespace MazandashtInvoiceStudio.Services
         internal static string Revision(SQLiteConnection c,SQLiteTransaction tx)
         {
             var b=new StringBuilder();
-            foreach(string table in new[]{"Invoices","InvoiceLines","Payments","Customers","CargoTypes","Baskets","CargoBaskets","FinancialImportKeys","Settings"})
+            foreach(string table in new[]{"Invoices","InvoiceLines","Payments","Customers","CargoTypes","Baskets","CargoBaskets","FinancialImportKeys","Settings","ExchangeRates"})
             using(var q=c.CreateCommand())
             {
                 q.Transaction=tx;q.CommandText="SELECT * FROM "+table+" ORDER BY "+(table=="Settings"?"Key":table=="FinancialImportKeys"?"ExternalKey":table=="CargoBaskets"?"CargoId,BasketId":table=="Invoices"?"Uid":"Id");
@@ -90,13 +95,29 @@ namespace MazandashtInvoiceStudio.Services
             }
             return Hash(b.ToString());
         }
+        private static string NormalizeSourceCurrencyCode(string currency)
+        {
+            string value=(currency??"").Trim();
+            if(value=="ریال"||value.Equals("RIAL",StringComparison.OrdinalIgnoreCase)||value.Equals("IRR",StringComparison.OrdinalIgnoreCase))return "IRR";
+            if(value=="تومان"||value.Equals("TOMAN",StringComparison.OrdinalIgnoreCase)||value.Equals("IRT",StringComparison.OrdinalIgnoreCase))return "TOMAN";
+            if(value=="دلار"||value.Equals("USD",StringComparison.OrdinalIgnoreCase))return "USD";
+            if(value=="یورو"||value.Equals("EUR",StringComparison.OrdinalIgnoreCase))return "EUR";
+            if(value=="درهم"||value.Equals("AED",StringComparison.OrdinalIgnoreCase))return "AED";
+            if(value=="پوند"||value.Equals("GBP",StringComparison.OrdinalIgnoreCase))return "GBP";
+            throw new ArgumentException("واحد پول مبدأ پشتیبانی نمی‌شود؛ ریال، تومان، دلار یا یورو را انتخاب کنید.");
+        }
+
         internal static FinancialImportPlan Prepare(IEnumerable<ImportRequest> requests,string currency)
         {
             if(string.IsNullOrWhiteSpace(currency))throw new ArgumentException("واحد پول فایل ورودی را انتخاب کنید.");
-            decimal amountFactor;
-            try{amountFactor=FinancialLedgerService.ConvertDisplayToRial(1m,currency,DateTime.Today);}
+            string sourceCurrencyCode=NormalizeSourceCurrencyCode(currency);
+            Tuple<decimal,string> conversion;
+            try{conversion=FinancialLedgerService.ResolveRateToRial(sourceCurrencyCode,DateTime.Today);}
             catch(Exception ex){throw new ArgumentException("واحد پول فایل یا نرخ تبدیل آن معتبر نیست: "+ex.Message,ex);}
-            var plan=new FinancialImportPlan();string before;using(var c=Database.Open())before=Revision(c,null);
+            decimal amountFactor=conversion.Item1;
+            var plan=new FinancialImportPlan{SourceCurrencyLabel=currency,SourceCurrencyCode=sourceCurrencyCode,AmountFactorToRial=amountFactor,RateEffectiveAt=conversion.Item2};
+            plan.Row("تبدیل ارز",0,"","آماده",currency+" → ریال | ضریب تبدیل: "+amountFactor.ToString(CultureInfo.InvariantCulture)+(string.IsNullOrWhiteSpace(conversion.Item2)?"":" | تاریخ نرخ: "+conversion.Item2));
+            string before;using(var c=Database.Open())before=Revision(c,null);
             var products=Catalog.Products();var existing=new Dictionary<string,string>(StringComparer.Ordinal);var accounts=new Dictionary<string,Customer>(StringComparer.Ordinal);var keys=new Dictionary<string,Tuple<string,string>>();
             using(var c=Database.Open())
             {
@@ -146,7 +167,7 @@ namespace MazandashtInvoiceStudio.Services
                     }
                     invoice.ApplyRounding();decimal total=invoice.Total;
                     string key="invoice:"+number;
-                    string hash=Hash(Pack(new[]{entity,currency}.Concat(group.Select(r=>Pack(Schemas.Single(s=>s.Key==entity).Fields.Select(f=>r.Item3[f.Key]))))));
+                    string hash=Hash(Pack(new[]{entity,sourceCurrencyCode,amountFactor.ToString(CultureInfo.InvariantCulture)}.Concat(group.Select(r=>Pack(Schemas.Single(s=>s.Key==entity).Fields.Select(f=>r.Item3[f.Key]))))));
                     if(keys.TryGetValue(key,out var old))
                     {
                         if(old.Item1!=hash || !existing.TryGetValue(number,out var uid)||uid!=old.Item2)throw new FormatException("این شناسه قبلاً با محتوای دیگری وارد شده یا سند آن حذف شده است؛ بازنویسی مجاز نیست.");
@@ -174,7 +195,7 @@ namespace MazandashtInvoiceStudio.Services
                     if(state=="تأییدشده"||state=="تاییدشده")state="confirmed";if(state=="در انتظار")state="pending";
                     if(state!="confirmed"&&state!="pending")throw new FormatException("وضعیت فقط confirmed (تأییدشده) یا pending (در انتظار) مجاز است.");
                     var payment=new Payment{Method=v["Method"],Amount=checked(Number(v["Amount"],true)*amountFactor),PaymentDate=v["PaymentDate"].Length==0?(DateTime?)null:ParseDate(v["PaymentDate"]),DueDate=v["DueDate"].Length==0?(DateTime?)null:ParseDate(v["DueDate"]),ChequeNumber=v["ChequeNumber"],Bank=v["Bank"],TrackingCode=v["TrackingCode"],Notes=v["Notes"],ConfirmationState=state};payment.Validate();
-                    string hash=Hash(Pack(new[]{currency}.Concat(Schemas.Last().Fields.Select(f=>v[f.Key]))));
+                    string hash=Hash(Pack(new[]{sourceCurrencyCode,amountFactor.ToString(CultureInfo.InvariantCulture)}.Concat(Schemas.Last().Fields.Select(f=>v[f.Key]))));
                     if(keys.TryGetValue(key,out var old)){if(old.Item1!=hash || old.Item2!=uid)throw new FormatException("این شناسه پرداخت قبلاً با محتوای دیگری وارد شده است.");plan.Row("Payments",r.Item2,number,"تکراری؛ بدون تغییر",v["ExternalKey"]);continue;}
                     plan.Payments.Add(Tuple.Create(uid,payment));plan.Keys.Add(Tuple.Create(key,hash,uid,"payment"));
                     plan.Row("Payments",r.Item2,number,"افزودن پرداخت",payment.Amount.ToString(CultureInfo.InvariantCulture)+" ریال | "+payment.StateLabel);
@@ -202,6 +223,10 @@ namespace MazandashtInvoiceStudio.Services
                     Exec(c,tx,"UPDATE Invoices SET UpdatedAt=@now WHERE Uid=@uid; INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(@uid,'SETTLEMENT_UPDATE',@details,@now)",("@uid",uid),("@now",DateTime.UtcNow.ToString("o")),("@details","Financial import: "+string.Join(", ",plan.Keys.Where(k=>k.Item3==uid&&k.Item4=="payment").Select(k=>k.Item1+" SHA256="+k.Item2))));
                 }
                 foreach(var key in plan.Keys)Exec(c,tx,"INSERT INTO FinancialImportKeys VALUES(@key,@hash,@uid,@kind,@now)",("@key",key.Item1),("@hash",key.Item2),("@uid",key.Item3),("@kind",key.Item4),("@now",DateTime.UtcNow.ToString("o")));
+                string auditJson="{\\"sourceCurrencyCode\\":\\""+plan.SourceCurrencyCode+"\\",\\"targetCurrencyCode\\":\\"IRR\\",\\"amountFactorToRial\\":\\""+plan.AmountFactorToRial.ToString(CultureInfo.InvariantCulture)+"\\",\\"rateEffectiveAt\\":\\""+(plan.RateEffectiveAt??"")+"\\",\\"invoiceCount\\":"+plan.Invoices.Count.ToString(CultureInfo.InvariantCulture)+",\\"paymentCount\\":"+plan.Payments.Count.ToString(CultureInfo.InvariantCulture)+"}";
+                Exec(c,tx,@"INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt)
+VALUES('FinancialImportBatch',@uid,'IMPORT',@json,@reason,@now)",
+                    ("@uid",plan.BatchUid),("@json",auditJson),("@reason","مبالغ فایل مبدأ به ریال تبدیل و ذخیره شدند."),("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)));
                 tx.Commit();
             }
             return backup;
