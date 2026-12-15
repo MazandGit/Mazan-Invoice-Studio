@@ -44,7 +44,7 @@ namespace MazandashtInvoiceStudio
             if(!CanEditInvoice())return;
             try
             {
-                decimal price=FinancialLedgerService.ConvertDisplayToRial(Read(PanelPriceBox),InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate),loss=Read(PanelLossBox);
+                decimal price=Read(PanelPriceBox),loss=Read(PanelLossBox);
                 var selected=LinesGrid.CurrentItem as InvoiceLine ?? LinesGrid.SelectedItem as InvoiceLine;
                 if(selected==null && controlsRow!=null && invoice.Lines.Contains(controlsRow))selected=controlsRow;
                 if(!CommitGrid(LinesGrid))throw new ArgumentException("ورودی ردیف را اصلاح کنید.");
