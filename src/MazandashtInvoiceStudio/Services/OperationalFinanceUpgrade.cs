@@ -10,6 +10,7 @@ namespace MazandashtInvoiceStudio.Services
     internal static class OperationalFinanceUpgrade
     {
         internal const int Version = 11;
+        private const int CurrencyPolicyVersion = 12;
 
         internal static void Migrate()
         {
@@ -18,7 +19,12 @@ namespace MazandashtInvoiceStudio.Services
             {
                 check.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                 int current = Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture);
-                if (current >= Version) return;
+                if (current >= CurrencyPolicyVersion) return;
+                if (current == Version)
+                {
+                    MigrateRialOnlyCurrencyPolicy();
+                    return;
+                }
                 if (current != 10)
                     throw new InvalidOperationException("پیش‌نیاز مهاجرت دفترهای عملیاتی و مالی نسخه ۱۱ موجود نیست؛ ساختار دیتابیس تغییر نکرد.");
             }
@@ -334,6 +340,33 @@ VALUES
                     q.ExecuteNonQuery();
                 }
                 ConvertLegacyAmountsToRial(c,tx);
+                tx.Commit();
+            }
+            MigrateRialOnlyCurrencyPolicy();
+        }
+
+        private static void MigrateRialOnlyCurrencyPolicy()
+        {
+            using(var c=Database.Open())using(var check=c.CreateCommand())
+            {
+                check.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
+                int current=Convert.ToInt32(check.ExecuteScalar(),CultureInfo.InvariantCulture);
+                if(current>=CurrencyPolicyVersion)return;
+                if(current!=Version)throw new InvalidOperationException("پیش‌نیاز تثبیت واحد پول ریال موجود نیست؛ دیتابیس تغییر نکرد.");
+            }
+            DatabaseBackupService.CreateBackup();
+            using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
+            {
+                Exec(c,tx,@"INSERT OR REPLACE INTO Settings(Key,Value) VALUES
+('BaseCurrencyCode','IRR'),
+('DisplayCurrencyCode','IRR'),
+('DisplayCurrencySymbol','ریال'),
+('DisplayCurrencyDecimals','0'),
+('CurrencyUnit','ریال'),
+('ConvertCurrencyValues','False')");
+                Exec(c,tx,@"INSERT INTO SchemaMigrations(Version,AppliedAt,Description)
+VALUES(@version,@date,'Lock the application base and display currency to IRR; source currency conversion is import-only')",
+                    ("@version",CurrencyPolicyVersion),("@date",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)));
                 tx.Commit();
             }
         }
