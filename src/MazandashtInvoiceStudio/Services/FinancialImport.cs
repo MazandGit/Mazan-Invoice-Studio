@@ -18,8 +18,6 @@ namespace MazandashtInvoiceStudio.Services
         internal string SourceCurrencyCode;
         internal decimal AmountFactorToRial;
         internal string RateEffectiveAt;
-        internal decimal AmountFactorToRial;
-        internal string RateEffectiveAt;
         internal readonly List<Invoice> Invoices = new List<Invoice>();
         internal readonly List<Tuple<string,Payment>> Payments = new List<Tuple<string,Payment>>();
         internal readonly List<Tuple<string,string,string,string>> Keys = new List<Tuple<string,string,string,string>>();
