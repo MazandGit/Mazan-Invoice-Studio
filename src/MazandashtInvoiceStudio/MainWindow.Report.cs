@@ -35,7 +35,7 @@ namespace MazandashtInvoiceStudio
                         Exact(d.Purchases),Exact(d.Sales),Exact(d.Paid),Exact(d.Received),Exact(d.Receivables),
                         Exact(d.Payables),Exact(d.NetPurchased),Exact(d.Baskets)}},
                     ReportTable(d.Recent),ReportTable(d.Drafts),ReportTable(d.Pending),ReportTable(d.Products),
-                    new[]{new[]{Exact(AnimationLevel),dashboardMessage.Text}}
+                    new[]{new[]{Exact(AnimationLevel),reportNote}}
                 };
                 using(var stream=new MemoryStream())
                 using(var reader=new StreamReader(src,Encoding.UTF8))
@@ -48,10 +48,12 @@ namespace MazandashtInvoiceStudio
         private void SaveWebReport(object sender,RoutedEventArgs e)
         {
             if(dashboardData==null||!webExport.IsEnabled)return;
+            var snapshot=dashboardData;
             var dialog=new SaveFileDialog {Title="گزارش حاوی نام و مبالغ است؛ محل امن انتخاب کنید",Filter="HTML (*.html)|*.html",FileName="Mazan-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+".html",OverwritePrompt=true};
             if(dialog.ShowDialog(this)!=true)return;
             try
             {
+                if(snapshot!=dashboardData)throw new InvalidOperationException("اطلاعات میزکار تغییر کرده است. گزارش را دوباره ذخیره کنید.");
                 if(!string.Equals(Path.GetExtension(dialog.FileName),".html",StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("پسوند فایل باید html باشد.");
                 File.WriteAllText(dialog.FileName,BuildWebReport(dashboardData),new UTF8Encoding(false));

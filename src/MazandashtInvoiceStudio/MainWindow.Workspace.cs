@@ -429,12 +429,12 @@ namespace MazandashtInvoiceStudio
                     ignored.Clear();source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));map();
                     message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
-                catch(Exception ex){source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
+                catch(Exception ex){source=null;recount();raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
                 finally{reading=false;root.IsEnabled=true;}
             };
             Func<string,Task> selectFile=async path=>
             {
-                invalidate();source=null;raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();file=path;
+                invalidate();source=null;recount();raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();file=path;
                 try{reading=true;var sheets=CatalogTransfer.Worksheets(file);sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;reading=false;await read();}
                 catch(Exception ex){reading=false;message.Text=ex.Message;}
             };
@@ -443,7 +443,7 @@ namespace MazandashtInvoiceStudio
             {
                 var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
             };
-            delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
+            delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;recount();raw.ItemsSource=null;invalidate();};
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();policy.SelectionChanged+=(sender,args)=>invalidate();currency.SelectionChanged+=(sender,args)=>invalidate();
             stage.Click+=(sender,args)=>
             {
@@ -470,7 +470,7 @@ namespace MazandashtInvoiceStudio
                 {
                     var snapshot=plan;var finance=financialPlan;
                     string backup=await Task.Run(()=>financial?FinancialImport.Commit(finance):CatalogTransfer.Commit(snapshot));
-                    invalidate();queue.Clear();source=null;raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();
+                    invalidate();queue.Clear();source=null;recount();raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();
                     message.Text="ثبت کامل شد. پشتیبان پیش از ورود: "+backup;LoadCustomers();ReloadCatalog();
                 }
                 catch(Exception ex){invalidate();message.Text=ex.Message;}

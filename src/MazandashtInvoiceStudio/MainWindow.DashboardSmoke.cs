@@ -43,6 +43,11 @@ namespace MazandashtInvoiceStudio
             if(typeof(MainWindow).Assembly.GetManifestResourceInfo("Mazan.Report")!=null)
             {
                 var report=BuildWebReport(dashboardData);
+                var previous=dashboardMessage.Text;
+                dashboardMessage.Text="Temporary selection notice";
+                if(overview.Content==null || report!=BuildWebReport(dashboardData))
+                    throw new InvalidOperationException("Dashboard chart missing or report changed with transient UI status.");
+                dashboardMessage.Text=previous;
                 if(report.Contains("__MZN_SNAPSHOT__") || !report.Contains("data:image/webp;base64,"))
                     throw new InvalidOperationException("Offline report was not bundled correctly.");
                 System.IO.File.WriteAllText(System.IO.Path.Combine(Database.DataDirectory,"ReportDemo.html"),report);

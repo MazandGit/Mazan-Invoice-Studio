@@ -357,7 +357,14 @@ namespace MazandashtInvoiceStudio
             private Viewbox RenderBoard(bool editing)
             {
                 var a=layout[Page];
-                var grid=new Grid {Width=1280,Height=720,FlowDirection=FlowDirection.RightToLeft,Background=Brush("#0C2232")};
+                var board=new DockPanel {Width=1280,Height=720,Background=Brush("#0C2232"),FlowDirection=FlowDirection.RightToLeft};
+                var title=new DockPanel {Margin=new Thickness(24,7,24,2)};
+                var counter=new TextBlock {Text="صفحهٔ "+(Page+1)+"  /  "+layout.Length,FontSize=20,Foreground=Brush("#65DFC3"),FontFamily=host.FontFamily};
+                DockPanel.SetDock(counter,Dock.Left);title.Children.Add(counter);
+                title.Children.Add(new TextBlock {Text=host.BrandTitle.Text,FontFamily=host.FontFamily,FontSize=23,FontWeight=FontWeights.Bold,
+                    Foreground=Brushes.White,TextTrimming=TextTrimming.CharacterEllipsis});
+                DockPanel.SetDock(title,Dock.Top);board.Children.Add(title);
+                var grid=new Grid {Width=1280,FlowDirection=FlowDirection.RightToLeft,Background=Brush("#0C2232")};
                 foreach(var n in new[]{a[12],100-a[12]})grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(n,GridUnitType.Star)});
                 foreach(var n in new[]{a[13],100-a[13]})grid.RowDefinitions.Add(new RowDefinition {Height=new GridLength(n,GridUnitType.Star)});
                 for(int i=0;i<4;i++)
@@ -369,7 +376,8 @@ namespace MazandashtInvoiceStudio
                     if(editing)tile.MouseLeftButtonDown+=(s,e)=>slot.SelectedIndex=n;
                     Grid.SetRow(tile,i/2);Grid.SetColumn(tile,i%2);grid.Children.Add(tile);
                 }
-                return new Viewbox {Child=grid,Stretch=Stretch.Uniform};
+                board.Children.Add(grid);
+                return new Viewbox {Child=board,Stretch=Stretch.Uniform};
             }
             private void Draw()
             {

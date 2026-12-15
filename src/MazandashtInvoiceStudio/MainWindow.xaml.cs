@@ -510,8 +510,8 @@ namespace MazandashtInvoiceStudio
 
         private void LoadDraft(Invoice loaded)
         {
-            ShowInvoiceEditor();
             invoice = loaded;
+            ShowInvoiceEditor();
             invoice.Payments.CollectionChanged -= PaymentsChanged;
             invoice.Payments.CollectionChanged += PaymentsChanged;
             foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
@@ -622,4 +622,5 @@ namespace MazandashtInvoiceStudio
         }
     }
 }
+
 
