@@ -101,7 +101,7 @@ namespace MazandashtInvoiceStudio
         }
         private async Task RefreshDashboard()
         {
-            int version=++dashboardGeneration;const string currency="ریال";int range=dashboardPeriod.SelectedIndex;
+            int version=++dashboardGeneration;int range=dashboardPeriod.SelectedIndex;
             var today=DateTime.Today;var calendar=new PersianCalendar();DateTime? start=range==0?today:range==1?calendar.ToDateTime(calendar.GetYear(today),calendar.GetMonth(today),1,0,0,0,0):(DateTime?)null;
             DateTime? end=range<2?today:(DateTime?)null;dashboardMessage.Text="در حال بازخوانی…";
             try
