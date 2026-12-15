@@ -14,7 +14,9 @@ namespace MazandashtInvoiceStudio.Services
 {
     public sealed class ImportPlan
     {
-        public DataTable Preview {get;}=new DataTable();public bool HasErrors {get;internal set;}public int Added,Updated,Unchanged;internal string Revision;internal List<CatalogChange> Changes=new List<CatalogChange>();
+        public DataTable Preview {get;}=new DataTable();public bool HasErrors {get;internal set;}public int Added,Updated,Unchanged;internal string Revision;
+        internal string BatchUid=Guid.NewGuid().ToString("N");internal bool HasMonetaryValues;internal string SourceCurrencyLabel,SourceCurrencyCode,RateEffectiveAt;internal decimal AmountFactorToRial=1m;
+        internal List<CatalogChange> Changes=new List<CatalogChange>();
     }
     internal sealed class CatalogChange {internal CatalogSchema Schema;internal Dictionary<string,string> Values;internal long Id;internal string Action;}
     public static class CatalogTransfer
@@ -58,11 +60,18 @@ namespace MazandashtInvoiceStudio.Services
         private static string Revision(SQLiteConnection c,SQLiteTransaction tx)
         {
             var b=new StringBuilder();foreach(var schema in Schemas){b.Append(schema.Key);var t=Load(c,tx,schema);foreach(DataRow row in t.Rows)foreach(DataColumn col in t.Columns){string v=Text(row[col]);b.Append(v.Length).Append(':').Append(v);}}
+            using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText="SELECT * FROM ExchangeRates ORDER BY Id";using(var r=q.ExecuteReader())while(r.Read())for(int i=0;i<r.FieldCount;i++){string v=r.IsDBNull(i)?"<NULL>":Convert.ToString(r.GetValue(i),CultureInfo.InvariantCulture);b.Append(v.Length).Append(':').Append(v);}}
             using(var hash=SHA256.Create())return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(b.ToString())));
         }
-        public static ImportPlan Prepare(IEnumerable<ImportRequest> input)
+        public static ImportPlan Prepare(IEnumerable<ImportRequest> input,string sourceCurrency="ریال")
         {
-            var requests=input.ToList();var plan=new ImportPlan();foreach(string name in new[]{"گروه","ردیف","عملیات","کلید","جزئیات تغییر یا خطا"})plan.Preview.Columns.Add(name);
+            var requests=input.ToList();
+            bool hasMoney=requests.Any(request=>request.Mapping.Values.Contains("PriceExact"));
+            string sourceCurrencyCode=hasMoney?FinancialImport.NormalizeSourceCurrencyCode(sourceCurrency):"IRR";
+            Tuple<decimal,string> conversion=hasMoney?FinancialLedgerService.ResolveRateToRial(sourceCurrencyCode,DateTime.Today):Tuple.Create(1m,"");
+            var plan=new ImportPlan{HasMonetaryValues=hasMoney,SourceCurrencyLabel=sourceCurrency,SourceCurrencyCode=sourceCurrencyCode,AmountFactorToRial=conversion.Item1,RateEffectiveAt=conversion.Item2};
+            foreach(string name in new[]{"گروه","ردیف","عملیات","کلید","جزئیات تغییر یا خطا"})plan.Preview.Columns.Add(name);
+            if(hasMoney)plan.Preview.Rows.Add("تبدیل ارز",0,"اعمال شد",sourceCurrencyCode,sourceCurrency+" → ریال | ضریب تبدیل: ×"+conversion.Item1.ToString(CultureInfo.InvariantCulture)+(string.IsNullOrWhiteSpace(conversion.Item2)?"":" | تاریخ نرخ: "+conversion.Item2));
             using(var c=Database.Open())
             {
                 plan.Revision=Revision(c,null);var seen=new HashSet<string>();
@@ -89,7 +98,7 @@ namespace MazandashtInvoiceStudio.Services
                         rowIndex++;if(source.ItemArray.All(v=>string.IsNullOrWhiteSpace(Text(v))))continue;
                         try
                         {
-                            var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=Text(source[map.Key]);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
+                            var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=Text(source[map.Key]);string normalized=value.Length==0?"":Normalize(field,value);if(field.Key=="PriceExact"&&normalized.Length>0){decimal sourcePrice=decimal.Parse(normalized,NumberStyles.Number,CultureInfo.InvariantCulture);normalized=checked(sourcePrice*plan.AmountFactorToRial).ToString("0.############################",CultureInfo.InvariantCulture);}mapped[field.Key]=normalized;}
                             if(schema.Identity.Any(f=>!mapped.ContainsKey(f) || mapped[f].Length==0))throw new FormatException("ستون‌های کلید شناسایی را کامل نسبت دهید: "+string.Join("، ",schema.Identity.Select(k=>schema.Fields.First(f=>f.Key==k).Title)));
                             string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");
                             DataRow old=null;
@@ -172,7 +181,13 @@ namespace MazandashtInvoiceStudio.Services
                         {var fields=change.Schema.Fields.Select(f=>f.Key).ToArray();q.CommandText=change.Id==0?"INSERT INTO "+change.Schema.Table+"("+string.Join(",",fields)+") VALUES("+string.Join(",",fields.Select(f=>"@"+f))+")":"UPDATE "+change.Schema.Table+" SET "+string.Join(",",fields.Select(f=>f+"=@"+f))+" WHERE Id=@id";foreach(string field in fields)q.Parameters.AddWithValue("@"+field,change.Values[field]);q.Parameters.AddWithValue("@id",change.Id);q.ExecuteNonQuery();}
                     }
                 }
-                using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText="INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(NULL,'CATALOG_IMPORT',@d,@t)";q.Parameters.AddWithValue("@d","Added="+plan.Added+";Updated="+plan.Updated+";Backup="+backup);q.Parameters.AddWithValue("@t",DateTime.UtcNow.ToString("s"));q.ExecuteNonQuery();}tx.Commit();
+                using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText="INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(NULL,'CATALOG_IMPORT',@d,@t)";q.Parameters.AddWithValue("@d","Added="+plan.Added+";Updated="+plan.Updated+";Backup="+backup);q.Parameters.AddWithValue("@t",DateTime.UtcNow.ToString("s"));q.ExecuteNonQuery();}
+                if(plan.HasMonetaryValues)
+                {
+                    string auditJson="{\\"sourceCurrencyCode\\":\\""+plan.SourceCurrencyCode+"\\",\\"targetCurrencyCode\\":\\"IRR\\",\\"amountFactorToRial\\":\\""+plan.AmountFactorToRial.ToString(CultureInfo.InvariantCulture)+"\\",\\"rateEffectiveAt\\":\\""+(plan.RateEffectiveAt??"")+"\\",\\"changedRows\\":"+plan.Changes.Count.ToString(CultureInfo.InvariantCulture)+"}";
+                    using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText=@"INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt) VALUES('CatalogImportBatch',@uid,'IMPORT',@json,@reason,@now)";q.Parameters.AddWithValue("@uid",plan.BatchUid);q.Parameters.AddWithValue("@json",auditJson);q.Parameters.AddWithValue("@reason","قیمت‌های فایل مبدأ به ریال تبدیل و ذخیره شدند.");q.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));q.ExecuteNonQuery();}
+                }
+                tx.Commit();
             }
             return backup;
         }
