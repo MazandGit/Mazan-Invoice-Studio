@@ -165,7 +165,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             Seed("PrintFontSize", "12");
             Seed("PrintRowPadding", "2");
             Seed("PrintMarginMm", "12");
-            Seed("CurrencyUnit", "تومان");
+            Seed("CurrencyUnit", "ریال");
             SeedPaymentMethod("نقدی", 0);
             SeedPaymentMethod("انتقال بانکی", 1);
             SeedPaymentMethod("چک", 2);
