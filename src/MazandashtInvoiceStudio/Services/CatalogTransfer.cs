@@ -184,7 +184,7 @@ namespace MazandashtInvoiceStudio.Services
                 using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText="INSERT INTO InvoiceHistory(InvoiceUid,Event,Details,CreatedAt) VALUES(NULL,'CATALOG_IMPORT',@d,@t)";q.Parameters.AddWithValue("@d","Added="+plan.Added+";Updated="+plan.Updated+";Backup="+backup);q.Parameters.AddWithValue("@t",DateTime.UtcNow.ToString("s"));q.ExecuteNonQuery();}
                 if(plan.HasMonetaryValues)
                 {
-                    string auditJson="{\\"sourceCurrencyCode\\":\\""+plan.SourceCurrencyCode+"\\",\\"targetCurrencyCode\\":\\"IRR\\",\\"amountFactorToRial\\":\\""+plan.AmountFactorToRial.ToString(CultureInfo.InvariantCulture)+"\\",\\"rateEffectiveAt\\":\\""+(plan.RateEffectiveAt??"")+"\\",\\"changedRows\\":"+plan.Changes.Count.ToString(CultureInfo.InvariantCulture)+"}";
+                    string auditJson="{\"sourceCurrencyCode\":\""+plan.SourceCurrencyCode+"\",\"targetCurrencyCode\":\"IRR\",\"amountFactorToRial\":\""+plan.AmountFactorToRial.ToString(CultureInfo.InvariantCulture)+"\",\"rateEffectiveAt\":\""+(plan.RateEffectiveAt??"")+"\",\"changedRows\":"+plan.Changes.Count.ToString(CultureInfo.InvariantCulture)+"}";
                     using(var q=c.CreateCommand()){q.Transaction=tx;q.CommandText=@"INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt) VALUES('CatalogImportBatch',@uid,'IMPORT',@json,@reason,@now)";q.Parameters.AddWithValue("@uid",plan.BatchUid);q.Parameters.AddWithValue("@json",auditJson);q.Parameters.AddWithValue("@reason","قیمت‌های فایل مبدأ به ریال تبدیل و ذخیره شدند.");q.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));q.ExecuteNonQuery();}
                 }
                 tx.Commit();
