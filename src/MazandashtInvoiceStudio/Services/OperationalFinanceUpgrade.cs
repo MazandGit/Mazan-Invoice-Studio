@@ -9,25 +9,26 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal static class OperationalFinanceUpgrade
     {
-        internal const int Version = 11;
-        private const int CurrencyPolicyVersion = 12;
+        internal const int Version = 12;
+        private const int OperationalLedgerVersion = 11;
 
         internal static void Migrate()
         {
+            int current;
             using (var c = Database.Open())
             using (var check = c.CreateCommand())
             {
                 check.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
-                int current = Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture);
-                if (current >= CurrencyPolicyVersion) return;
-                if (current == Version)
-                {
-                    MigrateRialOnlyCurrencyPolicy();
-                    return;
-                }
-                if (current != 10)
-                    throw new InvalidOperationException("پیش‌نیاز مهاجرت دفترهای عملیاتی و مالی نسخه ۱۱ موجود نیست؛ ساختار دیتابیس تغییر نکرد.");
+                current = Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture);
             }
+            if (current >= Version) return;
+            if (current == OperationalLedgerVersion)
+            {
+                MigrateRialOnlyCurrencyPolicy();
+                return;
+            }
+            if (current != 10)
+                throw new InvalidOperationException("پیش‌نیاز مهاجرت دفترهای عملیاتی و مالی نسخه ۱۱ موجود نیست؛ ساختار دیتابیس تغییر نکرد.");
 
             // Require a verified backup before any persistent schema change.
             DatabaseBackupService.CreateBackup();
@@ -334,7 +335,7 @@ VALUES
                 {
                     q.Transaction = tx;
                     q.CommandText = "INSERT INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(@version,@date,@description)";
-                    q.Parameters.AddWithValue("@version", Version);
+                    q.Parameters.AddWithValue("@version", OperationalLedgerVersion);
                     q.Parameters.AddWithValue("@date", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
                     q.Parameters.AddWithValue("@description", "Operational ledger, weighbridge, bank books, flexible imports, custom fields, exchange rates, double-entry journal and audit foundation");
                     q.ExecuteNonQuery();
@@ -351,8 +352,8 @@ VALUES
             {
                 check.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                 int current=Convert.ToInt32(check.ExecuteScalar(),CultureInfo.InvariantCulture);
-                if(current>=CurrencyPolicyVersion)return;
-                if(current!=Version)throw new InvalidOperationException("پیش‌نیاز تثبیت واحد پول ریال موجود نیست؛ دیتابیس تغییر نکرد.");
+                if(current>=Version)return;
+                if(current!=OperationalLedgerVersion)throw new InvalidOperationException("پیش‌نیاز تثبیت واحد پول ریال موجود نیست؛ دیتابیس تغییر نکرد.");
             }
             DatabaseBackupService.CreateBackup();
             using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
@@ -366,7 +367,7 @@ VALUES
 ('ConvertCurrencyValues','False')");
                 Exec(c,tx,@"INSERT INTO SchemaMigrations(Version,AppliedAt,Description)
 VALUES(@version,@date,'Lock the application base and display currency to IRR; source currency conversion is import-only')",
-                    ("@version",CurrencyPolicyVersion),("@date",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)));
+                    ("@version",Version),("@date",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)));
                 tx.Commit();
             }
         }
