@@ -33,8 +33,6 @@ namespace MazandashtInvoiceStudio
             PaddingBox.Text = Database.GetSetting("PrintRowPadding", "2");
             MarginBox.Text = Database.GetSetting("PrintMarginMm", "12");
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
-            string displayCode=Database.GetSetting("DisplayCurrencyCode","IRR");
-            Select(CurrencyCombo,displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":"ریال");
             UsdRateBox.Text=LatestRate("USD");EurRateBox.Text=LatestRate("EUR");
             LoadColumnWidths();
 
@@ -73,7 +71,7 @@ namespace MazandashtInvoiceStudio
             using(var c=Database.Open())using(var tx=c.BeginTransaction(System.Data.IsolationLevel.Serializable))using(var q=c.CreateCommand())
             {
                 q.Transaction=tx;q.CommandText=@"INSERT OR REPLACE INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,Notes,CreatedAt)
-VALUES(@from,'IRR',@rate,@date,'manual','نرخ نمایشی ثبت‌شده در تنظیمات',@now)";
+VALUES(@from,'IRR',@rate,@date,'manual','نرخ مبنای تبدیل فایل ورودی به ریال',@now)";
                 q.Parameters.AddWithValue("@from",code);q.Parameters.AddWithValue("@rate",rate.ToString(CultureInfo.InvariantCulture));
                 q.Parameters.AddWithValue("@date",DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));q.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));
                 q.ExecuteNonQuery();tx.Commit();
@@ -168,17 +166,13 @@ VALUES(@from,'IRR',@rate,@date,'manual','نرخ نمایشی ثبت‌شده د�
                 return;
             }
 
-            if (PaperCombo.SelectedItem == null || CurrencyCombo.SelectedItem == null)
+            if (PaperCombo.SelectedItem == null)
             {
-                UiNotice.Show("اندازه کاغذ و واحد پول را انتخاب کنید.");
+                UiNotice.Show("اندازه کاغذ را انتخاب کنید.");
                 return;
             }
 
-            string displayLabel=Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content);
-            string displayCode=displayLabel=="تومان"?"TOMAN":displayLabel=="دلار"?"USD":displayLabel=="یورو"?"EUR":"IRR";
             decimal usdRate=0m,eurRate=0m;if(!TryRate(UsdRateBox,"دلار",out usdRate)||!TryRate(EurRateBox,"یورو",out eurRate))return;
-            if(displayCode=="USD"&&usdRate<=0m||displayCode=="EUR"&&eurRate<=0m)
-            {UiNotice.Show("برای ارز انتخاب‌شده باید نرخ تبدیل معتبر به ریال وارد کنید.");return;}
             if(usdRate>0m)SaveRate("USD",usdRate);if(eurRate>0m)SaveRate("EUR",eurRate);
             bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
             Database.SetSetting("SalePrintTitle",SaleTitleBox.Text.Trim());
@@ -198,8 +192,9 @@ VALUES(@from,'IRR',@rate,@date,'manual','نرخ نمایشی ثبت‌شده د�
             Database.SetSetting("PrintRowPadding", padding.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintMarginMm", margin.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintPaper", Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content));
-            Database.SetSetting("DisplayCurrencyCode",displayCode);
-            Database.SetSetting("DisplayCurrencySymbol",displayLabel);
+            Database.SetSetting("BaseCurrencyCode","IRR");
+            Database.SetSetting("DisplayCurrencyCode","IRR");
+            Database.SetSetting("DisplayCurrencySymbol","ریال");
             Database.SetSetting("CurrencyUnit","ریال");
             Database.SetSetting(a5 ? "PrintColumnWidthsA5" : "PrintColumnWidthsA4", columnWidths);
             Database.SetSetting("PrintShowBasketCount", (ShowBasketCountCheck.IsChecked == true).ToString());
