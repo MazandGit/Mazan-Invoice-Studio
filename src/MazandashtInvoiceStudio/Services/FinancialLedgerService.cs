@@ -186,27 +186,8 @@ ORDER BY EffectiveAt DESC,Id DESC LIMIT 1";
             return checked(displayAmount*rate.Item1);
         }
 
-        internal static decimal ConvertRialForDisplay(decimal amountRial,string displayCurrencyCode,DateTime at)
-        {
-            string code=(displayCurrencyCode??"IRR").Trim().ToUpperInvariant();
-            if(code=="ریال"||code=="RIAL"||code=="IRR")return amountRial;
-            if(code=="تومان"||code=="TOMAN"||code=="IRT")return amountRial/10m;
-            if(code=="دلار")code="USD";
-            if(code=="یورو")code="EUR";
-            if(code=="درهم")code="AED";
-            if(code=="پوند")code="GBP";
-            using(var c=Database.Open())
-            {
-                object rate=Scalar(c,null,@"SELECT RateToRialExact FROM ExchangeRates
-WHERE FromCurrencyCode=@code AND ToCurrencyCode='IRR' AND EffectiveAt<=@date
-ORDER BY EffectiveAt DESC,Id DESC LIMIT 1",
-                    ("@code",code),("@date",at.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)));
-                if(rate==null)throw new InvalidOperationException("برای ارز نمایشی "+code+" نرخ معتبر ثبت نشده است.");
-                decimal rialPerUnit=DecimalValue(rate);
-                if(rialPerUnit<=0)throw new InvalidOperationException("نرخ تبدیل ارز معتبر نیست.");
-                return amountRial/rialPerUnit;
-            }
-        }
+        // The application is permanently rial-denominated. This compatibility method is intentionally an identity.
+        internal static decimal ConvertRialForDisplay(decimal amountRial,string ignoredCurrencyCode,DateTime ignoredDate)=>amountRial;
 
         internal static string InsertBalancedJournal(SQLiteConnection c,SQLiteTransaction tx,DateTime date,string description,
             string sourceType,string sourceUid,System.Collections.Generic.IEnumerable<JournalLineDraft> sourceLines,string reason)
