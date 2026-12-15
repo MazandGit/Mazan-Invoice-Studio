@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio
         private int dashboardGeneration;
         private Task dashboardLoading=Task.CompletedTask;
         private readonly System.Threading.SemaphoreSlim dashboardReadGate=new System.Threading.SemaphoreSlim(1,1);
-        private ComboBox dashboardCurrency,dashboardPeriod;
+        private ComboBox dashboardPeriod;
         private TextBlock dashboardMessage;
         private UniformGrid dashboardCards;
         private DataGrid dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts;
@@ -55,9 +55,9 @@ namespace MazandashtInvoiceStudio
             var root=new StackPanel {Margin=new Thickness(18,10,18,24)};
             var title=new TextBlock {Text="میزکار",FontSize=27,FontWeight=FontWeights.Bold,Foreground=Brush("#173F33")};root.Children.Add(title);
             root.Children.Add(new TextBlock {Text="مرور فعالیت، پیگیری پرداخت و ادامهٔ اسناد",Foreground=Brush("#62766D"),Margin=new Thickness(0,4,0,14)});
-            var tools=new WrapPanel();dashboardCurrency=Choice(new[]{"ریال","تومان","دلار","یورو"});string displayCode=Database.GetSetting("DisplayCurrencyCode","IRR");dashboardCurrency.SelectedItem=displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":"ریال";dashboardPeriod=Choice(new[]{"امروز","ماه جاری","همهٔ تاریخ‌ها"},1);
+            var tools=new WrapPanel();dashboardPeriod=Choice(new[]{"امروز","ماه جاری","همهٔ تاریخ‌ها"},1);
             var refresh=new Button {Content="بازخوانی"};var purchase=new Button {Content="＋ ثبت فاکتور خرید",Background=Brush("#176B55"),Foreground=Brushes.White};var sale=new Button {Content="＋ ثبت فاکتور فروش"};var resume=new Button {Content="ادامهٔ فاکتور باز"};
-            foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume})tools.Children.Add(item);root.Children.Add(tools);
+            foreach(var item in new FrameworkElement[]{dashboardPeriod,refresh,purchase,sale,resume})tools.Children.Add(item);root.Children.Add(tools);
             purchase.Click+=(s,e)=>{if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}};
             sale.Click+=(s,e)=>{if(TryNewInvoice("sale")){ShowInvoiceEditor();CustomerCombo.Focus();}};resume.Click+=(s,e)=>ShowInvoiceEditor();
             dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,10)};root.Children.Add(dashboardCards);
@@ -68,7 +68,7 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(DashboardSection("حجم خرید به تفکیک محصول",dashboardProducts,false));
             root.Children.Add(DashboardSection("اسناد در انتظار پرداخت / وصول",dashboardPending,true));
             DashboardHost.Content=root;
-            refresh.Click+=(s,e)=>dashboardLoading=RefreshDashboard();dashboardCurrency.SelectionChanged+=(s,e)=>{if(dashboardCurrency.SelectedItem!=null){string label=Convert.ToString(dashboardCurrency.SelectedItem);string code=label=="تومان"?"TOMAN":label=="دلار"?"USD":label=="یورو"?"EUR":"IRR";Database.SetSetting("DisplayCurrencyCode",code);Database.SetSetting("DisplayCurrencySymbol",label);}if(dashboardActive)dashboardLoading=RefreshDashboard();};dashboardPeriod.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
+            refresh.Click+=(s,e)=>dashboardLoading=RefreshDashboard();dashboardPeriod.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
         }
         private static Brush Brush(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         private DataGrid DashboardTable()
@@ -101,7 +101,7 @@ namespace MazandashtInvoiceStudio
         }
         private async Task RefreshDashboard()
         {
-            int version=++dashboardGeneration;string currency=Convert.ToString(dashboardCurrency.SelectedItem);int range=dashboardPeriod.SelectedIndex;
+            int version=++dashboardGeneration;const string currency="ریال";int range=dashboardPeriod.SelectedIndex;
             var today=DateTime.Today;var calendar=new PersianCalendar();DateTime? start=range==0?today:range==1?calendar.ToDateTime(calendar.GetYear(today),calendar.GetMonth(today),1,0,0,0,0):(DateTime?)null;
             DateTime? end=range<2?today:(DateTime?)null;dashboardMessage.Text="در حال بازخوانی…";
             try
@@ -111,7 +111,7 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     if(dashboardClosed||version!=dashboardGeneration)return;
-                    result=await Task.Run(()=>DashboardData.Build(OperationalLedger.Read(true,true),currency,start,end));
+                    result=await Task.Run(()=>DashboardData.Build(OperationalLedger.Read(true,true),"IRR",start,end));
                 }
                 finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
@@ -122,7 +122,7 @@ namespace MazandashtInvoiceStudio
                     dashboardCards.Children.Add(new Border {Child=text,MinHeight=92,Padding=new Thickness(15),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#DCE7DF"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14)});
                 }
                 dashboardRecent.ItemsSource=result.Recent.DefaultView;dashboardDrafts.ItemsSource=result.Drafts.DefaultView;dashboardPending.ItemsSource=result.Pending.DefaultView;dashboardProducts.ItemsSource=result.Products.DefaultView;
-                dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"مبنای محاسبات تمام اسناد ریال است؛ مبالغ فقط برای نمایش به واحد انتخابی تبدیل می‌شوند و پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");
+                dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"تمام مبالغ این گزارش بر مبنای ریال محاسبه و نمایش داده می‌شوند؛ پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");
             }
             catch(Exception ex){if(!dashboardClosed&&version==dashboardGeneration){dashboardData=null;dashboardCards.Children.Clear();foreach(var grid in new[]{dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts})grid.ItemsSource=null;dashboardMessage.Text="بازخوانی میزکار انجام نشد: "+ex.Message;}}
         }
