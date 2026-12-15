@@ -93,6 +93,22 @@ namespace MazandashtInvoiceStudio.Services
                 Sql("UPDATE ExchangeRates SET RateToRialExact='660000' WHERE FromCurrencyCode='USD' AND ToCurrencyCode='IRR'");
                 Assert(FinancialImport.Prepare(new[]{usdRequest},"USD").HasErrors,
                     "An existing source key was silently accepted after its applied exchange rate changed.");
+                var cargoSchema=CatalogTransfer.Schema("Cargo");var cargoTable=new DataTable();foreach(var field in cargoSchema.Fields)cargoTable.Columns.Add(field.Key);
+                var cargoRow=cargoTable.NewRow();cargoRow["Name"]="مرکبات قیمت‌دار وارداتی";cargoRow["LossExact"]="0";cargoRow["PriceExact"]="125";cargoRow["IsActive"]="1";cargoTable.Rows.Add(cargoRow);
+                var cargoRequest=new ImportRequest{Entity="Cargo",Data=cargoTable};foreach(var field in cargoSchema.Fields)cargoRequest.Mapping[field.Key]=field.Key;
+                var catalogPlan=CatalogTransfer.Prepare(new[]{cargoRequest},"تومان");
+                Assert(!catalogPlan.HasErrors&&catalogPlan.HasMonetaryValues&&catalogPlan.SourceCurrencyCode=="TOMAN"&&catalogPlan.AmountFactorToRial==10m,
+                    "Catalog price import did not capture the declared Toman source unit.");
+                CatalogTransfer.Commit(catalogPlan);
+                using(var c=Database.Open())using(var q=c.CreateCommand())
+                {
+                    q.CommandText="SELECT PriceExact FROM CargoTypes WHERE Name='مرکبات قیمت‌دار وارداتی'";
+                    Assert(Convert.ToDecimal(q.ExecuteScalar(),CultureInfo.InvariantCulture)==1250m,"Catalog price was not converted and persisted in rial.");
+                    q.CommandText="SELECT AfterJson FROM AuditEvents WHERE EntityType='CatalogImportBatch' AND EntityUid=@uid";q.Parameters.Clear();q.Parameters.AddWithValue("@uid",catalogPlan.BatchUid);
+                    string audit=Convert.ToString(q.ExecuteScalar());
+                    Assert(audit.Contains("\\"sourceCurrencyCode\\":\\"TOMAN\\"")&&audit.Contains("\\"amountFactorToRial\\":\\"10\\""),
+                        "Catalog import did not audit the source unit and conversion factor.");
+                }
                 string template=Path.Combine(Database.DataDirectory,"financial-template.xlsx");FinancialImport.ExportTemplate(template);Assert(CatalogWorkbook.Worksheets(template).Length==4,"Financial template missing groups.");
             }
             finally{Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",original);Database.Initialize();}
