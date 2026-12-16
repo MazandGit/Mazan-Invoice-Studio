@@ -56,7 +56,19 @@ namespace MazandashtInvoiceStudio
             {
                 if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
             };
-            tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
+            tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();
+            company.SettingsSaved+=(s,e)=>
+            {
+                if(invoice!=null)
+                {
+                    DiscountBox.Text=Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:
+                        FinancialLedgerService.ConvertRialForDisplay(invoice.Options.DiscountValue,InvoiceDocument.DisplayCurrencyCode(),DateTime.Today));
+                    ExtraCostBox.Text=Number(FinancialLedgerService.ConvertRialForDisplay(invoice.ExtraCost,InvoiceDocument.DisplayCurrencyCode(),DateTime.Today));
+                    LinesGrid.Items.Refresh();PaymentsGrid.Items.Refresh();RefreshTotals();
+                }
+                if(dashboardActive)dashboardLoading=RefreshDashboard();
+            };
+            company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
         }
         private FrameworkElement AccountEditor()
         {
