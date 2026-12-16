@@ -101,7 +101,7 @@ namespace MazandashtInvoiceStudio
             };
             pnl.Click+=(s,args)=>
             {
-                try{DateTime start=FinancialImport.ParseDate(from.Text),end=FinancialImport.ParseDate(to.Text);var result=FinancialLedgerService.GetProfitAndLoss(start,end);
+                try{DateTime start=string.IsNullOrWhiteSpace(from.Text)?DateTime.MinValue:FinancialImport.ParseDate(from.Text),end=string.IsNullOrWhiteSpace(to.Text)?DateTime.MaxValue:FinancialImport.ParseDate(to.Text);var result=FinancialLedgerService.GetProfitAndLoss(start,end);
                     string code=InvoiceDocument.DisplayCurrencyCode();decimal income=FinancialLedgerService.ConvertRialForDisplay(result.Income,code,end),expense=FinancialLedgerService.ConvertRialForDisplay(result.Expense,code,end),net=FinancialLedgerService.ConvertRialForDisplay(result.NetProfit,code,end);
                     var report=new DataTable();report.Columns.Add("شرح");report.Columns.Add("مبلغ "+InvoiceDocument.DisplayCurrencyLabel(),typeof(decimal));
                     report.Rows.Add("درآمد",income);report.Rows.Add("هزینه",expense);report.Rows.Add("سود / زیان خالص",net);grid.ItemsSource=report.DefaultView;
@@ -110,7 +110,7 @@ namespace MazandashtInvoiceStudio
             };
             trial.Click+=(s,args)=>
             {
-                try{DateTime start=FinancialImport.ParseDate(from.Text),end=FinancialImport.ParseDate(to.Text);var report=BankBookService.TrialBalance(start,end);string code=InvoiceDocument.DisplayCurrencyCode();
+                try{DateTime start=string.IsNullOrWhiteSpace(from.Text)?DateTime.MinValue:FinancialImport.ParseDate(from.Text),end=string.IsNullOrWhiteSpace(to.Text)?DateTime.MaxValue:FinancialImport.ParseDate(to.Text);var report=BankBookService.TrialBalance(start,end);string code=InvoiceDocument.DisplayCurrencyCode();
                     foreach(DataRow row in report.Rows){row["بدهکار ریال"]=FinancialLedgerService.ConvertRialForDisplay(Convert.ToDecimal(row["بدهکار ریال"],CultureInfo.InvariantCulture),code,end);row["بستانکار ریال"]=FinancialLedgerService.ConvertRialForDisplay(Convert.ToDecimal(row["بستانکار ریال"],CultureInfo.InvariantCulture),code,end);}
                     report.Columns["بدهکار ریال"].ColumnName="بدهکار "+InvoiceDocument.DisplayCurrencyLabel();report.Columns["بستانکار ریال"].ColumnName="بستانکار "+InvoiceDocument.DisplayCurrencyLabel();grid.ItemsSource=report.DefaultView;
                     totals.Text="تراز آزمایشی · مبنای ثبت ریال · "+report.Rows.Count+" سرفصل";
