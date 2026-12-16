@@ -16,10 +16,10 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal sealed class InvoiceCommunicationChannel
     {
-        internal string Key { get; private set; }
-        internal string Title { get; private set; }
-        internal string DefaultLaunchUri { get; private set; }
-        internal bool SupportsSmtp { get; private set; }
+        public string Key { get; private set; }
+        public string Title { get; private set; }
+        public string DefaultLaunchUri { get; private set; }
+        public bool SupportsSmtp { get; private set; }
 
         internal InvoiceCommunicationChannel(string key, string title, string launchUri, bool supportsSmtp = false)
         {
