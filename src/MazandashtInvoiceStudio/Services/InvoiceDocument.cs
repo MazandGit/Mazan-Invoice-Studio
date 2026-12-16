@@ -270,7 +270,7 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
-            CompactSections(doc);
+            CompactSections(doc,totals);
             doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));ResolveLineHeights(doc.Blocks);((DynamicDocumentPaginator)((IDocumentPaginatorSource)doc).DocumentPaginator).IsBackgroundPaginationEnabled=false;return doc;
         }
         private static string SettlementParagraph(Invoice i)
@@ -285,10 +285,15 @@ namespace MazandashtInvoiceStudio.Services
             return summary;
         }
 
-        private static void CompactSections(FlowDocument doc)
+        private static void CompactSections(FlowDocument doc,Table emphasizedTotals)
         {
             double gap=Math.Max(0,Math.Min(12,Setting("PrintSectionGapMm",2)))*96/25.4;
-            foreach(var block in doc.Blocks)if(block is Table table)table.Margin=new Thickness(0,gap,0,gap);
+            foreach(var block in doc.Blocks)if(block is Table table)
+            {
+                // Preserve the larger emphasized totals rows while reclaiming their vertical space from surrounding margins.
+                double tableGap=ReferenceEquals(table,emphasizedTotals)?gap*.2:gap;
+                table.Margin=new Thickness(0,tableGap,0,tableGap);
+            }
         }
         private static void ScaleBlocks(BlockCollection blocks,double scale)
         {
