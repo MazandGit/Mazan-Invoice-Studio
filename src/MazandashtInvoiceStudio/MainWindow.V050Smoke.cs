@@ -29,13 +29,22 @@ namespace MazandashtInvoiceStudio
             TaxRateBox.Text="9";ApplyInvoiceTax_Click(this,new RoutedEventArgs());invoice.Options.Freight=123;
             invoice.Options.CommissionPercent=5;invoice.Options.MoneyRoundStep=100;
             decimal price=invoice.Lines[0].Price;
-            Database.SetSetting("DisplayCurrencyCode","TOMAN");Database.SetSetting("DisplayCurrencySymbol","تومان");
-            if(InvoiceDocument.DisplayCurrencyCode()!="IRR"||InvoiceDocument.DisplayCurrencyLabel()!="ریال"||InvoiceDocument.DisplayMoneyValue(invoice,123m)!=123m||invoice.Lines[0].Price!=price||invoice.Options.Freight!=123)
-                throw new InvalidOperationException("Legacy display-currency settings changed the permanent rial unit.");
-            Database.SetSetting("DisplayCurrencyCode","USD");Database.SetSetting("DisplayCurrencySymbol","دلار");
-            if(InvoiceDocument.DisplayCurrencyCode()!="IRR"||InvoiceDocument.DisplayMoneyValue(invoice,650000m)!=650000m)
-                throw new InvalidOperationException("Foreign display-currency settings changed the permanent rial unit.");
-            Database.SetSetting("DisplayCurrencyCode","IRR");Database.SetSetting("DisplayCurrencySymbol","ریال");
+            Database.SetSetting("DisplayCurrencyCode","TOMAN");Database.SetSetting("DisplayCurrencySymbol","تومان");Database.SetSetting("DisplayCurrencyDecimals","0");
+            if(InvoiceDocument.DisplayCurrencyCode()!="TOMAN"||InvoiceDocument.DisplayCurrencyLabel()!="تومان"||InvoiceDocument.DisplayMoneyValue(invoice,123m)!=12.3m||invoice.Lines[0].Price!=price||invoice.Options.Freight!=123)
+                throw new InvalidOperationException("Toman display preference changed the rial ledger or was not applied to display.");
+            using(var currencyConnection=Database.Open())using(var currencyCommand=currencyConnection.CreateCommand())
+            {
+                currencyCommand.CommandText=@"INSERT OR REPLACE INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,Notes,CreatedAt)
+VALUES('USD','IRR','650000',@date,'smoke','display conversion test',@now)";
+                currencyCommand.Parameters.AddWithValue("@date",DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+                currencyCommand.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));currencyCommand.ExecuteNonQuery();
+            }
+            Database.SetSetting("DisplayCurrencyCode","USD");Database.SetSetting("DisplayCurrencySymbol","دلار");Database.SetSetting("DisplayCurrencyDecimals","2");
+            if(InvoiceDocument.DisplayCurrencyCode()!="USD"||InvoiceDocument.DisplayCurrencyLabel()!="دلار"||InvoiceDocument.DisplayMoneyValue(invoice,650000m)!=1m)
+                throw new InvalidOperationException("Foreign display-currency conversion did not use the saved rial exchange rate.");
+            if(Database.GetSetting("BaseCurrencyCode")!="IRR"||Database.GetSetting("CurrencyUnit")!="ریال"||invoice.Lines[0].Price!=price||invoice.Options.Freight!=123)
+                throw new InvalidOperationException("Changing display currency altered persisted rial values or the permanent base currency.");
+            Database.SetSetting("DisplayCurrencyCode","IRR");Database.SetSetting("DisplayCurrencySymbol","ریال");Database.SetSetting("DisplayCurrencyDecimals","0");
             IssueDateBox.Text="0508";Date_LostFocus(this,new RoutedEventArgs());if(!JalaliDate.Format(invoice.IssueDate).EndsWith("/05/08",StringComparison.Ordinal))throw new InvalidOperationException("Jalali shortcut UI failed.");
             RefreshTotals();decimal exact=invoice.Total;invoice.Options.ShowDecimals=false;
             if(invoice.Total!=exact)throw new InvalidOperationException("Display decimals changed calculations.");
