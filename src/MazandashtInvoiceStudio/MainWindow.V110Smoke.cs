@@ -411,9 +411,13 @@ namespace MazandashtInvoiceStudio
             DataGridTemplateColumn confirm=grid.Columns.OfType<DataGridTemplateColumn>().Single(column=>Convert.ToString(column.Header)=="اقدام ردیف");
             Action<WeighbridgeLedgerUiRow> clickConfirm=row=>
             {
-                grid.SelectedItem=row;grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
-                var button=FindNamedVisualChild<Button>(confirm.GetCellContent(row),"WeighbridgeSaveRowButton");
-                string buttonState=button==null?"button not realized":
+                grid.SelectedItem=row;grid.ScrollIntoView(row);Pump();grid.UpdateLayout();
+                grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
+                FrameworkElement cellContent=confirm.GetCellContent(row);
+                var button=FindNamedVisualChild<Button>(cellContent,"WeighbridgeSaveRowButton");
+                string buttonState=button==null?"button not realized; cellContent="+(cellContent==null?"null":cellContent.GetType().Name)+
+                    ", rowContainer="+(grid.ItemContainerGenerator.ContainerFromItem(row)!=null)+
+                    ", columnVisible="+confirm.Visibility+", columnWidth="+confirm.ActualWidth:
                     "enabled="+button.IsEnabled+", canSave="+row.CanSave+", content="+Convert.ToString(button.Content)+
                     ", minWidth="+button.MinWidth+", foreground="+button.Foreground;
                 if(button==null||!button.IsEnabled||Convert.ToString(button.Content)!="✓"||button.MinWidth>30||!Equals(button.Foreground,Brushes.ForestGreen))
