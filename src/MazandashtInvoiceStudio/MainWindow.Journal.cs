@@ -9,7 +9,13 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
-        private static string JournalMoney(decimal amount)=>MazandashtInvoiceStudio.Core.PersianText.Digits(amount.ToString("#,0.############################",CultureInfo.InvariantCulture));
+        private static string JournalMoney(decimal amount)
+        {
+            int decimals=FinancialLedgerService.DisplayCurrencyDecimals();
+            string format=decimals>0?"#,0."+new string('0',decimals):
+                string.Equals(InvoiceDocument.DisplayCurrencyCode(),"IRR",StringComparison.OrdinalIgnoreCase)?"#,0.################":"#,0";
+            return MazandashtInvoiceStudio.Core.PersianText.Digits(amount.ToString(format,CultureInfo.InvariantCulture));
+        }
         private System.Threading.Tasks.Task journalLoading;
         private void Journal_Click(object sender,RoutedEventArgs e)
         {
