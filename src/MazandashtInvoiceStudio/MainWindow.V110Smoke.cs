@@ -355,16 +355,12 @@ namespace MazandashtInvoiceStudio
             finally{CloseNavigation();Database.SetSetting("AnimationLevel",previous);}
         }
 
-        private static T FindNamedVisualChild<T>(DependencyObject node,string name) where T:FrameworkElement
+        private static T FindTemplateElement<T>(DataGridTemplateColumn column,object item,string name) where T:FrameworkElement
         {
-            if(node==null)return null;
-            if(node is T match&&string.Equals(match.Name,name,StringComparison.Ordinal))return match;
-            for(int index=0;index<System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);index++)
-            {
-                T found=FindNamedVisualChild<T>(System.Windows.Media.VisualTreeHelper.GetChild(node,index),name);
-                if(found!=null)return found;
-            }
-            return null;
+            FrameworkElement content=column?.GetCellContent(item);
+            if(content==null||column.CellTemplate==null)return null;
+            content.ApplyTemplate();
+            return column.CellTemplate.FindName(name,content) as T;
         }
 
         private void RunWeighbridgeLedgerSmoke(TabControl tabs,Func<string,long> countRows,long invoicesBefore,long invoiceLinesBefore,
@@ -415,7 +411,7 @@ namespace MazandashtInvoiceStudio
                 grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
                 FrameworkElement cellContent=confirm.GetCellContent(row);
                 cellContent?.ApplyTemplate();grid.UpdateLayout();
-                var button=FindNamedVisualChild<Button>(cellContent,"WeighbridgeSaveRowButton");
+                var button=FindTemplateElement<Button>(confirm,row,"WeighbridgeSaveRowButton");
                 string buttonState=button==null?"button not realized; cellContent="+(cellContent==null?"null":cellContent.GetType().Name)+
                     ", rowContainer="+(grid.ItemContainerGenerator.ContainerFromItem(row)!=null)+
                     ", columnVisible="+confirm.Visibility+", columnWidth="+confirm.ActualWidth:
@@ -437,7 +433,7 @@ namespace MazandashtInvoiceStudio
             WeighbridgeLedgerRecord stored=ledgerRecords.Single(row=>row.EventDateFA==date&&row.EventTime==time);
             grid.ScrollIntoView(grid.Items.OfType<WeighbridgeLedgerUiRow>().Single(row=>row.RecordId==stored.RecordId),confirm);Pump();grid.UpdateLayout();
             var storedUi=grid.Items.OfType<WeighbridgeLedgerUiRow>().Single(row=>row.RecordId==stored.RecordId);
-            var approveButton=FindNamedVisualChild<Button>(confirm.GetCellContent(storedUi),"WeighbridgeApproveButton");
+            var approveButton=FindTemplateElement<Button>(confirm,storedUi,"WeighbridgeApproveButton");
             bool unresolvedContainsStored=unresolved.Items.OfType<WeighbridgeLedgerUiRow>().Any(row=>row.RecordId==stored.RecordId);
             if(!unresolvedContainsStored||unresolvedExpander.Visibility!=Visibility.Visible||!storedUi.CanApprove||approveButton==null||!approveButton.IsEnabled)
                 throw new InvalidOperationException("A complete but unapproved weighbridge row was not shown for independent resolution and approval.");
@@ -449,7 +445,7 @@ namespace MazandashtInvoiceStudio
             refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
             storedUi=grid.Items.OfType<WeighbridgeLedgerUiRow>().Single(row=>row.RecordId==stored.RecordId);
             grid.ScrollIntoView(storedUi,confirm);Pump();grid.UpdateLayout();
-            approveButton=FindNamedVisualChild<Button>(confirm.GetCellContent(storedUi),"WeighbridgeApproveButton");
+            approveButton=FindTemplateElement<Button>(confirm,storedUi,"WeighbridgeApproveButton");
             if(unresolved.Items.OfType<WeighbridgeLedgerUiRow>().Any(row=>row.RecordId==stored.RecordId)||storedUi.CanApprove||(approveButton!=null&&approveButton.IsEnabled))
                 throw new InvalidOperationException("An approved row remained actionable as unapproved or appeared in the unresolved list.");
             if(ledgerRecords.Where(row=>row.OperationDisplay=="خرید").Any(row=>!string.IsNullOrEmpty(row.CumulativeOutboundWeight)))
