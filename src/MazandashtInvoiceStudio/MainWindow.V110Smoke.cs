@@ -414,6 +414,7 @@ namespace MazandashtInvoiceStudio
                 grid.SelectedItem=row;grid.ScrollIntoView(row);Pump();grid.UpdateLayout();
                 grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
                 FrameworkElement cellContent=confirm.GetCellContent(row);
+                cellContent?.ApplyTemplate();grid.UpdateLayout();
                 var button=FindNamedVisualChild<Button>(cellContent,"WeighbridgeSaveRowButton");
                 string buttonState=button==null?"button not realized; cellContent="+(cellContent==null?"null":cellContent.GetType().Name)+
                     ", rowContainer="+(grid.ItemContainerGenerator.ContainerFromItem(row)!=null)+
