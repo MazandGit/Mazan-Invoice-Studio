@@ -177,6 +177,13 @@ VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
                 Assert(FinancialLedgerService.ConvertRialForDisplay(6500000m,"USD",displayDate)==10m&&
                     FinancialLedgerService.ConvertDisplayToRial(10m,"USD",displayDate)==6500000m,
                     "USD display conversion did not round-trip against the effective rial rate");
+                var displayInvoice=new Invoice{Options=new InvoiceOptions{ShowDecimals=true}};
+                Assert(InvoiceDocument.Money(displayInvoice,6500000m)=="۱۰.۰۰",
+                    "invoice print formatting did not use the selected foreign currency precision");
+                var displayConverter=new RialDisplayConverter();
+                Assert(Convert.ToString(displayConverter.Convert(6500000m,typeof(string),null,CultureInfo.InvariantCulture))=="۱۰.۰۰"&&
+                    Convert.ToDecimal(displayConverter.ConvertBack("۱۰.۰۰",typeof(decimal),null,CultureInfo.InvariantCulture),CultureInfo.InvariantCulture)==6500000m,
+                    "editable grid currency converter did not round-trip from display currency to rial storage");
                 Assert(FinancialLedgerService.ConvertRialForDisplay(1000m,"TOMAN",displayDate)==100m&&
                     FinancialLedgerService.ConvertRialForDisplay(1000m,"IRR",displayDate)==1000m,
                     "rial/toman display conversion is incorrect");
