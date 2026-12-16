@@ -57,6 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(Convert.ToInt32(Scalar("SELECT MAX(Version) FROM SchemaMigrations"),CultureInfo.InvariantCulture)==12,"migration is not idempotent");
                 Execute("UPDATE Settings SET Value='USD' WHERE Key='DisplayCurrencyCode'");
                 Execute("UPDATE Settings SET Value='دلار' WHERE Key='DisplayCurrencySymbol'");
+                Execute("UPDATE Settings SET Value='2' WHERE Key='DisplayCurrencyDecimals'");
                 Execute("DELETE FROM SchemaMigrations WHERE Version=12");
                 OperationalFinanceUpgrade.Migrate();
                 Assert(Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencyCode'"))=="USD"&&
