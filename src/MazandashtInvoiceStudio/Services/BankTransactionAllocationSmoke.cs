@@ -58,6 +58,8 @@ DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
 DROP TABLE BankTransactionAllocations;
 DROP TABLE BankTransactions;
+DROP TABLE WorkLogEntries;
+DROP TABLE WorkLogRates;
 DELETE FROM SchemaMigrations WHERE Version>=13;";
                 command.ExecuteNonQuery();
             }
@@ -107,6 +109,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             Assert(SchemaVersion() == 13, "The v13 bank-ledger migration did not complete idempotently.");
             AttachmentUpgrade.Migrate();
             BankTransactionImportUpgrade.Migrate();
+            WorkLogUpgrade.Migrate();
             Assert(SchemaVersion() == 16, "The isolated bank smoke database did not reach its v16 work-log schema.");
         }
 
