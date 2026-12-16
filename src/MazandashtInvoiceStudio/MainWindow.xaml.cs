@@ -140,7 +140,7 @@ namespace MazandashtInvoiceStudio
         private string SelectedDirection() =>
             Convert.ToString((RoundingDirectionCombo.SelectedItem as ComboBoxItem)?.Tag ?? "nearest", CultureInfo.InvariantCulture);
 
-        private decimal EffectiveDiscount(){decimal raw=Parse(DiscountBox);if(invoice.Options.DiscountMode=="percent"){invoice.Options.DiscountValue=raw;return checked(invoice.Subtotal*raw/100m);}decimal rial=FinancialLedgerService.ConvertDisplayToRial(raw,InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate);invoice.Options.DiscountValue=rial;return rial;}
+        private decimal EffectiveDiscount(){decimal raw=Parse(DiscountBox);if(invoice.Options.DiscountMode=="percent"){invoice.Options.DiscountValue=raw;return checked(invoice.Subtotal*raw/100m);}decimal rial=FinancialLedgerService.ConvertDisplayToRial(raw,InvoiceDocument.DisplayCurrencyCode(),DateTime.Today);invoice.Options.DiscountValue=rial;return rial;}
 
         private void ApplyCalc()
         {
@@ -167,7 +167,7 @@ namespace MazandashtInvoiceStudio
             {
             ApplyCalc();
             invoice.DiscountAmount = EffectiveDiscount();
-            invoice.ExtraCost = FinancialLedgerService.ConvertDisplayToRial(Parse(ExtraCostBox),InvoiceDocument.DisplayCurrencyCode(),invoice.IssueDate);
+            invoice.ExtraCost = FinancialLedgerService.ConvertDisplayToRial(Parse(ExtraCostBox),InvoiceDocument.DisplayCurrencyCode(),DateTime.Today);
             RefreshVisibleLineHeaders();
             var finance=invoice.Financial;
             DiscountAmountText.Text="کسر: "+InvoiceDocument.Money(invoice,finance.Discount)+" "+InvoiceDocument.DisplayCurrencyLabel();
