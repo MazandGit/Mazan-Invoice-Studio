@@ -36,17 +36,19 @@ namespace MazandashtInvoiceStudio.Services
         private static double Setting(string key,double fallback)=>double.TryParse(Database.GetSetting(key,fallback.ToString(CultureInfo.InvariantCulture)),NumberStyles.Any,CultureInfo.InvariantCulture,out double x)?x:fallback;
         private static Brush ResolveBrush(string value,Brush fallback)
         {try{var brush=(Brush)new BrushConverter().ConvertFromString(value);if(brush.CanFreeze)brush.Freeze();return brush;}catch{return fallback;}}
-        public static string DisplayCurrencyCode()=>"IRR";
-        public static string DisplayCurrencyLabel()
-        {
-            return "ریال";
-        }
-        public static decimal DisplayMoneyValue(Invoice i,decimal value)=>value;
+        public static string DisplayCurrencyCode()=>FinancialLedgerService.DisplayCurrencyCode();
+        public static string DisplayCurrencyLabel()=>FinancialLedgerService.DisplayCurrencyLabel();
+        public static decimal DisplayMoneyValue(Invoice i,decimal value)
+            =>FinancialLedgerService.ConvertRialForDisplay(value,DisplayCurrencyCode(),DateTime.Today);
         public static string Money(Invoice i,decimal value)
         {
             value=DisplayMoneyValue(i,value);
             if(!i.Options.ShowDecimals)value=Math.Round(value,0,MidpointRounding.AwayFromZero);
-            return PersianText.Digits(value.ToString(i.Options.ShowDecimals?"#,0.############################":"#,0",CultureInfo.InvariantCulture));
+            int decimals=FinancialLedgerService.DisplayCurrencyDecimals();
+            string format=!i.Options.ShowDecimals?"#,0":
+                decimals>0?"#,0."+new string('0',decimals):
+                string.Equals(DisplayCurrencyCode(),"IRR",StringComparison.OrdinalIgnoreCase)?"#,0.################":"#,0";
+            return PersianText.Digits(value.ToString(format,CultureInfo.InvariantCulture));
         }
         private static string Quantity(decimal value)=>PersianText.Digits(value.ToString("#,0.############################",CultureInfo.InvariantCulture));
         private static string ExactWeight(decimal value)=>PersianText.Digits(value.ToString("#,0.############################",CultureInfo.InvariantCulture).Replace('.','٫'));
