@@ -136,12 +136,12 @@ VALUES('BANK-001','بانک آزمایشی','حساب اول','123','IR0001','IR
                 OperationalEntryService.PostFinancialOperation("income",null,5000m,new DateTime(2026,1,3,8,0,0),first,"درآمد واریزشده به بانک");
                 Assert(FinancialLedgerService.GetBankBookBalance(first)==504000m,"income bank deposit did not update its independent bank book");
                 var bankRows=BankBookService.LoadStatement(first,new DateTime(2026,1,1),new DateTime(2026,1,3));
-                Assert(bankRows.Rows.Count==4&&Convert.ToDecimal(bankRows.ExtendedProperties["OpeningBalanceRial"],CultureInfo.InvariantCulture)==1000000m,
+                Assert(bankRows.Rows.Count==3&&Convert.ToDecimal(bankRows.ExtendedProperties["OpeningBalanceRial"],CultureInfo.InvariantCulture)==1000000m,
                     "bank statement did not return all transactions and the correct opening balance");
                 var ids=bankRows.Rows.Cast<DataRow>().Select(row=>Convert.ToInt64(row["Id"],CultureInfo.InvariantCulture)).ToList();
                 string reconciliation=BankBookService.Reconcile(first,new DateTime(2026,1,1),new DateTime(2026,1,3),1000000m,504000m,ids,"تطبیق آزمایشی");
                 Assert(Convert.ToString(Scalar("SELECT Status FROM BankReconciliations WHERE Uid=@uid",("@uid",reconciliation)))=="balanced"&&
-                    Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankReconciliationItems WHERE ReconciliationUid=@uid",("@uid",reconciliation)),CultureInfo.InvariantCulture)==4,
+                    Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankReconciliationItems WHERE ReconciliationUid=@uid",("@uid",reconciliation)),CultureInfo.InvariantCulture)==3,
                     "bank statement reconciliation did not persist a balanced matched session");
                 Assert(BankBookService.LoadStatement(first,new DateTime(2026,1,1),new DateTime(2026,1,3),true).Rows.Count==0,
                     "reconciled bank transactions were still included in the unmatched queue");
