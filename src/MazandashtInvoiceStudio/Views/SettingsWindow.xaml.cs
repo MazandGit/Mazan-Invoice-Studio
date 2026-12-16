@@ -34,6 +34,8 @@ namespace MazandashtInvoiceStudio
             MarginBox.Text = Database.GetSetting("PrintMarginMm", "12");
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
             UsdRateBox.Text=LatestRate("USD");EurRateBox.Text=LatestRate("EUR");
+            AedRateBox.Text=LatestRate("AED");GbpRateBox.Text=LatestRate("GBP");
+            SelectCurrency(DisplayCurrencyCombo,Database.GetSetting("DisplayCurrencyCode","IRR"));
             LoadColumnWidths();
 
             ShowBasketCountCheck.IsChecked = ReadBool("PrintShowBasketCount", true);
@@ -53,6 +55,14 @@ namespace MazandashtInvoiceStudio
                 q.CommandText="SELECT RateToRialExact FROM ExchangeRates WHERE FromCurrencyCode=@code AND ToCurrencyCode='IRR' ORDER BY EffectiveAt DESC,Id DESC LIMIT 1";
                 q.Parameters.AddWithValue("@code",code);return Convert.ToString(q.ExecuteScalar(),CultureInfo.InvariantCulture);
             }
+        }
+
+        private static void SelectCurrency(ComboBox combo,string code)
+        {
+            foreach(ComboBoxItem item in combo.Items)
+                if(string.Equals(Convert.ToString(item.Tag,CultureInfo.InvariantCulture),code,StringComparison.OrdinalIgnoreCase))
+                {combo.SelectedItem=item;return;}
+            combo.SelectedIndex=0;
         }
 
         private bool TryRate(TextBox box,string title,out decimal rate)
@@ -172,8 +182,17 @@ VALUES(@from,'IRR',@rate,@date,'manual','نرخ مبنای تبدیل فایل �
                 return;
             }
 
-            decimal usdRate=0m,eurRate=0m;if(!TryRate(UsdRateBox,"دلار",out usdRate)||!TryRate(EurRateBox,"یورو",out eurRate))return;
+            decimal usdRate=0m,eurRate=0m,aedRate=0m,gbpRate=0m;
+            if(!TryRate(UsdRateBox,"دلار",out usdRate)||!TryRate(EurRateBox,"یورو",out eurRate)||
+                !TryRate(AedRateBox,"درهم",out aedRate)||!TryRate(GbpRateBox,"پوند",out gbpRate))return;
             if(usdRate>0m)SaveRate("USD",usdRate);if(eurRate>0m)SaveRate("EUR",eurRate);
+            if(aedRate>0m)SaveRate("AED",aedRate);if(gbpRate>0m)SaveRate("GBP",gbpRate);
+            string displayCode=Convert.ToString(DisplayCurrencyCombo.SelectedValue,CultureInfo.InvariantCulture);
+            if(string.IsNullOrWhiteSpace(displayCode)){UiNotice.Show("واحد نمایش مبالغ را انتخاب کنید.");return;}
+            try{FinancialLedgerService.ResolveRateToRial(displayCode,DateTime.Today);}
+            catch(Exception ex){UiNotice.Show("برای ارز انتخابی نرخ معتبر به ریال ثبت نشده است: "+ex.Message,"نرخ تبدیل نامعتبر");return;}
+            string displaySymbol=displayCode=="IRR"?"ریال":displayCode=="TOMAN"?"تومان":displayCode=="USD"?"دلار":displayCode=="EUR"?"یورو":displayCode=="AED"?"درهم":"پوند";
+            string displayDecimals=displayCode=="USD"||displayCode=="EUR"||displayCode=="AED"||displayCode=="GBP"?"2":"0";
             bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
             Database.SetSetting("SalePrintTitle",SaleTitleBox.Text.Trim());
             Database.SetSetting("PurchasePrintTitle",PurchaseTitleBox.Text.Trim());
@@ -193,9 +212,11 @@ VALUES(@from,'IRR',@rate,@date,'manual','نرخ مبنای تبدیل فایل �
             Database.SetSetting("PrintMarginMm", margin.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintPaper", Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content));
             Database.SetSetting("BaseCurrencyCode","IRR");
-            Database.SetSetting("DisplayCurrencyCode","IRR");
-            Database.SetSetting("DisplayCurrencySymbol","ریال");
+            Database.SetSetting("DisplayCurrencyCode",displayCode);
+            Database.SetSetting("DisplayCurrencySymbol",displaySymbol);
+            Database.SetSetting("DisplayCurrencyDecimals",displayDecimals);
             Database.SetSetting("CurrencyUnit","ریال");
+            Database.SetSetting("ConvertCurrencyValues","False");
             Database.SetSetting(a5 ? "PrintColumnWidthsA5" : "PrintColumnWidthsA4", columnWidths);
             Database.SetSetting("PrintShowBasketCount", (ShowBasketCountCheck.IsChecked == true).ToString());
             Database.SetSetting("PrintShowGrossWeight", (ShowGrossWeightCheck.IsChecked == true).ToString());
