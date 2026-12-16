@@ -358,11 +358,12 @@ VALUES
             DatabaseBackupService.CreateBackup();
             using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
             {
-                Exec(c,tx,@"INSERT OR REPLACE INTO Settings(Key,Value) VALUES
-('BaseCurrencyCode','IRR'),
+                Exec(c,tx,@"INSERT OR REPLACE INTO Settings(Key,Value) VALUES('BaseCurrencyCode','IRR');
+INSERT OR IGNORE INTO Settings(Key,Value) VALUES
 ('DisplayCurrencyCode','IRR'),
 ('DisplayCurrencySymbol','ریال'),
-('DisplayCurrencyDecimals','0'),
+('DisplayCurrencyDecimals','0');
+INSERT OR REPLACE INTO Settings(Key,Value) VALUES
 ('CurrencyUnit','ریال'),
 ('ConvertCurrencyValues','False')");
                 Exec(c,tx,@"INSERT INTO SchemaMigrations(Version,AppliedAt,Description)
