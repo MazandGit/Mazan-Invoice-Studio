@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio
             foreach(var item in new FrameworkElement[]{dashboardCurrency,dashboardPeriod,refresh,purchase,sale,resume})tools.Children.Add(item);root.Children.Add(tools);
             purchase.Click+=(s,e)=>{if(TryNewInvoice("purchase")){ShowInvoiceEditor();CustomerCombo.Focus();}};
             sale.Click+=(s,e)=>{if(TryNewInvoice("sale")){ShowInvoiceEditor();CustomerCombo.Focus();}};resume.Click+=(s,e)=>ShowInvoiceEditor();
-            dashboardCards=new UniformGrid {Columns=4,Margin=new Thickness(0,14,0,8)};root.Children.Add(dashboardCards);
+            dashboardCards=new UniformGrid {Columns=3,Margin=new Thickness(0,14,0,8)};root.Children.Add(dashboardCards);
             var analytics=new Grid {Margin=new Thickness(0,2,0,8)};
             analytics.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(2,GridUnitType.Star)});
             analytics.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
@@ -85,7 +85,7 @@ namespace MazandashtInvoiceStudio
             dashboardPending.RowStyle=(Style)FindResource("PendingListRowStyle");dashboardPending.CellStyle=(Style)FindResource("PendingListCellStyle");
             root.Children.Add(DashboardSection("پیش‌نویس‌های قابل ادامه",dashboardDrafts,true));
             root.Children.Add(DashboardSection("فاکتورهای اخیر",dashboardRecent,true));
-            root.Children.Add(DashboardSection("حجم خرید به تفکیک محصول",dashboardProducts,false));
+            root.Children.Add(DashboardSection("حجم فاکتورشده به تفکیک جهت و محصول",dashboardProducts,false));
             root.Children.Add(DashboardSection("اسناد در انتظار پرداخت / وصول",dashboardPending,true));
             DashboardHost.Content=root;
             refresh.Click+=(s,e)=>{dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();};dashboardCurrency.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};dashboardPeriod.SelectionChanged+=(s,e)=>{if(dashboardActive)dashboardLoading=RefreshDashboard();};
@@ -136,7 +136,7 @@ namespace MazandashtInvoiceStudio
                 finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
                 dashboardData=result;RenderDashboardAnalytics(result,currency);dashboardCards.Children.Clear();
-                foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currency},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency}})
+                foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currency},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency},new[]{"وزن خالص فاکتورشده · ورودی",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"وزن خالص فاکتورشده · خروجی",JournalMoney(result.NetSold)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency}})
                 {
                     var text=new StackPanel();text.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#63776C"),FontSize=12});text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#174B38"),FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,9,0,0),TextWrapping=TextWrapping.Wrap});
                     dashboardCards.Children.Add(new Border {Child=text,MinHeight=92,Padding=new Thickness(15),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#DCE7DF"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14)});

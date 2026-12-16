@@ -42,6 +42,7 @@ namespace MazandashtInvoiceStudio.Services
         public string Description { get; set; }
         public string WorkflowStatus { get; set; }
         public string InvoiceUid { get; set; }
+        public bool IsComplete { get; set; }
         public bool HasSettlementImage { get; set; }
         public string PayloadHash { get; set; }
         public string InvoiceSelectionLabel => string.Join(" · ", new[]
@@ -57,8 +58,9 @@ namespace MazandashtInvoiceStudio.Services
     }
 
     /// <summary>
-    /// Read-only operational ledger projection and manual-entry boundary. Manual writes
-    /// reuse the same v11 row/audit transaction as workbook imports.
+    /// Operational ledger projection and manual-entry boundary. Manual writes reuse the
+    /// same backup-protected row/audit transaction as workbook imports; edits use the
+    /// guarded manual-update path in WeighbridgeImportService.
     /// </summary>
     public static class WeighbridgeLedgerService
     {
@@ -94,6 +96,7 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                             TransportCost = Value(payload, "WEIGH.TRANSPORT_COST_IRR"),
                             Description = Value(payload, "WEIGH.DESCRIPTION"),
                             PayloadHash = reader.GetString(10),
+                            IsComplete = WeighbridgeCompletionCriteria.IsComplete(payload),
                             WorkflowStatus = reader.GetString(11),
                             InvoiceUid = reader.IsDBNull(12) ? "" : reader.GetString(12),
                             HasSettlementImage = Convert.ToInt32(reader[13], CultureInfo.InvariantCulture) == 1
@@ -106,7 +109,10 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
             foreach (WeighbridgeLedgerRecord row in rows)
             {
                 if (row.OperationDisplay != "فروش") continue;
-                cumulative += decimal.Parse(row.GrossWeight, NumberStyles.Number, CultureInfo.InvariantCulture);
+                decimal weight;
+                if (!decimal.TryParse(row.GrossWeight, NumberStyles.Number, CultureInfo.InvariantCulture, out weight))
+                    continue;
+                cumulative += weight;
                 row.CumulativeOutboundWeight = cumulative.ToString("0.############################", CultureInfo.InvariantCulture);
             }
             return rows.OrderByDescending(row => row.EventDateFA, StringComparer.Ordinal)

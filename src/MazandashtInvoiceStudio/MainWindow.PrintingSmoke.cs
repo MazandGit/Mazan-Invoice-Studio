@@ -11,9 +11,11 @@ namespace MazandashtInvoiceStudio
         private void RunManagementPrintDocumentsSmoke()
         {
             string previousSignatures = Database.GetSetting("PrintShowSignatures", "True");
+            string previousPrintPayments = Database.GetSetting("PrintShowPayments", "True");
             try
             {
                 Database.SetSetting("PrintShowSignatures", "True");
+                Database.SetSetting("PrintShowPayments", "True");
                 var internalInvoice = new Invoice
                 {
                     InvoiceNumber = "MGMT-PRINT-TEST",
@@ -23,6 +25,7 @@ namespace MazandashtInvoiceStudio
                     IssueDate = DateTime.Today,
                     Options = NewPolicy("purchase")
                 };
+                internalInvoice.Options.ShowPayments = true;
                 internalInvoice.Options.CalculateDecimals = true;
                 internalInvoice.Options.ShowDecimals = false;
                 internalInvoice.Options.DiscountMode = "percent";
@@ -74,6 +77,21 @@ namespace MazandashtInvoiceStudio
 
                 FlowDocument management = ManagementPrintDocument.Printable(internalInvoice);
                 string managementText = new TextRange(management.ContentStart, management.ContentEnd).Text;
+                Table[] managementTables = management.Blocks.OfType<Table>().ToArray();
+                Table managementPayments = managementTables.FirstOrDefault(table => table.Columns.Count == 5);
+                bool unifiedTableGeometry = managementTables.Length >= 8 && managementTables.All(table =>
+                    Math.Abs(table.Margin.Left) < .01 && Math.Abs(table.Margin.Right) < .01 &&
+                    Math.Abs(table.Margin.Top - 2) < .01 && Math.Abs(table.Margin.Bottom - 4) < .01) &&
+                    managementTables.SelectMany(table => table.RowGroups.Cast<TableRowGroup>())
+                        .SelectMany(group => group.Rows.Cast<TableRow>())
+                        .SelectMany(row => row.Cells.Cast<TableCell>())
+                        .All(cell => Math.Abs(cell.Padding.Left - 4) < .01 && Math.Abs(cell.Padding.Right - 4) < .01 &&
+                                     Math.Abs(cell.Padding.Top - 3) < .01 && Math.Abs(cell.Padding.Bottom - 3) < .01 &&
+                                     Math.Abs(cell.BorderThickness.Left - .45) < .01);
+                if (!unifiedTableGeometry || managementPayments == null || managementPayments.RowGroups[0].Rows.Count < 3 ||
+                    ReferenceEquals(managementPayments.RowGroups[0].Rows[1].Cells[0].Background,
+                                    managementPayments.RowGroups[0].Rows[2].Cells[0].Background))
+                    throw new InvalidOperationException("Management print tables do not share consistent spacing, cell geometry, and alternating payment rows.");
                 if (!managementText.Contains("نسخهٔ داخلی مدیریت") || !managementText.Contains("تنظیمات محاسبهٔ اعمال‌شده") ||
                     !managementText.Contains("وزن خالص دقیق") || !managementText.Contains("تنظیم گردکردن وزن همین ردیف") || !managementText.Contains("فی مؤثر پس از تسهیم") ||
                     !managementText.Contains("اثر وزن قابل‌محاسبه بر مبلغ") || !managementText.Contains("اثر تنظیم اعشار در فی") || !managementText.Contains("اثر ثبت قدیمی در ماندهٔ فعلی") || !managementText.Contains("CHK-PRINT-۰۲") ||
@@ -84,6 +102,20 @@ namespace MazandashtInvoiceStudio
                 string customerText = new TextRange(customer.ContentStart, customer.ContentEnd).Text;
                 if (!customerText.Contains("مغایرت یا شرط متفاوت را پیش از امضا") || customerText.Contains("نسخهٔ داخلی مدیریت") || customerText.Contains("فی مؤثر پس از تسهیم"))
                     throw new InvalidOperationException("Customer print did not keep its separate customer wording and hide internal-only calculations.");
+                Table customerTotals = customer.Blocks.OfType<Table>().Single(table =>
+                    new TextRange(table.ContentStart, table.ContentEnd).Text.Contains("مبلغ قابل پرداخت"));
+                TableRow[] totalRows = customerTotals.RowGroups[0].Rows.Cast<TableRow>().ToArray();
+                Func<TableRow, string> rowText = row => string.Concat(row.Cells.Cast<TableCell>()
+                    .Select(cell => new TextRange(cell.ContentStart, cell.ContentEnd).Text));
+                TableRow payableRow = totalRows.Single(row => rowText(row).Contains("مبلغ قابل پرداخت"));
+                TableRow balanceRow = totalRows.Single(row => rowText(row).Contains(InvoiceDocument.BalanceLabel(internalInvoice)));
+                TableRow regularRow = totalRows.Single(row => rowText(row).Contains("تخفیف"));
+                if (payableRow.Cells.Count != 3 || balanceRow.Cells.Count != 3 ||
+                    payableRow.Cells.Cast<TableCell>().Any(cell => cell.Padding.Top <= regularRow.Cells[0].Padding.Top || cell.Padding.Bottom <= regularRow.Cells[0].Padding.Bottom) ||
+                    balanceRow.Cells.Cast<TableCell>().Any(cell => cell.Padding.Top <= regularRow.Cells[0].Padding.Top || cell.Padding.Bottom <= regularRow.Cells[0].Padding.Bottom) ||
+                    payableRow.Cells[2].FontSize <= regularRow.Cells[2].FontSize ||
+                    balanceRow.Cells[2].FontSize <= regularRow.Cells[2].FontSize)
+                    throw new InvalidOperationException("Customer payable amount and balance fields must be slightly larger and taller than ordinary total rows.");
                 string signatureSetting = Database.GetSetting("PrintShowSignatures", "True");
                 try
                 {
@@ -124,7 +156,11 @@ namespace MazandashtInvoiceStudio
                 if (!saleReceiptText.Contains("رسید دریافت وجه") || !saleReceiptText.Contains("خریدار آزمایشی") || !saleReceiptText.Contains("دریافت‌کنندهٔ وجه / سند"))
                     throw new InvalidOperationException("Sale payment receipt did not identify customer and receiving-party roles.");
             }
-            finally { Database.SetSetting("PrintShowSignatures", previousSignatures); }
+            finally
+            {
+                Database.SetSetting("PrintShowSignatures", previousSignatures);
+                Database.SetSetting("PrintShowPayments", previousPrintPayments);
+            }
         }
     }
 }

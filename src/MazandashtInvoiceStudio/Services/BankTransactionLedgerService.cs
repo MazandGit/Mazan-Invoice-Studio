@@ -247,6 +247,142 @@ Description=@description,ConfirmationState=@state,UpdatedAt=@now WHERE Transacti
             return backup;
         }
 
+        /// <summary>
+        /// Saves a row edited in the independent ledger without changing its imported-source
+        /// identity. Active invoice allocations lock the whole row; any allocation history
+        /// continues to lock the financial identity enforced by the database trigger.
+        /// </summary>
+        public static string UpdateFromLedger(BankTransaction item)
+        {
+            if (item == null) throw new ArgumentNullException(nameof(item));
+            ValidateLedgerEdit(item);
+            item.AmountExact = Exact(item.Amount);
+            string expectedUpdatedAt = item.UpdatedAt ?? "";
+            if (expectedUpdatedAt.Length == 0)
+                throw new InvalidOperationException("زمان نسخهٔ تراکنش موجود نیست؛ دفتر را بازخوانی کنید.");
+
+            string backup = DatabaseBackupService.CreateBackup();
+            string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            using (var connection = Database.Open())
+            using (var tx = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                string oldCustomerCode = "", oldDate = "", oldDirection = "", oldAmount = "", oldCurrency = "", oldUpdatedAt = "";
+                bool exists = false;
+                int allocationHistory = 0, activeAllocations = 0;
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = tx;
+                    command.CommandText = @"SELECT CustomerCode,COALESCE(TransactionDate,''),Direction,AmountExact,Currency,UpdatedAt,
+ (SELECT COUNT(*) FROM BankTransactionAllocations a WHERE a.TransactionId=BankTransactions.TransactionId),
+ (SELECT COUNT(*) FROM BankTransactionAllocations a WHERE a.TransactionId=BankTransactions.TransactionId AND a.IsLinked=1)
+FROM BankTransactions WHERE TransactionId=@id";
+                    command.Parameters.AddWithValue("@id", item.TransactionId ?? "");
+                    using (var reader = command.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            exists = true;
+                            oldCustomerCode = reader.IsDBNull(0) ? "" : reader.GetString(0);
+                            oldDate = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                            oldDirection = reader.IsDBNull(2) ? "" : reader.GetString(2);
+                            oldAmount = reader.IsDBNull(3) ? "" : reader.GetString(3);
+                            oldCurrency = reader.IsDBNull(4) ? "" : reader.GetString(4);
+                            oldUpdatedAt = reader.IsDBNull(5) ? "" : reader.GetString(5);
+                            allocationHistory = reader.GetInt32(6);
+                            activeAllocations = reader.GetInt32(7);
+                        }
+                    }
+                }
+                if (!exists) throw new InvalidOperationException("تراکنش بانکی پیدا نشد؛ دفتر را بازخوانی کنید.");
+                if (!string.Equals(oldUpdatedAt, expectedUpdatedAt, StringComparison.Ordinal))
+                    throw new InvalidOperationException("این تراکنش بانکی از زمان بارگذاری تغییر کرده است؛ دفتر را بازخوانی کنید.");
+                if (activeAllocations > 0)
+                    throw new InvalidOperationException("تراکنش تخصیص فعال به فاکتور دارد و در دفتر فقط‌خواندنی است؛ ابتدا پیوند را طبق قواعد فاکتور تعیین‌تکلیف کنید.");
+
+                if (allocationHistory > 0 &&
+                    (!string.Equals(oldCustomerCode, item.CustomerCode ?? "", StringComparison.Ordinal) ||
+                     !string.Equals(oldDate, DateText(item.TransactionDate), StringComparison.Ordinal) ||
+                     !string.Equals(oldDirection, item.Direction ?? "", StringComparison.Ordinal) ||
+                     ParseDecimal(oldAmount) != item.Amount ||
+                     !string.Equals(oldCurrency, item.Currency ?? "", StringComparison.Ordinal)))
+                    throw new InvalidOperationException("مبلغ، تاریخ، طرف حساب، جهت و واحد پول تراکنشی که سابقهٔ تخصیص دارد قابل تغییر نیست؛ برای اصلاح، ردیف اصلاحی جداگانه بسازید.");
+
+                string customerName = item.CustomerName ?? "";
+                bool registered = false;
+                if (!string.IsNullOrWhiteSpace(item.CustomerCode))
+                {
+                    using (var customer = connection.CreateCommand())
+                    {
+                        customer.Transaction = tx;
+                        customer.CommandText = "SELECT Name FROM Customers WHERE Code=@code";
+                        customer.Parameters.AddWithValue("@code", item.CustomerCode);
+                        object name = customer.ExecuteScalar();
+                        registered = name != null && name != DBNull.Value && !string.IsNullOrWhiteSpace(Convert.ToString(name, CultureInfo.InvariantCulture));
+                        if (registered) customerName = Convert.ToString(name, CultureInfo.InvariantCulture);
+                    }
+                }
+                if (!item.IsImported && !registered)
+                    throw new InvalidOperationException("برای تراکنش دستی، طرف حساب باید در اطلاعات پایه ثبت شده باشد.");
+                item.IsPartyRegistered = registered;
+                item.CustomerCode = (item.CustomerCode ?? "").Trim();
+                item.CustomerName = (customerName ?? "").Trim();
+
+                string sql = allocationHistory > 0
+                    ? @"UPDATE BankTransactions SET Bank=@bank,Reference=@reference,Description=@description,
+ConfirmationState=@state,TransactionTime=@time,OperationType=@operation,GroupName=@group,SubgroupName=@subgroup,
+DepositExact=@deposit,WithdrawalExact=@withdrawal,SourceBalanceExact=@balance,UpdatedAt=@now
+WHERE TransactionId=@id AND UpdatedAt=@expected AND NOT EXISTS(
+ SELECT 1 FROM BankTransactionAllocations a WHERE a.TransactionId=BankTransactions.TransactionId AND a.IsLinked=1)"
+                    : @"UPDATE BankTransactions SET CustomerCode=@code,CustomerName=@name,TransactionDate=@date,
+Direction=@direction,Amount=@amount,AmountExact=@exact,Currency=@currency,Bank=@bank,Reference=@reference,
+Description=@description,ConfirmationState=@state,TransactionTime=@time,OperationType=@operation,
+GroupName=@group,SubgroupName=@subgroup,DepositExact=@deposit,WithdrawalExact=@withdrawal,
+SourceBalanceExact=@balance,UpdatedAt=@now
+WHERE TransactionId=@id AND UpdatedAt=@expected AND NOT EXISTS(
+ SELECT 1 FROM BankTransactionAllocations a WHERE a.TransactionId=BankTransactions.TransactionId AND a.IsLinked=1)";
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = tx;
+                    command.CommandText = sql;
+                    command.Parameters.AddWithValue("@id", item.TransactionId);
+                    command.Parameters.AddWithValue("@expected", expectedUpdatedAt);
+                    command.Parameters.AddWithValue("@now", now);
+                    command.Parameters.AddWithValue("@bank", item.Bank ?? "");
+                    command.Parameters.AddWithValue("@reference", item.Reference ?? "");
+                    command.Parameters.AddWithValue("@description", item.Description ?? "");
+                    command.Parameters.AddWithValue("@state", item.ConfirmationState ?? "");
+                    command.Parameters.AddWithValue("@time", item.TransactionTime ?? "");
+                    command.Parameters.AddWithValue("@operation", item.OperationType ?? "");
+                    command.Parameters.AddWithValue("@group", item.GroupName ?? "");
+                    command.Parameters.AddWithValue("@subgroup", item.SubgroupName ?? "");
+                    command.Parameters.AddWithValue("@deposit", item.DepositExact ?? "");
+                    command.Parameters.AddWithValue("@withdrawal", item.WithdrawalExact ?? "");
+                    command.Parameters.AddWithValue("@balance", item.SourceBalanceExact ?? "");
+                    if (allocationHistory == 0)
+                    {
+                        command.Parameters.AddWithValue("@code", item.CustomerCode);
+                        command.Parameters.AddWithValue("@name", item.CustomerName);
+                        command.Parameters.AddWithValue("@date", item.TransactionDate.HasValue
+                            ? (object)DateText(item.TransactionDate)
+                            : DBNull.Value);
+                        command.Parameters.AddWithValue("@direction", item.Direction ?? "");
+                        command.Parameters.AddWithValue("@amount", item.Amount);
+                        command.Parameters.AddWithValue("@exact", item.AmountExact);
+                        command.Parameters.AddWithValue("@currency", item.Currency ?? "");
+                    }
+                    if (command.ExecuteNonQuery() != 1)
+                        throw new InvalidOperationException("تراکنش از زمان ویرایش تغییر کرده یا به فاکتور تخصیص یافته است؛ دفتر را بازخوانی کنید.");
+                }
+
+                WriteEvent(connection, tx, now, "BANK_TX_EDIT", "BankTransaction", item.TransactionId,
+                    "ویرایش ردیف دفتر بانکی · مبلغ=" + Exact(item.Amount) + " " + (item.Currency ?? "") +
+                    " · وضعیت=" + (item.ConfirmationState ?? "") + (item.IsImported ? " · فرادادهٔ مبدأ حفظ شد" : ""));
+                item.UpdatedAt = now;
+                tx.Commit();
+            }
+            return backup;
+        }
+
         public static string SetConfirmationState(string transactionId, string confirmationState, string expectedUpdatedAt = null)
         {
             if (confirmationState != "pending" && confirmationState != "confirmed")
@@ -473,7 +609,8 @@ CASE WHEN AmountExact IS NULL OR length(trim(AmountExact))=0 THEN CASE WHEN Amou
 TransactionTime,OperationType,GroupName,SubgroupName,DepositExact,WithdrawalExact,SourceBalanceExact,
 SourceFileName,SourceSheet,SourceRowNumber,SourceRecordNumber,ExternalTransactionId,SourceKey,SourcePayloadHash,ImportWarnings,
 EXISTS(SELECT 1 FROM EvidenceAttachments e WHERE e.OwnerType='BANK_TRANSACTION' AND e.OwnerId=BankTransactions.TransactionId AND e.AttachmentKind='RECEIPT'),
-EXISTS(SELECT 1 FROM Customers c WHERE c.Code=BankTransactions.CustomerCode)
+EXISTS(SELECT 1 FROM Customers c WHERE c.Code=BankTransactions.CustomerCode),
+EXISTS(SELECT 1 FROM BankTransactionAllocations h WHERE h.TransactionId=BankTransactions.TransactionId)
 FROM BankTransactions" +
                     (customerCode == null ? "" : " WHERE CustomerCode=@code AND Currency=@currency AND Direction=@direction") +
                     " ORDER BY TransactionDate DESC,SourceRowNumber,TransactionId";
@@ -518,7 +655,8 @@ FROM BankTransactions" +
                             SourcePayloadHash = reader.IsDBNull(25) ? "" : reader.GetString(25),
                             ImportWarnings = reader.IsDBNull(26) ? "" : reader.GetString(26),
                             HasReceiptEvidence = Convert.ToInt32(reader[27], CultureInfo.InvariantCulture) == 1,
-                            IsPartyRegistered = Convert.ToInt32(reader[28], CultureInfo.InvariantCulture) == 1
+                            IsPartyRegistered = Convert.ToInt32(reader[28], CultureInfo.InvariantCulture) == 1,
+                            HasAllocationHistory = Convert.ToInt32(reader[29], CultureInfo.InvariantCulture) == 1
                         };
                         result.Add(item);
                         byId.Add(item.TransactionId, item);
@@ -582,6 +720,34 @@ WHERE a.IsLinked=1" + filter + " ORDER BY a.Id";
                 Reference = reader.IsDBNull(10) ? "" : reader.GetString(10), Description = reader.IsDBNull(11) ? "" : reader.GetString(11),
                 ConfirmationState = reader.GetString(12), IsLinked = Convert.ToInt32(reader[13], CultureInfo.InvariantCulture) == 1
             };
+        }
+
+        private static void ValidateLedgerEdit(BankTransaction transaction)
+        {
+            if (transaction.IsImported)
+            {
+                if (transaction.Amount < 0m) throw new ArgumentException("مبلغ تراکنش بانکی نمی‌تواند منفی باشد.");
+                if (transaction.Direction != "" && transaction.Direction != "credit" && transaction.Direction != "debit")
+                    throw new ArgumentException("جهت تراکنش بانکی معتبر نیست.");
+                if (transaction.Currency != "" && transaction.Currency != "تومان" && transaction.Currency != "ریال")
+                    throw new ArgumentException("واحد پول تراکنش معتبر نیست.");
+                if (transaction.ConfirmationState != "" && transaction.ConfirmationState != "pending" && transaction.ConfirmationState != "confirmed")
+                    throw new ArgumentException("وضعیت تأیید تراکنش بانکی معتبر نیست.");
+                transaction.CustomerCode = (transaction.CustomerCode ?? "").Trim();
+                transaction.CustomerName = (transaction.CustomerName ?? "").Trim();
+                transaction.TransactionTime = (transaction.TransactionTime ?? "").Trim();
+                transaction.OperationType = (transaction.OperationType ?? "").Trim();
+                transaction.GroupName = (transaction.GroupName ?? "").Trim();
+                transaction.SubgroupName = (transaction.SubgroupName ?? "").Trim();
+                transaction.DepositExact = (transaction.DepositExact ?? "").Trim();
+                transaction.WithdrawalExact = (transaction.WithdrawalExact ?? "").Trim();
+                transaction.SourceBalanceExact = (transaction.SourceBalanceExact ?? "").Trim();
+                transaction.Bank = (transaction.Bank ?? "").Trim();
+                transaction.Reference = (transaction.Reference ?? "").Trim();
+                transaction.Description = (transaction.Description ?? "").Trim();
+                return;
+            }
+            Validate(transaction);
         }
 
         private static void Validate(BankTransaction transaction)

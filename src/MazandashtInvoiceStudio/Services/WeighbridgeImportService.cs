@@ -20,6 +20,7 @@ namespace MazandashtInvoiceStudio.Services
     public static class WeighbridgeImportService
     {
         private const string InitialWorkflowStatus = "محاسبه نشده";
+        private const string ReviewingWorkflowStatus = "در حال بررسی";
         private const string ExtraFieldPrefix = "EXTRA:";
 
         [DataContract]
@@ -125,11 +126,13 @@ namespace MazandashtInvoiceStudio.Services
                         continue;
                     }
 
-                    if (!string.IsNullOrEmpty(existing.InvoiceUid) ||
-                        !string.Equals(existing.WorkflowStatus, InitialWorkflowStatus, StringComparison.Ordinal))
+                    bool editableWorkflowState = string.Equals(existing.WorkflowStatus, InitialWorkflowStatus, StringComparison.Ordinal) ||
+                        string.Equals(existing.WorkflowStatus, ReviewingWorkflowStatus, StringComparison.Ordinal) ||
+                        string.Equals(existing.WorkflowStatus, WeighbridgeApprovalService.ApprovedWorkflowStatus, StringComparison.Ordinal);
+                    if (!string.IsNullOrEmpty(existing.InvoiceUid) || !editableWorkflowState)
                     {
                         AddDatabaseError(plan, resolvedRow,
-                            "رکورد ذخیره‌شده به فاکتور پیوند دارد یا از وضعیت اولیه خارج شده است؛ ادغام/جایگزینی از Excel برای حفظ تاریخچه مجاز نیست. فقط رد را انتخاب کنید.");
+                            "رکورد ذخیره‌شده به فاکتور پیوند دارد یا وضعیت آن اجازهٔ ورود مجدد نمی‌دهد؛ ادغام/جایگزینی برای حفظ تاریخچه مجاز نیست. فقط رد را انتخاب کنید.");
                         continue;
                     }
 
@@ -179,8 +182,6 @@ namespace MazandashtInvoiceStudio.Services
         public static string SaveManualEntry(WeighbridgeLedgerEntry entry)
         {
             if (entry == null) throw new ArgumentNullException(nameof(entry));
-            if (string.IsNullOrWhiteSpace(entry.VehiclePlate))
-                throw new InvalidOperationException("شماره پلاک ایرانی برای ثبت دستی باسکول الزامی است.");
             var values = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["WEIGH.EVENT_DATE"] = entry.EventDateFA ?? "",
@@ -193,7 +194,9 @@ namespace MazandashtInvoiceStudio.Services
                 ["WEIGH.PRODUCT_DISPLAY"] = entry.ProductDisplay ?? "",
                 ["WEIGH.BASKET_COUNT"] = entry.BasketCount ?? "",
                 ["WEIGH.GROSS_WEIGHT_KG"] = entry.GrossWeight ?? "",
-                ["WEIGH.VEHICLE_PLATE"] = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(entry.VehiclePlate),
+                ["WEIGH.VEHICLE_PLATE"] = string.IsNullOrWhiteSpace(entry.VehiclePlate)
+                    ? ""
+                    : WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(entry.VehiclePlate),
                 ["WEIGH.TRANSPORT_COST_IRR"] = entry.TransportCost ?? "",
                 ["WEIGH.DESCRIPTION"] = entry.Description ?? ""
             };
@@ -228,6 +231,135 @@ namespace MazandashtInvoiceStudio.Services
             operation.SourceRows = "ثبت دستی";
             operation.CalculateCumulativeOutbound = true;
             return Commit(plan);
+        }
+
+        public static string UpdateManualEntry(string recordId, string expectedPayloadHash,
+            string expectedWorkflowStatus, string expectedInvoiceUid, WeighbridgeLedgerEntry entry)
+        {
+            if (string.IsNullOrWhiteSpace(recordId)) throw new ArgumentException("شناسه ردیف باسکول الزامی است.", nameof(recordId));
+            if (entry == null) throw new ArgumentNullException(nameof(entry));
+            if (!string.IsNullOrWhiteSpace(expectedInvoiceUid))
+                throw new InvalidOperationException("ردیف پیوندخورده به فاکتور در دفتر قابل ویرایش نیست.");
+            if (!string.Equals(expectedWorkflowStatus, InitialWorkflowStatus, StringComparison.Ordinal) &&
+                !string.Equals(expectedWorkflowStatus, "در حال بررسی", StringComparison.Ordinal) &&
+                !string.Equals(expectedWorkflowStatus, WeighbridgeApprovalService.ApprovedWorkflowStatus, StringComparison.Ordinal))
+                throw new InvalidOperationException("وضعیت گردش‌کار فعلی اجازه ویرایش ردیف باسکول را نمی‌دهد.");
+
+            string normalizedPlate = string.IsNullOrWhiteSpace(entry.VehiclePlate)
+                ? ""
+                : WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(entry.VehiclePlate);
+            var values = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["WEIGH.EVENT_DATE"] = entry.EventDateFA ?? "",
+                ["WEIGH.EVENT_TIME"] = entry.EventTime ?? "",
+                ["WEIGH.OPERATION_DISPLAY"] = entry.OperationDisplay ?? "",
+                ["WEIGH.ACCOUNT_CODE"] = entry.AccountCode ?? "",
+                ["WEIGH.ACCOUNT_DISPLAY"] = entry.AccountDisplay ?? "",
+                ["WEIGH.PRODUCT_GROUP_DISPLAY"] = entry.ProductGroupDisplay ?? "",
+                ["WEIGH.PRODUCT_SUBGROUP_DISPLAY"] = entry.ProductSubgroupDisplay ?? "",
+                ["WEIGH.PRODUCT_DISPLAY"] = entry.ProductDisplay ?? "",
+                ["WEIGH.BASKET_COUNT"] = entry.BasketCount ?? "",
+                ["WEIGH.GROSS_WEIGHT_KG"] = entry.GrossWeight ?? "",
+                ["WEIGH.VEHICLE_PLATE"] = normalizedPlate,
+                ["WEIGH.TRANSPORT_COST_IRR"] = entry.TransportCost ?? "",
+                ["WEIGH.DESCRIPTION"] = entry.Description ?? ""
+            };
+            var source = new DataTable("ManualWeighbridgeEdit") { Locale = CultureInfo.InvariantCulture };
+            foreach (string key in values.Keys) source.Columns.Add(key);
+            DataRow sourceRow = source.NewRow();
+            foreach (KeyValuePair<string, string> value in values) sourceRow[value.Key] = value.Value;
+            source.Rows.Add(sourceRow);
+            var mapping = values.Keys.ToDictionary(key => key, key => key, StringComparer.Ordinal);
+            WeighbridgeImportPlan validation = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            if (validation.HasErrors)
+                throw new InvalidOperationException("ردیف باسکول ویرایش نشد: " + string.Join("؛ ",
+                    validation.GlobalErrors.Concat(validation.Preview.Rows.Cast<DataRow>()
+                        .Select(row => CellText(row[WeighbridgeImportWizard.IssuesColumn]))
+                        .Where(message => message.Length > 0))));
+
+            var normalized = new Dictionary<string, string>(StringComparer.Ordinal);
+            DataRow normalizedRow = validation.Preview.Rows[0];
+            foreach (string key in values.Keys)
+                normalized[key] = CellText(normalizedRow[WeighbridgeImportWizard.PreviewColumnName(key)]);
+
+            string backupPath;
+            try { backupPath = DatabaseBackupService.CreateBackup(); }
+            catch (Exception ex) { throw new InvalidOperationException("برای ویرایش باسکول، تهیه پشتیبان الزامی است؛ ردیف تغییر نکرد.", ex); }
+
+            string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            using (var connection = Database.Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                ExistingRow existing = FindById(connection, transaction, recordId);
+                if (existing == null) throw new InvalidOperationException("ردیف باسکول دیگر وجود ندارد؛ دفتر را بازخوانی کنید.");
+                if (!string.Equals(existing.PayloadHash, expectedPayloadHash ?? "", StringComparison.Ordinal) ||
+                    !string.Equals(existing.WorkflowStatus, expectedWorkflowStatus ?? "", StringComparison.Ordinal) ||
+                    !string.Equals(existing.InvoiceUid ?? "", expectedInvoiceUid ?? "", StringComparison.Ordinal))
+                    throw new InvalidOperationException("ردیف باسکول از زمان بارگذاری تغییر کرده است؛ دفتر را بازخوانی کنید تا ویرایش همزمان بازنویسی نشود.");
+                if (!string.IsNullOrWhiteSpace(existing.InvoiceUid) ||
+                    (existing.WorkflowStatus != InitialWorkflowStatus && existing.WorkflowStatus != "در حال بررسی" &&
+                     existing.WorkflowStatus != WeighbridgeApprovalService.ApprovedWorkflowStatus))
+                    throw new InvalidOperationException("ردیف فاکتورشده یا خارج از مرحلهٔ بررسی قابل ویرایش نیست.");
+
+                string date = Value(normalized, "WEIGH.EVENT_DATE");
+                string time = Value(normalized, "WEIGH.EVENT_TIME");
+                if (date.Length > 0 && time.Length > 0)
+                {
+                    using (var duplicate = connection.CreateCommand())
+                    {
+                        duplicate.Transaction = transaction;
+                        duplicate.CommandText = "SELECT RecordID FROM WeighbridgeRows WHERE EventDateFA=@date AND EventTime=@time AND RecordID<>@id LIMIT 1";
+                        duplicate.Parameters.AddWithValue("@date", date);
+                        duplicate.Parameters.AddWithValue("@time", time);
+                        duplicate.Parameters.AddWithValue("@id", recordId);
+                        object match = duplicate.ExecuteScalar();
+                        if (match != null && match != DBNull.Value)
+                            throw new InvalidOperationException("ردیف دیگری با همین تاریخ + ساعت وجود دارد؛ تاریخ/ساعت را اصلاح کنید.");
+                    }
+                }
+
+                var payload = new Dictionary<string, string>(existing.Payload, StringComparer.Ordinal);
+                foreach (KeyValuePair<string, string> field in normalized) payload[field.Key] = field.Value;
+                string payloadHash = HashPayload(payload);
+                string payloadJson = SerializePayload(payload);
+                bool payloadChanged = !string.Equals(existing.PayloadHash, payloadHash, StringComparison.Ordinal);
+                string nextStatus = !WeighbridgeCompletionCriteria.IsComplete(payload) ? "در حال بررسی" :
+                    payloadChanged && string.Equals(existing.WorkflowStatus, WeighbridgeApprovalService.ApprovedWorkflowStatus, StringComparison.Ordinal)
+                        ? "در حال بررسی" : existing.WorkflowStatus;
+                var operation = new WeighbridgeImportOperation
+                {
+                    Action = WeighbridgeImportAction.Merge,
+                    RecordId = recordId,
+                    EventDate = date,
+                    EventTime = time,
+                    ExpectedPayloadHash = existing.PayloadHash,
+                    ExpectedWorkflowStatus = existing.WorkflowStatus,
+                    ExpectedInvoiceUid = existing.InvoiceUid,
+                    Payload = payload,
+                    SourceRows = "ویرایش دفتر عملیاتی",
+                    EventType = "WEIGH_MANUAL_EDIT",
+                    EventDescription = "ویرایش ردیف از دفتر عملیاتی باسکول"
+                };
+                using (var update = connection.CreateCommand())
+                {
+                    update.Transaction = transaction;
+                    update.CommandText = @"UPDATE WeighbridgeRows SET
+EventDateFA=@date,EventTime=@time,OperationDisplay=@operation,AccountCode=@accountCode,
+AccountDisplay=@accountDisplay,ProductDisplay=@product,BasketCountExact=@basket,GrossWeightExact=@gross,
+PayloadJson=@payload,PayloadHash=@hash,WorkflowStatus=@status,UpdatedAt=@now
+WHERE RecordID=@id AND PayloadHash=@expectedHash AND WorkflowStatus=@expectedStatus AND InvoiceUid IS NULL";
+                    AddRowParameters(update, recordId, payload, payloadJson, payloadHash, now);
+                    update.Parameters.AddWithValue("@status", nextStatus);
+                    update.Parameters.AddWithValue("@expectedHash", existing.PayloadHash);
+                    update.Parameters.AddWithValue("@expectedStatus", existing.WorkflowStatus);
+                    if (update.ExecuteNonQuery() != 1)
+                        throw new InvalidOperationException("ردیف باسکول همزمان تغییر کرده یا پیوند خورده است؛ دفتر را بازخوانی کنید.");
+                }
+                InsertEvent(connection, transaction, operation, "WEIGH_MANUAL_EDIT", Environment.UserName ?? "", now,
+                    existing.PayloadHash, payloadHash, "");
+                transaction.Commit();
+            }
+            return backupPath;
         }
 
         public static string Commit(WeighbridgeImportPlan plan) => CommitBatch(new[] { plan });
@@ -286,13 +418,14 @@ namespace MazandashtInvoiceStudio.Services
                 string actor = Environment.UserName ?? "";
                 foreach (WeighbridgeImportOperation operation in operations)
                 {
+                    decimal currentWeight;
                     if (operation.CalculateCumulativeOutbound &&
-                        string.Equals(Value(operation.Payload, "WEIGH.OPERATION_DISPLAY"), "فروش", StringComparison.Ordinal))
+                        string.Equals(Value(operation.Payload, "WEIGH.OPERATION_DISPLAY"), "فروش", StringComparison.Ordinal) &&
+                        decimal.TryParse(Value(operation.Payload, "WEIGH.GROSS_WEIGHT_KG"), NumberStyles.Number,
+                            CultureInfo.InvariantCulture, out currentWeight))
                     {
                         decimal previousOutbound = CumulativeOutboundBefore(connection, transaction,
                             operation.EventDate, operation.EventTime);
-                        decimal currentWeight = decimal.Parse(Value(operation.Payload, "WEIGH.GROSS_WEIGHT_KG"),
-                            NumberStyles.Number, CultureInfo.InvariantCulture);
                         operation.Payload["WEIGH.CUMULATIVE_WEIGHT_KG"] =
                             (previousOutbound + currentWeight).ToString("0.############################", CultureInfo.InvariantCulture);
                     }
@@ -388,9 +521,47 @@ ORDER BY EventDateFA,EventTime,RecordID";
                 command.Parameters.AddWithValue("@time", time);
                 using (var reader = command.ExecuteReader())
                     while (reader.Read())
-                        total += decimal.Parse(reader.GetString(0), NumberStyles.Number, CultureInfo.InvariantCulture);
+                    {
+                        decimal weight;
+                        if (decimal.TryParse(reader.GetString(0), NumberStyles.Number, CultureInfo.InvariantCulture, out weight))
+                            total += weight;
+                    }
             }
             return total;
+        }
+
+        private static ExistingRow FindById(SQLiteConnection connection, SQLiteTransaction transaction, string recordId)
+        {
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = @"SELECT RecordID,EventDateFA,EventTime,OperationDisplay,AccountCode,AccountDisplay,
+ProductDisplay,BasketCountExact,GrossWeightExact,PayloadJson,PayloadHash,WorkflowStatus,InvoiceUid
+FROM WeighbridgeRows WHERE RecordID=@id";
+                command.Parameters.AddWithValue("@id", recordId);
+                using (var reader = command.ExecuteReader())
+                {
+                    if (!reader.Read()) return null;
+                    var row = new ExistingRow
+                    {
+                        RecordId = reader.GetString(0),
+                        Operation = reader.GetString(3),
+                        AccountCode = reader.GetString(4),
+                        AccountDisplay = reader.GetString(5),
+                        Product = reader.GetString(6),
+                        BasketCount = reader.GetString(7),
+                        GrossWeight = reader.GetString(8),
+                        PayloadJson = reader.GetString(9),
+                        PayloadHash = reader.GetString(10),
+                        WorkflowStatus = reader.GetString(11),
+                        InvoiceUid = reader.IsDBNull(12) ? "" : reader.GetString(12)
+                    };
+                    row.Payload = DeserializePayload(row.PayloadJson);
+                    if (!string.Equals(row.PayloadHash, HashPayload(row.Payload), StringComparison.Ordinal))
+                        throw new InvalidDataException("محتوای ردیف باسکول با هش ثبت‌شده یکسان نیست؛ ویرایش متوقف شد.");
+                    return row;
+                }
+            }
         }
 
         private static ExistingRow FindByDateTime(SQLiteConnection connection, SQLiteTransaction transaction,
@@ -440,7 +611,9 @@ RecordID,EventDateFA,EventTime,OperationDisplay,AccountCode,AccountDisplay,Produ
 BasketCountExact,GrossWeightExact,PayloadJson,PayloadHash,WorkflowStatus,InvoiceUid,CreatedAt,UpdatedAt)
 VALUES(@id,@date,@time,@operation,@accountCode,@accountDisplay,@product,@basket,@gross,@payload,@hash,@status,NULL,@now,@now)";
                 AddRowParameters(command, operation.RecordId, operation.Payload, payloadJson, payloadHash, createdAt);
-                command.Parameters.AddWithValue("@status", InitialWorkflowStatus);
+                command.Parameters.AddWithValue("@status", WeighbridgeCompletionCriteria.IsComplete(operation.Payload)
+                    ? InitialWorkflowStatus
+                    : ReviewingWorkflowStatus);
                 command.ExecuteNonQuery();
             }
         }
@@ -454,13 +627,22 @@ VALUES(@id,@date,@time,@operation,@accountCode,@accountDisplay,@product,@basket,
                 command.CommandText = @"UPDATE WeighbridgeRows SET
 EventDateFA=@date,EventTime=@time,OperationDisplay=@operation,AccountCode=@accountCode,
 AccountDisplay=@accountDisplay,ProductDisplay=@product,BasketCountExact=@basket,GrossWeightExact=@gross,
-PayloadJson=@payload,PayloadHash=@hash,UpdatedAt=@now
-WHERE RecordID=@id AND PayloadHash=@expectedHash AND InvoiceUid IS NULL AND WorkflowStatus=@status";
+PayloadJson=@payload,PayloadHash=@hash,WorkflowStatus=@nextStatus,UpdatedAt=@now
+WHERE RecordID=@id AND PayloadHash=@expectedHash AND InvoiceUid IS NULL AND WorkflowStatus=@expectedStatus";
                 AddRowParameters(command, operation.RecordId, operation.Payload, payloadJson, payloadHash, updatedAt);
                 command.Parameters.AddWithValue("@expectedHash", operation.ExpectedPayloadHash);
-                command.Parameters.AddWithValue("@status", InitialWorkflowStatus);
+                string expectedStatus = operation.ExpectedWorkflowStatus ?? InitialWorkflowStatus;
+                command.Parameters.AddWithValue("@expectedStatus", expectedStatus);
+                bool payloadChanged = !string.Equals(operation.ExpectedPayloadHash, payloadHash, StringComparison.Ordinal);
+                string nextStatus = !WeighbridgeCompletionCriteria.IsComplete(operation.Payload)
+                    ? ReviewingWorkflowStatus
+                    : !payloadChanged ? expectedStatus
+                    : expectedStatus == WeighbridgeApprovalService.ApprovedWorkflowStatus || expectedStatus == ReviewingWorkflowStatus
+                        ? ReviewingWorkflowStatus
+                        : InitialWorkflowStatus;
+                command.Parameters.AddWithValue("@nextStatus", nextStatus);
                 if (command.ExecuteNonQuery() != 1)
-                    throw new InvalidOperationException("رکورد موجود تغییر کرد یا از مرحله اولیه خارج شد؛ هیچ ردیفی ثبت نشد.");
+                    throw new InvalidOperationException("رکورد موجود تغییر کرد، پیوند خورد یا وضعیت آن عوض شد؛ هیچ ردیفی ثبت نشد.");
             }
         }
 

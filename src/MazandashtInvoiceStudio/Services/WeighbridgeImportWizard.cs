@@ -18,6 +18,7 @@ namespace MazandashtInvoiceStudio.Services
         public DataTable ResolvedRows { get; internal set; }
         public bool HasErrors { get; internal set; }
         public int ValidRows { get; internal set; }
+        public int IncompleteRows { get; internal set; }
         public int ErrorRows { get; internal set; }
         public int DuplicateRows { get; internal set; }
         public int MergedRows { get; internal set; }
@@ -63,6 +64,45 @@ namespace MazandashtInvoiceStudio.Services
     }
 
     /// <summary>
+    /// Shared completeness rules for operational weighbridge rows. The date and time remain
+    /// mandatory identity fields because the ledger enforces a unique date+time key; other
+    /// operational fields may be blank and are stored with a visible review status.
+    /// </summary>
+    public static class WeighbridgeCompletionCriteria
+    {
+        public static string[] MissingFields(IDictionary<string, string> payload)
+        {
+            string Value(string key)
+            {
+                string value;
+                return payload != null && payload.TryGetValue(key, out value) ? (value ?? "").Trim() : "";
+            }
+
+            var missing = new List<string>();
+            if (Value("WEIGH.EVENT_DATE").Length == 0) missing.Add("تاریخ برای کلید یکتا");
+            if (Value("WEIGH.EVENT_TIME").Length == 0) missing.Add("ساعت برای کلید یکتا");
+
+            string operation = Value("WEIGH.OPERATION_DISPLAY");
+            if (operation.Length == 0) missing.Add("نوع عملیات");
+            if (Value("WEIGH.ACCOUNT_CODE").Length == 0 && Value("WEIGH.ACCOUNT_DISPLAY").Length == 0)
+                missing.Add("طرف حساب");
+            if (Value("WEIGH.PRODUCT_DISPLAY").Length == 0) missing.Add("نوع محصول");
+
+            string basketText = Value("WEIGH.BASKET_COUNT");
+            if (!LocalizedNumberParser.TryParseDecimal(basketText, out decimal baskets) ||
+                baskets < 0m || baskets != decimal.Truncate(baskets))
+                missing.Add("تعداد سبد");
+
+            string weightText = Value("WEIGH.GROSS_WEIGHT_KG");
+            if (!LocalizedNumberParser.TryParseDecimal(weightText, out decimal weight) || weight <= 0m)
+                missing.Add("وزن باسکول");
+            return missing.ToArray();
+        }
+
+        public static bool IsComplete(IDictionary<string, string> payload) => MissingFields(payload).Length == 0;
+    }
+
+    /// <summary>
     /// Portable mapping, preview and validation for the weighbridge workbook wizard.
     /// Persistence is handled by WeighbridgeImportService so workbook parsing stays testable without SQLite.
     /// </summary>
@@ -86,12 +126,6 @@ namespace MazandashtInvoiceStudio.Services
         public static readonly string[] DuplicateActions =
         {
             ChooseDuplicateAction, MergeDuplicateAction, ReplaceDuplicateAction, RejectDuplicateAction
-        };
-
-        private static readonly string[] RequiredKeys =
-        {
-            "WEIGH.EVENT_DATE", "WEIGH.EVENT_TIME", "WEIGH.OPERATION_DISPLAY",
-            "WEIGH.PRODUCT_DISPLAY", "WEIGH.BASKET_COUNT", "WEIGH.GROSS_WEIGHT_KG"
         };
 
         private sealed class ImportColumn
@@ -172,19 +206,12 @@ namespace MazandashtInvoiceStudio.Services
                 });
             }
 
-            var mappedKeys = new HashSet<string>(columns.Where(column => !column.Extra).Select(column => column.TargetKey), StringComparer.OrdinalIgnoreCase);
-            var missing = RequiredKeys.Where(key => !mappedKeys.Contains(key)).ToList();
-            bool accountMapped = mappedKeys.Contains("WEIGH.ACCOUNT_CODE") || mappedKeys.Contains("WEIGH.ACCOUNT_DISPLAY");
-            if (!accountMapped) missing.Add("WEIGH.ACCOUNT_CODE یا WEIGH.ACCOUNT_DISPLAY");
-
             var preview = new DataTable("WeighbridgeImportPreview") { Locale = CultureInfo.InvariantCulture };
-            var includedKeys = new HashSet<string>(mappedKeys, StringComparer.OrdinalIgnoreCase);
-            foreach (string key in RequiredKeys) includedKeys.Add(key);
-            includedKeys.Add("WEIGH.ACCOUNT_CODE");
-            includedKeys.Add("WEIGH.ACCOUNT_DISPLAY");
+            // Show unmapped canonical fields as empty editable cells so an operator can
+            // complete a sparse source row during review instead of losing it at import.
             foreach (WeighbridgeColumnDefinition definition in WeighbridgeColumnCatalog.Definitions)
             {
-                if (!includedKeys.Contains(definition.Key) || definition.Hidden) continue;
+                if (definition.Hidden) continue;
                 var column = preview.Columns.Add(PreviewColumnName(definition.Key), typeof(string));
                 column.Caption = definition.Title;
                 column.ExtendedProperties["CanonicalKey"] = definition.Key;
@@ -206,7 +233,6 @@ namespace MazandashtInvoiceStudio.Services
             AddMetadataColumn(preview, DatabaseMatchColumn, typeof(string), "تطبیق با دیتابیس · تاریخ + ساعت");
             AddMetadataColumn(preview, NaturalKeyColumn, typeof(string), "کلید تکرار");
             preview.ExtendedProperties["ImportColumns"] = columns;
-            preview.ExtendedProperties["MissingMappings"] = missing.ToArray();
 
             for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
             {
@@ -229,10 +255,7 @@ namespace MazandashtInvoiceStudio.Services
             if (preview == null) throw new ArgumentNullException(nameof(preview));
             var columns = preview.ExtendedProperties["ImportColumns"] as List<ImportColumn>;
             if (columns == null) throw new InvalidOperationException("پیش‌نمایش از جادوگر ورود باسکول ساخته نشده است.");
-            var missing = preview.ExtendedProperties["MissingMappings"] as string[] ?? Array.Empty<string>();
             var globalErrors = new List<string>();
-            if (missing.Length > 0)
-                globalErrors.Add("سرستون الزامی نگاشت نشده است: " + string.Join("، ", missing.Select(MissingTitle)));
 
             var plan = new WeighbridgeImportPlan
             {
@@ -247,20 +270,24 @@ namespace MazandashtInvoiceStudio.Services
             {
                 var issues = new List<string>();
                 row[NaturalKeyColumn] = "";
-                foreach (ImportColumn importColumn in columns.Where(column => !column.Extra))
+                foreach (DataColumn previewColumn in preview.Columns)
                 {
-                    WeighbridgeColumnDefinition definition = WeighbridgeColumnCatalog.Find(importColumn.TargetKey);
-                    if (definition == null || !preview.Columns.Contains(importColumn.PreviewName)) continue;
-                    string value = Text(row[importColumn.PreviewName]);
+                    string key = CanonicalKey(previewColumn);
+                    if (key.Length == 0) continue;
+                    WeighbridgeColumnDefinition definition = WeighbridgeColumnCatalog.Find(key);
+                    if (definition == null) continue;
+                    string value = Text(row[previewColumn]);
                     if (value.Length == 0)
                     {
-                        if (definition.Required && definition.Key != "WEIGH.ACCOUNT_DISPLAY")
-                            issues.Add("مقدار «" + definition.Title + "» الزامی است.");
+                        // The database's natural-key index requires both identity fields.
+                        // All other blanks are retained and classified as incomplete below.
+                        if (key == "WEIGH.EVENT_DATE") issues.Add("تاریخ برای کلید یکتای ردیف الزامی است.");
+                        else if (key == "WEIGH.EVENT_TIME") issues.Add("ساعت برای کلید یکتای ردیف الزامی است.");
                         continue;
                     }
                     try
                     {
-                        row[importColumn.PreviewName] = Normalize(definition, value);
+                        row[previewColumn] = Normalize(definition, value);
                     }
                     catch (FormatException ex)
                     {
@@ -268,26 +295,23 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
 
-                string accountCode = Value(row, "WEIGH.ACCOUNT_CODE");
-                string accountName = Value(row, "WEIGH.ACCOUNT_DISPLAY");
-                if (accountCode.Length == 0 && accountName.Length == 0)
-                    issues.Add("کد حساب یا نام حساب باید وارد شود.");
-
                 foreach (ImportColumn importColumn in columns.Where(column => column.Extra))
                 {
                     string extra = Text(row[importColumn.PreviewName]);
                     if (extra.Length > 20000) issues.Add("مقدار فیلد اضافی «" + importColumn.SourceHeader + "» بیش از حد طولانی است.");
                 }
 
-                if (issues.Count == 0)
-                {
-                    string naturalKey = NaturalKey(row);
-                    if (naturalKey.Length == 0) issues.Add("کلید تطبیق تاریخ/ساعت ساخته نشد؛ تاریخ و ساعت را کامل کنید.");
-                    else row[NaturalKeyColumn] = naturalKey;
-                }
+                string naturalKey = issues.Count == 0 ? NaturalKey(row) : "";
+                if (issues.Count == 0 && naturalKey.Length == 0)
+                    issues.Add("کلید یکتای تاریخ + ساعت ساخته نشد؛ تاریخ و ساعت را کامل کنید.");
+                row[NaturalKeyColumn] = naturalKey;
+                string[] missingFields = issues.Count == 0 ? MissingFields(row) : Array.Empty<string>();
                 rowErrors[row] = issues;
-                row[IssuesColumn] = string.Join("؛ ", issues);
-                row[StatusColumn] = issues.Count == 0 ? "آماده بررسی" : "خطا";
+                row[IssuesColumn] = issues.Count > 0
+                    ? string.Join("؛ ", issues)
+                    : missingFields.Length > 0 ? "در انتظار تکمیل: " + string.Join("، ", missingFields) : "";
+                row[StatusColumn] = issues.Count > 0 ? "خطا" :
+                    missingFields.Length > 0 ? "در حال بررسی" : "آماده بررسی";
             }
 
             var resolved = CreateResolvedTable(preview, columns);
@@ -296,14 +320,22 @@ namespace MazandashtInvoiceStudio.Services
             {
                 List<string> issues = rowErrors[row];
                 string key = Text(row[NaturalKeyColumn]);
-                if (issues.Count > 0 || key.Length == 0) continue;
+                if (issues.Count > 0) continue;
+                if (key.Length == 0)
+                {
+                    // Without both date and time there is no safe natural key. Keep this
+                    // physical row independently so it can be completed in the ledger later.
+                    AddResolvedRow(resolved, row, columns, "");
+                    row[StatusColumn] = "در حال بررسی · ردیف مستقل";
+                    continue;
+                }
 
                 DataRow leader;
                 if (!leaders.TryGetValue(key, out leader))
                 {
                     leader = AddResolvedRow(resolved, row, columns, key);
                     leaders.Add(key, leader);
-                    row[StatusColumn] = "آماده؛ ردیف اصلی";
+                    row[StatusColumn] = MissingFields(row).Length > 0 ? "در حال بررسی · ردیف اصلی" : "آماده؛ ردیف اصلی";
                     continue;
                 }
 
@@ -313,14 +345,14 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     var changes = new List<Tuple<string, string>>();
                     var conflicts = new List<string>();
-                    foreach (ImportColumn importColumn in columns)
+                    foreach (DataColumn field in PayloadColumns(preview))
                     {
-                        string existing = Text(leader[importColumn.PreviewName]);
-                        string incoming = Text(row[importColumn.PreviewName]);
+                        string existing = Text(leader[field.ColumnName]);
+                        string incoming = Text(row[field.ColumnName]);
                         if (incoming.Length == 0) continue;
-                        if (existing.Length == 0) changes.Add(Tuple.Create(importColumn.PreviewName, incoming));
+                        if (existing.Length == 0) changes.Add(Tuple.Create(field.ColumnName, incoming));
                         else if (!string.Equals(existing, incoming, StringComparison.Ordinal))
-                            conflicts.Add(importColumn.Extra ? importColumn.SourceHeader : (WeighbridgeColumnCatalog.Find(importColumn.TargetKey)?.Title ?? importColumn.TargetKey));
+                            conflicts.Add(PayloadColumnTitle(field));
                     }
                     if (conflicts.Count > 0)
                     {
@@ -339,8 +371,8 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 else if (action == ReplaceDuplicateAction)
                 {
-                    foreach (ImportColumn importColumn in columns)
-                        leader[importColumn.PreviewName] = row[importColumn.PreviewName];
+                    foreach (DataColumn field in PayloadColumns(preview))
+                        leader[field.ColumnName] = row[field.ColumnName];
                     AppendSourceRow(leader, row);
                     row[StatusColumn] = "جایگزین ردیف اصلی شد";
                     plan.ReplacedRows++;
@@ -361,10 +393,27 @@ namespace MazandashtInvoiceStudio.Services
 
             plan.ResolvedRows = resolved;
             plan.ValidRows = resolved.Rows.Count;
+            plan.IncompleteRows = resolved.Rows.Cast<DataRow>().Count(row => MissingFields(row).Length > 0);
             plan.ErrorRows = rowErrors.Count(pair => pair.Value.Count > 0);
             plan.HasErrors = globalErrors.Count > 0 || plan.ErrorRows > 0;
             plan.ValidationHasErrors = plan.HasErrors;
             return plan;
+        }
+
+        private static List<DataColumn> PayloadColumns(DataTable table)
+        {
+            return table.Columns.Cast<DataColumn>().Where(column =>
+                !string.IsNullOrWhiteSpace(CanonicalKey(column)) ||
+                (column.ExtendedProperties["ExtraField"] is bool && (bool)column.ExtendedProperties["ExtraField"]))
+                .ToList();
+        }
+
+        private static string PayloadColumnTitle(DataColumn column)
+        {
+            if (column.ExtendedProperties["ExtraField"] is bool && (bool)column.ExtendedProperties["ExtraField"])
+                return Convert.ToString(column.ExtendedProperties["SourceHeader"], CultureInfo.InvariantCulture) ?? column.Caption;
+            WeighbridgeColumnDefinition definition = WeighbridgeColumnCatalog.Find(CanonicalKey(column));
+            return definition == null ? column.Caption : definition.Title;
         }
 
         private static void AddMetadataColumn(DataTable table, string name, Type type, string caption)
@@ -376,10 +425,15 @@ namespace MazandashtInvoiceStudio.Services
         private static DataTable CreateResolvedTable(DataTable preview, List<ImportColumn> columns)
         {
             var table = new DataTable("ResolvedWeighbridgeImport") { Locale = CultureInfo.InvariantCulture };
-            foreach (ImportColumn importColumn in columns)
+            foreach (DataColumn source in preview.Columns)
             {
-                DataColumn source = preview.Columns[importColumn.PreviewName];
-                var column = table.Columns.Add(importColumn.PreviewName, typeof(string));
+                if (source.ColumnName == SourceRowColumn || source.ColumnName == DuplicateActionColumn ||
+                    source.ColumnName == StatusColumn || source.ColumnName == IssuesColumn ||
+                    source.ColumnName == DatabaseMatchColumn || source.ColumnName == NaturalKeyColumn) continue;
+                bool canonical = !string.IsNullOrWhiteSpace(CanonicalKey(source));
+                bool extra = source.ExtendedProperties["ExtraField"] is bool && (bool)source.ExtendedProperties["ExtraField"];
+                if (!canonical && !extra) continue;
+                var column = table.Columns.Add(source.ColumnName, typeof(string));
                 column.Caption = source.Caption;
                 foreach (string property in source.ExtendedProperties.Keys)
                     column.ExtendedProperties[property] = source.ExtendedProperties[property];
@@ -392,7 +446,9 @@ namespace MazandashtInvoiceStudio.Services
         private static DataRow AddResolvedRow(DataTable resolved, DataRow source, List<ImportColumn> columns, string key)
         {
             DataRow row = resolved.NewRow();
-            foreach (ImportColumn column in columns) row[column.PreviewName] = source[column.PreviewName];
+            foreach (DataColumn column in resolved.Columns)
+                if (column.ColumnName != ResolvedSourceRowsColumn && column.ColumnName != ResolvedNaturalKeyColumn)
+                    row[column.ColumnName] = source.Table.Columns.Contains(column.ColumnName) ? Text(source[column.ColumnName]) : "";
             row[ResolvedSourceRowsColumn] = Text(source[SourceRowColumn]);
             row[ResolvedNaturalKeyColumn] = key;
             resolved.Rows.Add(row);
@@ -505,6 +561,14 @@ namespace MazandashtInvoiceStudio.Services
         {
             string name = PreviewColumnName(key);
             return row.Table.Columns.Contains(name) ? Text(row[name]) : "";
+        }
+
+        private static string[] MissingFields(DataRow row)
+        {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (WeighbridgeColumnDefinition definition in WeighbridgeColumnCatalog.Definitions)
+                if (!definition.Hidden) values[definition.Key] = Value(row, definition.Key);
+            return WeighbridgeCompletionCriteria.MissingFields(values);
         }
 
         private static string MissingTitle(string key)

@@ -1,4 +1,5 @@
 using System;
+using System.Data;
 using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
@@ -40,16 +41,140 @@ namespace MazandashtInvoiceStudio.Services
                 WeighbridgeLedgerService.SaveManual(Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5"));
                 WeighbridgeLedgerEntry saleDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "sale", time.AddSeconds(2));
                 WeighbridgeLedgerService.SaveManual(Entry(saleDefaults, "لیمو آزمایشی", "1", "25"));
+                WeighbridgeLedgerEntry incompleteDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(
+                    accountCode, accountName, "sale", time.AddSeconds(4));
+                WeighbridgeLedgerEntry incompleteEntry = Entry(incompleteDefaults, "", "", "");
+                incompleteEntry.VehiclePlate = "";
+                string incompleteBackup = WeighbridgeLedgerService.SaveManual(incompleteEntry);
+                WeighbridgeLedgerRecord incomplete = WeighbridgeLedgerService.LoadRows()
+                    .Single(row => row.EventDateFA == incompleteDefaults.EventDateFA && row.EventTime == incompleteDefaults.EventTime);
+                Assert(File.Exists(incompleteBackup) && !incomplete.IsComplete && incomplete.WorkflowStatus == "در حال بررسی",
+                    "The ledger did not persist an incomplete manual row in the review state.");
+                bool incompleteApprovalRejected = false;
+                try { WeighbridgeApprovalService.ApproveForInvoice(incomplete.RecordId, incomplete.PayloadHash,
+                    incomplete.WorkflowStatus, incomplete.InvoiceUid); }
+                catch (InvalidOperationException) { incompleteApprovalRejected = true; }
+                Assert(incompleteApprovalRejected && WeighbridgeLedgerService.LoadRows()
+                    .Single(row => row.RecordId == incomplete.RecordId).WorkflowStatus == "در حال بررسی",
+                    "An incomplete manual row was approved or its review status changed after rejection.");
+
+                string sparseDate = Core.JalaliDate.Format(time.Date);
+                string sparseTime = time.AddSeconds(5).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+                var sparseSource = new DataTable("SparseWeighbridgeImport") { Locale = CultureInfo.InvariantCulture };
+                sparseSource.Columns.Add("Date");
+                sparseSource.Columns.Add("Time");
+                sparseSource.Rows.Add(sparseDate, sparseTime);
+                WeighbridgeImportPlan sparseImport = WeighbridgeImportWizard.BuildPreview(sparseSource,
+                    WeighbridgeImportWizard.SuggestMapping(sparseSource));
+                Assert(!sparseImport.HasErrors && sparseImport.ValidRows == 1 && sparseImport.IncompleteRows == 1,
+                    "A sparse workbook row with a valid natural key was not retained for review.");
+                sparseImport = WeighbridgeImportService.Analyze(sparseImport);
+                Assert(sparseImport.CanCommit && sparseImport.DatabaseAddedRows == 1,
+                    "A sparse workbook row was not prepared as an independently reviewable insert.");
+                string sparseBackup = WeighbridgeImportService.Commit(sparseImport);
+                WeighbridgeLedgerRecord sparseSaved = WeighbridgeLedgerService.LoadRows().Single(row =>
+                    row.EventDateFA == sparseDate && row.EventTime == sparseTime);
+                Assert(File.Exists(sparseBackup) && !sparseSaved.IsComplete && sparseSaved.WorkflowStatus == "در حال بررسی",
+                    "The workbook import did not persist a sparse row as incomplete review data.");
+
                 Assert(Count("Invoices") == invoicesBeforeManual && Count("InvoiceLines") == linesBeforeManual &&
                     Count("Payments") == paymentsBeforeManual && Count("Customers") == customersBeforeManual &&
                     Count("FinancialImportKeys") == keysBeforeManual,
                     "Manual weighbridge entries changed invoice, payment, customer or financial-import tables.");
 
+                WeighbridgeLedgerRecord firstUnapproved = WeighbridgeLedgerService.LoadRows()
+                    .Single(row => row.ProductDisplay == "پرتقال آزمایشی");
+                WeighbridgeLedgerRecord secondUnapproved = WeighbridgeLedgerService.LoadRows()
+                    .Single(row => row.ProductDisplay == "نارنگی آزمایشی");
+                var unapprovedRows = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, "", "purchase");
+                Assert(firstUnapproved.WorkflowStatus == "محاسبه نشده" && secondUnapproved.WorkflowStatus == "محاسبه نشده" &&
+                    unapprovedRows.Count == 0,
+                    "A complete manual row became available for invoice linking without explicit approval.");
+
+                Invoice unapprovedLink = NewInvoice(accountCode, accountName, "خرید");
+                unapprovedLink.Lines.Add(Line(secondUnapproved, 1000m));
+                long invoicesBeforeUnapprovedLink = Count("Invoices");
+                bool unapprovedLinkRejected = false;
+                try { Database.SaveInvoice(unapprovedLink); }
+                catch (InvalidOperationException) { unapprovedLinkRejected = true; }
+                Assert(unapprovedLinkRejected && Count("Invoices") == invoicesBeforeUnapprovedLink,
+                    "The invoice save accepted a complete but unapproved weighbridge row or left an invoice behind.");
+
+                string firstApprovalBackup = WeighbridgeApprovalService.ApproveForInvoice(firstUnapproved.RecordId,
+                    firstUnapproved.PayloadHash, firstUnapproved.WorkflowStatus, firstUnapproved.InvoiceUid);
+                Assert(File.Exists(firstApprovalBackup), "Explicit weighbridge approval did not create its required backup.");
+                WeighbridgeLedgerRecord first = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == firstUnapproved.RecordId);
+                bool staleApprovalRejected = false;
+                try { WeighbridgeApprovalService.ApproveForInvoice(firstUnapproved.RecordId, firstUnapproved.PayloadHash,
+                    firstUnapproved.WorkflowStatus, firstUnapproved.InvoiceUid); }
+                catch (InvalidOperationException) { staleApprovalRejected = true; }
+                Assert(staleApprovalRejected && first.WorkflowStatus == WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "A stale approval overwrote an already approved row or failed to preserve its approval.");
+                AssertEvent("WEIGH_APPROVAL", first.RecordId);
+                string secondApprovalBackup = WeighbridgeApprovalService.ApproveForInvoice(secondUnapproved.RecordId,
+                    secondUnapproved.PayloadHash, secondUnapproved.WorkflowStatus, secondUnapproved.InvoiceUid);
+                Assert(File.Exists(secondApprovalBackup), "The second complete row could not be independently approved.");
+                WeighbridgeLedgerRecord second = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == secondUnapproved.RecordId);
+                string secondOriginalHash = second.PayloadHash;
+                string samePayloadBackup = WeighbridgeImportService.UpdateManualEntry(second.RecordId, second.PayloadHash,
+                    second.WorkflowStatus, second.InvoiceUid, Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5"));
+                WeighbridgeLedgerRecord samePayloadEdit = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == second.RecordId);
+                Assert(File.Exists(samePayloadBackup) && samePayloadEdit.PayloadHash == secondOriginalHash &&
+                    samePayloadEdit.WorkflowStatus == WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "An unchanged manual edit did not preserve its explicit approval and payload hash.");
+
+                WeighbridgeLedgerEntry changedSecond = Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5");
+                changedSecond.Description = "ویرایش پس از تأیید";
+                string secondChangedHash = samePayloadEdit.PayloadHash;
+                string changedPayloadBackup = WeighbridgeImportService.UpdateManualEntry(samePayloadEdit.RecordId,
+                    samePayloadEdit.PayloadHash, samePayloadEdit.WorkflowStatus, samePayloadEdit.InvoiceUid, changedSecond);
+                WeighbridgeLedgerRecord secondReview = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == second.RecordId);
+                Assert(File.Exists(changedPayloadBackup) && secondReview.WorkflowStatus == "در حال بررسی" &&
+                    secondReview.PayloadHash != secondChangedHash &&
+                    WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, "", "purchase").All(row => row.RecordId != second.RecordId),
+                    "A changed manual payload did not revoke approval and hide the row from invoice linking.");
+                bool staleManualEditRejected = false;
+                try { WeighbridgeImportService.UpdateManualEntry(secondReview.RecordId, secondChangedHash,
+                    WeighbridgeApprovalService.ApprovedWorkflowStatus, "", changedSecond); }
+                catch (InvalidOperationException) { staleManualEditRejected = true; }
+                Assert(staleManualEditRejected, "A stale manual edit overwrote a changed or re-reviewed weighbridge row.");
+                WeighbridgeApprovalService.ApproveForInvoice(secondReview.RecordId, secondReview.PayloadHash,
+                    secondReview.WorkflowStatus, secondReview.InvoiceUid);
+                second = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == secondReview.RecordId);
+
+                WeighbridgeLedgerEntry importDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(
+                    accountCode, accountName, "purchase", time.AddSeconds(3));
+                WeighbridgeLedgerEntry importEntry = Entry(importDefaults, "کیوی وارداتی", "1", "44.25");
+                importEntry.Description = "ردیف وارداتی آزمایشی";
+                WeighbridgeLedgerService.SaveManual(importEntry);
+                WeighbridgeLedgerRecord importRecord = WeighbridgeLedgerService.LoadRows()
+                    .Single(row => row.EventDateFA == importEntry.EventDateFA && row.EventTime == importEntry.EventTime);
+                WeighbridgeApprovalService.ApproveForInvoice(importRecord.RecordId, importRecord.PayloadHash,
+                    importRecord.WorkflowStatus, importRecord.InvoiceUid);
+                importRecord = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == importRecord.RecordId);
+                string importApprovedHash = importRecord.PayloadHash;
+                WeighbridgeImportPlan unchangedImport = BuildImportPlan(importRecord, WeighbridgeImportWizard.MergeDuplicateAction);
+                Assert(!unchangedImport.HasErrors && unchangedImport.CanCommit,
+                    "An unchanged duplicate import was not prepared as a safe no-change operation.");
+                WeighbridgeImportService.Commit(unchangedImport);
+                WeighbridgeLedgerRecord unchangedImportedRow = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == importRecord.RecordId);
+                Assert(unchangedImportedRow.WorkflowStatus == WeighbridgeApprovalService.ApprovedWorkflowStatus &&
+                    unchangedImportedRow.PayloadHash == importApprovedHash,
+                    "An unchanged workbook import did not preserve the explicit approval.");
+                WeighbridgeImportPlan changedImport = BuildImportPlan(unchangedImportedRow,
+                    WeighbridgeImportWizard.ReplaceDuplicateAction, descriptionOverride: "تغییر از واردسازی آزمایشی");
+                Assert(!changedImport.HasErrors && changedImport.CanCommit,
+                    "A changed duplicate import was not prepared for explicit replacement.");
+                WeighbridgeImportService.Commit(changedImport);
+                WeighbridgeLedgerRecord changedImportedRow = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == importRecord.RecordId);
+                Assert(changedImportedRow.WorkflowStatus == "در حال بررسی" && changedImportedRow.PayloadHash != importApprovedHash &&
+                    WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, "", "purchase").All(row => row.RecordId != importRecord.RecordId),
+                    "A changed workbook import retained approval or remained available for invoice linking.");
+
                 var available = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, "", "purchase");
-                Assert(available.Count == 2 && available.All(row => row.OperationDisplay == "خرید" && string.IsNullOrWhiteSpace(row.InvoiceUid)),
-                    "Selecting a party did not return only its available rows for the matching invoice direction.");
-                WeighbridgeLedgerRecord first = available.Single(row => row.ProductDisplay == "پرتقال آزمایشی");
-                WeighbridgeLedgerRecord second = available.Single(row => row.ProductDisplay == "نارنگی آزمایشی");
+                Assert(available.Count == 2 && available.All(row => row.OperationDisplay == "خرید" &&
+                    string.IsNullOrWhiteSpace(row.InvoiceUid) && row.WorkflowStatus == WeighbridgeApprovalService.ApprovedWorkflowStatus),
+                    "The invoice picker did not expose only explicitly approved rows for the matching party and direction.");
 
                 Invoice invoice = NewInvoice(accountCode, accountName, "خرید");
                 invoice.Lines.Add(Line(first, 1000m));
@@ -83,13 +208,14 @@ namespace MazandashtInvoiceStudio.Services
                     loaded.Lines[0].WeighbridgeInvoiceUidSnapshot == invoice.Uid,
                     "The one-to-one weighbridge source link or its hash snapshot did not survive an invoice save/load.");
                 Invoice stale = Database.LoadInvoiceByUid(invoice.Uid);
-                AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال آزمایشی", "3", "100.125001");
+                AssertRow(first.RecordId, invoice.Uid, WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "پرتقال آزمایشی", "3", "100.125001");
 
                 loaded.Lines[0].ProductName = "پرتقال ممتاز آزمایشی";
                 loaded.Lines[0].BasketCount = 4;
                 loaded.Lines[0].GrossWeight = 101.750m;
                 Database.SaveInvoice(loaded);
-                AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال ممتاز آزمایشی", "4", "101.75");
+                AssertRow(first.RecordId, invoice.Uid, "در حال بررسی", "پرتقال ممتاز آزمایشی", "4", "101.75");
                 AssertEvent("WEIGH_INVOICE_EDIT", first.RecordId);
 
                 stale.Lines[0].BasketCount = 5;
@@ -97,11 +223,38 @@ namespace MazandashtInvoiceStudio.Services
                 try { Database.SaveInvoice(stale); }
                 catch (InvalidOperationException) { staleEditRejected = true; }
                 Assert(staleEditRejected, "A stale invoice overwrote a weighbridge row changed after the invoice was loaded.");
-                AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال ممتاز آزمایشی", "4", "101.75");
+                AssertRow(first.RecordId, invoice.Uid, "در حال بررسی", "پرتقال ممتاز آزمایشی", "4", "101.75");
 
                 var invoiceRows = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, invoice.Uid, "purchase");
                 Assert(invoiceRows.Count == 2 && invoiceRows.Any(row => row.RecordId == first.RecordId) && invoiceRows.Any(row => row.RecordId == second.RecordId),
                     "The selected party's invoice did not retain its own linked row and the other free matching row.");
+
+                Invoice issueWithoutReapproval = Database.LoadInvoiceByUid(invoice.Uid);
+                issueWithoutReapproval.Status = "صادرشده";
+                bool issueWithoutReapprovalRejected = false;
+                try { Database.SaveInvoice(issueWithoutReapproval); }
+                catch (InvalidOperationException) { issueWithoutReapprovalRejected = true; }
+                Assert(issueWithoutReapprovalRejected && Database.LoadInvoiceByUid(invoice.Uid).Status == "پیش‌نویس",
+                    "A changed weighbridge payload was issued without a fresh independent approval.");
+
+                Invoice unlinkForReapproval = Database.LoadInvoiceByUid(invoice.Uid);
+                unlinkForReapproval.Lines[0].WeighbridgeRecordId = "";
+                unlinkForReapproval.Lines[0].WeighbridgePayloadHashSnapshot = null;
+                unlinkForReapproval.Lines[0].WeighbridgeInvoiceUidSnapshot = null;
+                Database.SaveInvoiceAfterWeighbridgeUnlink(unlinkForReapproval);
+                AssertRow(first.RecordId, "", "در حال بررسی", "پرتقال ممتاز آزمایشی", "4", "101.75");
+                WeighbridgeLedgerRecord released = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == first.RecordId);
+                WeighbridgeApprovalService.ApproveForInvoice(released.RecordId, released.PayloadHash,
+                    released.WorkflowStatus, released.InvoiceUid);
+                WeighbridgeLedgerRecord reapproved = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == first.RecordId);
+                Assert(reapproved.WorkflowStatus == WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "Explicit re-approval after unlink did not restore invoice eligibility.");
+                Invoice relink = Database.LoadInvoiceByUid(invoice.Uid);
+                relink.Lines[0].WeighbridgeRecordId = reapproved.RecordId;
+                relink.Lines[0].WeighbridgePayloadHashSnapshot = reapproved.PayloadHash;
+                relink.Lines[0].WeighbridgeInvoiceUidSnapshot = reapproved.InvoiceUid ?? "";
+                Database.SaveInvoice(relink);
+                loaded = Database.LoadInvoiceByUid(invoice.Uid);
 
                 loaded.Status = "صادرشده";
                 Database.SaveInvoice(loaded);
@@ -142,14 +295,17 @@ namespace MazandashtInvoiceStudio.Services
                 try { Database.SaveInvoice(draftToUnlink); }
                 catch (InvalidOperationException) { implicitUnlinkRejected = true; }
                 Assert(implicitUnlinkRejected, "A normal invoice save silently detached the weighbridge row without the explicit unlink action.");
-                AssertRow(second.RecordId, draftToUnlink.Uid, "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
+                AssertRow(second.RecordId, draftToUnlink.Uid, WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "نارنگی آزمایشی", "2", "75.5");
                 Database.SaveInvoiceAfterWeighbridgeUnlink(draftToUnlink);
-                AssertRow(second.RecordId, "", "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
+                AssertRow(second.RecordId, "", WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "نارنگی آزمایشی", "2", "75.5");
                 bool staleRelinkRejected = false;
                 try { Database.SaveInvoice(staleLink); }
                 catch (InvalidOperationException) { staleRelinkRejected = true; }
                 Assert(staleRelinkRejected, "A stale invoice silently re-linked a row that had already been explicitly unlinked.");
-                AssertRow(second.RecordId, "", "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
+                AssertRow(second.RecordId, "", WeighbridgeApprovalService.ApprovedWorkflowStatus,
+                    "نارنگی آزمایشی", "2", "75.5");
                 AssertEvent("WEIGH_INVOICE_UNLINK", second.RecordId);
             }
             finally
@@ -175,6 +331,41 @@ namespace MazandashtInvoiceStudio.Services
                 GrossWeight = gross,
                 VehiclePlate = "12 ب 345 67"
             };
+        }
+
+        private static WeighbridgeImportPlan BuildImportPlan(WeighbridgeLedgerRecord record,
+            string duplicateAction, string productOverride = null, string descriptionOverride = null)
+        {
+            var source = new DataTable("ApprovedWeighbridgeImport") { Locale = CultureInfo.InvariantCulture };
+            var mapping = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+            var values = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+            Action<string, string, string> add = (header, key, value) =>
+            {
+                source.Columns.Add(header, typeof(string));
+                mapping.Add(header, key);
+                values.Add(header, value ?? "");
+            };
+            add("Date", "WEIGH.EVENT_DATE", record.EventDateFA);
+            add("Time", "WEIGH.EVENT_TIME", record.EventTime);
+            add("Operation", "WEIGH.OPERATION_DISPLAY", record.OperationDisplay);
+            add("Account Code", "WEIGH.ACCOUNT_CODE", record.AccountCode);
+            add("Account Name", "WEIGH.ACCOUNT_DISPLAY", record.AccountDisplay);
+            add("Product Group", "WEIGH.PRODUCT_GROUP_DISPLAY", record.ProductGroupDisplay);
+            add("Product Subgroup", "WEIGH.PRODUCT_SUBGROUP_DISPLAY", record.ProductSubgroupDisplay);
+            add("Product", "WEIGH.PRODUCT_DISPLAY", productOverride ?? record.ProductDisplay);
+            add("Basket Count", "WEIGH.BASKET_COUNT", record.BasketCount);
+            add("Scale Weight", "WEIGH.GROSS_WEIGHT_KG", record.GrossWeight);
+            add("Vehicle Plate", "WEIGH.VEHICLE_PLATE", record.VehiclePlate);
+            add("Transport Cost", "WEIGH.TRANSPORT_COST_IRR", record.TransportCost);
+            add("Description", "WEIGH.DESCRIPTION", descriptionOverride ?? record.Description);
+            DataRow row = source.NewRow();
+            foreach (var value in values) row[value.Key] = value.Value;
+            source.Rows.Add(row);
+
+            WeighbridgeImportPlan plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            foreach (DataRow previewRow in plan.Preview.Rows)
+                previewRow[WeighbridgeImportWizard.DuplicateActionColumn] = duplicateAction;
+            return WeighbridgeImportService.Analyze(plan);
         }
 
         private static Invoice NewInvoice(string code, string name, string kind)

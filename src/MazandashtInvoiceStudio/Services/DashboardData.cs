@@ -7,15 +7,15 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal sealed class DashboardData
     {
-        internal decimal Purchases,Sales,Paid,Received,Receivables,Payables,GrossPurchased,NetPurchased;
-        internal long Baskets;internal int DraftCount,UnknownCount,LegacyCount;
+        internal decimal Purchases,Sales,Paid,Received,Receivables,Payables,GrossPurchased,NetPurchased,GrossSold,NetSold;
+        internal long Baskets,BasketsSold;internal int DraftCount,UnknownCount,LegacyCount;
         internal readonly DataTable Recent=new DataTable(),Drafts=new DataTable(),Pending=new DataTable(),Products=new DataTable();
         internal DashboardData()
         {
             foreach(var table in new[]{Recent,Drafts})foreach(string col in new[]{"شماره","تاریخ","نوع","طرف حساب","وضعیت","شناسه"})table.Columns.Add(col);
             foreach(var table in new[]{Recent,Drafts}){table.Columns.Add("مبلغ",typeof(decimal));table.Columns.Add("مانده",typeof(decimal));}
             foreach(string col in new[]{"شماره","طرف حساب","روش","شماره چک","سررسید","شناسه"})Pending.Columns.Add(col);Pending.Columns.Add("مبلغ",typeof(decimal));
-            Products.Columns.Add("محصول");Products.Columns.Add("سبد");Products.Columns.Add("تعداد سبد",typeof(long));Products.Columns.Add("باسکول (کیلوگرم)",typeof(decimal));Products.Columns.Add("خالص (کیلوگرم)",typeof(decimal));
+            Products.Columns.Add("جهت");Products.Columns.Add("محصول");Products.Columns.Add("سبد");Products.Columns.Add("تعداد سبد",typeof(long));Products.Columns.Add("باسکول ناخالص (کیلوگرم)",typeof(decimal));Products.Columns.Add("خالص صورتحسابی (کیلوگرم)",typeof(decimal));
         }
         internal static DashboardData Build(OperationalSnapshot snapshot,string currency,DateTime? start,DateTime? end)
         {
@@ -37,11 +37,18 @@ namespace MazandashtInvoiceStudio.Services
                     data.Pending.Rows.Add(invoice.InvoiceNumber,invoice.CustomerName,"تخصیص دفتر بانکی",allocation.Reference,
                         Core.PersianText.Digits(Core.JalaliDate.Format(allocation.TransactionDate)),invoice.Uid,allocation.Amount);
             }
-            var purchases=new HashSet<string>(selected.Where(i=>i.Status!="پیش‌نویس"&&!i.Options.KindUnconfirmed&&i.Options.Kind=="purchase").Select(i=>i.Uid));
-            foreach(var group in snapshot.Volumes.Values.Where(v=>purchases.Contains(v.InvoiceUid)).GroupBy(v=>new{v.ProductName,v.BasketName}).OrderByDescending(g=>g.Sum(v=>v.Net)))
+            var directions=selected.Where(i=>i.Status!="پیش‌نویس"&&!i.Options.KindUnconfirmed)
+                .ToDictionary(i=>i.Uid,i=>i.Options.Kind=="purchase"?"ورودی":"خروجی",StringComparer.Ordinal);
+            foreach(var group in snapshot.Volumes.Values.Where(v=>directions.ContainsKey(v.InvoiceUid))
+                .GroupBy(v=>new{Direction=directions[v.InvoiceUid],v.ProductName,v.BasketName})
+                .OrderBy(g=>g.Key.Direction,StringComparer.Ordinal).ThenByDescending(g=>g.Sum(v=>v.Net)))
             {
                 decimal gross=group.Sum(v=>v.Gross),net=group.Sum(v=>v.Net);long baskets=group.Sum(v=>v.Baskets);
-                data.Products.Rows.Add(group.Key.ProductName,group.Key.BasketName,baskets,gross,net);data.GrossPurchased+=gross;data.NetPurchased+=net;data.Baskets=checked(data.Baskets+baskets);
+                data.Products.Rows.Add(group.Key.Direction,group.Key.ProductName,group.Key.BasketName,baskets,gross,net);
+                if(group.Key.Direction=="ورودی")
+                {data.GrossPurchased+=gross;data.NetPurchased+=net;data.Baskets=checked(data.Baskets+baskets);}
+                else
+                {data.GrossSold+=gross;data.NetSold+=net;data.BasketsSold=checked(data.BasketsSold+baskets);}
             }
             return data;
         }

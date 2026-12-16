@@ -423,17 +423,34 @@ namespace MazandashtInvoiceStudio
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
-            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
+            toolbar.Children.Add(Label("دفتر باسکول مستقل از فاکتور و پرداخت است. تاریخ و ساعت برای کلید یکتای ردیف لازم‌اند؛ فیلدهای دیگر می‌توانند خالی بمانند و بعداً تکمیل شوند. کامل‌بودن به‌تنهایی مجوز فاکتور نیست: فقط ردیف کاملِ صریحاً تأییدشده قابل پیوند است. هر ویرایش، تأیید قبلی را باطل می‌کند."));
             var actions=new WrapPanel {Margin=new Thickness(0,3,0,4)};
             var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند."};
             var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید."};
             var refresh=new Button {Content="بارگذاری مجدد",MinWidth=112,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6)};
             actions.Children.Add(add);actions.Children.Add(transport);actions.Children.Add(refresh);toolbar.Children.Add(actions);
-            var message=Label("برای ثبت، ردیف را کامل و تیک سبز را بزنید. پلاک در قالب پلاک سواری ایران بررسی میشود.");
+            var message=Label("پس از تکمیل ردیف، اقدام «تأیید» آن را برای فاکتور قابل انتخاب می‌کند. ردیف ناقص را ویرایش کنید؛ هیچ ردیفی صرفاً به‌دلیل کامل‌بودن تأیید نمی‌شود.");
             toolbar.Children.Add(message);
             DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
 
             var ledgerRows=new ObservableCollection<WeighbridgeLedgerUiRow>();
+            var unresolvedRows=new ObservableCollection<WeighbridgeLedgerUiRow>();
+            var unresolvedHeader=new TextBlock {FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(122,82,34))};
+            var unresolvedGrid=new DataGrid
+            {
+                AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,CanUserDeleteRows=false,
+                HeadersVisibility=DataGridHeadersVisibility.Column,RowHeight=34,MaxHeight=190,MinHeight=70,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                FlowDirection=FlowDirection.RightToLeft,ItemsSource=unresolvedRows
+            };
+            var unresolvedExpander=new Expander {Header=unresolvedHeader,Content=unresolvedGrid,IsExpanded=false,Margin=new Thickness(2,3,2,6),Padding=new Thickness(5),Visibility=Visibility.Collapsed};
+            void RefreshUnresolvedRows()
+            {
+                List<WeighbridgeLedgerUiRow> pending=ledgerRows.Where(row=>row.NeedsResolution).ToList();
+                unresolvedRows.Clear();foreach(WeighbridgeLedgerUiRow row in pending)unresolvedRows.Add(row);
+                unresolvedHeader.Text="موارد تعیین‌تکلیف‌نشده · "+PersianText.Digits(pending.Count.ToString(CultureInfo.InvariantCulture));
+                unresolvedExpander.Visibility=pending.Count==0?Visibility.Collapsed:Visibility.Visible;
+            }
             var grid=new DataGrid
             {
                 AutoGenerateColumns=false,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,
@@ -454,6 +471,7 @@ namespace MazandashtInvoiceStudio
                 Header="طرف حساب",DisplayMemberPath="Name",SelectedValuePath="Code",SelectedValueBinding=new Binding("AccountCode"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=145
             };
             grid.Columns.Add(accountColumn);
+            grid.Columns.Add(LedgerTextColumn("نام حساب (اختیاری)","AccountDisplay",145,false));
             var groupColumn=new DataGridComboBoxColumn
             {
                 Header="گروه",SelectedItemBinding=new Binding("ProductGroupDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=110
@@ -471,17 +489,91 @@ namespace MazandashtInvoiceStudio
             var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112,true,BindingMode.OneWay);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
             var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135,true,BindingMode.OneWay);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
             grid.Columns.Add(LedgerTextColumn("توضیحات","Description",150,false));
-            var statusColumn=LedgerTextColumn("وضعیت","StatusDisplay",112,false,BindingMode.OneWay);statusColumn.IsReadOnly=true;grid.Columns.Add(statusColumn);
+            var statusColumn=LedgerTextColumn("وضعیت گردش‌کار","StatusDisplay",150,false,BindingMode.OneWay);statusColumn.IsReadOnly=true;grid.Columns.Add(statusColumn);
+            var completionColumn=LedgerTextColumn("وضعیت تکمیل","CompletionLabel",220,false,BindingMode.OneWay);completionColumn.IsReadOnly=true;
+            var completionStyle=new Style(typeof(TextBlock));
+            var incompleteCompletion=new DataTrigger {Binding=new Binding("IsComplete"),Value=false};
+            incompleteCompletion.Setters.Add(new Setter(TextBlock.ForegroundProperty,new SolidColorBrush(Color.FromRgb(176,42,55))));
+            incompleteCompletion.Setters.Add(new Setter(TextBlock.BackgroundProperty,new SolidColorBrush(Color.FromRgb(255,239,239))));
+            incompleteCompletion.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.SemiBold));completionStyle.Triggers.Add(incompleteCompletion);
+            completionColumn.ElementStyle=completionStyle;grid.Columns.Add(completionColumn);
+            Action<WeighbridgeLedgerUiRow> reloadPreservingDrafts=null;
+            DataGridTemplateColumn confirmColumn=null;
             var actionTemplate=new DataTemplate();
-            var actionButton=new FrameworkElementFactory(typeof(Button));
-            actionButton.SetValue(Button.ContentProperty,"✓");actionButton.SetValue(Button.ToolTipProperty,"بررسی و ثبت این ردیف");
-            actionButton.SetValue(Button.MinWidthProperty,24d);actionButton.SetValue(Button.WidthProperty,26d);actionButton.SetValue(Button.HeightProperty,25d);
-            actionButton.SetValue(Button.PaddingProperty,new Thickness(1));actionButton.SetValue(Button.MarginProperty,new Thickness(1));
-            actionButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);actionButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
-            actionButton.SetBinding(FrameworkElement.TagProperty,new Binding());actionButton.SetBinding(UIElement.IsEnabledProperty,new Binding("IsDraft"));
-            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44};
-            actionTemplate.VisualTree=actionButton;
+            var actionPanel=new FrameworkElementFactory(typeof(StackPanel));actionPanel.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
+            var editButton=new FrameworkElementFactory(typeof(Button));editButton.Name="WeighbridgeEditButton";
+            editButton.SetValue(Button.ContentProperty,"✎");editButton.SetValue(Button.ToolTipProperty,"ویرایش ردیف ذخیره‌شده");
+            editButton.SetValue(Button.WidthProperty,28d);editButton.SetValue(Button.HeightProperty,26d);editButton.SetValue(Button.PaddingProperty,new Thickness(1));editButton.SetValue(Button.MarginProperty,new Thickness(1));
+            editButton.SetBinding(FrameworkElement.TagProperty,new Binding());editButton.SetBinding(UIElement.IsEnabledProperty,new Binding("CanEdit"));
+            editButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            {
+                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
+                if(row==null||!row.CanEdit)return;
+                row.IsEditing=true;grid.SelectedItem=row;
+                DataGridColumn first=grid.Columns.FirstOrDefault(column=>!column.IsReadOnly&&column!=transportColumn&&column!=cumulativeColumn&&column!=statusColumn&&column!=completionColumn&&column!=confirmColumn);
+                if(first!=null){grid.CurrentCell=new DataGridCellInfo(row,first);Dispatcher.BeginInvoke(new Action(()=>{grid.Focus();grid.BeginEdit();}),System.Windows.Threading.DispatcherPriority.Input);}
+            }));
+            var saveRowButton=new FrameworkElementFactory(typeof(Button));saveRowButton.Name="WeighbridgeSaveRowButton";
+            saveRowButton.SetValue(Button.ContentProperty,"✓");saveRowButton.SetValue(Button.ToolTipProperty,"اعتبارسنجی و ثبت ردیف");
+            saveRowButton.SetValue(Button.WidthProperty,28d);saveRowButton.SetValue(Button.HeightProperty,26d);saveRowButton.SetValue(Button.PaddingProperty,new Thickness(1));saveRowButton.SetValue(Button.MarginProperty,new Thickness(1));
+            saveRowButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);saveRowButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
+            saveRowButton.SetBinding(FrameworkElement.TagProperty,new Binding());saveRowButton.SetBinding(UIElement.IsEnabledProperty,new Binding("CanSave"));
+            saveRowButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            {
+                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
+                if(row!=null)_=saveRowAsync(row);
+            }));
+            var approveButton=new FrameworkElementFactory(typeof(Button));approveButton.Name="WeighbridgeApproveButton";
+            approveButton.SetValue(Button.ContentProperty,"✓ تأیید");approveButton.SetValue(Button.ToolTipProperty,"تأیید صریح این ردیف کامل برای انتخاب در فاکتور");
+            approveButton.SetValue(Button.MinWidthProperty,64d);approveButton.SetValue(Button.HeightProperty,26d);approveButton.SetValue(Button.PaddingProperty,new Thickness(3,1,3,1));approveButton.SetValue(Button.MarginProperty,new Thickness(1));
+            approveButton.SetValue(Control.ForegroundProperty,new SolidColorBrush(Color.FromRgb(25,103,72)));approveButton.SetValue(Control.FontWeightProperty,FontWeights.SemiBold);
+            approveButton.SetBinding(FrameworkElement.TagProperty,new Binding());approveButton.SetBinding(UIElement.IsEnabledProperty,new Binding("CanApprove"));
+            approveButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            {
+                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
+                if(row!=null)_=approveRowAsync(row);
+            }));
+            var cancelEditButton=new FrameworkElementFactory(typeof(Button));cancelEditButton.Name="WeighbridgeCancelEditButton";
+            cancelEditButton.SetValue(Button.ContentProperty,"↶");cancelEditButton.SetValue(Button.ToolTipProperty,"لغو و بارگذاری مجدد ردیف");
+            cancelEditButton.SetValue(Button.WidthProperty,28d);cancelEditButton.SetValue(Button.HeightProperty,26d);cancelEditButton.SetValue(Button.PaddingProperty,new Thickness(1));cancelEditButton.SetValue(Button.MarginProperty,new Thickness(1));
+            cancelEditButton.SetBinding(FrameworkElement.TagProperty,new Binding());
+            cancelEditButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            {
+                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
+                if(row==null)return;
+                row.IsEditing=false;
+                if(reloadPreservingDrafts!=null)reloadPreservingDrafts(row);
+                message.Text="ویرایش لغو شد؛ ردیف ذخیره‌شده دوباره بارگذاری شد.";
+            }));
+            actionPanel.AppendChild(editButton);actionPanel.AppendChild(saveRowButton);actionPanel.AppendChild(cancelEditButton);actionPanel.AppendChild(approveButton);
+            actionTemplate.VisualTree=actionPanel;
+            var editingTrigger=new DataTrigger {Binding=new Binding("IsEditing"),Value=true};
+            editingTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed,"WeighbridgeEditButton"));
+            actionTemplate.Triggers.Add(editingTrigger);
+            var draftEditTrigger=new DataTrigger {Binding=new Binding("IsDraft"),Value=true};
+            draftEditTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed,"WeighbridgeEditButton"));
+            actionTemplate.Triggers.Add(draftEditTrigger);
+            var cancelVisibilityTrigger=new DataTrigger {Binding=new Binding("IsEditing"),Value=false};
+            cancelVisibilityTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed,"WeighbridgeCancelEditButton"));
+            actionTemplate.Triggers.Add(cancelVisibilityTrigger);
+            var hideSavedRowSaveTrigger=new MultiDataTrigger();
+            hideSavedRowSaveTrigger.Conditions.Add(new Condition(new Binding("IsEditing"),false));
+            hideSavedRowSaveTrigger.Conditions.Add(new Condition(new Binding("IsDraft"),false));
+            hideSavedRowSaveTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed,"WeighbridgeSaveRowButton"));
+            actionTemplate.Triggers.Add(hideSavedRowSaveTrigger);
+            var hideIneligibleApproval=new DataTrigger {Binding=new Binding("CanApprove"),Value=false};
+            hideIneligibleApproval.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed,"WeighbridgeApproveButton"));
+            actionTemplate.Triggers.Add(hideIneligibleApproval);
+            confirmColumn=new DataGridTemplateColumn {Header="اقدام ردیف",CellTemplate=actionTemplate,IsReadOnly=true,Width=new DataGridLength(178),MinWidth=168};
             grid.Columns.Add(confirmColumn);
+            unresolvedGrid.Columns.Add(LedgerTextColumn("تاریخ","EventDateFA",100,false,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(LedgerTextColumn("ساعت","EventTime",78,true,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(LedgerTextColumn("عملیات","OperationDisplay",86,false,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(LedgerTextColumn("طرف حساب","AccountDisplay",135,false,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(LedgerTextColumn("محصول","ProductDisplay",130,false,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(LedgerTextColumn("وضعیت","StatusDisplay",160,false,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(LedgerTextColumn("فیلدهای ناقص","CompletionLabel",210,false,BindingMode.OneWay));
+            unresolvedGrid.Columns.Add(new DataGridTemplateColumn {Header="اقدام",CellTemplate=actionTemplate,IsReadOnly=true,Width=new DataGridLength(178),MinWidth=168});
             var settlementTemplate=new DataTemplate();
             var settlementButton=new FrameworkElementFactory(typeof(Button));
             settlementButton.SetBinding(ContentControl.ContentProperty,new Binding("SettlementEvidenceLabel"));
@@ -498,7 +590,8 @@ namespace MazandashtInvoiceStudio
             grid.BeginningEdit+=(sender,args)=>
             {
                 var row=args.Row.Item as WeighbridgeLedgerUiRow;
-                if(row==null||!row.IsDraft||args.Column==transportColumn||args.Column==cumulativeColumn||args.Column==statusColumn||args.Column==confirmColumn)
+                if(row==null||(!row.IsDraft&&(!row.IsEditing||!row.CanEdit))||args.Column==transportColumn||args.Column==cumulativeColumn||
+                    args.Column==statusColumn||args.Column==completionColumn||args.Column==confirmColumn)
                     args.Cancel=true;
             };
 
@@ -514,8 +607,10 @@ namespace MazandashtInvoiceStudio
             {
                 Background=Brushes.White,BorderBrush=new SolidColorBrush(Color.FromRgb(190,205,215)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Child=popupBody
             }};
-            DockPanel.SetDock(costPopup,Dock.Top);root.Children.Add(costPopup);root.Children.Add(grid);
-            root.RegisterName("WeighbridgeLedgerGrid",grid);root.RegisterName("WeighbridgeLedgerAddButton",add);
+            DockPanel.SetDock(costPopup,Dock.Top);root.Children.Add(costPopup);
+            DockPanel.SetDock(unresolvedExpander,Dock.Top);root.Children.Add(unresolvedExpander);
+            root.Children.Add(grid);
+            root.RegisterName("WeighbridgeLedgerGrid",grid);root.RegisterName("WeighbridgeUnresolvedExpander",unresolvedExpander);root.RegisterName("WeighbridgeUnresolvedGrid",unresolvedGrid);root.RegisterName("WeighbridgeLedgerAddButton",add);
             root.RegisterName("WeighbridgeLedgerTransportCostButton",transport);root.RegisterName("WeighbridgeLedgerRefreshButton",refresh);
             root.RegisterName("WeighbridgeLedgerMessage",message);root.RegisterName("WeighbridgeTransportCostPopup",costPopup);
             root.RegisterName("WeighbridgeTransportCostTextBox",costEditor);root.RegisterName("WeighbridgeTransportCostSaveButton",costSave);
@@ -533,7 +628,7 @@ namespace MazandashtInvoiceStudio
                         accountChoices.Add(new Customer {Code=record.AccountCode,Name=record.AccountDisplay});
                 productChoices=Catalog.Products().GroupBy(product=>product.Name,StringComparer.Ordinal).Select(group=>group.First()).ToList();
                 foreach(WeighbridgeLedgerRecord record in records)
-                    if(!productChoices.Any(product=>string.Equals(product.Name,record.ProductDisplay,StringComparison.Ordinal)))
+                    if(!string.IsNullOrWhiteSpace(record.ProductDisplay)&&!productChoices.Any(product=>string.Equals(product.Name,record.ProductDisplay,StringComparison.Ordinal)))
                         productChoices.Add(new CatalogProduct {Name=record.ProductDisplay,CargoName=record.ProductGroupDisplay});
                 groupChoices=Catalog.Loads().Select(cargo=>cargo.Name).Distinct(StringComparer.Ordinal).ToList();
                 foreach(WeighbridgeLedgerRecord record in records)
@@ -554,20 +649,30 @@ namespace MazandashtInvoiceStudio
                         ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketCount=record.BasketCount,
                         GrossWeight=record.GrossWeight,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
-                        HasSettlementImage=record.HasSettlementImage
+                        InvoiceUid=record.InvoiceUid,PayloadHash=record.PayloadHash,HasSettlementImage=record.HasSettlementImage
                     });
+                RefreshUnresolvedRows();
                 grid.SelectedItem=ledgerRows.FirstOrDefault();grid.Items.Refresh();
             };
             Action<WeighbridgeLedgerUiRow> loadRowsPreservingDrafts=excluded=>
             {
-                List<WeighbridgeLedgerUiRow> pending=ledgerRows.Where(row=>row.IsDraft&&row.IsDirty&&!ReferenceEquals(row,excluded)).ToList();
+                var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
+                string selectedId=selected?.RecordId??"";
+                bool selectedWasDraft=selected?.IsDraft==true;
+                List<WeighbridgeLedgerUiRow> pending=ledgerRows.Where(row=>
+                    !ReferenceEquals(row,excluded)&&((row.IsDraft&&row.IsDirty)||(row.IsEditing&&row.IsDirty))).ToList();
                 loadRows();
                 for(int index=0;index<pending.Count;index++)ledgerRows.Insert(index+1,pending[index]);
+                if(!selectedWasDraft&&!string.IsNullOrWhiteSpace(selectedId))
+                    grid.SelectedItem=ledgerRows.FirstOrDefault(row=>!row.IsDraft&&row.RecordId==selectedId);
+                else if(excluded!=null&&!excluded.IsDraft&&!string.IsNullOrWhiteSpace(excluded.RecordId))
+                    grid.SelectedItem=ledgerRows.FirstOrDefault(row=>!row.IsDraft&&row.RecordId==excluded.RecordId);
             };
+            reloadPreservingDrafts=loadRowsPreservingDrafts;
             root.Tag=(Action)(()=>
             {
-                if(costPopup.IsOpen||ledgerRows.Any(row=>row.IsDraft&&row.IsDirty))return;
-                try{LoadCustomers();ReloadCatalog();loadRows();}catch(Exception ex){message.Text="بارگذاری دفتر انجام نشد: "+ex.Message;}
+                if(costPopup.IsOpen)return;
+                try{LoadCustomers();ReloadCatalog();loadRowsPreservingDrafts(null);}catch(Exception ex){message.Text="بارگذاری دفتر انجام نشد: "+ex.Message;}
             });
             add.Click+=(sender,args)=>
             {
@@ -586,12 +691,12 @@ namespace MazandashtInvoiceStudio
             transport.Click+=(sender,args)=>
             {
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
-                if(selected==null||!selected.IsDraft){message.Text="برای واردکردن هزینه، ابتدا یک ردیف آمادهٔ ورود را انتخاب کنید.";return;}
+                if(selected==null||(!selected.IsDraft&&(!selected.IsEditing||!selected.CanEdit))){message.Text="برای واردکردن هزینه، یک ردیف آماده یا ردیف ذخیره‌شدهٔ در حال ویرایش را انتخاب کنید.";return;}
                 popupTarget=selected;costEditor.Text=selected.TransportCost??"";costPopup.PlacementTarget=transport;costPopup.IsOpen=true;costEditor.Focus();
             };
             costSave.Click+=(sender,args)=>
             {
-                if(popupTarget==null||!popupTarget.IsDraft){costPopup.IsOpen=false;return;}
+                if(popupTarget==null||(!popupTarget.IsDraft&&(!popupTarget.IsEditing||!popupTarget.CanEdit))){costPopup.IsOpen=false;return;}
                 string value=costEditor.Text.Trim();
                 decimal amount=0m;
                 if(value.Length>0&&(!Core.LocalizedNumberParser.TryParseDecimal(value,out amount)||amount<0m))
@@ -603,35 +708,53 @@ namespace MazandashtInvoiceStudio
             grid.SelectionChanged+=(sender,args)=>
             {
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
-                transport.IsEnabled=selected!=null&&selected.IsDraft;
+                transport.IsEnabled=selected!=null&&(selected.IsDraft||(selected.IsEditing&&selected.CanEdit));
             };
             async System.Threading.Tasks.Task saveRowAsync(WeighbridgeLedgerUiRow row)
             {
-                if(saving||row==null||!row.IsDraft)return;
-                grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);
+                if(saving||row==null||!row.CanSave)return;
+                if(!grid.CommitEdit(DataGridEditingUnit.Cell,true)||!grid.CommitEdit(DataGridEditingUnit.Row,true))
+                {message.Text="مقدار ویرایشی معتبر نیست؛ سلول را اصلاح کنید.";return;}
                 Customer selectedAccount=accountChoices.FirstOrDefault(account=>string.Equals(account.Code,row.AccountCode,StringComparison.Ordinal));
-                if(selectedAccount==null){message.Text="طرف حساب را از فهرست حسابهای موجود انتخاب کنید.";return;}
-                if(string.IsNullOrWhiteSpace(row.ProductDisplay)){message.Text="محصول را از فهرست محصولات فعال انتخاب کنید.";return;}
+                var entry=new WeighbridgeLedgerEntry
+                {
+                    EventDateFA=row.EventDateFA,EventTime=row.EventTime,OperationDisplay=row.OperationDisplay,
+                    AccountCode=selectedAccount?.Code??row.AccountCode,AccountDisplay=selectedAccount?.Name??row.AccountDisplay,
+                    ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
+                    ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,VehiclePlate=row.VehiclePlate,
+                    TransportCost=row.TransportCost,Description=row.Description
+                };
+                bool isNew=row.IsDraft;string recordId=row.RecordId,payloadHash=row.PayloadHash,workflowStatus=row.WorkflowStatus,invoiceUid=row.InvoiceUid;
                 saving=true;root.IsEnabled=false;
                 try
                 {
-                    string backup=await System.Threading.Tasks.Task.Run(()=>WeighbridgeLedgerService.SaveManual(new WeighbridgeLedgerEntry
-                    {
-                        EventDateFA=row.EventDateFA,EventTime=row.EventTime,OperationDisplay=row.OperationDisplay,AccountCode=selectedAccount.Code,
-                        AccountDisplay=selectedAccount.Name,ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
-                        ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,VehiclePlate=row.VehiclePlate,
-                        TransportCost=row.TransportCost,Description=row.Description
-                    }));
-                    popupTarget=null;costPopup.IsOpen=false;loadRowsPreservingDrafts(row);message.Text="ردیف باسکول ثبت شد. پشتیبان پیش از ثبت: "+backup;
+                    string backup=await System.Threading.Tasks.Task.Run(()=>isNew
+                        ?WeighbridgeLedgerService.SaveManual(entry)
+                        :WeighbridgeImportService.UpdateManualEntry(recordId,payloadHash,workflowStatus,invoiceUid,entry));
+                    string operation=isNew?"ثبت":"ویرایش";
+                    row.IsEditing=false;popupTarget=null;costPopup.IsOpen=false;
+                    loadRowsPreservingDrafts(row);
+                    message.Text="ردیف باسکول «"+operation+"» شد. "+(row.CompletionLabel.StartsWith("کامل",StringComparison.Ordinal)?"وضعیت: کامل.":"وضعیت: ناقص برای تکمیل بعدی. ")+"پشتیبان: "+backup;
                 }
                 catch(Exception ex){message.Text=ex.Message;}
                 finally{saving=false;root.IsEnabled=true;}
             }
-            actionButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            async System.Threading.Tasks.Task approveRowAsync(WeighbridgeLedgerUiRow row)
             {
-                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
-                if(row!=null)_=saveRowAsync(row);
-            }));
+                if(saving||row==null||!row.CanApprove)return;
+                string confirmation="این ردیف کامل است و برای انتخاب در فاکتور تأیید شود؟\n"+row.EventDateFA+" · "+row.EventTime+" · "+row.OperationDisplay+" · "+row.AccountDisplay+" · "+row.ProductDisplay+" · "+row.GrossWeight+" کیلوگرم";
+                if(UiNotice.Show(confirmation,"تأیید صریح باسکول",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                string recordId=row.RecordId,payloadHash=row.PayloadHash,workflowStatus=row.WorkflowStatus,invoiceUid=row.InvoiceUid;
+                saving=true;root.IsEnabled=false;
+                try
+                {
+                    string backup=await System.Threading.Tasks.Task.Run(()=>WeighbridgeApprovalService.ApproveForInvoice(recordId,payloadHash,workflowStatus,invoiceUid));
+                    row.IsEditing=false;loadRowsPreservingDrafts(row);
+                    message.Text="ردیف کامل باسکول صریحاً برای فاکتور تأیید شد؛ هر ویرایش بعدی نیازمند تأیید دوباره است. پشتیبان: "+backup;
+                }
+                catch(Exception ex){message.Text="تأیید باسکول انجام نشد: "+ex.Message;}
+                finally{saving=false;root.IsEnabled=true;}
+            }
             loadRows();
             transport.IsEnabled=true;
             return root;
@@ -849,7 +972,7 @@ namespace MazandashtInvoiceStudio
                 }
                 WeighbridgeImportPlan staged=plan;
                 stagedPlans.Add(staged);
-                stagedLabels.Add(staged.SourceLabel+" · "+staged.DatabaseAddedRows+" ردیف جدید آماده");
+                stagedLabels.Add(staged.SourceLabel+" · "+staged.DatabaseAddedRows+" ردیف جدید؛ "+staged.IncompleteRows+" ناقص");
                 plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;stage.IsEnabled=false;previewNeedsValidation=true;
                 removeStaged.IsEnabled=false;clearStaged.IsEnabled=stagedPlans.Count>0;commit.IsEnabled=stagedPlans.Count>0;
                 message.Text="شیت معتبر به صف اضافه شد. شیت دیگری را انتخاب و جداگانه بررسی کنید؛ ثبت کل صف یکجا و تراکنشی انجام می‌شود.";
@@ -891,13 +1014,15 @@ namespace MazandashtInvoiceStudio
         {
             if(plan==null)return "";
             int errors=plan.ErrorRows+plan.DatabaseErrorRows;
-            string summary="ردیف یکتا در فایل: "+plan.ValidRows+" | تکرار در فایل: "+plan.DuplicateRows+" (ادغام: "+plan.MergedRows+"، جایگزینی: "+plan.ReplacedRows+"، رد: "+plan.RejectedRows+")"+
+            string summary="ردیف‌های نگه‌داشته‌شده: "+plan.ValidRows+" | ناقص برای تکمیل: "+plan.IncompleteRows+" | تکرار در فایل: "+plan.DuplicateRows+" (ادغام: "+plan.MergedRows+"، جایگزینی: "+plan.ReplacedRows+"، رد: "+plan.RejectedRows+")"+
                 " | تکرار در دیتابیس (تاریخ + ساعت): "+plan.DatabaseDuplicateRows+" | ثبت جدید: "+plan.DatabaseAddedRows+" | ادغام دیتابیس: "+plan.DatabaseMergedRows+" | جایگزینی دیتابیس: "+plan.DatabaseReplacedRows+
                 " | رد تکرار دیتابیس: "+plan.DatabaseRejectedRows+" | بدون تغییر: "+plan.DatabaseNoChangeRows+" | ردیف خطادار: "+errors;
             if(plan.GlobalErrors.Count>0)summary+=" — "+string.Join("؛ ",plan.GlobalErrors);
             if(plan.HasErrors)summary+=" — خانههای مشخصشده را اصلاح یا برای هر تکرار اقدام صریح انتخاب و دوباره اعتبارسنجی کنید.";
             else if(!plan.CanCommit)summary+=" — عملیات جدیدی برای ثبت وجود ندارد.";
-            else summary+=" — پیشنمایش معتبر است؛ با ثبت نهایی، پشتیبان و رویداد عملیات در همان تراکنش ذخیره میشوند.";
+            else summary+=plan.IncompleteRows>0
+                ?" — ردیف‌های ناقص هم با وضعیت «در حال بررسی» ذخیره می‌شوند؛ تاریخ و ساعت برای کلید یکتا باید معتبر باشند. ثبت نهایی پشتیبان و رویداد ممیزی دارد."
+                :" — پیش‌نمایش معتبر است؛ با ثبت نهایی، پشتیبان و رویداد عملیات در همان تراکنش ذخیره می‌شوند.";
             return summary;
         }
         private static void WeighbridgeImportPreviewColumn(object sender,DataGridAutoGeneratingColumnEventArgs e)
@@ -1063,20 +1188,62 @@ namespace MazandashtInvoiceStudio
         }
         private sealed class WeighbridgeLedgerUiRow : INotifyPropertyChanged
         {
-            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
+            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="",invoiceUid="",payloadHash="";
+            private bool isEditing;
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
+            public string InvoiceUid {get=>invoiceUid;set=>invoiceUid=value??"";}
+            public string PayloadHash {get=>payloadHash;set=>payloadHash=value??"";}
             public bool IsDraft {get;set;}
             public bool IsDirty {get;private set;}
+            public bool IsEditing
+            {
+                get=>isEditing;
+                set{if(isEditing==value)return;isEditing=value;Changed(nameof(IsEditing));Changed(nameof(CanSave));Changed(nameof(CanApprove));}
+            }
+            public bool CanEdit=>!IsDraft&&string.IsNullOrWhiteSpace(InvoiceUid)&&
+                (WorkflowStatus=="محاسبه نشده"||WorkflowStatus=="در حال بررسی"||WorkflowStatus==WeighbridgeApprovalService.ApprovedWorkflowStatus);
+            public bool CanSave=>IsDraft||(IsEditing&&CanEdit);
+            public bool CanApprove=>!IsDraft&&!IsEditing&&string.IsNullOrWhiteSpace(InvoiceUid)&&
+                !string.IsNullOrWhiteSpace(AccountCode)&&IsComplete&&
+                (WorkflowStatus=="محاسبه نشده"||WorkflowStatus=="در حال بررسی");
+            public bool NeedsResolution=>!IsDraft&&(!IsComplete||
+                (WorkflowStatus!=WeighbridgeApprovalService.ApprovedWorkflowStatus&&WorkflowStatus!=WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus));
             public bool HasSettlementImage {get;set;}
             public bool CanManageSettlement=>!IsDraft&&OperationDisplay=="فروش";
             public string SettlementEvidenceLabel=>HasSettlementImage?"صافی + عکس":"صافی";
-            public string StatusDisplay=>IsDraft?"آمادهٔ ورود":WorkflowStatus;
+            public bool IsComplete=>MissingFields.Length==0;
+            public string[] MissingFields
+            {
+                get=>WeighbridgeCompletionCriteria.MissingFields(CompletionPayload());
+            }
+            public string CompletionLabel=>MissingFields.Length==0?"کامل":"ناقص · "+string.Join("، ",MissingFields);
+            public string StatusDisplay
+            {
+                get
+                {
+                    if(IsDraft)return "آمادهٔ ورود";
+                    if(!IsComplete)return "ناقص · نیازمند تکمیل";
+                    if(WorkflowStatus==WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus)return WorkflowStatus;
+                    if(string.IsNullOrWhiteSpace(AccountCode))return "کامل · کد طرف حساب برای تأیید لازم";
+                    if(WorkflowStatus==WeighbridgeApprovalService.ApprovedWorkflowStatus)return "تأییدشده برای فاکتور";
+                    if(!string.IsNullOrWhiteSpace(InvoiceUid))return "ویرایش‌شده · لغو پیوند و تأیید لازم";
+                    if(WorkflowStatus=="در حال بررسی")return "کامل · نیازمند تأیید";
+                    if(WorkflowStatus=="محاسبه نشده")return "کامل · در انتظار تأیید";
+                    return WorkflowStatus;
+                }
+            }
             internal void MarkClean()=>IsDirty=false;
             public string WorkflowStatus
             {
                 get=>workflowStatus;
-                set{if(workflowStatus==value)return;workflowStatus=value;if(IsDraft)IsDirty=true;Changed(nameof(WorkflowStatus));Changed(nameof(StatusDisplay));}
+                set
+                {
+                    if(workflowStatus==value)return;
+                    workflowStatus=value??"";
+                    if(IsDraft||IsEditing)IsDirty=true;
+                    Changed(nameof(WorkflowStatus));Changed(nameof(StatusDisplay));Changed(nameof(IsDirty));Changed(nameof(CanEdit));Changed(nameof(CanSave));Changed(nameof(CanApprove));Changed(nameof(NeedsResolution));
+                }
             }
             public string EventDateFA {get=>eventDateFA;set=>Set(ref eventDateFA,value,nameof(EventDateFA));}
             public string EventTime {get=>eventTime;set=>Set(ref eventTime,value,nameof(EventTime));}
@@ -1092,9 +1259,17 @@ namespace MazandashtInvoiceStudio
             public string TransportCost {get=>transportCost;set=>Set(ref transportCost,value,nameof(TransportCost));}
             public string CumulativeOutboundWeight {get=>cumulativeOutboundWeight;set=>Set(ref cumulativeOutboundWeight,value,nameof(CumulativeOutboundWeight));}
             public string Description {get=>description;set=>Set(ref description,value,nameof(Description));}
+            private Dictionary<string,string> CompletionPayload()=>new Dictionary<string,string>(StringComparer.Ordinal)
+            {
+                ["WEIGH.EVENT_DATE"]=EventDateFA,["WEIGH.EVENT_TIME"]=EventTime,["WEIGH.OPERATION_DISPLAY"]=OperationDisplay,
+                ["WEIGH.ACCOUNT_CODE"]=AccountCode,["WEIGH.ACCOUNT_DISPLAY"]=AccountDisplay,
+                ["WEIGH.PRODUCT_DISPLAY"]=ProductDisplay,["WEIGH.BASKET_COUNT"]=BasketCount,["WEIGH.GROSS_WEIGHT_KG"]=GrossWeight
+            };
             private void Set(ref string field,string value,string property)
             {
-                value=value??"";if(field==value)return;field=value;if(IsDraft)IsDirty=true;Changed(property);Changed(nameof(IsDirty));
+                value=value??"";if(field==value)return;field=value;if(IsDraft||IsEditing)IsDirty=true;
+                Changed(property);Changed(nameof(IsDirty));Changed(nameof(IsComplete));Changed(nameof(MissingFields));
+                Changed(nameof(CompletionLabel));Changed(nameof(StatusDisplay));Changed(nameof(CanSave));Changed(nameof(CanApprove));Changed(nameof(NeedsResolution));
             }
             private void Changed(string property)=>PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(property));
         }

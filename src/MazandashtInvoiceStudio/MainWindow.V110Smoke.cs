@@ -355,6 +355,18 @@ namespace MazandashtInvoiceStudio
             finally{CloseNavigation();Database.SetSetting("AnimationLevel",previous);}
         }
 
+        private static T FindNamedVisualChild<T>(DependencyObject node,string name) where T:FrameworkElement
+        {
+            if(node==null)return null;
+            if(node is T match&&string.Equals(match.Name,name,StringComparison.Ordinal))return match;
+            for(int index=0;index<System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);index++)
+            {
+                T found=FindNamedVisualChild<T>(System.Windows.Media.VisualTreeHelper.GetChild(node,index),name);
+                if(found!=null)return found;
+            }
+            return null;
+        }
+
         private void RunWeighbridgeLedgerSmoke(TabControl tabs,Func<string,long> countRows,long invoicesBefore,long invoiceLinesBefore,
             long paymentsBefore,long accountsBefore,long financeKeysBefore,long invoiceHistoryBefore)
         {
@@ -367,7 +379,9 @@ namespace MazandashtInvoiceStudio
             var popup=root?.FindName("WeighbridgeTransportCostPopup") as System.Windows.Controls.Primitives.Popup;
             var costInput=root?.FindName("WeighbridgeTransportCostTextBox") as TextBox;
             var costSave=root?.FindName("WeighbridgeTransportCostSaveButton") as Button;
-            if(root==null||grid==null||add==null||costButton==null||refresh==null||popup==null||costInput==null||costSave==null||grid.Items.Count<1)
+            var unresolved=root?.FindName("WeighbridgeUnresolvedGrid") as DataGrid;
+            var unresolvedExpander=root?.FindName("WeighbridgeUnresolvedExpander") as Expander;
+            if(root==null||grid==null||add==null||costButton==null||refresh==null||popup==null||costInput==null||costSave==null||unresolved==null||unresolvedExpander==null||grid.Items.Count<1)
                 throw new InvalidOperationException("Operational weighbridge ledger controls or its first ready row are missing.");
             var initial=grid.Items[0] as WeighbridgeLedgerUiRow;
             if(initial==null||!initial.IsDraft||string.IsNullOrWhiteSpace(initial.EventDateFA)||string.IsNullOrWhiteSpace(initial.EventTime))
@@ -394,11 +408,11 @@ namespace MazandashtInvoiceStudio
             long rowsBefore=countRows("WeighbridgeRows"),eventsBefore=countRows("OperationEvents");
             int backupsBefore=Directory.Exists(DatabaseBackupService.BackupDirectory)
                 ?Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length:0;
-            DataGridTemplateColumn confirm=grid.Columns.OfType<DataGridTemplateColumn>().Single(column=>Convert.ToString(column.Header)=="ثبت");
+            DataGridTemplateColumn confirm=grid.Columns.OfType<DataGridTemplateColumn>().Single(column=>Convert.ToString(column.Header)=="اقدام ردیف");
             Action<WeighbridgeLedgerUiRow> clickConfirm=row=>
             {
                 grid.SelectedItem=row;grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
-                var button=FindChild<Button>(confirm.GetCellContent(row));
+                var button=FindNamedVisualChild<Button>(confirm.GetCellContent(row),"WeighbridgeSaveRowButton");
                 if(button==null||!button.IsEnabled||Convert.ToString(button.Content)!="✓"||button.MinWidth>30||!Equals(button.Foreground,Brushes.ForestGreen))
                     throw new InvalidOperationException("A ready ledger row is missing its small green confirmation check.");
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>root.IsEnabled);Pump();
@@ -406,13 +420,30 @@ namespace MazandashtInvoiceStudio
             clickConfirm(addedDraft);
             if(countRows("WeighbridgeRows")!=rowsBefore+1||countRows("OperationEvents")!=eventsBefore+1)
                 throw new InvalidOperationException("Manual ledger entry and its audit event were not committed atomically.");
-            if(!Convert.ToString(((TextBlock)root.FindName("WeighbridgeLedgerMessage")).Text).Contains("پشتیبان پیش از ثبت"))
+            if(!Convert.ToString(((TextBlock)root.FindName("WeighbridgeLedgerMessage")).Text).Contains("پشتیبان:"))
                 throw new InvalidOperationException("Manual ledger entry did not report its mandatory pre-write backup.");
             int backupsAfter=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length;
             if(backupsAfter!=backupsBefore+1)throw new InvalidOperationException("Manual ledger commit did not create exactly one required database backup.");
 
             var ledgerRecords=WeighbridgeLedgerService.LoadRows();
             WeighbridgeLedgerRecord stored=ledgerRecords.Single(row=>row.EventDateFA==date&&row.EventTime==time);
+            grid.ScrollIntoView(grid.Items.OfType<WeighbridgeLedgerUiRow>().Single(row=>row.RecordId==stored.RecordId),confirm);Pump();grid.UpdateLayout();
+            var storedUi=grid.Items.OfType<WeighbridgeLedgerUiRow>().Single(row=>row.RecordId==stored.RecordId);
+            var approveButton=FindNamedVisualChild<Button>(confirm.GetCellContent(storedUi),"WeighbridgeApproveButton");
+            bool unresolvedContainsStored=unresolved.Items.OfType<WeighbridgeLedgerUiRow>().Any(row=>row.RecordId==stored.RecordId);
+            if(!unresolvedContainsStored||unresolvedExpander.Visibility!=Visibility.Visible||!storedUi.CanApprove||approveButton==null||!approveButton.IsEnabled)
+                throw new InvalidOperationException("A complete but unapproved weighbridge row was not shown for independent resolution and approval.");
+            int backupsBeforeApproval=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length;
+            string approvalBackup=WeighbridgeApprovalService.ApproveForInvoice(stored.RecordId,stored.PayloadHash,stored.WorkflowStatus,stored.InvoiceUid);
+            if(!File.Exists(approvalBackup)||Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length!=backupsBeforeApproval+1||
+                countRows("OperationEvents")!=eventsBefore+2||WeighbridgeLedgerService.LoadRows().Single(row=>row.RecordId==stored.RecordId).WorkflowStatus!=WeighbridgeApprovalService.ApprovedWorkflowStatus)
+                throw new InvalidOperationException("Explicit weighbridge approval did not create an audited state transition and required backup.");
+            refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+            storedUi=grid.Items.OfType<WeighbridgeLedgerUiRow>().Single(row=>row.RecordId==stored.RecordId);
+            grid.ScrollIntoView(storedUi,confirm);Pump();grid.UpdateLayout();
+            approveButton=FindNamedVisualChild<Button>(confirm.GetCellContent(storedUi),"WeighbridgeApproveButton");
+            if(unresolved.Items.OfType<WeighbridgeLedgerUiRow>().Any(row=>row.RecordId==stored.RecordId)||storedUi.CanApprove||(approveButton!=null&&approveButton.IsEnabled))
+                throw new InvalidOperationException("An approved row remained actionable as unapproved or appeared in the unresolved list.");
             if(ledgerRecords.Where(row=>row.OperationDisplay=="خرید").Any(row=>!string.IsNullOrEmpty(row.CumulativeOutboundWeight)))
                 throw new InvalidOperationException("Inbound purchase rows must not be counted in the cumulative outbound total.");
             if(stored.OperationDisplay!="فروش"||stored.AccountCode!=account.Code||stored.ProductDisplay!=product.Name||
@@ -426,7 +457,7 @@ namespace MazandashtInvoiceStudio
                 command.Parameters.AddWithValue("@date",date);command.Parameters.AddWithValue("@time",time);
                 using(var reader=command.ExecuteReader())
                 {
-                    if(!reader.Read()||reader.GetString(2)!="محاسبه نشده")throw new InvalidOperationException("Manual ledger row did not retain the initial weighbridge workflow state.");
+                    if(!reader.Read()||reader.GetString(2)!=WeighbridgeApprovalService.ApprovedWorkflowStatus)throw new InvalidOperationException("The explicit approval did not persist the weighbridge workflow state.");
                     var payload=WeighbridgeImportService.ReadStoredPayload(reader.GetString(0),reader.GetString(1));
                     if(payload["WEIGH.VEHICLE_PLATE"]!="12 ب 345 67"||payload["WEIGH.TRANSPORT_COST_IRR"]!="125000"||payload["WEIGH.CUMULATIVE_WEIGHT_KG"]!="100.125")
                         throw new InvalidOperationException("Manual ledger payload hash or exact plate/cost/cumulative values failed round-trip verification.");
@@ -445,7 +476,7 @@ namespace MazandashtInvoiceStudio
             duplicate.GrossWeight="100.125";duplicate.VehiclePlate="12 ب 345 67";
             int backupsBeforeDuplicate=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length;
             clickConfirm(duplicate);
-            if(countRows("WeighbridgeRows")!=rowsBefore+1||countRows("OperationEvents")!=eventsBefore+1||
+            if(countRows("WeighbridgeRows")!=rowsBefore+1||countRows("OperationEvents")!=eventsBefore+2||
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length!=backupsBeforeDuplicate)
                 throw new InvalidOperationException("A manual duplicate was not blocked before backup or persistence.");
             refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();

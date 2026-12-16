@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
@@ -27,6 +28,31 @@ namespace MazandashtInvoiceStudio.Import.Tests
         private static string Column(string key) => WeighbridgeImportWizard.PreviewColumnName(key);
 
         [TestMethod]
+        public void CompletionCriteriaRequiresTheOperationalFieldsBeforeApproval()
+        {
+            var payload = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["WEIGH.EVENT_DATE"] = "1405/01/01",
+                ["WEIGH.EVENT_TIME"] = "08:30",
+                ["WEIGH.OPERATION_DISPLAY"] = "خرید",
+                ["WEIGH.ACCOUNT_CODE"] = "C-001",
+                ["WEIGH.PRODUCT_DISPLAY"] = "پرتقال",
+                ["WEIGH.BASKET_COUNT"] = "۳",
+                ["WEIGH.GROSS_WEIGHT_KG"] = "۱۰۰٫۱۲۵"
+            };
+            Assert.IsTrue(WeighbridgeCompletionCriteria.IsComplete(payload));
+
+            payload["WEIGH.PRODUCT_DISPLAY"] = "";
+            payload["WEIGH.BASKET_COUNT"] = "";
+            payload["WEIGH.GROSS_WEIGHT_KG"] = "";
+            string[] missing = WeighbridgeCompletionCriteria.MissingFields(payload);
+            Assert.AreEqual(3, missing.Length);
+            StringAssert.Contains(string.Join("، ", missing), "نوع محصول");
+            StringAssert.Contains(string.Join("، ", missing), "تعداد سبد");
+            StringAssert.Contains(string.Join("، ", missing), "وزن باسکول");
+        }
+
+        [TestMethod]
         public void IranianVehiclePlateIsNormalizedAndMalformedPlatesAreRejected()
         {
             Assert.AreEqual("12 ب 345 67", WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate("۱۲ ب ۳۴۵ ایران ۶۷"));
@@ -38,6 +64,12 @@ namespace MazandashtInvoiceStudio.Import.Tests
         [TestMethod]
         public void MappedVehiclePlateIsValidatedAndStoredInCanonicalIranianFormat()
         {
+            var sourceWithoutPlate = StandardRows(ValidRow());
+            var withoutPlate = WeighbridgeImportWizard.BuildPreview(sourceWithoutPlate,
+                WeighbridgeImportWizard.SuggestMapping(sourceWithoutPlate));
+            Assert.IsFalse(withoutPlate.HasErrors);
+            Assert.AreEqual(0, withoutPlate.IncompleteRows, "A vehicle plate is optional for operational completeness.");
+
             var source=StandardRows(ValidRow());
             source.Columns.Add("Plate");source.Rows[0]["Plate"]="۱۲ ب ۳۴۵ ایران ۶۷";
             var mapping=WeighbridgeImportWizard.SuggestMapping(source);
@@ -224,6 +256,59 @@ namespace MazandashtInvoiceStudio.Import.Tests
 
             mapping["Notes"] = "WEIGH.GROSS_WEIGHT_KG";
             Assert.ThrowsException<FormatException>(() => WeighbridgeImportWizard.BuildPreview(source, mapping));
+        }
+
+        [TestMethod]
+        public void SparseRowWithDateTimeCanBeSavedAsIncompleteAndCompletedInUnmappedPreviewFields()
+        {
+            var source = new DataTable();
+            source.Columns.Add("Date");
+            source.Columns.Add("Time");
+            source.Rows.Add("۱۴۰۵/۰۱/۰۲", "۰۹:۰۵");
+
+            var plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn]))));
+            Assert.AreEqual(1, plan.ValidRows);
+            Assert.AreEqual(1, plan.IncompleteRows);
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.StatusColumn]), "در حال بررسی");
+            Assert.AreEqual("", Convert.ToString(plan.ResolvedRows.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")]));
+
+            // These canonical columns were absent from the source sheet; an operator can
+            // fill them in the preview and the same validator normalizes those edits.
+            plan.Preview.Rows[0][Column("WEIGH.OPERATION_DISPLAY")] = "purchase";
+            plan.Preview.Rows[0][Column("WEIGH.ACCOUNT_DISPLAY")] = "حساب نمونه";
+            plan.Preview.Rows[0][Column("WEIGH.PRODUCT_DISPLAY")] = "پرتقال";
+            plan.Preview.Rows[0][Column("WEIGH.BASKET_COUNT")] = "۰";
+            plan.Preview.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")] = "۱۰۰٫۲۵";
+            plan = WeighbridgeImportWizard.Validate(plan.Preview);
+
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn]))));
+            Assert.AreEqual(0, plan.IncompleteRows);
+            Assert.AreEqual("خرید", plan.ResolvedRows.Rows[0][Column("WEIGH.OPERATION_DISPLAY")]);
+            Assert.AreEqual("0", plan.ResolvedRows.Rows[0][Column("WEIGH.BASKET_COUNT")]);
+            Assert.AreEqual("100.25", plan.ResolvedRows.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")]);
+        }
+
+        [TestMethod]
+        public void IncompleteDateTimeCannotBePersistedAndInvalidUnmappedValuesAreRejected()
+        {
+            var source = new DataTable();
+            source.Columns.Add("Date");
+            source.Columns.Add("Time");
+            source.Rows.Add("۱۴۰۵/۰۱/۰۲", "");
+            var plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+            Assert.IsTrue(plan.HasErrors, "The unique date+time key must remain mandatory for persistence.");
+            Assert.AreEqual(0, plan.ValidRows);
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "ساعت");
+
+            source.Rows[0]["Time"] = "۰۹:۰۵";
+            plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+            plan.Preview.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")] = "وزن نامعتبر";
+            plan = WeighbridgeImportWizard.Validate(plan.Preview);
+            Assert.IsTrue(plan.HasErrors, "Malformed edits in unmapped canonical fields must not be stored as incomplete text.");
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "وزن باسکول");
         }
 
         [TestMethod]

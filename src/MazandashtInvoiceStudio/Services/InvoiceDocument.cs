@@ -112,14 +112,54 @@ namespace MazandashtInvoiceStudio.Services
             }
             doc.Blocks.Add(items);
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
-            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,(label=="بدهکار" || label=="بستانکار"?BalanceAmount(i):Money(i,value))+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
+            Action<string,string,decimal,bool> total=(label,percent,value,strong)=>
+            {
+                var row=new TableRow();totals.RowGroups[0].Rows.Add(row);
+                Cell(row,label,strong,padding);Cell(row,percent,strong,padding);
+                var amount=Cell(row,(label=="بدهکار" || label=="بستانکار"?BalanceAmount(i):Money(i,value))+" "+i.Options.Currency,strong,padding);
+                bool payable=label=="مبلغ قابل پرداخت";
+                bool balance=i.Options.ShowPayments && i.Balance!=0 && label==BalanceLabel(i);
+                if(label=="کل صورت‌حساب" || payable)
+                {
+                    amount.FontWeight=FontWeights.Bold;amount.FontSize=payable?fs+2:fs+1;
+                    amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);
+                }
+                if(payable || balance)
+                {
+                    foreach(TableCell cell in row.Cells)
+                    {
+                        var current=cell.Padding;
+                        cell.Padding=new Thickness(current.Left,current.Top+2,current.Right,current.Bottom+2);
+                    }
+                    amount.FontWeight=FontWeights.Bold;amount.FontSize=fs+2;
+                    amount.BorderBrush=payable?Brushes.Black:(purchase?PurchaseAccent:SaleAccent);
+                    amount.BorderThickness=new Thickness(1.2);
+                }
+            };
             total("کل صورت‌حساب","",f.Subtotal,true);total("تخفیف","",f.Discount,false);
             total("مالیات بر ارزش افزوده",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
             if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
             if(i.Options.Freight!=0)total("کرایه خودرو — "+Treatment(i.Options.FreightTreatment),"",i.Options.Freight,false);
             if(f.RoundingDifference!=0)total("تعدیل گردکردن مبلغ","",f.RoundingDifference,false);
             total("مبلغ قابل پرداخت","",f.Payable,true);
-            if(i.Options.ShowPayments){total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);if(f.Balance!=0)total(BalanceLabel(i),"",Math.Abs(f.Balance),true);else {var settled=new TableRow();totals.RowGroups[0].Rows.Add(settled);var label=Cell(settled,"وضعیت حساب",true,padding);label.ColumnSpan=2;Cell(settled,"تسویه",true,padding);}}
+            if(i.Options.ShowPayments)
+            {
+                total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);
+                if(f.Balance!=0)total(BalanceLabel(i),"",Math.Abs(f.Balance),true);
+                else
+                {
+                    var settled=new TableRow();totals.RowGroups[0].Rows.Add(settled);
+                    var label=Cell(settled,"وضعیت حساب",true,padding);label.ColumnSpan=2;
+                    var settledAmount=Cell(settled,"تسویه",true,padding);
+                    foreach(TableCell cell in settled.Cells)
+                    {
+                        var current=cell.Padding;
+                        cell.Padding=new Thickness(current.Left,current.Top+2,current.Right,current.Bottom+2);
+                    }
+                    settledAmount.FontWeight=FontWeights.Bold;settledAmount.FontSize=fs+2;
+                    settledAmount.BorderBrush=purchase?PurchaseAccent:SaleAccent;settledAmount.BorderThickness=new Thickness(1.2);
+                }
+            }
             doc.Blocks.Add(totals);doc.Blocks.Add(P("به حروف: "+PersianMoneyWords.Format(f.Payable,i.Options.Currency,i.Options.ShowDecimals),fs-1,true));
             if(i.Options.ShowPayments && Flag("PrintShowPayments") && i.Payments.Count>0)
             {

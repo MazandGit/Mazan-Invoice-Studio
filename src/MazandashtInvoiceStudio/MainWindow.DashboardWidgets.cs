@@ -227,6 +227,11 @@ namespace MazandashtInvoiceStudio
             dashboardCharts.Children.Add(DashboardChart("مانده‌های حساب",
                 Tuple.Create("مطالبات", JournalMoney(data.Receivables) + " " + currency, data.Receivables, "#C18423"),
                 Tuple.Create("بدهی", JournalMoney(data.Payables) + " " + currency, data.Payables, "#A9535C")));
+            dashboardCharts.Children.Add(DashboardChart("وزن فاکتورشده · ورودی و خروجی",
+                Tuple.Create("ورودی · خالص", JournalMoney(data.NetPurchased) + " کیلوگرم", data.NetPurchased, "#24775B"),
+                Tuple.Create("ورودی · ناخالص", JournalMoney(data.GrossPurchased) + " کیلوگرم", data.GrossPurchased, "#8BBDA5"),
+                Tuple.Create("خروجی · خالص", JournalMoney(data.NetSold) + " کیلوگرم", data.NetSold, "#3D82A0"),
+                Tuple.Create("خروجی · ناخالص", JournalMoney(data.GrossSold) + " کیلوگرم", data.GrossSold, "#8DB9D1")));
             dashboardCharts.Children.Add(DashboardChart("پرداخت و دریافت ثبت‌شده",
                 Tuple.Create("پرداخت خرید", JournalMoney(data.Paid) + " " + currency, data.Paid, "#387C66"),
                 Tuple.Create("دریافت فروش", JournalMoney(data.Received) + " " + currency, data.Received, "#3D82A0")));
@@ -235,7 +240,7 @@ namespace MazandashtInvoiceStudio
             {
                 Tuple.Create("گردش مالی این بازه", "خرید: " + JournalMoney(data.Purchases) + " " + currency + "  |  فروش: " + JournalMoney(data.Sales) + " " + currency + "؛ پیش‌نویس‌ها در آمار قطعی وارد نشده‌اند."),
                 Tuple.Create("پیگیری مانده‌ها", "مطالبات: " + JournalMoney(data.Receivables) + " " + currency + "  |  بدهی: " + JournalMoney(data.Payables) + " " + currency + (data.Pending.Rows.Count > 0 ? "؛ " + PersianText.Digits(data.Pending.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " مورد پرداخت/وصول در انتظار بررسی است." : "؛ مورد پرداخت/وصول در انتظار ثبت نشده است.")),
-                Tuple.Create("عملیات بار و وجوه", "وزن خالص خرید: " + JournalMoney(data.NetPurchased) + " کیلوگرم  |  پرداخت خرید: " + JournalMoney(data.Paid) + " " + currency + "  |  دریافت فروش: " + JournalMoney(data.Received) + " " + currency + ".")
+                Tuple.Create("وزن فاکتورشدهٔ ورودی و خروجی", "ورودی: " + JournalMoney(data.NetPurchased) + " کیلوگرم خالص / " + JournalMoney(data.GrossPurchased) + " ناخالص · خروجی: " + JournalMoney(data.NetSold) + " کیلوگرم خالص / " + JournalMoney(data.GrossSold) + " ناخالص · سبد ورودی/خروجی: " + JournalMoney(data.Baskets) + " / " + JournalMoney(data.BasketsSold) + ".")
             };
             dashboardSlideIndex = 0;
             dashboardSecondsToNextSlide = 12;

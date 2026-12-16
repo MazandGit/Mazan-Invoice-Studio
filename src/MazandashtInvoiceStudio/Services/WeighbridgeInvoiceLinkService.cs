@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio.Services
     public static class WeighbridgeInvoiceLinkService
     {
         public const string InvoicedWorkflowStatus = "تأییدشده/فاکتورشده";
+        public const string ApprovedWorkflowStatus = WeighbridgeApprovalService.ApprovedWorkflowStatus;
         private const string InitialWorkflowStatus = "محاسبه نشده";
         private const string ReviewingWorkflowStatus = "در حال بررسی";
 
@@ -50,7 +51,8 @@ namespace MazandashtInvoiceStudio.Services
                     return string.Equals(row.AccountCode, accountCode, StringComparison.Ordinal) &&
                         (string.IsNullOrWhiteSpace(row.InvoiceUid) || linkedToCurrentInvoice) &&
                         (linkedToCurrentInvoice ||
-                         (IsLinkableWorkflowStatus(row.WorkflowStatus) && string.Equals(row.OperationDisplay, operation, StringComparison.Ordinal)));
+                         (row.IsComplete && IsApprovedWorkflowStatus(row.WorkflowStatus) &&
+                          string.Equals(row.OperationDisplay, operation, StringComparison.Ordinal)));
                 })
                 .ToList();
         }
@@ -118,8 +120,14 @@ namespace MazandashtInvoiceStudio.Services
             if (string.IsNullOrWhiteSpace(invoice.CustomerCode) ||
                 !string.Equals(row.AccountCode, invoice.CustomerCode, StringComparison.Ordinal))
                 throw new InvalidOperationException("کد طرف حساب فاکتور با حساب ثبت‌شده در ردیف باسکول یکسان نیست.");
-            if (!string.Equals(row.Operation, OperationForKind(invoice.Options == null ? "sale" : invoice.Options.Kind), StringComparison.Ordinal))
+            if (invoice.Options == null || invoice.Options.KindUnconfirmed)
+                throw new InvalidOperationException("نوع خرید یا فروش فاکتور را پیش از پیوند باسکول تأیید کنید.");
+            if (!string.Equals(row.Operation, OperationForKind(invoice.Options.Kind), StringComparison.Ordinal))
                 throw new InvalidOperationException("نوع عملیات باسکول با نوع فاکتور خرید/فروش سازگار نیست.");
+            if (string.IsNullOrWhiteSpace(row.AccountCode))
+                throw new InvalidOperationException("کد طرف حساب برای پیوند ردیف باسکول الزامی است.");
+            if (!WeighbridgeCompletionCriteria.IsComplete(row.Payload))
+                throw new InvalidOperationException("ردیف ناقص باسکول تا تکمیل اطلاعات عملیاتی قابل پیوند به فاکتور نیست.");
 
             string storedPayloadProduct = Value(row.Payload, "WEIGH.PRODUCT_DISPLAY");
             decimal storedPayloadBasketCount = DecimalValue(Value(row.Payload, "WEIGH.BASKET_COUNT"));
@@ -145,8 +153,17 @@ namespace MazandashtInvoiceStudio.Services
                 return;
             }
             bool newlyLinked = !linkedToThisInvoice;
+            bool approved = IsApprovedWorkflowStatus(row.WorkflowStatus);
+            if (newlyLinked && payloadChanged)
+                throw new InvalidOperationException("مقادیر قلم هنگام پیوند باید با snapshot تأییدشدهٔ باسکول یکسان باشند؛ ابتدا ردیف را در دفتر ویرایش و دوباره تأیید کنید.");
+            if (newlyLinked && !approved)
+                throw new InvalidOperationException("فقط ردیف باسکولِ صریحاً تأییدشده را می‌توان به فاکتور پیوند زد.");
+            if (invoiceIssued && !approved)
+                throw new InvalidOperationException("پیش از صدور، ردیف باسکول باید از دفتر عملیاتی صریحاً تأیید شود.");
+            if (invoiceIssued && payloadChanged)
+                throw new InvalidOperationException("تغییر محصول، تعداد یا وزن باسکول را ابتدا در پیش‌نویس ذخیره و سپس دوباره تأیید کنید؛ صدور با مقادیر تأییدنشده متوقف شد.");
             if (!newlyLinked && !payloadChanged && !statusChanged) return;
-            if (row.WorkflowStatus != InitialWorkflowStatus && row.WorkflowStatus != ReviewingWorkflowStatus)
+            if (!approved && row.WorkflowStatus != InitialWorkflowStatus && row.WorkflowStatus != ReviewingWorkflowStatus)
                 throw new InvalidOperationException("وضعیت فعلی ردیف باسکول اجازهٔ پیوند به فاکتور را نمی‌دهد.");
 
             var payload = new Dictionary<string, string>(row.Payload, StringComparer.Ordinal)
@@ -157,7 +174,8 @@ namespace MazandashtInvoiceStudio.Services
             };
             string afterHash = WeighbridgeImportService.HashPayload(payload);
             string payloadJson = WeighbridgeImportService.SerializePayload(payload);
-            string nextStatus = invoiceIssued ? InvoicedWorkflowStatus : row.WorkflowStatus;
+            string nextStatus = invoiceIssued ? InvoicedWorkflowStatus :
+                payloadChanged ? ReviewingWorkflowStatus : row.WorkflowStatus;
             string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
 
             using (var command = connection.CreateCommand())
@@ -205,7 +223,8 @@ WHERE RecordID=@id AND PayloadHash=@beforeHash AND WorkflowStatus=@oldStatus
                 throw new InvalidOperationException("پیوند فعلی فاکتور با ردیف باسکول سازگار نیست.");
             if (row.WorkflowStatus == InvoicedWorkflowStatus || IsIssued(invoice.Status))
                 throw new InvalidOperationException("پیوند ردیف فاکتورشده قابل حذف نیست؛ اصلاح سند صادرشده خارج از این مرحله است.");
-            if (row.WorkflowStatus != InitialWorkflowStatus && row.WorkflowStatus != ReviewingWorkflowStatus)
+            if (row.WorkflowStatus != InitialWorkflowStatus && row.WorkflowStatus != ReviewingWorkflowStatus &&
+                row.WorkflowStatus != ApprovedWorkflowStatus)
                 throw new InvalidOperationException("وضعیت فعلی ردیف باسکول اجازهٔ لغو پیوند را نمی‌دهد.");
 
             string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
@@ -300,10 +319,9 @@ FROM WeighbridgeRows WHERE RecordID=@id";
                 string.Equals(status, "ارسال‌شده برای چاپ", StringComparison.Ordinal);
         }
 
-        private static bool IsLinkableWorkflowStatus(string status)
+        private static bool IsApprovedWorkflowStatus(string status)
         {
-            return string.Equals(status, InitialWorkflowStatus, StringComparison.Ordinal) ||
-                string.Equals(status, ReviewingWorkflowStatus, StringComparison.Ordinal);
+            return string.Equals(status, ApprovedWorkflowStatus, StringComparison.Ordinal);
         }
 
         private static decimal DecimalValue(string value)

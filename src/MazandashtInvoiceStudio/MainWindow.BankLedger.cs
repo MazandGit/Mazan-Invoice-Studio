@@ -201,43 +201,201 @@ namespace MazandashtInvoiceStudio
 
             var grid = new DataGrid
             {
-                Name = "BankTransactionManagerGrid", AutoGenerateColumns = false, IsReadOnly = true,
+                Name = "BankTransactionManagerGrid", AutoGenerateColumns = false, IsReadOnly = false,
                 CanUserAddRows = false, CanUserDeleteRows = false, SelectionMode = DataGridSelectionMode.Single,
                 RowHeight = 36, MinHeight = 260, HeadersVisibility = DataGridHeadersVisibility.Column,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
-            AddBankLedgerColumn(grid, "تاریخ", "DateLabel", 100);
-            AddBankLedgerColumn(grid, "ساعت", "TimeLabel", 75);
-            AddBankLedgerColumn(grid, "عملیات", "OperationType", 105);
-            AddBankLedgerColumn(grid, "طرف حساب", "CustomerName", 145);
-            AddBankLedgerColumn(grid, "کد حساب", "CustomerCode", 105);
-            AddBankLedgerColumn(grid, "گروه", "GroupName", 95);
-            AddBankLedgerColumn(grid, "زیرگروه", "SubgroupName", 100);
-            AddBankLedgerColumn(grid, "جهت", "DirectionLabel", 120);
-            AddBankLedgerColumn(grid, "بانک", "Bank", 105);
-            AddBankLedgerColumn(grid, "شناسه / پیگیری", "Reference", 125);
-            AddBankLedgerColumn(grid, "واریز", "DepositLabel", 100);
-            AddBankLedgerColumn(grid, "برداشت", "WithdrawalLabel", 100);
-            AddBankLedgerColumn(grid, "مانده حساب", "BalanceLabel", 110);
-            AddBankLedgerColumn(grid, "مبلغ قابل تخصیص", "AmountLabel", 115);
+            var protectedIdentityColumns = new System.Collections.Generic.HashSet<DataGridColumn>();
+            DataGridTextColumn editableText(string header, string property, double width, bool identity = false)
+            {
+                var column = new DataGridTextColumn
+                {
+                    Header = header,
+                    Binding = new Binding(property) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+                    IsReadOnly = false,
+                    Width = new DataGridLength(width),
+                    MinWidth = Math.Max(65, width - 20)
+                };
+                var display = new Style(typeof(TextBlock));
+                display.Setters.Add(new Setter(FrameworkElement.FlowDirectionProperty, FlowDirection.LeftToRight));
+                column.ElementStyle = display;
+                var editor = new Style(typeof(TextBox));
+                editor.Setters.Add(new Setter(FrameworkElement.FlowDirectionProperty, FlowDirection.LeftToRight));
+                column.EditingElementStyle = editor;
+                grid.Columns.Add(column);
+                if (identity) protectedIdentityColumns.Add(column);
+                return column;
+            }
+            DataGridComboBoxColumn editableChoice(string header, string property, string[] choices, double width, bool identity = false)
+            {
+                var column = new DataGridComboBoxColumn
+                {
+                    Header = header, ItemsSource = choices,
+                    SelectedItemBinding = new Binding(property) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+                    IsReadOnly = false, Width = new DataGridLength(width), MinWidth = Math.Max(65, width - 20)
+                };
+                grid.Columns.Add(column);
+                if (identity) protectedIdentityColumns.Add(column);
+                return column;
+            }
+            var dateBinding = new Binding("TransactionDate")
+            {
+                Mode = BindingMode.TwoWay, Converter = new JalaliDateConverter(), UpdateSourceTrigger = UpdateSourceTrigger.LostFocus,
+                ValidatesOnExceptions = true
+            };
+            dateBinding.ValidationRules.Add(new JalaliDateValidationRule());
+            var transactionDateColumn = new DataGridTextColumn
+            {
+                Header = "تاریخ", Binding = dateBinding, IsReadOnly = false, Width = new DataGridLength(105), MinWidth = 85
+            };
+            grid.Columns.Add(transactionDateColumn); protectedIdentityColumns.Add(transactionDateColumn);
+            editableText("ساعت", "TransactionTime", 75, true);
+            editableText("عملیات", "OperationType", 105, true);
+            editableText("طرف حساب", "CustomerName", 145, true);
+            editableText("کد حساب", "CustomerCode", 105, true);
+            editableText("گروه", "GroupName", 95, true);
+            editableText("زیرگروه", "SubgroupName", 100, true);
+            editableChoice("جهت", "DirectionChoice", new[] { "", "دریافت / واریز", "پرداخت / برداشت" }, 125, true);
+            editableText("بانک", "Bank", 105);
+            editableText("شناسه / پیگیری", "Reference", 125);
+            editableText("واریز دقیق", "DepositExact", 100, true);
+            editableText("برداشت دقیق", "WithdrawalExact", 100, true);
+            editableText("مانده دقیق", "SourceBalanceExact", 110, true);
+            var amountBinding = new Binding("Amount")
+            {
+                Mode = BindingMode.TwoWay, Converter = new LocalizedNumberConverter(),
+                UpdateSourceTrigger = UpdateSourceTrigger.LostFocus, ValidatesOnExceptions = true
+            };
+            amountBinding.ValidationRules.Add(new LocalizedNumberValidationRule());
+            var amountColumn = new DataGridTextColumn
+            {
+                Header = "مبلغ قابل تخصیص", Binding = amountBinding, IsReadOnly = false,
+                Width = new DataGridLength(125), MinWidth = 100
+            };
+            grid.Columns.Add(amountColumn); protectedIdentityColumns.Add(amountColumn);
             AddBankLedgerColumn(grid, "تخصیص فعال", "AllocatedAmountLabel", 115);
             AddBankLedgerColumn(grid, "آزاد", "AvailableAmountLabel", 105);
-            AddBankLedgerColumn(grid, "واحد", "Currency", 75);
-            AddBankLedgerColumn(grid, "وضعیت تأیید", "ConfirmationLabel", 110);
+            editableChoice("واحد", "Currency", new[] { "", "تومان", "ریال" }, 85, true);
+            editableChoice("وضعیت تأیید", "ConfirmationChoice", new[] { "", "در انتظار تأیید", "تأییدشده" }, 125);
             AddBankLedgerCompletionColumn(grid);
             AddBankLedgerColumn(grid, "ردیف تراکنش", "SourceRecordNumber", 90);
+            AddBankLedgerColumn(grid, "شناسه مبدأ", "ExternalTransactionId", 125);
             AddBankLedgerColumn(grid, "فایل مبدأ", "SourceFileName", 145);
             AddBankLedgerColumn(grid, "شیت مبدأ", "SourceSheet", 100);
             AddBankLedgerColumn(grid, "ردیف فایل", "SourceRowNumber", 80);
-            AddBankLedgerColumn(grid, "شرح و ستون‌های مکمل", "Description", 260);
-            AddBankLedgerColumn(grid, "هشدار واردسازی", "ImportWarnings", 240);
+            editableText("شرح و ستون‌های مکمل", "Description", 260);
+            editableText("هشدار واردسازی", "ImportWarnings", 240);
+
             string selectedId = "";
+            Action reloadLedger = null;
+            Func<BankTransaction, System.Threading.Tasks.Task> saveLedgerRowAsync = null;
+            var bankRowStyle = new Style(typeof(DataGridRow), (Style)FindResource(typeof(DataGridRow)));
+            var allocatedTrigger = new DataTrigger { Binding = new Binding("HasActiveAllocation"), Value = true };
+            allocatedTrigger.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(237, 240, 242))));
+            allocatedTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(112, 122, 130))));
+            allocatedTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, .78d));
+            bankRowStyle.Triggers.Add(allocatedTrigger);
+            var selectedAllocated = new MultiDataTrigger();
+            selectedAllocated.Conditions.Add(new Condition(new Binding("HasActiveAllocation"), true));
+            selectedAllocated.Conditions.Add(new Condition(new Binding("IsSelected") { RelativeSource = new RelativeSource(RelativeSourceMode.Self) }, true));
+            selectedAllocated.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(237, 240, 242))));
+            selectedAllocated.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(112, 122, 130))));
+            bankRowStyle.Triggers.Add(selectedAllocated);
+            grid.RowStyle = bankRowStyle;
+            grid.BeginningEdit += (sender, args) =>
+            {
+                var row = args.Row.Item as BankTransaction;
+                if (row == null || !row.IsEditing || row.HasActiveAllocation ||
+                    (row.HasAllocationHistory && protectedIdentityColumns.Contains(args.Column)))
+                    args.Cancel = true;
+            };
+
+            var actionTemplate = new DataTemplate();
+            var actionPanel = new FrameworkElementFactory(typeof(StackPanel));
+            actionPanel.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+            var editButton = new FrameworkElementFactory(typeof(Button));
+            editButton.Name = "BankLedgerEditButton";
+            editButton.SetValue(ContentControl.ContentProperty, "✎");
+            editButton.SetValue(Control.ToolTipProperty, "ویرایش همین ردیف");
+            editButton.SetValue(Control.WidthProperty, 30d); editButton.SetValue(Control.HeightProperty, 27d);
+            editButton.SetValue(Control.PaddingProperty, new Thickness(2)); editButton.SetValue(Control.MarginProperty, new Thickness(1));
+            editButton.SetBinding(FrameworkElement.TagProperty, new Binding());
+            editButton.SetBinding(UIElement.IsEnabledProperty, new Binding("CanEdit"));
+            editButton.AddHandler(Button.ClickEvent, new RoutedEventHandler((sender, args) =>
+            {
+                var row = (sender as Button)?.Tag as BankTransaction;
+                if (row == null || !row.CanEdit) return;
+                row.IsEditing = true;
+                grid.SelectedItem = row;
+                DataGridColumn first = grid.Columns.FirstOrDefault(column => !column.IsReadOnly &&
+                    (!row.HasAllocationHistory || !protectedIdentityColumns.Contains(column)));
+                if (first != null)
+                {
+                    grid.CurrentCell = new DataGridCellInfo(row, first);
+                    Dispatcher.BeginInvoke(new Action(() => { grid.Focus(); grid.BeginEdit(); }), System.Windows.Threading.DispatcherPriority.Input);
+                }
+            }));
+            var confirmButton = new FrameworkElementFactory(typeof(Button));
+            confirmButton.Name = "BankLedgerConfirmButton";
+            confirmButton.SetValue(ContentControl.ContentProperty, "✓");
+            confirmButton.SetValue(Control.ToolTipProperty, "ثبت تغییرات همین ردیف");
+            confirmButton.SetValue(Control.WidthProperty, 30d); confirmButton.SetValue(Control.HeightProperty, 27d);
+            confirmButton.SetValue(Control.PaddingProperty, new Thickness(2)); confirmButton.SetValue(Control.MarginProperty, new Thickness(1));
+            confirmButton.SetValue(Control.ForegroundProperty, Brushes.ForestGreen);
+            confirmButton.SetValue(Control.FontWeightProperty, FontWeights.Bold);
+            confirmButton.SetBinding(FrameworkElement.TagProperty, new Binding());
+            confirmButton.SetBinding(UIElement.IsEnabledProperty, new Binding("CanEdit"));
+            confirmButton.AddHandler(Button.ClickEvent, new RoutedEventHandler((sender, args) =>
+            {
+                var row = (sender as Button)?.Tag as BankTransaction;
+                if (row != null && row.IsEditing && saveLedgerRowAsync != null) _ = saveLedgerRowAsync(row);
+            }));
+            var cancelButton = new FrameworkElementFactory(typeof(Button));
+            cancelButton.Name = "BankLedgerCancelButton";
+            cancelButton.SetValue(ContentControl.ContentProperty, "↶");
+            cancelButton.SetValue(Control.ToolTipProperty, "لغو ویرایش و بازخوانی ردیف");
+            cancelButton.SetValue(Control.WidthProperty, 30d); cancelButton.SetValue(Control.HeightProperty, 27d);
+            cancelButton.SetValue(Control.PaddingProperty, new Thickness(2)); cancelButton.SetValue(Control.MarginProperty, new Thickness(1));
+            cancelButton.SetBinding(FrameworkElement.TagProperty, new Binding());
+            cancelButton.AddHandler(Button.ClickEvent, new RoutedEventHandler((sender, args) =>
+            {
+                var row = (sender as Button)?.Tag as BankTransaction;
+                if (row == null) return;
+                row.IsEditing = false;
+                if (reloadLedger != null) reloadLedger();
+                message.Text = "ویرایش ردیف لغو شد؛ اطلاعات ذخیره‌شده دوباره بارگذاری شدند.";
+            }));
+            actionPanel.AppendChild(editButton); actionPanel.AppendChild(confirmButton); actionPanel.AppendChild(cancelButton);
+            actionTemplate.VisualTree = actionPanel;
+            var editingTrigger = new DataTrigger { Binding = new Binding("IsEditing"), Value = true };
+            editingTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "BankLedgerEditButton"));
+            actionTemplate.Triggers.Add(editingTrigger);
+            var notEditingTrigger = new DataTrigger { Binding = new Binding("IsEditing"), Value = false };
+            notEditingTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "BankLedgerConfirmButton"));
+            notEditingTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "BankLedgerCancelButton"));
+            actionTemplate.Triggers.Add(notEditingTrigger);
+            grid.Columns.Add(new DataGridTemplateColumn { Header = "ویرایش", CellTemplate = actionTemplate, IsReadOnly = true, Width = new DataGridLength(104), MinWidth = 100 });
+
             string selectedUpdatedAt = "";
             decimal selectedAllocatedAmount = 0m;
             string selectedConfirmationState = "";
+            Action setFormAccess = () =>
+            {
+                var selected = grid.SelectedItem as BankTransaction;
+                bool canEdit = selected == null || !selected.HasActiveAllocation;
+                customer.IsEnabled = canEdit; date.IsEnabled = canEdit; direction.IsEnabled = canEdit;
+                amount.IsEnabled = canEdit; currency.IsEnabled = canEdit; bank.IsEnabled = canEdit;
+                reference.IsEnabled = canEdit; state.IsEnabled = canEdit; description.IsEnabled = canEdit;
+                save.IsEnabled = selected == null || (!selected.IsImported && canEdit);
+                toggle.IsEnabled = selected != null && canEdit &&
+                    (selected.ConfirmationState == "pending" || selected.ConfirmationState == "confirmed");
+                delete.IsEnabled = selected != null && canEdit && !selected.HasAllocationHistory;
+                receipt.IsEnabled = selected != null;
+            };
             grid.SelectionChanged += (sender, args) =>
             {
-                if (!(grid.SelectedItem is BankTransaction selected)) return;
+                if (!(grid.SelectedItem is BankTransaction selected)) { setFormAccess(); return; }
                 customer.SelectedValue = selected.CustomerCode;
                 date.Text = selected.TransactionDate.HasValue ? PersianText.Digits(JalaliDate.Format(selected.TransactionDate.Value)) : "";
                 direction.SelectedIndex = selected.Direction == "debit" ? 1 : 0;
@@ -260,26 +418,53 @@ namespace MazandashtInvoiceStudio
                       (string.IsNullOrWhiteSpace(selected.ImportWarnings) ? "" : " هشدارها: " + selected.ImportWarnings)
                     : selected.AllocatedAmount > 0m
                         ? "این تراکنش تخصیص فعال دارد؛ مبلغ، تاریخ، طرف حساب، جهت و واحد آن قفل است. تغییر وضعیت تأیید بر ماندهٔ فاکتورهای صادرشده اثر می‌گذارد."
-                        : "تراکنش انتخاب‌شده تخصیص فعال ندارد. سابقهٔ تخصیص، حتی پس از لغو پیوند، هویت مالی آن را قفل می‌کند.";
+                        : selected.HasAllocationHistory
+                        ? "این تراکنش اکنون تخصیص فعال ندارد، اما سابقهٔ تخصیص، مبلغ، تاریخ، طرف حساب، جهت و واحد پول آن را قفل می‌کند."
+                        : "تراکنش انتخاب‌شده تخصیص فعال ندارد و آمادهٔ ویرایش امن است.";
+                setFormAccess();
             };
             DockPanel.SetDock(grid, Dock.Bottom); root.Children.Add(grid);
             Action clearForm = () =>
             {
-                selectedId = ""; receipt.IsEnabled = false; receipt.Content = "تصویر رسید تراکنش"; save.IsEnabled = true; toggle.IsEnabled = false; selectedUpdatedAt = ""; selectedAllocatedAmount = 0m; selectedConfirmationState = ""; grid.SelectedItem = null; customer.SelectedItem = null;
+                selectedId = ""; receipt.IsEnabled = false; receipt.Content = "تصویر رسید تراکنش"; save.IsEnabled = true; toggle.IsEnabled = false; delete.IsEnabled = false; selectedUpdatedAt = ""; selectedAllocatedAmount = 0m; selectedConfirmationState = ""; grid.SelectedItem = null; customer.SelectedItem = null;
                 date.Text = PersianText.Digits(JalaliDate.Format(DateTime.Today)); direction.SelectedIndex = 0;
                 amount.Text = "0"; currency.SelectedItem = invoice?.Options?.Currency ?? Database.GetSetting("CurrencyUnit", "تومان");
                 bank.Clear(); reference.Clear(); description.Clear(); state.SelectedIndex = 0;
+                setFormAccess();
                 message.Text = "تراکنش جدید آماده است؛ ثبت، آن را فقط در دفتر بانکی ذخیره می‌کند و پرداخت فاکتوری نمی‌سازد.";
             };
             Action reload = () =>
             {
                 string keep = selectedId;
                 List<BankTransaction> rows = BankTransactionLedgerService.LoadAll();
+                grid.ItemsSource = null;
                 grid.ItemsSource = rows;
                 grid.SelectedItem = rows.FirstOrDefault(row => row.TransactionId == keep);
+                setFormAccess();
                 if (rows.Count == 0) message.Text = "دفتر بانکی خالی است؛ برای شروع «تراکنش جدید» را بزنید.";
             };
+            reloadLedger = reload;
             root.Tag = (Action)reload;
+            saveLedgerRowAsync = async row =>
+            {
+                if (row == null || !row.IsEditing) return;
+                if (!grid.CommitEdit(DataGridEditingUnit.Cell, true) || !grid.CommitEdit(DataGridEditingUnit.Row, true))
+                {
+                    message.Text = "مقدار ویرایشی معتبر نیست؛ سلول مشخص‌شده را اصلاح کنید.";
+                    return;
+                }
+                root.IsEnabled = false;
+                try
+                {
+                    string backup = await System.Threading.Tasks.Task.Run(() => BankTransactionLedgerService.UpdateFromLedger(row));
+                    row.IsEditing = false;
+                    selectedId = row.TransactionId;
+                    reload();
+                    message.Text = "ویرایش ردیف دفتر بانکی ثبت شد؛ فرادادهٔ مبدأ و پیوندهای امن حفظ شدند. پشتیبان: " + System.IO.Path.GetFileName(backup);
+                }
+                catch (Exception ex) { message.Text = ex.Message; }
+                finally { root.IsEnabled = true; }
+            };
             import.Click += (sender, args) =>
             {
                 var file = new OpenFileDialog

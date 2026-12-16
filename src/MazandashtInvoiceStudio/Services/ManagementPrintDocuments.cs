@@ -11,6 +11,17 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal static class InternalPrintLayout
     {
+        private static readonly Brush GridStroke = FrozenBrush(190, 199, 205);
+        private static readonly Brush LabelFill = FrozenBrush(232, 237, 240);
+        private static readonly Brush AlternateRowFill = FrozenBrush(247, 249, 251);
+
+        private static Brush FrozenBrush(byte red, byte green, byte blue)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+            brush.Freeze();
+            return brush;
+        }
+
         internal static FlowDocument Create(double marginScale = 1d)
         {
             var paper = PrintLayout.Paper();
@@ -61,7 +72,13 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static Table Table(double usableWidth, params double[] proportions)
         {
-            var table = new Table { CellSpacing = 0, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(.3) };
+            var table = new Table
+            {
+                CellSpacing = 0,
+                BorderBrush = GridStroke,
+                BorderThickness = new Thickness(.45),
+                Margin = new Thickness(0, 2, 0, 4)
+            };
             foreach (double proportion in proportions) table.Columns.Add(new TableColumn { Width = new GridLength(usableWidth * proportion) });
             table.RowGroups.Add(new TableRowGroup());
             return table;
@@ -73,9 +90,9 @@ namespace MazandashtInvoiceStudio.Services
             var cell = new TableCell(paragraph)
             {
                 Padding = new Thickness(4, 3, 4, 3),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(190, 199, 205)),
+                BorderBrush = GridStroke,
                 BorderThickness = new Thickness(.45),
-                Background = heading ? new SolidColorBrush(Color.FromRgb(232, 237, 240)) : Brushes.White,
+                Background = heading ? LabelFill : Brushes.White,
                 ColumnSpan = columnSpan
             };
             row.Cells.Add(cell);
@@ -84,9 +101,15 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static TableRow AddRow(Table table, params string[] values)
         {
+            var rows = table.RowGroups[0].Rows;
+            bool alternate = rows.Count % 2 == 1;
             var row = new TableRow();
-            table.RowGroups[0].Rows.Add(row);
-            foreach (string value in values) Cell(row, value);
+            rows.Add(row);
+            foreach (string value in values)
+            {
+                var cell = Cell(row, value);
+                if (alternate) cell.Background = AlternateRowFill;
+            }
             return row;
         }
 

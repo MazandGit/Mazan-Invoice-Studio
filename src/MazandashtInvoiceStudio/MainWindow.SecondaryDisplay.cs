@@ -140,8 +140,8 @@ namespace MazandashtInvoiceStudio
             header.Children.Add(controls);
             root.Children.Add(header);
 
-            var metrics = new UniformGrid { Columns = 4, Rows = 2, Margin = new Thickness(0, 0, 0, 14) };
-            string[] metricTitles = { "خرید ثبت‌شده", "فروش ثبت‌شده", "مطالبات", "بدهی", "پرداخت ثبت‌شده", "دریافت ثبت‌شده", "وزن خالص خرید", "سبد خرید" };
+            var metrics = new UniformGrid { Columns = 3, Rows = 3, Margin = new Thickness(0, 0, 0, 14) };
+            string[] metricTitles = { "خرید ثبت‌شده", "فروش ثبت‌شده", "مطالبات", "بدهی", "پرداخت ثبت‌شده", "دریافت ثبت‌شده", "وزن خالص فاکتورشده · ورودی", "وزن خالص فاکتورشده · خروجی", "سبد خرید" };
             metricValues = new TextBlock[metricTitles.Length];
             for (int index = 0; index < metricTitles.Length; index++)
             {
@@ -209,10 +209,10 @@ namespace MazandashtInvoiceStudio
                 var data = await load(Convert.ToString(currencyChoice.SelectedItem), periodChoice.SelectedIndex);
                 if (!IsVisible || current != generation) return;
                 string currency = Convert.ToString(currencyChoice.SelectedItem);
-                decimal[] values = { data.Purchases, data.Sales, data.Receivables, data.Payables, data.Paid, data.Received, data.NetPurchased, data.Baskets };
+                decimal[] values = { data.Purchases, data.Sales, data.Receivables, data.Payables, data.Paid, data.Received, data.NetPurchased, data.NetSold, data.Baskets };
                 for (int index = 0; index < values.Length; index++)
                 {
-                    string unit = index == 6 ? " کیلوگرم" : index == 7 ? " عدد" : " " + currency;
+                    string unit = index == 6 || index == 7 ? " کیلوگرم" : index == 8 ? " عدد" : " " + currency;
                     metricValues[index].Text = PersianText.Digits(values[index].ToString("#,0.##", CultureInfo.InvariantCulture)) + unit;
                 }
                 recentGrid.ItemsSource = data.Recent.DefaultView;

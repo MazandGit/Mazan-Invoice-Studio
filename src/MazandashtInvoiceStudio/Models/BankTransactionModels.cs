@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.ComponentModel;
 using MazandashtInvoiceStudio.Core;
 
 namespace MazandashtInvoiceStudio.Models
@@ -7,8 +8,11 @@ namespace MazandashtInvoiceStudio.Models
     /// <summary>
     /// A bank-statement transaction, independent from invoice-owned Payments.
     /// </summary>
-    public sealed class BankTransaction
+    public sealed class BankTransaction : INotifyPropertyChanged
     {
+        private bool isEditing;
+        public event PropertyChangedEventHandler PropertyChanged;
+
         public string TransactionId { get; set; } = "";
         public string CustomerCode { get; set; } = "";
         public string CustomerName { get; set; } = "";
@@ -42,6 +46,30 @@ namespace MazandashtInvoiceStudio.Models
         public string ReceiptEvidenceLabel => HasReceiptEvidence ? "مشاهده / تغییر رسید" : "افزودن تصویر رسید";
         public decimal AllocatedAmount { get; set; }
         public decimal AllocatedToCurrentInvoiceAmount { get; set; }
+        public bool HasAllocationHistory { get; set; }
+        public bool HasActiveAllocation => AllocatedAmount > 0m;
+        public bool CanEdit => !HasActiveAllocation;
+        public bool CanEditIdentity => !HasAllocationHistory;
+        public bool IsEditing
+        {
+            get => isEditing;
+            set
+            {
+                if (isEditing == value) return;
+                isEditing = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEditing)));
+            }
+        }
+        public string DirectionChoice
+        {
+            get => Direction == "debit" ? "پرداخت / برداشت" : Direction == "credit" ? "دریافت / واریز" : "";
+            set => Direction = value == "پرداخت / برداشت" ? "debit" : value == "دریافت / واریز" ? "credit" : "";
+        }
+        public string ConfirmationChoice
+        {
+            get => ConfirmationState == "confirmed" ? "تأییدشده" : ConfirmationState == "pending" ? "در انتظار تأیید" : "";
+            set => ConfirmationState = value == "تأییدشده" ? "confirmed" : value == "در انتظار تأیید" ? "pending" : "";
+        }
         public bool IsImported => !string.IsNullOrWhiteSpace(SourceFileName);
         public string SourceLocation => (string.IsNullOrWhiteSpace(SourceFileName) ? "دفتر دستی" : SourceFileName) +
             (string.IsNullOrWhiteSpace(SourceSheet) ? "" : " / " + SourceSheet) +
