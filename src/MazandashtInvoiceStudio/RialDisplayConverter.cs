@@ -13,8 +13,12 @@ namespace MazandashtInvoiceStudio
             try
             {
                 decimal rial=System.Convert.ToDecimal(value??0m,CultureInfo.InvariantCulture);
-                decimal shown=rial;
-                return PersianText.Digits(shown.ToString("0.############################",CultureInfo.InvariantCulture));
+                string code=FinancialLedgerService.DisplayCurrencyCode();
+                decimal shown=FinancialLedgerService.ConvertRialForDisplay(rial,code,DateTime.Today);
+                int decimals=FinancialLedgerService.DisplayCurrencyDecimals();
+                string format=decimals>0?"#,0."+new string('0',decimals):
+                    string.Equals(code,"IRR",StringComparison.OrdinalIgnoreCase)?"#,0.################":"#,0";
+                return PersianText.Digits(shown.ToString(format,CultureInfo.InvariantCulture));
             }
             catch{return "—";}
         }
@@ -22,7 +26,8 @@ namespace MazandashtInvoiceStudio
         public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)
         {
             if(!LocalizedNumberParser.TryParseDecimal(System.Convert.ToString(value,culture),out decimal shown))return Binding.DoNothing;
-            return shown;
+            try{return FinancialLedgerService.ConvertDisplayToRial(shown,FinancialLedgerService.DisplayCurrencyCode(),DateTime.Today);}
+            catch{return Binding.DoNothing;}
         }
     }
 }
