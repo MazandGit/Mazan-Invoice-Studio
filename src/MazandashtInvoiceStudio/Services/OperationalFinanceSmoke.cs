@@ -135,6 +135,24 @@ VALUES('BANK-001','بانک آزمایشی','حساب اول','123','IR0001','IR
                 Assert(FinancialLedgerService.GetBankBookBalance(second)==750000m,"destination bank book balance is incorrect");
                 OperationalEntryService.PostFinancialOperation("income",null,5000m,new DateTime(2026,1,3,8,0,0),first,"درآمد واریزشده به بانک");
                 Assert(FinancialLedgerService.GetBankBookBalance(first)==504000m,"income bank deposit did not update its independent bank book");
+                var bankRows=BankBookService.LoadStatement(first,new DateTime(2026,1,1),new DateTime(2026,1,3));
+                Assert(bankRows.Rows.Count==4&&Convert.ToDecimal(bankRows.ExtendedProperties["OpeningBalanceRial"],CultureInfo.InvariantCulture)==1000000m,
+                    "bank statement did not return all transactions and the correct opening balance");
+                var ids=bankRows.Rows.Cast<DataRow>().Select(row=>Convert.ToInt64(row["Id"],CultureInfo.InvariantCulture)).ToList();
+                string reconciliation=BankBookService.Reconcile(first,new DateTime(2026,1,1),new DateTime(2026,1,3),1000000m,504000m,ids,"تطبیق آزمایشی");
+                Assert(Convert.ToString(Scalar("SELECT Status FROM BankReconciliations WHERE Uid=@uid",("@uid",reconciliation)))=="balanced"&&
+                    Convert.ToInt32(Scalar("SELECT COUNT(*) FROM BankReconciliationItems WHERE ReconciliationUid=@uid",("@uid",reconciliation)),CultureInfo.InvariantCulture)==4,
+                    "bank statement reconciliation did not persist a balanced matched session");
+                Assert(BankBookService.LoadStatement(first,new DateTime(2026,1,1),new DateTime(2026,1,3),true).Rows.Count==0,
+                    "reconciled bank transactions were still included in the unmatched queue");
+                bool rematchRejected=false;
+                try{BankBookService.Reconcile(first,new DateTime(2026,1,1),new DateTime(2026,1,3),1000000m,504000m,ids,"تطبیق تکراری");}
+                catch(InvalidOperationException){rematchRejected=true;}
+                Assert(rematchRejected,"bank transaction was allowed to be reconciled more than once");
+                var trialBalance=BankBookService.TrialBalance(new DateTime(2026,1,1),new DateTime(2026,1,31));
+                decimal trialDebit=trialBalance.Rows.Cast<DataRow>().Sum(row=>Convert.ToDecimal(row["بدهکار ریال"],CultureInfo.InvariantCulture));
+                decimal trialCredit=trialBalance.Rows.Cast<DataRow>().Sum(row=>Convert.ToDecimal(row["بستانکار ریال"],CultureInfo.InvariantCulture));
+                Assert(trialDebit==trialCredit&&trialDebit>0m,"trial balance does not balance for posted journal entries");
 
                 string duplicateSource="SRC-UNIQUE-001";
                 Execute(@"INSERT INTO BankTransactions(Uid,BankAccountId,TransactionDate,Direction,TransactionType,AmountRialExact,SourceKey,CreatedAt)
