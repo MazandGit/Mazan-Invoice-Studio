@@ -508,7 +508,7 @@ namespace MazandashtInvoiceStudio
             var actionPanel=new FrameworkElementFactory(typeof(StackPanel));actionPanel.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
             var editButton=new FrameworkElementFactory(typeof(Button));editButton.Name="WeighbridgeEditButton";
             editButton.SetValue(Button.ContentProperty,"✎");editButton.SetValue(Button.ToolTipProperty,"ویرایش ردیف ذخیره‌شده");
-            editButton.SetValue(Button.WidthProperty,28d);editButton.SetValue(Button.HeightProperty,26d);editButton.SetValue(Button.PaddingProperty,new Thickness(1));editButton.SetValue(Button.MarginProperty,new Thickness(1));
+            editButton.SetValue(Button.WidthProperty,28d);editButton.SetValue(Button.HeightProperty,26d);editButton.SetValue(Button.MinWidthProperty,24d);editButton.SetValue(Button.MinHeightProperty,24d);editButton.SetValue(Button.PaddingProperty,new Thickness(1));editButton.SetValue(Button.MarginProperty,new Thickness(1));
             editButton.SetBinding(FrameworkElement.TagProperty,new Binding());editButton.SetBinding(UIElement.IsEnabledProperty,new Binding("CanEdit"));
             editButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
             {
@@ -520,7 +520,7 @@ namespace MazandashtInvoiceStudio
             }));
             var saveRowButton=new FrameworkElementFactory(typeof(Button));saveRowButton.Name="WeighbridgeSaveRowButton";
             saveRowButton.SetValue(Button.ContentProperty,"✓");saveRowButton.SetValue(Button.ToolTipProperty,"اعتبارسنجی و ثبت ردیف");
-            saveRowButton.SetValue(Button.WidthProperty,28d);saveRowButton.SetValue(Button.HeightProperty,26d);saveRowButton.SetValue(Button.PaddingProperty,new Thickness(1));saveRowButton.SetValue(Button.MarginProperty,new Thickness(1));
+            saveRowButton.SetValue(Button.WidthProperty,28d);saveRowButton.SetValue(Button.HeightProperty,26d);saveRowButton.SetValue(Button.MinWidthProperty,24d);saveRowButton.SetValue(Button.MinHeightProperty,24d);saveRowButton.SetValue(Button.PaddingProperty,new Thickness(1));saveRowButton.SetValue(Button.MarginProperty,new Thickness(1));
             saveRowButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);saveRowButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
             saveRowButton.SetBinding(FrameworkElement.TagProperty,new Binding());saveRowButton.SetBinding(UIElement.IsEnabledProperty,new Binding("CanSave"));
             saveRowButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
@@ -540,7 +540,7 @@ namespace MazandashtInvoiceStudio
             }));
             var cancelEditButton=new FrameworkElementFactory(typeof(Button));cancelEditButton.Name="WeighbridgeCancelEditButton";
             cancelEditButton.SetValue(Button.ContentProperty,"↶");cancelEditButton.SetValue(Button.ToolTipProperty,"لغو و بارگذاری مجدد ردیف");
-            cancelEditButton.SetValue(Button.WidthProperty,28d);cancelEditButton.SetValue(Button.HeightProperty,26d);cancelEditButton.SetValue(Button.PaddingProperty,new Thickness(1));cancelEditButton.SetValue(Button.MarginProperty,new Thickness(1));
+            cancelEditButton.SetValue(Button.WidthProperty,28d);cancelEditButton.SetValue(Button.HeightProperty,26d);cancelEditButton.SetValue(Button.MinWidthProperty,24d);cancelEditButton.SetValue(Button.MinHeightProperty,24d);cancelEditButton.SetValue(Button.PaddingProperty,new Thickness(1));cancelEditButton.SetValue(Button.MarginProperty,new Thickness(1));
             cancelEditButton.SetBinding(FrameworkElement.TagProperty,new Binding());
             cancelEditButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
             {
