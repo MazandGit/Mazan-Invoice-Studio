@@ -230,7 +230,8 @@ jobs:
           "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Out-File -FilePath "${galleryPackage}.sha256" -Encoding ascii
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-          Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V151_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/V150_USER_GUIDE_FA.md -Force
           Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/V140_USER_GUIDE_FA.md -Force
           Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
           Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force

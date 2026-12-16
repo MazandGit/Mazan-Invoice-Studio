@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio
         private Canvas mindMazanConcept;
         private Button mindMazanDashboardButton;
         private Button mindMazanNewInvoiceButton;
+        private Button mindMazanGuideButton;
 
         private void About_Click(object sender, RoutedEventArgs e) => ShowMindMazanAbout();
 
@@ -126,11 +127,36 @@ namespace MazandashtInvoiceStudio
             };
             AutomationProperties.SetName(mindMazanNewInvoiceButton, "شروع ثبت فاکتور خرید از صفحه معرفی MindMazan");
             actions.Children.Add(mindMazanNewInvoiceButton);
+            mindMazanGuideButton = new Button
+            {
+                Name = "MindMazanGuideButton",
+                Content = "راهنمای شروع سریع",
+                MinWidth = 150,
+                Margin = new Thickness(3),
+                Padding = new Thickness(12, 6, 12, 6),
+                Background = new SolidColorBrush(Color.FromArgb(42, 255, 255, 255)),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(120, 236, 248, 240)),
+                BorderThickness = new Thickness(1)
+            };
+            mindMazanGuideButton.Click += (sender, args) => ShowUserGuide();
+            AutomationProperties.SetName(mindMazanGuideButton, "بازکردن راهنمای شروع سریع مازندشت");
+            actions.Children.Add(mindMazanGuideButton);
             introduction.Children.Add(actions);
             Grid.SetColumn(introduction, 1);
             heroGrid.Children.Add(introduction);
             hero.Child = heroGrid;
             mindMazanAboutView.Children.Add(hero);
+
+            mindMazanAboutView.Children.Add(AboutCard(
+                "استفادهٔ پیوسته، بدون قفل زمانی یا سهمیهٔ اسناد",
+                "این نسخه تاریخ انقضا، اشتراک اجباری، فعال‌سازی اینترنتی یا سهمیهٔ تعداد فاکتور ندارد. شماره‌گذاری فاکتور برای تعداد بسیار بزرگ نیز ادامه پیدا می‌کند و کار ثبت و مرور اطلاعات به اتصال اینترنت وابسته نیست. عمر عملی برنامه به پشتیبانی Windows و .NET، فضای ذخیره‌سازی، سلامت پایگاه داده و نگهداری نسخهٔ پشتیبان بستگی دارد؛ کارکرد ابدی سخت‌افزار را نمی‌توان تضمین کرد. محدودیت‌های ایمنی پردازش فایل ورودی بزرگ، سهمیهٔ تعداد اسناد ذخیره‌شده نیستند.",
+                "#F7F5EB", "#946D2B"));
+            var usagePrinciples = new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, 0, 9) };
+            usagePrinciples.Children.Add(AboutPrinciple("بدون تاریخ انقضا", "برای استفاده از برنامه مهلت آزمایشی یا پایان اعتبار تعریف نشده است."));
+            usagePrinciples.Children.Add(AboutPrinciple("بدون سهمیهٔ فاکتور", "تعداد فاکتور به‌عنوان محدودیت مجوزی سقف‌گذاری نشده است؛ ظرفیت دیسک و دستگاه طبیعی است."));
+            usagePrinciples.Children.Add(AboutPrinciple("مالکیت داده با شما", "پایگاه داده به‌صورت محلی نگهداری می‌شود؛ نسخهٔ پشتیبان مستقل را جدی بگیرید."));
+            mindMazanAboutView.Children.Add(usagePrinciples);
 
             mindMazanAboutView.Children.Add(AboutCard(
                 "پیشکش به اهل دقت و اعتماد",
@@ -432,9 +458,10 @@ namespace MazandashtInvoiceStudio
                 { "۰۱  ·  کالا و وزن", "۰۲  ·  محاسبه و فاکتور", "۰۳  ·  پرداخت و تسویه", "۰۴  ·  گزارش و تصمیم" }))
                 throw new InvalidOperationException("MindMazan concept graphic does not show the intended operating path.");
             if (mindMazanAboutHeading.FontFamily != AppTypography.Resolve() ||
-                !mindMazanDashboardButton.IsEnabled || !mindMazanNewInvoiceButton.IsEnabled)
+                !mindMazanDashboardButton.IsEnabled || !mindMazanNewInvoiceButton.IsEnabled ||
+                mindMazanGuideButton == null || !mindMazanGuideButton.IsEnabled)
                 throw new InvalidOperationException("MindMazan page typography or navigation actions are unavailable.");
-            var descriptions = string.Join(" ", new[] { "SQLite", "تحویل و تسویهٔ جداگانه", "روال پیشنهادی روزانه", "حسابدار", "پشتیبان", "مجید عیسی‌پور", "@majideisapour" });
+            var descriptions = string.Join(" ", new[] { "SQLite", "تحویل و تسویهٔ جداگانه", "روال پیشنهادی روزانه", "بدون تاریخ انقضا", "سهمیهٔ تعداد فاکتور", "حسابدار", "پشتیبان", "مجید عیسی‌پور", "@majideisapour" });
             string pageText = string.Join(" ", mindMazanAboutView.Children.OfType<FrameworkElement>().SelectMany(CollectAboutText));
             if (descriptions.Split(' ').Any(word => !pageText.Contains(word)))
                 throw new InvalidOperationException("MindMazan page is missing management, accounting or training guidance.");

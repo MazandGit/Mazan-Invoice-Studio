@@ -4,6 +4,7 @@ using System.Data;
 using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
+using System.Numerics;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Core;
 
@@ -302,16 +303,17 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             using (var connection = Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
-                int next = 1;
+                BigInteger next = BigInteger.One;
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
                     command.CommandText = "SELECT Value FROM Settings WHERE Key='NextInvoiceNo'";
                     var value = command.ExecuteScalar();
                     if (value != null && value != DBNull.Value)
-                        int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out next);
+                        BigInteger.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.None,
+                            CultureInfo.InvariantCulture, out next);
                 }
-                if (next < 1) next = 1;
+                if (next < BigInteger.One) next = BigInteger.One;
 
                 string number;
                 while (true)
@@ -320,21 +322,19 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                     using (var command = connection.CreateCommand())
                     {
                         command.Transaction = transaction;
-                        command.CommandText = "SELECT COUNT(1) FROM Invoices WHERE InvoiceNumber=@number";
+                        command.CommandText = "SELECT 1 FROM Invoices WHERE InvoiceNumber=@number LIMIT 1";
                         command.Parameters.AddWithValue("@number", number);
-                        if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+                        if (command.ExecuteScalar() == null)
                             break;
                     }
-                    next++;
-                    if (next == int.MaxValue)
-                        throw new InvalidOperationException("ظرفیت شماره‌گذاری فاکتور به پایان رسیده است.");
+                    next += BigInteger.One;
                 }
 
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
                     command.CommandText = "INSERT OR REPLACE INTO Settings(Key,Value) VALUES('NextInvoiceNo',@next)";
-                    command.Parameters.AddWithValue("@next", (next + 1).ToString(CultureInfo.InvariantCulture));
+                    command.Parameters.AddWithValue("@next", (next + BigInteger.One).ToString(CultureInfo.InvariantCulture));
                     command.ExecuteNonQuery();
                 }
 

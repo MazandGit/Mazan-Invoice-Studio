@@ -3,6 +3,7 @@ using System.IO;
 using System.Globalization;
 using System.Data.SQLite;
 using System.Linq;
+using System.Numerics;
 using System.Windows;
 using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
@@ -68,6 +69,7 @@ namespace MazandashtInvoiceStudio
         private static void RunSmokeTest()
         {
             SetSmokeProgress("self-test started");
+            VerifyInvoiceNumberSequenceCapacity();
             decimal parsed;
             if (!LocalizedNumberParser.TryParseDecimal("۱٬۲۳۴٫۵۶", out parsed) || parsed != 1234.56m)
                 throw new InvalidOperationException("Localized number parser smoke test failed.");
@@ -212,10 +214,31 @@ namespace MazandashtInvoiceStudio
                 new System.Collections.Generic.KeyValuePair<string,Action>("weighbridge invoice link",ui.RunWeighbridgeInvoiceSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("visual profiles",ui.RunVisualProfilesSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("MindMazan about",ui.RunMindMazanAboutSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("user guide",ui.RunUserGuideSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("gallery",ui.RunGallery)
             };
             foreach(var smoke in uiSmokes){SetSmokeProgress("UI smoke: "+smoke.Key);smoke.Value();}
             SetSmokeProgress("closing main window");ui.Close();SetSmokeProgress("self-test complete");
+        }
+
+        private static void VerifyInvoiceNumberSequenceCapacity()
+        {
+            string previous = Database.GetSetting("NextInvoiceNo", "1");
+            BigInteger sequence = BigInteger.Pow(new BigInteger(10), 40) + BigInteger.One;
+            try
+            {
+                Database.SetSetting("NextInvoiceNo", sequence.ToString(CultureInfo.InvariantCulture));
+                string reserved = Database.ReserveNextInvoiceNumber(DateTime.Today);
+                string expectedSuffix = "-" + sequence.ToString("D5", CultureInfo.InvariantCulture);
+                string nextExpected = (sequence + BigInteger.One).ToString(CultureInfo.InvariantCulture);
+                if (!reserved.EndsWith(expectedSuffix, StringComparison.Ordinal) ||
+                    Database.GetSetting("NextInvoiceNo", "") != nextExpected)
+                    throw new InvalidOperationException("Invoice numbering imposed a 32-bit or trial-style document-count ceiling.");
+            }
+            finally
+            {
+                Database.SetSetting("NextInvoiceNo", previous);
+            }
         }
 
         private static void RunPolicyMigrationRollback()
