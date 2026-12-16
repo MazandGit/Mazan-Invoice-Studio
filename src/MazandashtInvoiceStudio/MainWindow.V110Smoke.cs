@@ -413,8 +413,11 @@ namespace MazandashtInvoiceStudio
             {
                 grid.SelectedItem=row;grid.ScrollIntoView(row,confirm);Pump();grid.UpdateLayout();
                 var button=FindNamedVisualChild<Button>(confirm.GetCellContent(row),"WeighbridgeSaveRowButton");
+                string buttonState=button==null?"button not realized":
+                    "enabled="+button.IsEnabled+", canSave="+row.CanSave+", content="+Convert.ToString(button.Content)+
+                    ", minWidth="+button.MinWidth+", foreground="+button.Foreground;
                 if(button==null||!button.IsEnabled||Convert.ToString(button.Content)!="✓"||button.MinWidth>30||!Equals(button.Foreground,Brushes.ForestGreen))
-                    throw new InvalidOperationException("A ready ledger row is missing its small green confirmation check.");
+                    throw new InvalidOperationException("A ready ledger row is missing its small green confirmation check ("+buttonState+").");
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>root.IsEnabled);Pump();
             };
             clickConfirm(addedDraft);
