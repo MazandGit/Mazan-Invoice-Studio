@@ -29,11 +29,13 @@ namespace MazandashtInvoiceStudio
                     int version=++requestVersion;bool showDrafts=drafts.IsChecked==true;refresh.IsEnabled=false;totals.Text="در حال خواندن دفتر…";
                     var table=await System.Threading.Tasks.Task.Run(()=>PaymentJournal.Load(showDrafts));if(version!=requestVersion)return;DateTime? start=string.IsNullOrWhiteSpace(from.Text)?(DateTime?)null:FinancialImport.ParseDate(from.Text);DateTime? end=string.IsNullOrWhiteSpace(to.Text)?(DateTime?)null:FinancialImport.ParseDate(to.Text);
                     if(start.HasValue&&end.HasValue&&start>end)throw new FormatException("تاریخ آغاز بعد از پایان است.");
-                    string needle=search.Text.Trim();const string currency="ریال";var filtered=table.Clone();
+                    string needle=search.Text.Trim();string currency=InvoiceDocument.DisplayCurrencyLabel();string displayCode=InvoiceDocument.DisplayCurrencyCode();var filtered=table.Clone();
                     foreach(DataRow row in table.Rows)
                     {
                         DateTime rateDate=(DateTime)row["تاریخ مرتب‌سازی"];
                         row["واحد پول"]=currency;
+                        foreach(string amountColumn in new[]{"بدهکار","بستانکار","مبلغ در انتظار"})
+                            row[amountColumn]=FinancialLedgerService.ConvertRialForDisplay(Convert.ToDecimal(row[amountColumn],CultureInfo.InvariantCulture),displayCode,DateTime.Today);
                         if((!start.HasValue||rateDate>=start.Value)&&(!end.HasValue||rateDate<=end.Value)&&(needle.Length==0||new[]{"شماره فاکتور","طرف حساب","کد حساب"}.Any(col=>Convert.ToString(row[col]).IndexOf(needle,StringComparison.CurrentCultureIgnoreCase)>=0)))filtered.ImportRow(row);
                     }
                     filtered.DefaultView.Sort="[تاریخ مرتب‌سازی] DESC";grid.ItemsSource=filtered.DefaultView;
