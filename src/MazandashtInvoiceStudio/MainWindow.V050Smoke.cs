@@ -36,8 +36,8 @@ namespace MazandashtInvoiceStudio
             {
                 currencyCommand.CommandText=@"INSERT OR REPLACE INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,Notes,CreatedAt)
 VALUES('USD','IRR','650000',@date,'smoke','display conversion test',@now)";
-                currencyCommand.Parameters.AddWithValue("@date",DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
-                currencyCommand.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture));currencyCommand.ExecuteNonQuery();
+                currencyCommand.Parameters.AddWithValue("@date",DateTime.Today.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
+                currencyCommand.Parameters.AddWithValue("@now",DateTime.UtcNow.ToString("o",System.Globalization.CultureInfo.InvariantCulture));currencyCommand.ExecuteNonQuery();
             }
             Database.SetSetting("DisplayCurrencyCode","USD");Database.SetSetting("DisplayCurrencySymbol","دلار");Database.SetSetting("DisplayCurrencyDecimals","2");
             if(InvoiceDocument.DisplayCurrencyCode()!="USD"||InvoiceDocument.DisplayCurrencyLabel()!="دلار"||InvoiceDocument.DisplayMoneyValue(invoice,650000m)!=1m)
