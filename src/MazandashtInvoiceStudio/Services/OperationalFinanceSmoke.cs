@@ -59,10 +59,11 @@ namespace MazandashtInvoiceStudio.Services
                 Execute("UPDATE Settings SET Value='دلار' WHERE Key='DisplayCurrencySymbol'");
                 Execute("DELETE FROM SchemaMigrations WHERE Version=12");
                 OperationalFinanceUpgrade.Migrate();
-                Assert(Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencyCode'"))=="IRR"&&
-                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencySymbol'"))=="ریال"&&
-                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='CurrencyUnit'"))=="ریال",
-                    "rial-only currency migration did not reset legacy display settings.");
+                Assert(Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencyCode'"))=="USD"&&
+                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='DisplayCurrencySymbol'"))=="دلار"&&
+                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='CurrencyUnit'"))=="ریال"&&
+                    Convert.ToString(Scalar("SELECT Value FROM Settings WHERE Key='BaseCurrencyCode'"))=="IRR",
+                    "database migration did not preserve the display preference while keeping the base currency rial.");
 
                 Execute("INSERT INTO Customers(Code,Name,PartyRole) VALUES('WB-FROM','طرف حساب مبدأ','هر دو'),('WB-TO','طرف حساب مقصد','هر دو')");
                 long fromParty=Convert.ToInt64(Scalar("SELECT Id FROM Customers WHERE Code='WB-FROM'"),CultureInfo.InvariantCulture);
@@ -169,9 +170,20 @@ VALUES('Weighbridge','DriverName','نام راننده','text',0)",("@now",now))
                 Execute(@"INSERT INTO ExchangeRates(FromCurrencyCode,ToCurrencyCode,RateToRialExact,EffectiveAt,Source,CreatedAt)
 VALUES('USD','IRR','650000','2026-01-01','manual',@now)",("@now",now));
                 Execute("UPDATE Settings SET Value='USD' WHERE Key='DisplayCurrencyCode'");
-                Assert(InvoiceDocument.DisplayCurrencyCode()=="IRR"&&InvoiceDocument.DisplayCurrencyLabel()=="ریال",
-                    "legacy display-currency settings changed the permanent rial unit");
-                Assert(Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75","changing display currency altered stored rial amount");
+                Assert(InvoiceDocument.DisplayCurrencyCode()=="USD"&&InvoiceDocument.DisplayCurrencyLabel()=="دلار",
+                    "selected display currency was not applied to invoice rendering");
+                var displayDate=new DateTime(2026,1,2);
+                Assert(FinancialLedgerService.ConvertRialForDisplay(6500000m,"USD",displayDate)==10m&&
+                    FinancialLedgerService.ConvertDisplayToRial(10m,"USD",displayDate)==6500000m,
+                    "USD display conversion did not round-trip against the effective rial rate");
+                Assert(FinancialLedgerService.ConvertRialForDisplay(1000m,"TOMAN",displayDate)==100m&&
+                    FinancialLedgerService.ConvertRialForDisplay(1000m,"IRR",displayDate)==1000m,
+                    "rial/toman display conversion is incorrect");
+                decimal bankAmountBefore=Convert.ToDecimal(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)),CultureInfo.InvariantCulture);
+                decimal bankAmountShown=FinancialLedgerService.ConvertRialForDisplay(bankAmountBefore,"USD",displayDate);
+                Assert(bankAmountShown==bankAmountBefore/650000m&&
+                    Convert.ToString(Scalar("SELECT AmountRialExact FROM BankTransactions WHERE SourceKey=@key",("@key",duplicateSource)))=="125.75",
+                    "display conversion mutated a persisted rial bank transaction");
 
                 string journal=FinancialLedgerService.PostJournal(new DateTime(2026,1,5),"سند درآمد آزمایشی","smoke","S-1",new[]{
                     new JournalLineDraft{AccountCode="1000",DebitRial=1000m,Description="دریافت"},
