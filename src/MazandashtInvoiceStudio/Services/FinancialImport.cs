@@ -103,7 +103,9 @@ namespace MazandashtInvoiceStudio.Services
             if(value=="تومان"||value.Equals("TOMAN",StringComparison.OrdinalIgnoreCase)||value.Equals("IRT",StringComparison.OrdinalIgnoreCase))return "TOMAN";
             if(value=="دلار"||value.Equals("USD",StringComparison.OrdinalIgnoreCase))return "USD";
             if(value=="یورو"||value.Equals("EUR",StringComparison.OrdinalIgnoreCase))return "EUR";
-            throw new ArgumentException("واحد پول مبدأ پشتیبانی نمی‌شود؛ ریال، تومان، دلار یا یورو را انتخاب کنید.");
+            if(value=="درهم"||value.Equals("AED",StringComparison.OrdinalIgnoreCase))return "AED";
+            if(value=="پوند"||value.Equals("GBP",StringComparison.OrdinalIgnoreCase))return "GBP";
+            throw new ArgumentException("واحد پول مبدأ پشتیبانی نمی‌شود؛ ریال، تومان، دلار، یورو، درهم یا پوند را انتخاب کنید.");
         }
 
         internal static FinancialImportPlan Prepare(IEnumerable<ImportRequest> requests,string currency)
