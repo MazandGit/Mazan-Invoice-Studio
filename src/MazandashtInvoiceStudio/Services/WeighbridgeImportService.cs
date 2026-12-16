@@ -743,10 +743,19 @@ VALUES(@created,@type,'Weighbridge','WeighbridgeRow',@reference,@actor,@descript
         private static DataRow PrimaryPreviewRow(WeighbridgeImportPlan plan, string sourceRows)
         {
             int first;
-            string text = (sourceRows ?? "").Split(',').FirstOrDefault();
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out first) || first < 1 || first > plan.Preview.Rows.Count)
+            string text = (sourceRows ?? "").Split(',').FirstOrDefault()?.Trim();
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out first) || first < 1)
                 return null;
-            return plan.Preview.Rows[first - 1];
+
+            if (plan.Preview.Columns.Contains(WeighbridgeImportWizard.SourceRowColumn))
+            {
+                foreach (DataRow row in plan.Preview.Rows)
+                    if (Convert.ToInt32(row[WeighbridgeImportWizard.SourceRowColumn], CultureInfo.InvariantCulture) == first)
+                        return row;
+                return null;
+            }
+
+            return first <= plan.Preview.Rows.Count ? plan.Preview.Rows[first - 1] : null;
         }
 
         private static void AddDatabaseError(WeighbridgeImportPlan plan, DataRow resolvedRow, string message)
