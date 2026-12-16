@@ -288,6 +288,8 @@ namespace MazandashtInvoiceStudio.Services
         private static void CompactSections(FlowDocument doc,Table emphasizedTotals)
         {
             double gap=Math.Max(0,Math.Min(12,Setting("PrintSectionGapMm",2)))*96/25.4;
+            // Landscape pages have less vertical room; scale section spacing with their usable height-to-width ratio.
+            if(doc.PageWidth>doc.PageHeight)gap*=doc.PageHeight/doc.PageWidth;
             foreach(var block in doc.Blocks)if(block is Table table)
             {
                 // Preserve the larger emphasized totals rows while reclaiming their vertical space from surrounding margins.
