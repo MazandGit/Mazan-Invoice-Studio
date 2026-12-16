@@ -19,7 +19,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         internal static DashboardData Build(OperationalSnapshot snapshot,string currency,DateTime? start,DateTime? end)
         {
-            var data=new DashboardData();Func<decimal,decimal> display=value=>value;var selected=snapshot.Invoices.Where(i=>(!start.HasValue||i.IssueDate.Date>=start.Value.Date)&&(!end.HasValue||i.IssueDate.Date<=end.Value.Date)).ToList();
+            var data=new DashboardData();Func<decimal,decimal> display=value=>FinancialLedgerService.ConvertRialForDisplay(value,currency,DateTime.Today);var selected=snapshot.Invoices.Where(i=>(!start.HasValue||i.IssueDate.Date>=start.Value.Date)&&(!end.HasValue||i.IssueDate.Date<=end.Value.Date)).ToList();
             data.UnknownCount=selected.Count(i=>i.Options.KindUnconfirmed);data.DraftCount=selected.Count(i=>i.Status=="پیش‌نویس");
             foreach(var invoice in selected.OrderByDescending(i=>i.IssueDate).ThenByDescending(i=>i.InvoiceNumber,StringComparer.Ordinal))
             {
