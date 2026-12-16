@@ -45,16 +45,33 @@ VALUES(13,@now,'Bank statement reconciliation sessions and immutable matched tra
 AccountNumber AS 'شماره حساب',Iban AS 'شبا',OpeningBalanceRialExact,OpeningBalanceDate
 FROM BankAccounts WHERE IsActive=1 ORDER BY BankName,AccountTitle";
                 using(var r=q.ExecuteReader())t.Load(r);
+                }
             }
+            t.ExtendedProperties["OpeningBalanceRial"]=opening;
             return t;
         }
 
         internal static DataTable LoadStatement(long accountId,DateTime from,DateTime to,bool onlyUnreconciled=false)
         {
             if(to.Date<from.Date)throw new ArgumentException("پایان دوره نمی‌تواند قبل از آغاز دوره باشد.");
-            EnsureSchema();var t=new DataTable();
-            using(var c=Database.Open())using(var q=c.CreateCommand())
+            EnsureSchema();var t=new DataTable();decimal opening=0m;
+            using(var c=Database.Open())
             {
+                using(var q=c.CreateCommand())
+                {
+                    q.CommandText=@"SELECT OpeningBalanceRialExact FROM BankAccounts WHERE Id=@account";
+                    q.Parameters.AddWithValue("@account",accountId);object value=q.ExecuteScalar();
+                    if(value==null)throw new InvalidOperationException("حساب بانکی پیدا نشد.");
+                    opening=Convert.ToDecimal(Convert.ToString(value,CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);
+                }
+                using(var q=c.CreateCommand())
+                {
+                    q.CommandText=@"SELECT Direction,AmountRialExact FROM BankTransactions WHERE BankAccountId=@account AND TransactionDate<@from ORDER BY TransactionDate,TransactionTime,Id";
+                    q.Parameters.AddWithValue("@account",accountId);q.Parameters.AddWithValue("@from",from.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+                    using(var r=q.ExecuteReader())while(r.Read()){decimal amount=Convert.ToDecimal(Convert.ToString(r.GetValue(1),CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);opening+=r.GetString(0)=="in"?amount:-amount;}
+                }
+                using(var q=c.CreateCommand())
+                {
                 q.CommandText=@"SELECT b.Id,b.Uid,b.TransactionDate,b.TransactionTime,
 CASE b.Direction WHEN 'in' THEN 'واریز' ELSE 'برداشت' END AS 'نوع',
 b.TransactionType AS 'شرح نوع',b.Description AS 'شرح',b.ExternalReference AS 'شناسه بانکی',
@@ -136,8 +153,8 @@ VALUES(@uid,@account,@from,@to,@opening,@closing,@matched,@difference,@status,@n
             var t=new DataTable();using(var c=Database.Open())using(var q=c.CreateCommand())
             {
                 q.CommandText=@"SELECT a.AccountCode AS 'کد حساب',a.Name AS 'سرفصل',a.AccountType AS 'نوع',
-COALESCE(SUM(CAST(l.DebitRialExact AS NUMERIC)),0) AS 'بدهکار ریال',
-COALESCE(SUM(CAST(l.CreditRialExact AS NUMERIC)),0) AS 'بستانکار ریال'
+COALESCE(SUM(CASE WHEN j.Uid IS NOT NULL THEN CAST(l.DebitRialExact AS NUMERIC) ELSE 0 END),0) AS 'بدهکار ریال',
+COALESCE(SUM(CASE WHEN j.Uid IS NOT NULL THEN CAST(l.CreditRialExact AS NUMERIC) ELSE 0 END),0) AS 'بستانکار ریال'
 FROM AccountingAccounts a LEFT JOIN JournalLines l ON l.AccountId=a.Id
 LEFT JOIN JournalEntries j ON j.Uid=l.JournalUid AND j.Status='posted' AND j.EntryDate>=@from AND j.EntryDate<=@to
 WHERE a.IsActive=1 GROUP BY a.Id,a.AccountCode,a.Name,a.AccountType ORDER BY a.AccountCode";
