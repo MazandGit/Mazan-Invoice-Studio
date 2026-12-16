@@ -51,9 +51,20 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>
-                                <TextBlock Text="واحد پول نرم‌افزار همیشه ریال است؛ نرخ‌های زیر فقط برای تبدیل فایل‌های ورودی هستند." TextWrapping="Wrap" Margin="0,6,0,4"/>
-                                <TextBlock Text="نرخ هر دلار به ریال (برای ورود فایل)"/><TextBox x:Name="UsdRateBox"/>
-                                <TextBlock Text="نرخ هر یورو به ریال (برای ورود فایل)"/><TextBox x:Name="EurRateBox"/>
+                                <TextBlock Text="مبنای محاسبات و ذخیره‌سازی همیشه ریال است. انتخاب زیر فقط نحوه نمایش مبالغ در کل نرم‌افزار و چاپ را تغییر می‌دهد؛ اطلاعات ثبت‌شده تغییر نمی‌کنند." TextWrapping="Wrap" Margin="0,6,0,4"/>
+                                <TextBlock Text="واحد نمایش مبالغ"/>
+                                <ComboBox x:Name="DisplayCurrencyCombo" SelectedValuePath="Tag">
+                                    <ComboBoxItem Content="ریال" Tag="IRR"/>
+                                    <ComboBoxItem Content="تومان" Tag="TOMAN"/>
+                                    <ComboBoxItem Content="دلار آمریکا" Tag="USD"/>
+                                    <ComboBoxItem Content="یورو" Tag="EUR"/>
+                                    <ComboBoxItem Content="درهم امارات" Tag="AED"/>
+                                    <ComboBoxItem Content="پوند انگلیس" Tag="GBP"/>
+                                </ComboBox>
+                                <TextBlock Text="نرخ هر دلار به ریال (برای هر واحد)"/><TextBox x:Name="UsdRateBox"/>
+                                <TextBlock Text="نرخ هر یورو به ریال (برای هر واحد)"/><TextBox x:Name="EurRateBox"/>
+                                <TextBlock Text="نرخ هر درهم به ریال (برای هر واحد)"/><TextBox x:Name="AedRateBox"/>
+                                <TextBlock Text="نرخ هر پوند به ریال (برای هر واحد)"/><TextBox x:Name="GbpRateBox"/>
                             </StackPanel>
                         </Grid>
                         <TextBlock Text="نسبت عرض ستون‌ها — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
