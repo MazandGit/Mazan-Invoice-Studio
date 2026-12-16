@@ -12,8 +12,7 @@ namespace MazandashtInvoiceStudio.Services
         private static string Exact(decimal value)=>value.ToString(CultureInfo.InvariantCulture);
         private static void EnsureSchema()
         {
-            using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
-            using(var q=c.CreateCommand())
+            using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))using(var q=c.CreateCommand())
             {
                 q.Transaction=tx;
                 q.CommandText=@"CREATE TABLE IF NOT EXISTS BankReconciliations(
@@ -45,9 +44,7 @@ VALUES(13,@now,'Bank statement reconciliation sessions and immutable matched tra
 AccountNumber AS 'شماره حساب',Iban AS 'شبا',OpeningBalanceRialExact,OpeningBalanceDate
 FROM BankAccounts WHERE IsActive=1 ORDER BY BankName,AccountTitle";
                 using(var r=q.ExecuteReader())t.Load(r);
-                }
             }
-            t.ExtendedProperties["OpeningBalanceRial"]=opening;
             return t;
         }
 
@@ -59,20 +56,25 @@ FROM BankAccounts WHERE IsActive=1 ORDER BY BankName,AccountTitle";
             {
                 using(var q=c.CreateCommand())
                 {
-                    q.CommandText=@"SELECT OpeningBalanceRialExact FROM BankAccounts WHERE Id=@account";
+                    q.CommandText="SELECT OpeningBalanceRialExact FROM BankAccounts WHERE Id=@account";
                     q.Parameters.AddWithValue("@account",accountId);object value=q.ExecuteScalar();
                     if(value==null)throw new InvalidOperationException("حساب بانکی پیدا نشد.");
                     opening=Convert.ToDecimal(Convert.ToString(value,CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);
                 }
                 using(var q=c.CreateCommand())
                 {
-                    q.CommandText=@"SELECT Direction,AmountRialExact FROM BankTransactions WHERE BankAccountId=@account AND TransactionDate<@from ORDER BY TransactionDate,TransactionTime,Id";
+                    q.CommandText=@"SELECT Direction,AmountRialExact FROM BankTransactions
+WHERE BankAccountId=@account AND TransactionDate<@from ORDER BY TransactionDate,TransactionTime,Id";
                     q.Parameters.AddWithValue("@account",accountId);q.Parameters.AddWithValue("@from",from.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
-                    using(var r=q.ExecuteReader())while(r.Read()){decimal amount=Convert.ToDecimal(Convert.ToString(r.GetValue(1),CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);opening+=r.GetString(0)=="in"?amount:-amount;}
+                    using(var r=q.ExecuteReader())while(r.Read())
+                    {
+                        decimal amount=Convert.ToDecimal(Convert.ToString(r.GetValue(1),CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);
+                        opening+=r.GetString(0)=="in"?amount:-amount;
+                    }
                 }
                 using(var q=c.CreateCommand())
                 {
-                q.CommandText=@"SELECT b.Id,b.Uid,b.TransactionDate,b.TransactionTime,
+                    q.CommandText=@"SELECT b.Id,b.Uid,b.TransactionDate,b.TransactionTime,
 CASE b.Direction WHEN 'in' THEN 'واریز' ELSE 'برداشت' END AS 'نوع',
 b.TransactionType AS 'شرح نوع',b.Description AS 'شرح',b.ExternalReference AS 'شناسه بانکی',
 b.AmountRialExact AS 'مبلغ ریال',
@@ -84,12 +86,14 @@ LEFT JOIN BankReconciliations r ON r.Uid=i.ReconciliationUid
 WHERE b.BankAccountId=@account AND b.TransactionDate>=@from AND b.TransactionDate<=@to
 AND (@unreconciled=0 OR i.Id IS NULL)
 ORDER BY b.TransactionDate,b.TransactionTime,b.Id";
-                q.Parameters.AddWithValue("@account",accountId);
-                q.Parameters.AddWithValue("@from",from.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
-                q.Parameters.AddWithValue("@to",to.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
-                q.Parameters.AddWithValue("@unreconciled",onlyUnreconciled?1:0);
-                using(var r=q.ExecuteReader())t.Load(r);
+                    q.Parameters.AddWithValue("@account",accountId);
+                    q.Parameters.AddWithValue("@from",from.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+                    q.Parameters.AddWithValue("@to",to.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+                    q.Parameters.AddWithValue("@unreconciled",onlyUnreconciled?1:0);
+                    using(var r=q.ExecuteReader())t.Load(r);
+                }
             }
+            t.ExtendedProperties["OpeningBalanceRial"]=opening;
             return t;
         }
 
@@ -108,8 +112,8 @@ ORDER BY b.TransactionDate,b.TransactionTime,b.Id";
                     using(var q=c.CreateCommand())
                     {
                         q.Transaction=tx;
-                        q.CommandText=@"SELECT b.Direction,b.AmountRialExact
-FROM BankTransactions b LEFT JOIN BankReconciliationItems i ON i.BankTransactionId=b.Id
+                        q.CommandText=@"SELECT b.Direction,b.AmountRialExact FROM BankTransactions b
+LEFT JOIN BankReconciliationItems i ON i.BankTransactionId=b.Id
 WHERE b.Id=@id AND b.BankAccountId=@account AND b.TransactionDate>=@from AND b.TransactionDate<=@to AND i.Id IS NULL";
                         q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@account",accountId);
                         q.Parameters.AddWithValue("@from",from.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
@@ -122,8 +126,7 @@ WHERE b.Id=@id AND b.BankAccountId=@account AND b.TransactionDate>=@from AND b.T
                         }
                     }
                 }
-                decimal calculated=statementOpeningRial+matched;
-                decimal difference=statementClosingRial-calculated;
+                decimal difference=statementClosingRial-(statementOpeningRial+matched);
                 using(var q=c.CreateCommand())
                 {
                     q.Transaction=tx;q.CommandText=@"INSERT INTO BankReconciliations
@@ -138,11 +141,16 @@ VALUES(@uid,@account,@from,@to,@opening,@closing,@matched,@difference,@status,@n
                     q.Parameters.AddWithValue("@notes",notes??"");q.Parameters.AddWithValue("@now",now);q.ExecuteNonQuery();
                 }
                 foreach(long id in ids)using(var q=c.CreateCommand())
-                {q.Transaction=tx;q.CommandText="INSERT INTO BankReconciliationItems(ReconciliationUid,BankTransactionId) VALUES(@uid,@id)";q.Parameters.AddWithValue("@uid",uid);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();}
+                {
+                    q.Transaction=tx;q.CommandText="INSERT INTO BankReconciliationItems(ReconciliationUid,BankTransactionId) VALUES(@uid,@id)";
+                    q.Parameters.AddWithValue("@uid",uid);q.Parameters.AddWithValue("@id",id);q.ExecuteNonQuery();
+                }
                 using(var q=c.CreateCommand())
-                {q.Transaction=tx;q.CommandText="INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt) VALUES('BankReconciliation',@uid,'RECONCILE',@json,@reason,@now)";
+                {
+                    q.Transaction=tx;q.CommandText="INSERT INTO AuditEvents(EntityType,EntityUid,EventType,AfterJson,Reason,CreatedAt) VALUES('BankReconciliation',@uid,'RECONCILE',@json,@reason,@now)";
                     q.Parameters.AddWithValue("@uid",uid);q.Parameters.AddWithValue("@json","{\"matchedNetRial\":\""+Exact(matched)+"\",\"differenceRial\":\""+Exact(difference)+"\"}");
-                    q.Parameters.AddWithValue("@reason",notes??"");q.Parameters.AddWithValue("@now",now);q.ExecuteNonQuery();}
+                    q.Parameters.AddWithValue("@reason",notes??"");q.Parameters.AddWithValue("@now",now);q.ExecuteNonQuery();
+                }
                 tx.Commit();return uid;
             }
         }
