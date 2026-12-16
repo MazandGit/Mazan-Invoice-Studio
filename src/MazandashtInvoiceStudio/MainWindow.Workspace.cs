@@ -498,6 +498,11 @@ namespace MazandashtInvoiceStudio
             incompleteCompletion.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.SemiBold));completionStyle.Triggers.Add(incompleteCompletion);
             completionColumn.ElementStyle=completionStyle;grid.Columns.Add(completionColumn);
             Action<WeighbridgeLedgerUiRow> reloadPreservingDrafts=null;
+            Action<WeighbridgeLedgerUiRow> loadRowsPreservingDrafts=null;
+            List<Customer> accountChoices=new List<Customer>();
+            List<CatalogProduct> productChoices=new List<CatalogProduct>();
+            List<string> groupChoices=new List<string>();
+            WeighbridgeLedgerUiRow popupTarget=null;bool saving=false;
             DataGridTemplateColumn confirmColumn=null;
             var actionTemplate=new DataTemplate();
             var actionPanel=new FrameworkElementFactory(typeof(StackPanel));actionPanel.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
@@ -615,10 +620,6 @@ namespace MazandashtInvoiceStudio
             root.RegisterName("WeighbridgeLedgerMessage",message);root.RegisterName("WeighbridgeTransportCostPopup",costPopup);
             root.RegisterName("WeighbridgeTransportCostTextBox",costEditor);root.RegisterName("WeighbridgeTransportCostSaveButton",costSave);
 
-            List<Customer> accountChoices=new List<Customer>();
-            List<CatalogProduct> productChoices=new List<CatalogProduct>();
-            List<string> groupChoices=new List<string>();
-            WeighbridgeLedgerUiRow popupTarget=null;bool saving=false;
             Action loadRows=()=>
             {
                 List<WeighbridgeLedgerRecord> records=WeighbridgeLedgerService.LoadRows();
@@ -654,7 +655,7 @@ namespace MazandashtInvoiceStudio
                 RefreshUnresolvedRows();
                 grid.SelectedItem=ledgerRows.FirstOrDefault();grid.Items.Refresh();
             };
-            Action<WeighbridgeLedgerUiRow> loadRowsPreservingDrafts=excluded=>
+            loadRowsPreservingDrafts=excluded=>
             {
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
                 string selectedId=selected?.RecordId??"";
