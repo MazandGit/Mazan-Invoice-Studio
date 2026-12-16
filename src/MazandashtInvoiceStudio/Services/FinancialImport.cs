@@ -20,11 +20,11 @@ namespace MazandashtInvoiceStudio.Services
         internal bool HasErrors;
         internal FinancialImportPlan(){foreach(var name in new[]{"گروه","ردیف","شماره سند","نتیجه","شرح","وزن باسکول","تعداد سبد","وزن خالی سبد","وزن افت","وزن خالص","فی","مبلغ","واحد پول"})Preview.Columns.Add(name);}
         internal DataRow Row(string group,int row,string number,string result,string details){var data=Preview.Rows.Add(group,row,number,result,details);if(result=="خطا")HasErrors=true;return data;}
-        internal void Details(Invoice invoice)
+        internal void Details(Invoice invoice,int sourceRowNumber)
         {
             foreach(var line in invoice.Lines)
             {
-                var row=Row(invoice.Options.Kind=="purchase"?"خرید":"فروش",line.RowNumber,invoice.InvoiceNumber,"قلم فاکتور",line.ProductName);
+                var row=Row(invoice.Options.Kind=="purchase"?"خرید":"فروش",sourceRowNumber,invoice.InvoiceNumber,"قلم فاکتور",line.ProductName);
                 row["وزن باسکول"]=line.GrossWeight.ToString(CultureInfo.InvariantCulture);row["تعداد سبد"]=line.BasketCount.ToString(CultureInfo.InvariantCulture);row["وزن خالی سبد"]=line.TarePerBasket.ToString(CultureInfo.InvariantCulture);row["وزن افت"]=line.LossWeight.ToString(CultureInfo.InvariantCulture);row["وزن خالص"]=line.BillableNetWeight.ToString(CultureInfo.InvariantCulture);row["فی"]=line.Price.ToString(CultureInfo.InvariantCulture);row["مبلغ"]=line.Amount.ToString(CultureInfo.InvariantCulture);row["واحد پول"]=invoice.Options.Currency;
             }
         }
@@ -77,6 +77,13 @@ namespace MazandashtInvoiceStudio.Services
             text=Digits(text);if(text.Length==0&&!required)return 0m;
             if(!decimal.TryParse(text,NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out decimal value)||value<0)throw new FormatException("عدد نامنفی بدون جداکننده هزارگان لازم است: "+text);return value;
         }
+        private sealed class FinancialSourceRow
+        {
+            internal string Entity;
+            internal int RowNumber;
+            internal Dictionary<string,string> Values;
+            internal string[] FormulaFields;
+        }
         private static string Hash(string text){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-","");}
         private static string Pack(IEnumerable<string> fields)=>string.Concat(fields.Select(v=>(v??"").Length+":"+(v??"")));
         internal static string Revision(SQLiteConnection c,SQLiteTransaction tx)
@@ -101,27 +108,34 @@ namespace MazandashtInvoiceStudio.Services
                 using(var q=c.CreateCommand()){q.CommandText="SELECT Code,Id,Name,Phone,Details FROM Customers";using(var r=q.ExecuteReader())while(r.Read())accounts.Add(r.GetString(0),new Customer{Code=r.GetString(0),Id=r.GetInt32(1),Name=r.GetString(2),Phone=r.IsDBNull(3)?"":r.GetString(3),Details=r.IsDBNull(4)?"":r.GetString(4)});}
                 using(var q=c.CreateCommand()){q.CommandText="SELECT ExternalKey,PayloadHash,InvoiceUid FROM FinancialImportKeys";using(var r=q.ExecuteReader())while(r.Read())keys.Add(r.GetString(0),Tuple.Create(r.GetString(1),r.GetString(2)));}
             }
-            var rows=new List<Tuple<string,int,Dictionary<string,string>>>();
+            var rows=new List<FinancialSourceRow>();
             foreach(var request in requests)
             {
                 var schema=Schemas.Single(s=>s.Key==request.Entity);
                 if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count)throw new FormatException("هر ستون مقصد فقط یک‌بار نگاشت شود.");
                 foreach(var f in schema.Fields.Where(f=>f.Required))if(!request.Mapping.Values.Contains(f.Key))throw new FormatException("ستون الزامی نگاشت نشده: "+f.Title);
-                var data=CatalogWorkbook.MappedData(request.Data,request.Mapping);int row=1;
-                foreach(DataRow r in data.Rows)
+                var data=CatalogWorkbook.MappedData(request.Data,request.Mapping);
+                int[] sourceRowNumbers=request.Data.ExtendedProperties["SourceRowNumbers"] as int[];
+                int dataIndex=0;
+                foreach(DataRow sourceRow in data.Rows)
                 {
                     var values=new Dictionary<string,string>();foreach(var field in schema.Fields)values[field.Key]="";
-                    foreach(var map in request.Mapping)values[map.Value]=Convert.ToString(r[map.Key],CultureInfo.InvariantCulture).Trim();
-                    rows.Add(Tuple.Create(request.Entity,++row,values));
+                    foreach(var map in request.Mapping)values[map.Value]=Convert.ToString(sourceRow[map.Key],CultureInfo.InvariantCulture).Trim();
+                    string[] formulaFields=request.Mapping.Where(map=>CatalogWorkbook.IsFormula(data,dataIndex,map.Key))
+                        .Select(map=>schema.Fields.Single(field=>field.Key==map.Value).Title).ToArray();
+                    int sourceRowNumber=sourceRowNumbers!=null&&dataIndex<sourceRowNumbers.Length?sourceRowNumbers[dataIndex]:dataIndex+2;
+                    rows.Add(new FinancialSourceRow {Entity=request.Entity,RowNumber=sourceRowNumber,Values=values,FormulaFields=formulaFields});
+                    dataIndex++;
                 }
             }
             var staged=new Dictionary<string,Invoice>(StringComparer.Ordinal);
             var seenInvoiceNumbers=new HashSet<string>(StringComparer.Ordinal);
-            foreach(var r in rows.Where(r=>r.Item1!="Payments"))
+            foreach(var r in rows.Where(r=>r.Entity!="Payments"))
             {
-                string number=r.Item3["InvoiceNumber"];int row=r.Item2;string entity=r.Item1;var values=r.Item3;
+                string number=r.Values["InvoiceNumber"];int row=r.RowNumber;string entity=r.Entity;var values=r.Values;
                 try
                 {
+                    if(r.FormulaFields.Length>0)throw new FormatException("فرمول در ستون «"+string.Join("، ",r.FormulaFields)+"» مجاز نیست؛ در Excel به مقدار ثابت تبدیل کنید.");
                     if(string.IsNullOrWhiteSpace(number))throw new FormatException("شماره فاکتور خالی است.");
                     if(!seenInvoiceNumbers.Add(number))throw new FormatException("شماره فاکتور در چند ردیف/شیت تکرار شده است؛ ردیف‌ها خودکار در یک فاکتور گروه‌بندی نمی‌شوند. برای ورود مستقل، شماره‌ها را یکتا کنید یا مقصد دفتر جداگانه را انتخاب کنید.");
                     if(!accounts.TryGetValue(values["CustomerCode"],out var account))throw new FormatException("کد حساب در اطلاعات پایه وجود ندارد.");
@@ -147,16 +161,17 @@ namespace MazandashtInvoiceStudio.Services
                     }
                     if(existing.ContainsKey(number))throw new FormatException("شماره فاکتور از قبل وجود دارد؛ اسناد قبلی بازنویسی نمی‌شوند.");
                     staged.Add(number,invoice);plan.Invoices.Add(invoice);plan.Keys.Add(Tuple.Create(key,hash,invoice.Uid,"invoice"));
-                    plan.Row(entity,row,number,"پیش‌نویس مستقل", "یک ردیف مستقل | جمع: "+total.ToString(CultureInfo.InvariantCulture)+" | تخفیف: "+invoice.Financial.Discount.ToString(CultureInfo.InvariantCulture)+" | ارزش افزوده: "+invoice.Financial.Tax.ToString(CultureInfo.InvariantCulture)+" "+currency);plan.Details(invoice);
+                    plan.Row(entity,row,number,"پیش‌نویس مستقل", "یک ردیف مستقل | جمع: "+total.ToString(CultureInfo.InvariantCulture)+" | تخفیف: "+invoice.Financial.Discount.ToString(CultureInfo.InvariantCulture)+" | ارزش افزوده: "+invoice.Financial.Tax.ToString(CultureInfo.InvariantCulture)+" "+currency);plan.Details(invoice,row);
                 }
                 catch(Exception ex){plan.Row(entity,row,number,"خطا",ex.Message);}
             }
             var seen=new HashSet<string>(StringComparer.Ordinal);
-            foreach(var r in rows.Where(r=>r.Item1=="Payments"))
+            foreach(var r in rows.Where(r=>r.Entity=="Payments"))
             {
-                var v=r.Item3;string number=v["InvoiceNumber"];
+                var v=r.Values;string number=v["InvoiceNumber"];
                 try
                 {
+                    if(r.FormulaFields.Length>0)throw new FormatException("فرمول در ستون «"+string.Join("، ",r.FormulaFields)+"» مجاز نیست؛ در Excel به مقدار ثابت تبدیل کنید.");
                     if(v["ExternalKey"].Length==0)throw new FormatException("شناسه یکتای پرداخت مبدأ الزامی است؛ برای دو پرداخت مستقل یک شناسه تکراری ننویسید.");
                     string key="payment:"+v["ExternalKey"];
                     if(!seen.Add(key))throw new FormatException("شناسه پرداخت در صف ورودی تکراری است.");
@@ -168,11 +183,11 @@ namespace MazandashtInvoiceStudio.Services
                     if(state!="confirmed"&&state!="pending")throw new FormatException("وضعیت فقط confirmed (تأییدشده) یا pending (در انتظار) مجاز است.");
                     var payment=new Payment{Method=v["Method"],Amount=Number(v["Amount"],true),PaymentDate=v["PaymentDate"].Length==0?(DateTime?)null:ParseDate(v["PaymentDate"]),DueDate=v["DueDate"].Length==0?(DateTime?)null:ParseDate(v["DueDate"]),ChequeNumber=v["ChequeNumber"],Bank=v["Bank"],TrackingCode=v["TrackingCode"],Notes=v["Notes"],ConfirmationState=state};payment.Validate();
                     string hash=Hash(Pack(new[]{currency}.Concat(Schemas.Last().Fields.Select(f=>v[f.Key]))));
-                    if(keys.TryGetValue(key,out var old)){if(old.Item1!=hash || old.Item2!=uid)throw new FormatException("این شناسه پرداخت قبلاً با محتوای دیگری وارد شده است.");plan.Row("Payments",r.Item2,number,"تکراری؛ بدون تغییر",v["ExternalKey"]);continue;}
+                    if(keys.TryGetValue(key,out var old)){if(old.Item1!=hash || old.Item2!=uid)throw new FormatException("این شناسه پرداخت قبلاً با محتوای دیگری وارد شده است.");plan.Row("Payments",r.RowNumber,number,"تکراری؛ بدون تغییر",v["ExternalKey"]);continue;}
                     plan.Payments.Add(Tuple.Create(uid,payment));plan.Keys.Add(Tuple.Create(key,hash,uid,"payment"));
-                    plan.Row("Payments",r.Item2,number,"افزودن پرداخت",payment.Amount.ToString(CultureInfo.InvariantCulture)+" "+currency+" | "+payment.StateLabel);
+                    plan.Row("Payments",r.RowNumber,number,"افزودن پرداخت",payment.Amount.ToString(CultureInfo.InvariantCulture)+" "+currency+" | "+payment.StateLabel);
                 }
-                catch(Exception ex){plan.Row("Payments",r.Item2,number,"خطا",ex.Message);}
+                catch(Exception ex){plan.Row("Payments",r.RowNumber,number,"خطا",ex.Message);}
             }
             using(var c=Database.Open())if(before!=Revision(c,null))throw new InvalidOperationException("اطلاعات هنگام بررسی تغییر کرد؛ پیش‌نمایش را دوباره بسازید.");
             plan.Revision=before;return plan;

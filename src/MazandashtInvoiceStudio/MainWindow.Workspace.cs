@@ -385,7 +385,7 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(message);
             open.Click+=(sender,args)=>
             {
-                var dialog=new OpenFileDialog {Title="انتخاب فایل صورت‌حساب بانکی",Filter="فایل‌های Excel، CSV و HTML|*.xlsx;*.csv;*.html;*.htm|Excel Workbook (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",CheckFileExists=true,Multiselect=false};
+                var dialog=new OpenFileDialog {Title="انتخاب فایل صورت‌حساب بانکی",Filter="فایل‌های Excel، CSV و HTML|*.xlsx;*.xlsm;*.csv;*.html;*.htm|Excel Workbook (*.xlsx;*.xlsm)|*.xlsx;*.xlsm|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",CheckFileExists=true,Multiselect=false};
                 if(dialog.ShowDialog(this)!=true)return;
                 try
                 {
@@ -909,7 +909,7 @@ namespace MazandashtInvoiceStudio
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
             {
-                var dialog=new OpenFileDialog {Filter="فایل اکسل، CSV یا HTML|*.xlsx;*.csv;*.html;*.htm"};
+                var dialog=new OpenFileDialog {Filter="فایل Excel (.xlsx; .xlsm)، CSV و HTML|*.xlsx;*.xlsm;*.csv;*.html;*.htm"};
                 if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
             };
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};
@@ -1137,7 +1137,7 @@ namespace MazandashtInvoiceStudio
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
             {
-                var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
+                var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.xlsm;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
             };
             delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();policy.SelectionChanged+=(sender,args)=>invalidate();currency.SelectionChanged+=(sender,args)=>invalidate();
@@ -1174,7 +1174,7 @@ namespace MazandashtInvoiceStudio
             };
             package.Click+=async(sender,args)=>
             {
-                var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx"};if(dialog.ShowDialog(this)!=true)return;invalidate();root.IsEnabled=false;
+                var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx;*.xlsm"};if(dialog.ShowDialog(this)!=true)return;invalidate();root.IsEnabled=false;
                 try{string path=dialog.FileName,selectedPolicy=mode();var batch=await Task.Run(()=>CatalogTransfer.ReadPackage(path,selectedPolicy));foreach(var request in batch)queue.Add(new StagedImport{Request=request,Description=Path.GetFileName(path)+" → "+CatalogTransfer.Schema(request.Entity).Title+" · "+request.Data.Rows.Count+" ردیف"});message.Text="شیت‌های بسته به صف اضافه شدند؛ پیش‌نمایش را بسازید.";}
                 catch(Exception ex){message.Text=ex.Message;}finally{root.IsEnabled=true;}
             };

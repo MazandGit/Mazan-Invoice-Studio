@@ -84,12 +84,16 @@ namespace MazandashtInvoiceStudio.Services
                         }
                     }
                     if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count || request.Mapping.Values.Any(f=>!schema.Fields.Any(x=>x.Key==f)))throw new ArgumentException("هر ستون مقصد فقط یک‌بار انتخاب شود.");
-                    int rowIndex=0;foreach(DataRow source in request.Data.Rows.Cast<DataRow>().Where(r=>r.RowState!=DataRowState.Deleted))
+                    int sourceIndex=0;int[] sourceRowNumbers=request.Data.ExtendedProperties["SourceRowNumbers"] as int[];
+                    foreach(DataRow source in request.Data.Rows)
                     {
-                        rowIndex++;if(source.ItemArray.All(v=>string.IsNullOrWhiteSpace(Text(v))))continue;
+                        int currentSourceIndex=sourceIndex++;
+                        if(source.RowState==DataRowState.Deleted)continue;
+                        int sourceRowNumber=sourceRowNumbers!=null&&currentSourceIndex<sourceRowNumbers.Length?sourceRowNumbers[currentSourceIndex]:currentSourceIndex+1;
+                        if(source.ItemArray.All(v=>string.IsNullOrWhiteSpace(Text(v))))continue;
                         try
                         {
-                            var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=Text(source[map.Key]);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
+                            var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);if(CatalogWorkbook.IsFormula(request.Data,currentSourceIndex,map.Key))throw new FormatException("ستون «"+field.Title+"» فرمول دارد؛ آن را در Excel به مقدار ثابت تبدیل کنید.");string value=Text(source[map.Key]);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
                             if(schema.Identity.Any(f=>!mapped.ContainsKey(f) || mapped[f].Length==0))throw new FormatException("ستون‌های کلید شناسایی را کامل نسبت دهید: "+string.Join("، ",schema.Identity.Select(k=>schema.Fields.First(f=>f.Key==k).Title)));
                             string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");
                             DataRow old=null;
@@ -123,8 +127,8 @@ namespace MazandashtInvoiceStudio.Services
                             bool changed=old!=null && schema.Fields.Any(f=>values[f.Key]!=Normalize(f,Text(old[f.Key])));string action=old==null?"جدید":changed?"ادغام":"بدون تغییر";
                             plan.Changes.Add(new CatalogChange {Schema=schema,Values=values,Id=old==null?0:Convert.ToInt64(old["Id"]),Action=action});
                             string details=string.Join(" | ",schema.Fields.Where(f=>old==null || values[f.Key]!=Normalize(f,Text(old[f.Key]))).Select(f=>f.Title+": "+(old==null?"":Text(old[f.Key])+" ← ")+values[f.Key]));
-                            plan.Preview.Rows.Add(schema.Title,rowIndex,action,key.Replace('\u001f','/'),details);if(old==null)plan.Added++;else if(changed)plan.Updated++;else plan.Unchanged++;
-                        }catch(Exception ex) when(ex is FormatException || ex is ArgumentException || ex is OverflowException){plan.HasErrors=true;plan.Preview.Rows.Add(schema.Title,rowIndex,"خطا","",ex.Message);}
+                            plan.Preview.Rows.Add(schema.Title,sourceRowNumber,action,key.Replace('\u001f','/'),details);if(old==null)plan.Added++;else if(changed)plan.Updated++;else plan.Unchanged++;
+                        }catch(Exception ex) when(ex is FormatException || ex is ArgumentException || ex is OverflowException){plan.HasErrors=true;plan.Preview.Rows.Add(schema.Title,sourceRowNumber,"خطا","",ex.Message);}
                     }
                 }
                 var cargo=new HashSet<string>(Load(c,null,Schema("Cargo")).Rows.Cast<DataRow>().Select(r=>Text(r["Name"])));var baskets=new HashSet<string>(Load(c,null,Schema("Baskets")).Rows.Cast<DataRow>().Select(r=>Text(r["Name"])+"\u001f"+Normalize(Schema("Baskets").Fields[1],Text(r["TareExact"]))));

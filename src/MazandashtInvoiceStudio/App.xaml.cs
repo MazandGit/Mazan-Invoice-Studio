@@ -190,7 +190,7 @@ namespace MazandashtInvoiceStudio
             {
                 RoleMigrationSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
                 FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
-                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run
+                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,WorkLogSmoke.Run
             })
             {
                 SetSmokeProgress("service smoke: "+smoke.Method.DeclaringType.Name);
@@ -201,6 +201,7 @@ namespace MazandashtInvoiceStudio
             var uiSmokes=new System.Collections.Generic.KeyValuePair<string,Action>[]
             {
                 new System.Collections.Generic.KeyValuePair<string,Action>("dashboard",ui.RunDashboardSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("work log UI",ui.RunWorkLogWindowSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("professional UI",ui.RunProfessionalSmokeTest),
                 new System.Collections.Generic.KeyValuePair<string,Action>("v0.5",ui.RunV050Smoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("workspace",ui.RunWorkspaceSmoke),

@@ -28,6 +28,9 @@
               <Button x:Name="JournalNavButton" Click="Journal_Click" AutomationProperties.Name="دفتر روزنامه و پرداخت‌ها" ToolTip="دفتر روزنامه و پرداخت‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconJournal}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
+              <Button x:Name="WorkLogNavButton" Click="WorkLog_Click" AutomationProperties.Name="دفتر روزانهٔ کارکرد" ToolTip="دفتر روزانهٔ کارکرد" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><TextBlock Text="کار" FontSize="11" FontWeight="Bold" Foreground="#176B5B" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+              </Button>
               <Button x:Name="BankLedgerNavButton" Click="BankLedger_Click" AutomationProperties.Name="دفتر تراکنش‌های بانکی" ToolTip="دفتر تراکنش‌های بانکی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBank}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>

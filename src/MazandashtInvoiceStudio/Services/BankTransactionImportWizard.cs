@@ -209,7 +209,13 @@ namespace MazandashtInvoiceStudio.Services
                     : headerRowNumber + rowIndex + 1;
                 var warnings = new List<string>();
                 var descriptionParts = new List<string>();
-                string rawDescription = MappedValue(sourceRow, selectedMapping, DescriptionKey);
+                var formulaColumns=new HashSet<string>(selectedMapping.Where(pair=>pair.Value!=ExtraFieldKey&&CatalogWorkbook.IsFormula(exactSource,rowIndex,pair.Key)).Select(pair=>pair.Key),StringComparer.Ordinal);
+                foreach(string formulaColumn in formulaColumns)
+                {
+                    descriptionParts.Add(formulaColumn+" (فرمول ارزیابی‌نشده): "+Text(sourceRow[formulaColumn]));
+                    warnings.Add("فرمول ستون «"+formulaColumn+"» به مقدار ثابت تبدیل نشده بود؛ فیلد مقصد خالی نگه داشته شد.");
+                }
+                string rawDescription = MappedValue(sourceRow, selectedMapping, DescriptionKey,formulaColumns);
                 if (!string.IsNullOrWhiteSpace(rawDescription)) descriptionParts.Add(rawDescription.Trim());
 
                 var transaction = new BankTransaction
@@ -218,21 +224,21 @@ namespace MazandashtInvoiceStudio.Services
                     SourceFileName = safeFileName,
                     SourceSheet = sourceSheet ?? "",
                     SourceRowNumber = sourceRowNumber,
-                    SourceRecordNumber = MappedValue(sourceRow, selectedMapping, SourceRowKey),
+                    SourceRecordNumber = MappedValue(sourceRow, selectedMapping, SourceRowKey,formulaColumns),
                     TransactionDate = null,
                     Currency = selectedCurrency,
-                    CustomerCode = MappedValue(sourceRow, selectedMapping, AccountCodeKey),
-                    CustomerName = MappedValue(sourceRow, selectedMapping, AccountNameKey),
-                    Bank = MappedValue(sourceRow, selectedMapping, BankKey),
-                    OperationType = MappedValue(sourceRow, selectedMapping, OperationKey),
-                    GroupName = MappedValue(sourceRow, selectedMapping, GroupKey),
-                    SubgroupName = MappedValue(sourceRow, selectedMapping, SubgroupKey),
-                    Reference = MappedValue(sourceRow, selectedMapping, ReferenceKey),
-                    ExternalTransactionId = MappedValue(sourceRow, selectedMapping, ExternalIdKey),
-                    ConfirmationState = NormalizeConfirmation(MappedValue(sourceRow, selectedMapping, ConfirmationStateKey))
+                    CustomerCode = MappedValue(sourceRow, selectedMapping, AccountCodeKey,formulaColumns),
+                    CustomerName = MappedValue(sourceRow, selectedMapping, AccountNameKey,formulaColumns),
+                    Bank = MappedValue(sourceRow, selectedMapping, BankKey,formulaColumns),
+                    OperationType = MappedValue(sourceRow, selectedMapping, OperationKey,formulaColumns),
+                    GroupName = MappedValue(sourceRow, selectedMapping, GroupKey,formulaColumns),
+                    SubgroupName = MappedValue(sourceRow, selectedMapping, SubgroupKey,formulaColumns),
+                    Reference = MappedValue(sourceRow, selectedMapping, ReferenceKey,formulaColumns),
+                    ExternalTransactionId = MappedValue(sourceRow, selectedMapping, ExternalIdKey,formulaColumns),
+                    ConfirmationState = NormalizeConfirmation(MappedValue(sourceRow, selectedMapping, ConfirmationStateKey,formulaColumns))
                 };
 
-                string rawCurrency = MappedValue(sourceRow, selectedMapping, CurrencyKey);
+                string rawCurrency = MappedValue(sourceRow, selectedMapping, CurrencyKey,formulaColumns);
                 if (!string.IsNullOrWhiteSpace(rawCurrency))
                 {
                     string parsedCurrency = NormalizeCurrency(rawCurrency);
@@ -244,34 +250,34 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
 
-                string rawDate = MappedValue(sourceRow, selectedMapping, DateKey);
+                string rawDate = MappedValue(sourceRow, selectedMapping, DateKey,formulaColumns);
                 if (!string.IsNullOrWhiteSpace(rawDate))
                 {
                     if (TryParseDate(rawDate, out DateTime parsedDate)) transaction.TransactionDate = parsedDate;
                     else AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, DateKey), rawDate, "تاریخ");
                 }
 
-                string rawTime = MappedValue(sourceRow, selectedMapping, TimeKey);
+                string rawTime = MappedValue(sourceRow, selectedMapping, TimeKey,formulaColumns);
                 if (!string.IsNullOrWhiteSpace(rawTime))
                 {
                     if (TryParseTime(rawTime, out string parsedTime)) transaction.TransactionTime = parsedTime;
                     else AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, TimeKey), rawTime, "ساعت");
                 }
 
-                string rawDeposit = MappedValue(sourceRow, selectedMapping, DepositKey);
-                string rawWithdrawal = MappedValue(sourceRow, selectedMapping, WithdrawalKey);
+                string rawDeposit = MappedValue(sourceRow, selectedMapping, DepositKey,formulaColumns);
+                string rawWithdrawal = MappedValue(sourceRow, selectedMapping, WithdrawalKey,formulaColumns);
                 transaction.DepositExact = NormalizeNumber(rawDeposit, false, HeaderFor(selectedMapping, DepositKey), numberFormat,
                     IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, DepositKey), descriptionParts, warnings);
                 transaction.WithdrawalExact = NormalizeNumber(rawWithdrawal, false, HeaderFor(selectedMapping, WithdrawalKey), numberFormat,
                     IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, WithdrawalKey), descriptionParts, warnings);
-                string rawDirectAmount = MappedValue(sourceRow, selectedMapping, DirectAmountKey);
+                string rawDirectAmount = MappedValue(sourceRow, selectedMapping, DirectAmountKey,formulaColumns);
                 string directAmount = NormalizeNumber(rawDirectAmount, false, HeaderFor(selectedMapping, DirectAmountKey), numberFormat,
                     IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, DirectAmountKey), descriptionParts, warnings);
-                string rawBalance = MappedValue(sourceRow, selectedMapping, BalanceKey);
+                string rawBalance = MappedValue(sourceRow, selectedMapping, BalanceKey,formulaColumns);
                 transaction.SourceBalanceExact = NormalizeNumber(rawBalance, true, HeaderFor(selectedMapping, BalanceKey), numberFormat,
                     IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, BalanceKey), descriptionParts, warnings);
 
-                string rawDirection = MappedValue(sourceRow, selectedMapping, DirectDirectionKey);
+                string rawDirection = MappedValue(sourceRow, selectedMapping, DirectDirectionKey,formulaColumns);
                 string explicitDirection = NormalizeDirection(rawDirection);
                 decimal deposit = Number(transaction.DepositExact);
                 decimal withdrawal = Number(transaction.WithdrawalExact);
@@ -295,7 +301,7 @@ namespace MazandashtInvoiceStudio.Services
 
                 if (!string.IsNullOrWhiteSpace(rawDirection) && explicitDirection.Length == 0)
                     AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, DirectDirectionKey), rawDirection, "جهت");
-                string rawConfirmation = MappedValue(sourceRow, selectedMapping, ConfirmationStateKey);
+                string rawConfirmation = MappedValue(sourceRow, selectedMapping, ConfirmationStateKey,formulaColumns);
                 if (!string.IsNullOrWhiteSpace(rawConfirmation) && string.IsNullOrWhiteSpace(transaction.ConfirmationState))
                     AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, ConfirmationStateKey), rawConfirmation, "وضعیت تأیید");
 
@@ -424,10 +430,10 @@ namespace MazandashtInvoiceStudio.Services
             return mapping.FirstOrDefault(pair => pair.Value == target).Key ?? target;
         }
 
-        private static string MappedValue(DataRow row, IDictionary<string, string> mapping, string target)
+        private static string MappedValue(DataRow row, IDictionary<string, string> mapping, string target, ISet<string> formulaColumns=null)
         {
             string source = mapping.FirstOrDefault(pair => pair.Value == target).Key;
-            return source == null || !row.Table.Columns.Contains(source) ? "" : Text(row[source]);
+            return source == null || !row.Table.Columns.Contains(source) || (formulaColumns!=null&&formulaColumns.Contains(source)) ? "" : Text(row[source]);
         }
 
         private static void ApplyMovement(BankTransaction transaction, string movementDirection, decimal amount,

@@ -175,14 +175,19 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static string Subject(Invoice invoice) => "صورتحساب " + (invoice?.InvoiceNumber ?? "");
 
-        internal static async Task SendHttpAsync(InvoiceCommunicationSettings settings, string recipient, string message, Invoice invoice)
+        internal static Task SendHttpAsync(InvoiceCommunicationSettings settings, string recipient, string message, Invoice invoice)
+        {
+            return SendHttpAsync(settings, recipient, message, invoice, Subject(invoice));
+        }
+
+        internal static async Task SendHttpAsync(InvoiceCommunicationSettings settings, string recipient, string message, Invoice invoice, string subject)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings));
             InvoiceCommunicationChannel channel = FindChannel(settings.ChannelKey);
             if (channel == null) throw new InvalidOperationException("کانال انتخاب‌شده معتبر نیست.");
             if (string.IsNullOrWhiteSpace(settings.Endpoint)) throw new InvalidOperationException("نشانی API این کانال را در تنظیمات وارد کنید.");
             string token = ReadSecret(channel.Key + ".Api");
-            string endpoint = ExpandUriTemplate(settings.Endpoint, recipient, message, invoice, token);
+            string endpoint = ExpandUriTemplate(settings.Endpoint, recipient, message, invoice, token, subject);
             if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri uri) ||
                 (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
                 throw new InvalidOperationException("نشانی API باید یک آدرس کامل HTTP یا HTTPS باشد.");
@@ -193,8 +198,8 @@ namespace MazandashtInvoiceStudio.Services
             {
                 string contentType = string.IsNullOrWhiteSpace(settings.ContentType) ? "application/json" : settings.ContentType.Trim();
                 string body = contentType.StartsWith("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)
-                    ? ExpandUriTemplate(settings.RequestTemplate, recipient, message, invoice, token)
-                    : ExpandJsonTemplate(settings.RequestTemplate, recipient, message, invoice, token);
+                    ? ExpandUriTemplate(settings.RequestTemplate, recipient, message, invoice, token, subject)
+                    : ExpandJsonTemplate(settings.RequestTemplate, recipient, message, invoice, token, subject);
                 if (!string.IsNullOrWhiteSpace(body))
                     request.Content = new StringContent(body, Encoding.UTF8, contentType);
             }
@@ -260,13 +265,18 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static string BuildLaunchUri(InvoiceCommunicationSettings settings, string recipient, string message, Invoice invoice)
         {
+            return BuildLaunchUri(settings, recipient, message, invoice, Subject(invoice));
+        }
+
+        internal static string BuildLaunchUri(InvoiceCommunicationSettings settings, string recipient, string message, Invoice invoice, string subject)
+        {
             if (settings == null) throw new ArgumentNullException(nameof(settings));
             string template = settings.LaunchUri ?? "";
             if (string.IsNullOrWhiteSpace(template)) return "";
             string target = string.Equals(settings.ChannelKey, "whatsapp", StringComparison.OrdinalIgnoreCase)
                 ? NormalizePhoneDigits(recipient)
                 : recipient;
-            string address = ExpandUriTemplate(template, target, message, invoice, "");
+            string address = ExpandUriTemplate(template, target, message, invoice, "", subject);
             if (template.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) || template.StartsWith("sms:", StringComparison.OrdinalIgnoreCase))
             {
                 int queryStart = address.IndexOf('?');
@@ -376,28 +386,37 @@ namespace MazandashtInvoiceStudio.Services
 
         private static string ExpandJsonTemplate(string template, string recipient, string message, Invoice invoice, string token)
         {
+            return ExpandJsonTemplate(template, recipient, message, invoice, token, Subject(invoice));
+        }
+
+        private static string ExpandJsonTemplate(string template, string recipient, string message, Invoice invoice, string token, string subject)
+        {
             string amount = invoice == null ? "" : InvoiceDocument.Money(invoice, invoice.Total);
-            return ReplaceTokens(template ?? "", value => EscapeJson(value), recipient, message, invoice, token, amount);
+            return ReplaceTokens(template ?? "", value => EscapeJson(value), recipient, message, invoice, token, amount, subject);
         }
 
         private static string ExpandUriTemplate(string template, string recipient, string message, Invoice invoice, string token)
         {
-            string amount = invoice == null ? "" : InvoiceDocument.Money(invoice, invoice.Total);
-            return ReplaceTokens(template ?? "", value => Uri.EscapeDataString(value ?? ""), recipient, message, invoice, token, amount);
+            return ExpandUriTemplate(template, recipient, message, invoice, token, Subject(invoice));
         }
 
-        private static string ReplaceTokens(string template, Func<string, string> encode, string recipient, string message, Invoice invoice, string token, string amount)
+        private static string ExpandUriTemplate(string template, string recipient, string message, Invoice invoice, string token, string subject)
+        {
+            string amount = invoice == null ? "" : InvoiceDocument.Money(invoice, invoice.Total);
+            return ReplaceTokens(template ?? "", value => Uri.EscapeDataString(value ?? ""), recipient, message, invoice, token, amount, subject);
+        }
+
+        private static string ReplaceTokens(string template, Func<string, string> encode, string recipient, string message, Invoice invoice, string token, string amount, string subject)
         {
             string number = invoice?.InvoiceNumber ?? "";
             string customer = invoice?.CustomerName ?? "";
             string currency = invoice?.Options?.Currency ?? "تومان";
-            string subject = Subject(invoice);
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "{{recipient}}", recipient ?? "" }, { "{{recipient_url}}", recipient ?? "" }, { "{{phone}}", recipient ?? "" },
                 { "{{message}}", message ?? "" }, { "{{message_url}}", message ?? "" }, { "{{invoice_number}}", number },
                 { "{{customer}}", customer }, { "{{amount}}", amount }, { "{{currency}}", currency },
-                { "{{subject}}", subject }, { "{{subject_url}}", subject }, { "{{token}}", token ?? "" }
+                { "{{subject}}", subject ?? Subject(invoice) }, { "{{subject_url}}", subject ?? Subject(invoice) }, { "{{token}}", token ?? "" }
             };
             return Regex.Replace(template, @"\{\{[a-z_]+\}\}", match =>
             {

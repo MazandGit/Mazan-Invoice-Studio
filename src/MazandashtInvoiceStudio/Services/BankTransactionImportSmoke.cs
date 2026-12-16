@@ -26,7 +26,7 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", testDirectory);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
-                Assert(SchemaVersion() == 15, "The isolated import smoke database did not reach schema v15.");
+                Assert(SchemaVersion() == 16, "The isolated import smoke database did not reach schema v16.");
 
                 AddCustomer("BANK-MIGRATION-SMOKE", "حساب حفظ مهاجرت");
                 AddCustomer("BANK-IMPORT-SMOKE", "حساب واردسازی");

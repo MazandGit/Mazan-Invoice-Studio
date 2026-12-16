@@ -31,6 +31,11 @@ namespace MazandashtInvoiceStudio.Services
                 var paymentRequest=Request("Payments",new[]{"source-0001","FI-001","نقدی","1000.125","confirmed",DateTime.Today.ToString("yyyy-MM-dd"),"","","","007","آزمون"});
                 var plan=FinancialImport.Prepare(new[]{invoiceRequest,paymentRequest},"تومان");
                 Assert(!plan.HasErrors&&plan.Invoices.Count==2&&plan.Payments.Count==1&&Database.LoadInvoices().Rows.Count==0,"Financial preview mutated DB or did not keep each row independent: "+string.Join(";",plan.Preview.Rows.Cast<DataRow>().Select(r=>r["شرح"])));
+                var sourceRowRequest=Request("PurchaseInvoices",InvoiceRow("SOURCE-ROW-17","0007","محصول آزمون مالی"));
+                sourceRowRequest.Data.ExtendedProperties["SourceRowNumbers"]=new[]{17};
+                var sourceRowPlan=FinancialImport.Prepare(new[]{sourceRowRequest},"تومان");
+                Assert(!sourceRowPlan.HasErrors&&sourceRowPlan.Preview.Rows.Cast<DataRow>().Where(row=>Convert.ToString(row["شماره سند"])=="SOURCE-ROW-17").All(row=>Convert.ToString(row["ردیف"])=="17")&&sourceRowPlan.Preview.Rows.Cast<DataRow>().Count(row=>Convert.ToString(row["شماره سند"])=="SOURCE-ROW-17")==2,
+                    "Financial import preview did not preserve the original source row number for both the invoice and its detail.");
                 var repeatedNumber=Request("PurchaseInvoices",InvoiceRow("DUP-ROW","0007","محصول آزمون مالی"),InvoiceRow("DUP-ROW","0007","محصول آزمون مالی"));
                 Assert(FinancialImport.Prepare(new[]{repeatedNumber},"تومان").HasErrors,"Rows with a repeated invoice number were silently grouped.");
                 string backup=FinancialImport.Commit(plan);Assert(File.Exists(backup),"Financial import omitted backup.");

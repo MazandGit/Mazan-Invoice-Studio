@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using ClosedXML.Excel;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Services;
@@ -125,6 +126,43 @@ namespace MazandashtInvoiceStudio.Import.Tests
             DataColumn extra = plan.Preview.Columns.Cast<DataColumn>().Single(column => column.ExtendedProperties["ExtraField"] as bool? == true);
             Assert.AreEqual("فیلد اضافی · Driver", extra.Caption);
             Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][extra.ColumnName]);
+        }
+
+        [TestMethod]
+        public void OriginalSourceRowNumberSurvivesWorkbooksWithSkippedRows()
+        {
+            var source = StandardRows(ValidRow());
+            source.ExtendedProperties["SourceRowNumbers"] = new[] { 23 };
+            var plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+            Assert.AreEqual(23, plan.Preview.Rows[0][WeighbridgeImportWizard.SourceRowColumn]);
+            Assert.AreEqual("23", plan.ResolvedRows.Rows[0][WeighbridgeImportWizard.ResolvedSourceRowsColumn]);
+        }
+
+        [TestMethod]
+        public void FormulaInMappedWeighbridgeFieldAppearsInPreviewAndBlocksOnlyThatRow()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "MazanWeighbridgeFormula-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "formula.xlsx");
+            try
+            {
+                using (var workbook = new XLWorkbook())
+                {
+                    var sheet = workbook.AddWorksheet("توزین");
+                    string[] headers = { "Date", "Time", "Operation", "Account Code", "Account Name", "Citrus Type", "Basket Count", "Scale Weight" };
+                    for (int i = 0; i < headers.Length; i++) sheet.Cell(1, i + 1).Value = headers[i];
+                    string[] values = { "1405/01/01", "08:30", "خرید", "C-001", "طرف حساب", "پرتقال", "3", "" };
+                    for (int i = 0; i < values.Length; i++) if (i != 7) sheet.Cell(2, i + 1).Value = values[i];
+                    sheet.Cell(2, 8).FormulaA1 = "1+1"; workbook.SaveAs(path);
+                }
+                DataTable source = CatalogWorkbook.Read(path, "توزین");
+                var plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+                Assert.IsTrue(plan.HasErrors);
+                Assert.AreEqual("=1+1", Convert.ToString(plan.Preview.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")]));
+                StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "فرمول");
+                Assert.AreEqual(0, plan.ValidRows);
+            }
+            finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
         }
 
         [TestMethod]

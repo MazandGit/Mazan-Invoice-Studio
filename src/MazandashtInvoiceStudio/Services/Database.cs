@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>15)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>16)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -156,6 +156,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             BankLedgerUpgrade.Migrate();
             AttachmentUpgrade.Migrate();
             BankTransactionImportUpgrade.Migrate();
+            WorkLogUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -270,6 +271,28 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                 command.Parameters.AddWithValue("@key", key);
                 command.Parameters.AddWithValue("@value", value ?? "");
                 command.ExecuteNonQuery();
+            }
+        }
+
+        public static void SetSettings(IDictionary<string, string> values)
+        {
+            if (values == null) throw new ArgumentNullException(nameof(values));
+            using (var connection = Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "INSERT OR REPLACE INTO Settings(Key,Value) VALUES(@key,@value)";
+                var keyParameter = command.Parameters.Add("@key", DbType.String);
+                var valueParameter = command.Parameters.Add("@value", DbType.String);
+                foreach (var pair in values)
+                {
+                    if (string.IsNullOrWhiteSpace(pair.Key)) throw new ArgumentException("کلید تنظیمات خالی است.", nameof(values));
+                    keyParameter.Value = pair.Key;
+                    valueParameter.Value = pair.Value ?? "";
+                    command.ExecuteNonQuery();
+                }
+                transaction.Commit();
             }
         }
 

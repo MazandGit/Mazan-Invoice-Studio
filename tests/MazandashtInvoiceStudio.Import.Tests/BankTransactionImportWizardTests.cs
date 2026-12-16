@@ -293,6 +293,37 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void ExcelFormulaInMappedAmountIsPreviewedAsAnExplicitIncompleteRowInsteadOfClearingTheSheet()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "MazanBankFormula-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "formula.xlsx");
+            try
+            {
+                using (var workbook = new XLWorkbook())
+                {
+                    var sheet = workbook.AddWorksheet("گردش");
+                    string[] headers = { "تاریخ", "ساعت", "عملیات", "کد طرف حساب", "نام طرف حساب", "گروه", "زیرگروه", "بانک", "واریز", "مانده" };
+                    for (int i = 0; i < headers.Length; i++) sheet.Cell(1, i + 1).Value = headers[i];
+                    sheet.Cell(2, 1).Value = "2026-03-21"; sheet.Cell(2, 2).Value = "08:30"; sheet.Cell(2, 3).Value = "واریز";
+                    sheet.Cell(2, 4).Value = "C-001"; sheet.Cell(2, 5).Value = "طرف حساب"; sheet.Cell(2, 6).Value = "گروه";
+                    sheet.Cell(2, 7).Value = "زیرگروه"; sheet.Cell(2, 8).Value = "بانک"; sheet.Cell(2, 9).FormulaA1 = "1+1";
+                    sheet.Cell(2, 10).Value = "0"; workbook.SaveAs(path);
+                }
+                DataTable source = CatalogWorkbook.Read(path, "گردش");
+                var plan = BankTransactionImportWizard.BuildPreview(source, path, "گردش", 1, "تومان");
+                var transaction = plan.Rows[0].Transaction;
+                Assert.AreEqual(1, plan.Rows.Count);
+                Assert.AreEqual("", transaction.DepositExact);
+                Assert.AreEqual(0m, transaction.Amount);
+                Assert.IsTrue(transaction.IsIncomplete);
+                StringAssert.Contains(transaction.ImportWarnings, "فرمول ستون «واریز»");
+                StringAssert.Contains(transaction.Description, "=1+1");
+            }
+            finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        }
+
+        [TestMethod]
         public void CsvBlankRowsDoNotShiftPhysicalSourceRowMetadata()
         {
             string directory = Path.Combine(Path.GetTempPath(), "MazanBankCsvRows-" + Guid.NewGuid().ToString("N"));

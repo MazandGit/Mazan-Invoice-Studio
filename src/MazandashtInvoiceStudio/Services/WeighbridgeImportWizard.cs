@@ -234,18 +234,25 @@ namespace MazandashtInvoiceStudio.Services
             AddMetadataColumn(preview, NaturalKeyColumn, typeof(string), "کلید تکرار");
             preview.ExtendedProperties["ImportColumns"] = columns;
 
+            int[] sourceRowNumbers = source.ExtendedProperties["SourceRowNumbers"] as int[];
             for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
             {
                 DataRow sourceRow = source.Rows[rowIndex];
+                int sourceRowNumber = sourceRowNumbers != null && rowIndex < sourceRowNumbers.Length ? sourceRowNumbers[rowIndex] : rowIndex + 1;
                 DataRow targetRow = preview.NewRow();
+                var formulaColumns = new List<string>();
                 foreach (ImportColumn column in columns)
+                {
                     targetRow[column.PreviewName] = Text(sourceRow[column.SourceHeader]);
-                targetRow[SourceRowColumn] = rowIndex + 1;
+                    if(!column.Extra&&CatalogWorkbook.IsFormula(source,rowIndex,column.SourceHeader))formulaColumns.Add(column.PreviewName);
+                }
+                targetRow[SourceRowColumn] = sourceRowNumber;
                 targetRow[DuplicateActionColumn] = ChooseDuplicateAction;
                 targetRow[StatusColumn] = "در انتظار بررسی";
                 targetRow[IssuesColumn] = "";
                 targetRow[NaturalKeyColumn] = "";
                 preview.Rows.Add(targetRow);
+                foreach(string columnName in formulaColumns)CatalogWorkbook.MarkFormula(preview,preview.Rows.Count-1,columnName);
             }
             return Validate(preview);
         }
@@ -266,6 +273,7 @@ namespace MazandashtInvoiceStudio.Services
                 CanCommit = false
             };
             var rowErrors = new Dictionary<DataRow, List<string>>();
+            int previewRowIndex=0;
             foreach (DataRow row in preview.Rows)
             {
                 var issues = new List<string>();
@@ -276,6 +284,11 @@ namespace MazandashtInvoiceStudio.Services
                     if (key.Length == 0) continue;
                     WeighbridgeColumnDefinition definition = WeighbridgeColumnCatalog.Find(key);
                     if (definition == null) continue;
+                    if(CatalogWorkbook.IsFormula(preview,previewRowIndex,previewColumn.ColumnName))
+                    {
+                        issues.Add("«"+definition.Title+"»: فرمول ورودی را در Excel به مقدار ثابت تبدیل کنید.");
+                        continue;
+                    }
                     string value = Text(row[previewColumn]);
                     if (value.Length == 0)
                     {
@@ -312,6 +325,7 @@ namespace MazandashtInvoiceStudio.Services
                     : missingFields.Length > 0 ? "در انتظار تکمیل: " + string.Join("، ", missingFields) : "";
                 row[StatusColumn] = issues.Count > 0 ? "خطا" :
                     missingFields.Length > 0 ? "در حال بررسی" : "آماده بررسی";
+                previewRowIndex++;
             }
 
             var resolved = CreateResolvedTable(preview, columns);

@@ -61,6 +61,17 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void SkippedHeadersAndBlankRowsPreserveOriginalWorkbookLineNumbers()
+        {
+            string path = FilePath("source-rows.csv");
+            File.WriteAllText(path, "گزارش\r\nHeader,Amount\r\none,1\r\n\r\ntwo,2");
+            DataTable source = CatalogWorkbook.Read(path, skipRows: 1);
+            var sourceRows = source.ExtendedProperties["SourceRowNumbers"] as int[];
+            CollectionAssert.AreEqual(new[] { 3, 5 }, sourceRows);
+            Assert.AreEqual(2, source.Rows.Count);
+        }
+
+        [TestMethod]
         public void StructuredAccountHeadersMapWithoutOverwritingLegacyFullName()
         {
             var table=new System.Data.DataTable();foreach(string column in new[]{"نام صاحب حساب","نام کوچک","نام خانوادگی","FirstName","NationalId","نشانی"})table.Columns.Add(column);
@@ -128,21 +139,35 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
-        public void ReaderRestoresCultureAndRejectsFormulasWithoutEvaluatingThem()
+        public void ReaderRestoresCultureDisplaysFormulaCellsAndKeepsTheirSourceMarkers()
         {
             string path = FilePath("formula.xlsx");
             using (var book = new XLWorkbook())
             {
-                var sheet = book.AddWorksheet("Cargo"); sheet.Cell(1, 1).Value = "نام مرکبات"; sheet.Cell(2, 1).FormulaA1 = "1+1"; book.SaveAs(path);
+                var sheet = book.AddWorksheet("Cargo"); sheet.Cell(1, 1).Value = "نام مرکبات"; sheet.Cell(1, 2).Value = "یادداشت";
+                sheet.Cell(2, 1).FormulaA1 = "1+1"; sheet.Cell(2, 2).Value = "فرمول در ستون جداگانه"; book.SaveAs(path);
             }
             var previous = CultureInfo.CurrentCulture;
             try
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fa-IR");
-                Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path));
+                var source = CatalogWorkbook.Read(path);
+                Assert.AreEqual("=1+1", Convert.ToString(source.Rows[0]["نام مرکبات"]));
+                Assert.IsTrue(CatalogWorkbook.IsFormula(source, 0, "نام مرکبات"));
+                Assert.IsFalse(CatalogWorkbook.IsFormula(source, 0, "یادداشت"));
+                var mapped = CatalogWorkbook.MappedData(source, new System.Collections.Generic.Dictionary<string, string> { { "نام مرکبات", "Name" } });
+                Assert.IsTrue(CatalogWorkbook.IsFormula(mapped, 0, "نام مرکبات"));
                 Assert.AreEqual("fa-IR", CultureInfo.CurrentCulture.Name);
             }
             finally { CultureInfo.CurrentCulture = previous; }
+        }
+
+        [TestMethod]
+        public void LegacyExcelIsRejectedWithAConversionHintInsteadOfAnEmptyPreview()
+        {
+            string path = FilePath("old-format.xls"); File.WriteAllText(path, "not an xls workbook");
+            var error = Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Worksheets(path));
+            StringAssert.Contains(error.Message, ".xlsx");
         }
 
         [TestMethod]

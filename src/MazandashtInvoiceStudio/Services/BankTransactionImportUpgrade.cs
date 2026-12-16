@@ -13,7 +13,7 @@ namespace MazandashtInvoiceStudio.Services
     /// </summary>
     internal static class BankTransactionImportUpgrade
     {
-        internal const int CurrentVersion = 15;
+        internal const int CurrentVersion = 16;
 
         internal static void Migrate()
         {

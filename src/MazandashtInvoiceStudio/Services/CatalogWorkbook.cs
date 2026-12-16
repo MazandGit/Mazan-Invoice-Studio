@@ -13,12 +13,42 @@ namespace MazandashtInvoiceStudio.Services
     {
         private static CatalogSchema[] Schemas => CatalogDefinitions.Schemas;
         private static CatalogSchema Schema(string key) => CatalogDefinitions.Schema(key);
+        private const string FormulaCellsProperty = "FormulaCells";
         private static string Text(object value) => value == null || value == DBNull.Value ? "" : Convert.ToString(value, CultureInfo.InvariantCulture).Trim();
-        private static void ValidateFile(string path){if(new FileInfo(path).Length>20*1024*1024)throw new FormatException("حداکثر حجم فایل ۲۰ مگابایت است.");if(Path.GetExtension(path).Equals(".xlsx",StringComparison.OrdinalIgnoreCase))using(var zip=System.IO.Compression.ZipFile.OpenRead(path)){if(zip.Entries.Count>10000 || zip.Entries.Sum(e=>e.Length)>100L*1024*1024)throw new FormatException("محتوای بازشده Excel بیش از حد بزرگ است.");}}
+        private static string FormulaCellKey(int rowIndex,int columnIndex) => rowIndex.ToString(CultureInfo.InvariantCulture)+"|"+columnIndex.ToString(CultureInfo.InvariantCulture);
+        public static bool IsFormula(DataTable table,int rowIndex,string columnName)
+        {
+            if(table==null || rowIndex<0 || rowIndex>=table.Rows.Count || !table.Columns.Contains(columnName))return false;
+            var formulas=table.ExtendedProperties[FormulaCellsProperty] as HashSet<string>;
+            return formulas!=null && formulas.Contains(FormulaCellKey(rowIndex,table.Columns[columnName].Ordinal));
+        }
+        internal static void MarkFormula(DataTable table,int rowIndex,string columnName)
+        {
+            if(table==null || rowIndex<0 || rowIndex>=table.Rows.Count || !table.Columns.Contains(columnName))return;
+            var formulas=table.ExtendedProperties[FormulaCellsProperty] as HashSet<string>;
+            if(formulas==null){formulas=new HashSet<string>(StringComparer.Ordinal);table.ExtendedProperties[FormulaCellsProperty]=formulas;}
+            formulas.Add(FormulaCellKey(rowIndex,table.Columns[columnName].Ordinal));
+        }
+        private static bool IsExcelWorkbook(string path)
+        {
+            string extension=Path.GetExtension(path);
+            return extension.Equals(".xlsx",StringComparison.OrdinalIgnoreCase)||extension.Equals(".xlsm",StringComparison.OrdinalIgnoreCase);
+        }
+        private static void ValidateFile(string path)
+        {
+            if(string.IsNullOrWhiteSpace(path))throw new ArgumentException("فایل ورودی مشخص نشده است.",nameof(path));
+            string extension=Path.GetExtension(path);
+            if(!IsExcelWorkbook(path)&&!extension.Equals(".csv",StringComparison.OrdinalIgnoreCase)&&
+                !extension.Equals(".html",StringComparison.OrdinalIgnoreCase)&&!extension.Equals(".htm",StringComparison.OrdinalIgnoreCase))
+                throw new FormatException("این قالب پشتیبانی نمی‌شود؛ فایل Excel قدیمی .xls را با Excel یا LibreOffice به .xlsx تبدیل کنید. قالب‌های مجاز: .xlsx، .xlsm، .csv و .html.");
+            if(new FileInfo(path).Length>20*1024*1024)throw new FormatException("حداکثر حجم فایل ۲۰ مگابایت است.");
+            if(IsExcelWorkbook(path))using(var zip=System.IO.Compression.ZipFile.OpenRead(path))
+                if(zip.Entries.Count>10000 || zip.Entries.Sum(e=>e.Length)>100L*1024*1024)throw new FormatException("محتوای بازشده Excel بیش از حد بزرگ است.");
+        }
         public static string[] Worksheets(string path)
         {
             ValidateFile(path);
-            if(Path.GetExtension(path).Equals(".xlsx",StringComparison.OrdinalIgnoreCase))
+            if(IsExcelWorkbook(path))
                 using(var book=new XLWorkbook(path))return book.Worksheets.Select(s=>s.Name).ToArray();
             if(Path.GetExtension(path).Equals(".html",StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".htm",StringComparison.OrdinalIgnoreCase))
                 return Enumerable.Range(1,HtmlTables(File.ReadAllText(path)).Length).Select(n=>"جدول "+n).ToArray();
@@ -40,8 +70,8 @@ namespace MazandashtInvoiceStudio.Services
         {
             ValidateFile(path);
             if(skipRows<0 || skipRows>20000)throw new FormatException("تعداد ردیف‌های ابتدایی باید بین صفر و ۲۰۰۰۰ باشد.");
-            var rows=new List<string[]>();var numericRows=new List<string[]>();
-            if(Path.GetExtension(path).Equals(".xlsx",StringComparison.OrdinalIgnoreCase))
+            var rows=new List<string[]>();var numericRows=new List<string[]>();var formulaColumns=new List<HashSet<int>>();
+            if(IsExcelWorkbook(path))
             {
                 using(var book=new XLWorkbook(path))
                 {
@@ -50,12 +80,15 @@ namespace MazandashtInvoiceStudio.Services
                     if(last>20001 || count>100)throw new FormatException("حداکثر ۲۰۰۰۰ ردیف و ۱۰۰ ستون مجاز است.");
                     for(int r=skipRows+1;r<=last;r++)
                     {
-                        var values=new string[count];var numbers=new string[count];
+                        var values=new string[count];var numbers=new string[count];var formulas=new HashSet<int>();
                         for(int col=1;col<=count;col++)
                         {
                             var cell=ws.Cell(r,col);
-                            if(cell.HasFormula)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
-                            string title=ws.Cell(skipRows+1,col).GetString();
+                            bool hasFormula=cell.HasFormula;
+                            string formulaText=hasFormula?(cell.FormulaA1??""):"";
+                            if(hasFormula&&!formulaText.StartsWith("=",StringComparison.Ordinal))formulaText="="+formulaText;
+                            if(hasFormula)formulas.Add(col-1);
+                            string title=ws.Cell(skipRows+1,col).HasFormula?ws.Cell(skipRows+1,col).FormulaA1:ws.Cell(skipRows+1,col).GetString();
                             string normalizedTitle=WeighbridgeColumnCatalog.NormalizeHeader(title);
                             WeighbridgeColumnDefinition weighField=header?WeighbridgeColumnCatalog.Match(title):null;
                             bool weighTime=weighField?.Key=="WEIGH.EVENT_TIME";
@@ -65,6 +98,7 @@ namespace MazandashtInvoiceStudio.Services
                             bool bankNumeric=header && new[]{"واریز","deposit","deposits","credit","credits","برداشت","withdrawal","withdrawals","debit","debits","مانده","ماندهحساب","balance","accountbalance","مبلغ","مبلغتراکنش","amount","transactionamount"}.Contains(normalizedTitle);
                             bool weighNumeric=weighField!=null && new[]{"Decimal","Currency","Integer"}.Contains(weighField.DataType);
                             bool numeric=header && r>skipRows+1 && (weighNumeric || bankNumeric || new[]{"Baskets","Cargo","CargoBaskets"}.Any(entity=>new[]{"TareExact","LossExact","PriceExact","SortOrder"}.Contains(CatalogImportNames.Field(entity,title))));
+                            if(hasFormula){values[col-1]=formulaText;numbers[col-1]=null;continue;}
                             if(cell.DataType==XLDataType.Number && (weighDate || bankDate))
                             {
                                 try{numbers[col-1]=DateTime.FromOADate(cell.GetDouble()).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
@@ -84,7 +118,7 @@ namespace MazandashtInvoiceStudio.Services
                             else numbers[col-1]=null;
                             values[col-1]=(numeric||weighDate||weighTime||bankDate||bankTime) && numbers[col-1]!=null?numbers[col-1]:cell.GetFormattedString();
                         }
-                        rows.Add(values);numericRows.Add(numbers);
+                        rows.Add(values);numericRows.Add(numbers);formulaColumns.Add(formulas);
                     }
                 }
             }
@@ -101,6 +135,7 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 rows=rows.Skip(skipRows).ToList();
                 numericRows=rows.Select(r=>new string[r.Length]).ToList();
+                formulaColumns=rows.Select(r=>new HashSet<int>()).ToList();
             }
             var table=new DataTable();if(rows.Count==0)return table;
             int columns=rows.Max(r=>r.Length);
@@ -116,7 +151,12 @@ namespace MazandashtInvoiceStudio.Services
             {
                 var values=new object[columns];var exact=new object[columns];
                 for(int c=0;c<columns;c++){values[c]=c<rows[r].Length?rows[r][c]:"";exact[c]=c<numericRows[r].Length?(object)numericRows[r][c]??DBNull.Value:DBNull.Value;}
-                if(values.Any(v=>!string.IsNullOrWhiteSpace(Text(v)))){table.Rows.Add(values);raw.Rows.Add(exact);sourceRowNumbers.Add(skipRows+r+1);}
+                if(values.Any(v=>!string.IsNullOrWhiteSpace(Text(v))))
+                {
+                    table.Rows.Add(values);raw.Rows.Add(exact);sourceRowNumbers.Add(skipRows+r+1);
+                    int targetRow=table.Rows.Count-1;
+                    if(r<formulaColumns.Count)foreach(int columnIndex in formulaColumns[r])if(columnIndex<columns)MarkFormula(table,targetRow,table.Columns[columnIndex].ColumnName);
+                }
             }
             table.ExtendedProperties["RawNumbers"]=raw;
             table.ExtendedProperties["SourceRowNumbers"]=sourceRowNumbers.ToArray();
@@ -125,7 +165,7 @@ namespace MazandashtInvoiceStudio.Services
         // Formatting is retained for identifiers; mapped numeric columns use the unrounded cell value.
         public static DataTable MappedData(DataTable source,IDictionary<string,string> mapping)
         {
-            var copy=source.Copy();object sourceRowNumbers=source.ExtendedProperties["SourceRowNumbers"];copy.ExtendedProperties.Clear();if(sourceRowNumbers!=null)copy.ExtendedProperties["SourceRowNumbers"]=sourceRowNumbers;var raw=source.ExtendedProperties["RawNumbers"] as DataTable;
+            var copy=source.Copy();object sourceRowNumbers=source.ExtendedProperties["SourceRowNumbers"];var formulaCells=source.ExtendedProperties[FormulaCellsProperty] as HashSet<string>;copy.ExtendedProperties.Clear();if(sourceRowNumbers!=null)copy.ExtendedProperties["SourceRowNumbers"]=sourceRowNumbers;if(formulaCells!=null)copy.ExtendedProperties[FormulaCellsProperty]=new HashSet<string>(formulaCells,StringComparer.Ordinal);var raw=source.ExtendedProperties["RawNumbers"] as DataTable;
             if(raw!=null)copy.ExtendedProperties["RawNumbers"]=raw;
             if(raw==null)return copy;
             var numeric=new HashSet<string>{"TareExact","LossExact","PriceExact","SortOrder","GrossWeight","BasketCount","Price","LossPercent","LossWeight","Discount","TaxPercent","Amount","IssueDate","PaymentDate","DueDate","WEIGH.EVENT_DATE","WEIGH.EVENT_TIME","WEIGH.ROW_NO","WEIGH.BASKET_COUNT","WEIGH.GROSS_WEIGHT_KG","WEIGH.CUMULATIVE_WEIGHT_KG","WEIGH.MANUAL_TARE_KG","WEIGH.TARE_TOTAL_KG","WEIGH.NET_AFTER_TARE_KG","WEIGH.LOSS_PERCENT","WEIGH.TRADE_WEIGHT_KG","WEIGH.AMOUNT_IRR","WEIGH.TRANSPORT_COST_IRR","WEIGH.OTHER_COST_IRR","BANK.DATE","BANK.TIME","BANK.DEPOSIT","BANK.WITHDRAWAL","BANK.BALANCE","BANK.AMOUNT"};

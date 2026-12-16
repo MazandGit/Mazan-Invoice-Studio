@@ -470,7 +470,7 @@ namespace MazandashtInvoiceStudio
                 var file = new OpenFileDialog
                 {
                     Title = "انتخاب فایل صورت‌حساب بانکی",
-                    Filter = "فایل‌های Excel، CSV و HTML|*.xlsx;*.csv;*.html;*.htm|Excel Workbook (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",
+                    Filter = "فایل‌های Excel، CSV و HTML|*.xlsx;*.xlsm;*.csv;*.html;*.htm|Excel Workbook (*.xlsx;*.xlsm)|*.xlsx;*.xlsm|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",
                     CheckFileExists = true,
                     Multiselect = false
                 };
