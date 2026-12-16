@@ -12,6 +12,8 @@ namespace MazandashtInvoiceStudio
 {
     public partial class SettingsWindow : WorkspaceView
     {
+        public event EventHandler SettingsSaved;
+
         public SettingsWindow()
         {
             InitializeComponent();
@@ -227,6 +229,7 @@ VALUES(@from,'IRR',@rate,@date,'manual','نرخ مبنای تبدیل فایل �
             Database.SetSetting("PrintShowNotes", (ShowNotesCheck.IsChecked == true).ToString());
             Database.SetSetting("PrintShowSignatures", (ShowSignaturesCheck.IsChecked == true).ToString());
 
+            SettingsSaved?.Invoke(this,EventArgs.Empty);
             UiNotice.Show("تنظیمات ذخیره شد.", "موفق", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
