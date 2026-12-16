@@ -111,18 +111,19 @@ namespace MazandashtInvoiceStudio
                 try
                 {
                     if(dashboardClosed||version!=dashboardGeneration)return;
-                    result=await Task.Run(()=>DashboardData.Build(OperationalLedger.Read(true,true),"IRR",start,end));
+                    result=await Task.Run(()=>DashboardData.Build(OperationalLedger.Read(true,true),InvoiceDocument.DisplayCurrencyCode(),start,end));
                 }
                 finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
                 dashboardData=result;dashboardCards.Children.Clear();
-                foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" ریال"},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" ریال"},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" ریال"},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" ریال"},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" ریال"},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" ریال"}})
+                string currencyLabel=InvoiceDocument.DisplayCurrencyLabel();
+                foreach(var card in new[]{new[]{"خرید ثبت‌شده",JournalMoney(result.Purchases)+" "+currencyLabel},new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currencyLabel},new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم"},new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد"},new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currencyLabel},new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currencyLabel},new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currencyLabel},new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currencyLabel}})
                 {
                     var text=new StackPanel();text.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#63776C"),FontSize=12});text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#174B38"),FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,9,0,0),TextWrapping=TextWrapping.Wrap});
                     dashboardCards.Children.Add(new Border {Child=text,MinHeight=92,Padding=new Thickness(15),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#DCE7DF"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14)});
                 }
                 dashboardRecent.ItemsSource=result.Recent.DefaultView;dashboardDrafts.ItemsSource=result.Drafts.DefaultView;dashboardPending.ItemsSource=result.Pending.DefaultView;dashboardProducts.ItemsSource=result.Products.DefaultView;
-                dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"تمام مبالغ این گزارش بر مبنای ریال محاسبه و نمایش داده می‌شوند؛ پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");
+                dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"مبنای محاسبات و ذخیره‌سازی ریال است؛ مبالغ در این میزکار با واحد نمایش انتخاب‌شده نشان داده می‌شوند. پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");
             }
             catch(Exception ex){if(!dashboardClosed&&version==dashboardGeneration){dashboardData=null;dashboardCards.Children.Clear();foreach(var grid in new[]{dashboardRecent,dashboardDrafts,dashboardPending,dashboardProducts})grid.ItemsSource=null;dashboardMessage.Text="بازخوانی میزکار انجام نشد: "+ex.Message;}}
         }
