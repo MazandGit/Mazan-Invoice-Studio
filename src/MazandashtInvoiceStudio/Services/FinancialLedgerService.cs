@@ -186,8 +186,38 @@ ORDER BY EffectiveAt DESC,Id DESC LIMIT 1";
             return checked(displayAmount*rate.Item1);
         }
 
-        // The application is permanently rial-denominated. This compatibility method is intentionally an identity.
-        internal static decimal ConvertRialForDisplay(decimal amountRial,string ignoredCurrencyCode,DateTime ignoredDate)=>amountRial;
+        // All persisted amounts remain IRR. Display conversion is a read-only projection using the
+        // latest rate effective on the requested display date; it never writes back to the ledger.
+        internal static string DisplayCurrencyCode()
+        {
+            string code=Database.GetSetting("DisplayCurrencyCode","IRR");
+            return string.IsNullOrWhiteSpace(code)?"IRR":code.Trim().ToUpperInvariant();
+        }
+
+        internal static string DisplayCurrencyLabel()
+        {
+            string label=Database.GetSetting("DisplayCurrencySymbol","ریال");
+            return string.IsNullOrWhiteSpace(label)?"ریال":label.Trim();
+        }
+
+        internal static int DisplayCurrencyDecimals()
+        {
+            return int.TryParse(Database.GetSetting("DisplayCurrencyDecimals","0"),NumberStyles.Integer,
+                CultureInfo.InvariantCulture,out int value)?Math.Max(0,Math.Min(4,value)):0;
+        }
+
+        internal static decimal ConvertRialForDisplay(decimal amountRial,string displayCurrencyCode,DateTime displayDate)
+        {
+            string code=string.IsNullOrWhiteSpace(displayCurrencyCode)?DisplayCurrencyCode():displayCurrencyCode.Trim();
+            DateTime date=displayDate==DateTime.MinValue?DateTime.Today:displayDate.Date;
+            if(string.Equals(code,"IRR",StringComparison.OrdinalIgnoreCase)||string.Equals(code,"RIAL",StringComparison.OrdinalIgnoreCase))
+                return amountRial;
+            var rate=ResolveRateToRial(code,date);
+            return checked(amountRial/rate.Item1);
+        }
+
+        internal static decimal ConvertRialForDisplay(decimal amountRial)
+            =>ConvertRialForDisplay(amountRial,DisplayCurrencyCode(),DateTime.Today);
 
         internal static string InsertBalancedJournal(SQLiteConnection c,SQLiteTransaction tx,DateTime date,string description,
             string sourceType,string sourceUid,System.Collections.Generic.IEnumerable<JournalLineDraft> sourceLines,string reason)
