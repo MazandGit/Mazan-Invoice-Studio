@@ -367,7 +367,7 @@ INSERT OR REPLACE INTO Settings(Key,Value) VALUES
 ('CurrencyUnit','ریال'),
 ('ConvertCurrencyValues','False')");
                 Exec(c,tx,@"INSERT INTO SchemaMigrations(Version,AppliedAt,Description)
-VALUES(@version,@date,'Lock the application base and display currency to IRR; source currency conversion is import-only')",
+VALUES(@version,@date,'Lock persisted and calculation base currency to IRR; allow user-selected read-only display currency and import-only source conversion')",
                     ("@version",Version),("@date",DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture)));
                 tx.Commit();
             }
