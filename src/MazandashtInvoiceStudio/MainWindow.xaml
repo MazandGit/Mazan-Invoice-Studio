@@ -1,4 +1,4 @@
-<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" StateChanged="MainWindow_StateChanged" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="مازندشت | فاکتور ۱٫۴٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/Logo_MazanDasht.png" WindowStartupLocation="CenterScreen" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" StateChanged="MainWindow_StateChanged" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="MindMazan | فاکتور ۱٫۴٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/MindMazanIcon.png" WindowStartupLocation="CenterScreen" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -7,7 +7,7 @@
     <Grid x:Name="WorkspaceRoot" FlowDirection="RightToLeft" MinWidth="960" MinHeight="650">
       <Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="260"/>
+        <ColumnDefinition Width="228"/>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="72"/>
       </Grid.ColumnDefinitions>
@@ -31,6 +31,12 @@
               <Button x:Name="BankLedgerNavButton" Click="BankLedger_Click" AutomationProperties.Name="دفتر تراکنش‌های بانکی" ToolTip="دفتر تراکنش‌های بانکی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBank}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
+              <Button x:Name="BasketLedgerNavButton" Click="BasketLedger_Click" AutomationProperties.Name="دفتر گردش سبد و صورت‌حساب فروشندگان" ToolTip="دفتر گردش سبد و صورت‌حساب فروشندگان" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              </Button>
+              <Button x:Name="MiscPurchaseLedgerNavButton" Click="MiscPurchaseLedger_Click" AutomationProperties.Name="دفتر خرید متفرقه" ToolTip="دفتر خرید متفرقه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconReport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              </Button>
               <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconProduct}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
@@ -43,6 +49,9 @@
               <Separator Margin="10,5" Background="#435963"/>
               <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+              </Button>
+              <Button x:Name="UserManagementNavButton" Click="UserManagement_Click" AutomationProperties.Name="مدیریت کاربران و مجوزها" ToolTip="مدیریت کاربران و مجوزها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconImport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
@@ -57,13 +66,13 @@
       <Grid Grid.Column="0" Grid.ColumnSpan="2" Margin="330,12,90,12" FlowDirection="RightToLeft">
         <DockPanel VerticalAlignment="Center">
           <Border DockPanel.Dock="Left" Background="#E0EBE4" CornerRadius="14" Padding="14,7" VerticalAlignment="Center"><TextBlock x:Name="PageCaption" Text="میزکار" Foreground="#315A47" FontWeight="SemiBold"/></Border>
-          <StackPanel><TextBlock x:Name="BrandTitle" Text="مازندشت" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>
+          <StackPanel><TextBlock x:Name="BrandTitle" Text="MindMazan" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>
         </DockPanel>
       </Grid>
       <ScrollViewer x:Name="DashboardScroll" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ContentControl x:Name="DashboardHost" FlowDirection="RightToLeft"/></ScrollViewer>
       <Grid Grid.ColumnSpan="3" Grid.RowSpan="2" FlowDirection="LeftToRight" Panel.ZIndex="30" IsHitTestVisible="False">
         <Border x:Name="BrandBadge" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,8,0,0">
-          <Image Source="Assets/Logo_MazanDasht.png" Width="80" Height="68" Stretch="Uniform"/>
+          <Image Source="Assets/MindMazanIcon.png" Width="76" Height="76" Stretch="Uniform"/>
         </Border>
       </Grid>
       <Grid Grid.Row="0" Grid.ColumnSpan="3" FlowDirection="LeftToRight" Panel.ZIndex="40" IsHitTestVisible="True">
@@ -609,6 +618,17 @@
                   <ComboBoxItem Content="فروش عادی"/>
                   <ComboBoxItem Content="فروش امانی"/>
                 </ComboBox>
+              </StackPanel>
+            </Border>
+
+            <Border Background="#174B3D" BorderBrush="#D1E1D7" BorderThickness="1" CornerRadius="13" Padding="11" Margin="0,0,0,8">
+              <StackPanel>
+                <TextBlock Text="ساعت و تقویم شمسی" FontWeight="Bold" FontSize="13" Foreground="White" Margin="0,0,0,5"/>
+                <TextBlock x:Name="ClockDateText" Text="—" FontSize="12" Foreground="#E4F2E8"/>
+                <TextBlock x:Name="ClockTimeText" Text="—" FontSize="21" FontWeight="Bold" Foreground="White" Margin="0,1,0,5"/>
+                <TextBlock x:Name="ReminderSummaryText" Text="یادآوری تنظیم نشده" TextWrapping="Wrap" FontSize="10" Foreground="#D3E9DC" Margin="0,0,0,5"/>
+                <Button x:Name="ReminderManagerButton" Content="مدیریت و ثبت یادآور" Click="OpenReminders_Click" MinHeight="34" Padding="6,4" Background="#E4F2E8" Foreground="#174B3D" ToolTip="ثبت یادآور با تاریخ شمسی و ساعت محلی"/>
+                <Button x:Name="CalculatorLauncherButton" Content="ماشین‌حساب مستقل" Click="OpenCalculator_Click" MinHeight="34" Padding="6,4" Margin="0,5,0,0" Background="#D9E8DF" Foreground="#174B3D" ToolTip="اجرای ماشین‌حساب در فایل اجرایی جداگانه"/>
               </StackPanel>
             </Border>
           </StackPanel>

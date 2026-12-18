@@ -54,6 +54,7 @@ namespace MazandashtInvoiceStudio
                 MinWidth = 620,
                 Zoom = 85
             };
+            AddPreviewZoomControls(toolbar, viewer, document);
             layout.Children.Add(viewer);
             window.Content = layout;
 

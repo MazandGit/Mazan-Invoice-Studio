@@ -221,8 +221,10 @@ namespace MazandashtInvoiceStudio
         private void RenderDashboardAnalytics(DashboardData data, string currency)
         {
             dashboardCharts.Children.Clear();
-            dashboardCharts.Children.Add(DashboardChart("خرید و فروش ثبت‌شده",
-                Tuple.Create("خرید", JournalMoney(data.Purchases) + " " + currency, data.Purchases, "#24775B"),
+            decimal invoicePurchases = Math.Max(0m, data.Purchases - data.MiscPurchases);
+            dashboardCharts.Children.Add(DashboardChart("تفکیک خرید و فروش ثبت‌شده",
+                Tuple.Create("خرید فاکتوری", JournalMoney(invoicePurchases) + " " + currency, invoicePurchases, "#24775B"),
+                Tuple.Create("خرید متفرقه", JournalMoney(data.MiscPurchases) + " " + currency, data.MiscPurchases, "#6C9F79"),
                 Tuple.Create("فروش", JournalMoney(data.Sales) + " " + currency, data.Sales, "#4B83B4")));
             dashboardCharts.Children.Add(DashboardChart("مانده‌های حساب",
                 Tuple.Create("مطالبات", JournalMoney(data.Receivables) + " " + currency, data.Receivables, "#C18423"),
@@ -233,7 +235,7 @@ namespace MazandashtInvoiceStudio
 
             dashboardSlides = new System.Collections.Generic.List<Tuple<string, string>>
             {
-                Tuple.Create("گردش مالی این بازه", "خرید: " + JournalMoney(data.Purchases) + " " + currency + "  |  فروش: " + JournalMoney(data.Sales) + " " + currency + "؛ پیش‌نویس‌ها در آمار قطعی وارد نشده‌اند."),
+                Tuple.Create("گردش مالی این بازه", "خرید کل: " + JournalMoney(data.Purchases) + " " + currency + " (فاکتوری: " + JournalMoney(invoicePurchases) + "؛ متفرقه: " + JournalMoney(data.MiscPurchases) + ")  |  فروش: " + JournalMoney(data.Sales) + " " + currency + "؛ پیش‌نویس‌ها در آمار قطعی وارد نشده‌اند."),
                 Tuple.Create("پیگیری مانده‌ها", "مطالبات: " + JournalMoney(data.Receivables) + " " + currency + "  |  بدهی: " + JournalMoney(data.Payables) + " " + currency + (data.Pending.Rows.Count > 0 ? "؛ " + PersianText.Digits(data.Pending.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " مورد پرداخت/وصول در انتظار بررسی است." : "؛ مورد پرداخت/وصول در انتظار ثبت نشده است.")),
                 Tuple.Create("عملیات بار و وجوه", "وزن خالص خرید: " + JournalMoney(data.NetPurchased) + " کیلوگرم  |  پرداخت خرید: " + JournalMoney(data.Paid) + " " + currency + "  |  دریافت فروش: " + JournalMoney(data.Received) + " " + currency + ".")
             };

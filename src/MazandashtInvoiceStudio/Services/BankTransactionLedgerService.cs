@@ -24,7 +24,7 @@ namespace MazandashtInvoiceStudio.Services
         public static List<BankTransaction> LoadAll()
         {
             using (var connection = Database.Open())
-                return ReadTransactions(connection, null, null, null, null, "");
+                return ReadTransactions(connection, null, null, null, null, "", "");
         }
 
         /// <summary>
@@ -37,7 +37,18 @@ namespace MazandashtInvoiceStudio.Services
                 return new List<BankTransaction>();
             string direction = DirectionForKind(kind);
             using (var connection = Database.Open())
-                return ReadTransactions(connection, null, customerCode, currency, direction, invoiceUid ?? "")
+                return ReadTransactions(connection, null, customerCode, currency, direction, invoiceUid ?? "", "")
+                    .Where(transaction => transaction.CanAllocate && transaction.AvailableAmount > 0m)
+                    .ToList();
+        }
+
+        /// <summary>Returns same-supplier, same-currency debit rows, including capacity already allocated to invoices or other documents.</summary>
+        public static List<BankTransaction> LoadEligibleForMiscPurchase(string customerCode, string currency, string documentUid)
+        {
+            if (string.IsNullOrWhiteSpace(customerCode) || (currency != "تومان" && currency != "ریال"))
+                return new List<BankTransaction>();
+            using (var connection = Database.Open())
+                return ReadTransactions(connection, null, customerCode, currency, "debit", "", documentUid ?? "")
                     .Where(transaction => transaction.CanAllocate && transaction.AvailableAmount > 0m)
                     .ToList();
         }
@@ -173,7 +184,8 @@ WHERE a.InvoiceUid=@uid AND a.IsLinked=1";
                 {
                     existing.Transaction = tx;
                     existing.CommandText = @"SELECT CustomerCode,TransactionDate,Direction,AmountExact,Currency,UpdatedAt,
- (SELECT COUNT(*) FROM BankTransactionAllocations a WHERE a.TransactionId=BankTransactions.TransactionId)
+ (SELECT COUNT(*) FROM BankTransactionAllocations a WHERE a.TransactionId=BankTransactions.TransactionId)+
+ (SELECT COUNT(*) FROM MiscPurchaseBankAllocations a WHERE a.TransactionId=BankTransactions.TransactionId)
 FROM BankTransactions WHERE TransactionId=@id";
                     existing.Parameters.AddWithValue("@id", transaction.TransactionId);
                     using (var reader = existing.ExecuteReader())
@@ -240,6 +252,7 @@ Description=@description,ConfirmationState=@state,UpdatedAt=@now WHERE Transacti
 
                 transaction.UpdatedAt = now;
                 TouchLinkedInvoices(connection, tx, transaction.TransactionId, now);
+                MiscellaneousPurchaseService.TouchLinkedDocuments(connection, tx, transaction.TransactionId, now);
                 WriteEvent(connection, tx, now, isNew ? "BANK_TX_CREATE" : "BANK_TX_EDIT", "BankTransaction", transaction.TransactionId,
                     (isNew ? "تراکنش بانکی جدید" : "ویرایش تراکنش بانکی") + " | مبلغ=" + Exact(transaction.Amount) + " " + transaction.Currency + " | وضعیت=" + transaction.ConfirmationState);
                 tx.Commit();
@@ -278,8 +291,9 @@ Description=@description,ConfirmationState=@state,UpdatedAt=@now WHERE Transacti
                     Execute(connection, tx, "UPDATE BankTransactions SET ConfirmationState=@state,UpdatedAt=@now WHERE TransactionId=@id",
                         ("@state", confirmationState), ("@now", now), ("@id", transactionId));
                     TouchLinkedInvoices(connection, tx, transactionId, now);
+                    MiscellaneousPurchaseService.TouchLinkedDocuments(connection, tx, transactionId, now);
                     WriteEvent(connection, tx, now, "BANK_TX_CONFIRMATION", "BankTransaction", transactionId,
-                        "تغییر وضعیت تراکنش بانکی: " + current + " → " + confirmationState + "; ماندهٔ فاکتورهای صادرشده با تخصیص فعال به‌روز می‌شود.");
+                        "تغییر وضعیت تراکنش بانکی: " + current + " → " + confirmationState + "; ماندهٔ اسناد صادرشده با تخصیص فعال به‌روز می‌شود.");
                 }
                 tx.Commit();
             }
@@ -309,7 +323,7 @@ Description=@description,ConfirmationState=@state,UpdatedAt=@now WHERE Transacti
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = tx;
-                    command.CommandText = "SELECT COUNT(*) FROM BankTransactionAllocations WHERE TransactionId=@id";
+                    command.CommandText = "SELECT (SELECT COUNT(*) FROM BankTransactionAllocations WHERE TransactionId=@id)+(SELECT COUNT(*) FROM MiscPurchaseBankAllocations WHERE TransactionId=@id)";
                     command.Parameters.AddWithValue("@id", transactionId);
                     count = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
                 }
@@ -461,7 +475,7 @@ WHERE a.Id=@id AND a.InvoiceUid=@uid AND a.IsLinked=1";
         }
 
         private static List<BankTransaction> ReadTransactions(SQLiteConnection connection, SQLiteTransaction transaction,
-            string customerCode, string currency, string direction, string invoiceUid)
+            string customerCode, string currency, string direction, string invoiceUid, string miscPurchaseUid)
         {
             var result = new List<BankTransaction>();
             var byId = new Dictionary<string, BankTransaction>(StringComparer.Ordinal);
@@ -552,6 +566,30 @@ WHERE a.IsLinked=1" + filter + " ORDER BY a.Id";
                     }
                 }
             }
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = @"SELECT a.TransactionId,a.DocumentUid,COALESCE(a.AmountExact,CAST(a.Amount AS TEXT))
+FROM MiscPurchaseBankAllocations a JOIN BankTransactions t ON t.TransactionId=a.TransactionId
+WHERE a.IsLinked=1" + filter + " ORDER BY a.Id";
+                if (customerCode != null)
+                {
+                    command.Parameters.AddWithValue("@code", customerCode);
+                    command.Parameters.AddWithValue("@currency", currency);
+                    command.Parameters.AddWithValue("@direction", direction);
+                }
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (!byId.TryGetValue(reader.GetString(0), out BankTransaction item)) continue;
+                        decimal amount = ParseDecimal(Convert.ToString(reader[2], CultureInfo.InvariantCulture));
+                        item.AllocatedAmount += amount;
+                        if (!string.IsNullOrEmpty(miscPurchaseUid) && string.Equals(reader.GetString(1), miscPurchaseUid, StringComparison.Ordinal))
+                            item.AllocatedToCurrentMiscPurchaseAmount += amount;
+                    }
+                }
+            }
             return result;
         }
 
@@ -561,7 +599,8 @@ WHERE a.IsLinked=1" + filter + " ORDER BY a.Id";
             using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
-                command.CommandText = "SELECT CASE WHEN AmountExact IS NULL OR length(trim(AmountExact))=0 THEN CASE WHEN Amount>0 THEN CAST(Amount AS TEXT) ELSE '' END ELSE AmountExact END FROM BankTransactionAllocations WHERE TransactionId=@id AND IsLinked=1";
+                command.CommandText = @"SELECT CASE WHEN AmountExact IS NULL OR length(trim(AmountExact))=0 THEN CASE WHEN Amount>0 THEN CAST(Amount AS TEXT) ELSE '' END ELSE AmountExact END FROM BankTransactionAllocations WHERE TransactionId=@id AND IsLinked=1
+UNION ALL SELECT COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM MiscPurchaseBankAllocations WHERE TransactionId=@id AND IsLinked=1";
                 command.Parameters.AddWithValue("@id", transactionId);
                 using (var reader = command.ExecuteReader())
                     while (reader.Read()) sum += ParseDecimal(Convert.ToString(reader[0], CultureInfo.InvariantCulture));

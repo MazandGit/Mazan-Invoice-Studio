@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <Import Project="..\..\version.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>8.0</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Nullable>disable</Nullable>
+    <AssemblyName>MazandashtCalculator</AssemblyName>
+    <RootNamespace>MazandashtCalculator</RootNamespace>
+    <Version>$(MazanProductVersion)</Version>
+    <Company>مازندشت</Company>
+    <Authors>MindMazan</Authors>
+    <Description>ماشین‌حساب مستقل MindMazan</Description>
+    <AssemblyVersion>$(MazanProductVersion).0</AssemblyVersion>
+    <FileVersion>$(MazanProductVersion).0</FileVersion>
+    <ApplicationIcon>..\MazandashtInvoiceStudio\Assets\MindMazan.ico</ApplicationIcon>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+</Project>

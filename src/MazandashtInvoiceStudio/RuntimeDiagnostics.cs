@@ -18,7 +18,7 @@ namespace MazandashtInvoiceStudio
             {
                 Directory.CreateDirectory(DirectoryPath);
                 string path=Path.Combine(DirectoryPath,DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+"-"+category+".log");
-                File.WriteAllText(path,"Mazan Invoice Studio "+typeof(App).Assembly.GetName().Version+"\nUTC: "+DateTime.UtcNow.ToString("o")+"\nOS: "+Environment.OSVersion+"\nCLR: "+Environment.Version+"\n"+(error?.ToString()??category),Encoding.UTF8);
+                File.WriteAllText(path,"MindMazan "+typeof(App).Assembly.GetName().Version+"\nUTC: "+DateTime.UtcNow.ToString("o")+"\nOS: "+Environment.OSVersion+"\nCLR: "+Environment.Version+"\n"+(error?.ToString()??category),Encoding.UTF8);
                 return path;
             }
             catch {return "";}

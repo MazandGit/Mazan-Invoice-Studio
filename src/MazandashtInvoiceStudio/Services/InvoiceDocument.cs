@@ -49,7 +49,7 @@ namespace MazandashtInvoiceStudio.Services
         private static FlowDocument BuildAt(Invoice i,DateTimeOffset printedAt)
         {
             if(i.Options.KindUnconfirmed)throw new InvalidOperationException("نوع خرید یا فروش این سند قدیمی هنوز تعیین نشده است.");
-            bool a5=Database.GetSetting("PrintPaper","A4")=="A5",mono=Flag("PrintMonochrome");
+            bool a5=Database.GetSetting("PrintPaper","A4")=="A5",a4=Database.GetSetting("PrintPaper","A4")=="A4",mono=Flag("PrintMonochrome");
             var paper=PrintLayout.Paper();
             double width=paper.Width,height=paper.Height,margin=Math.Max(8,Math.Min(22,Setting("PrintMarginMm",12)))*96/25.4;
             double printFontSize=Setting("PrintFontSize",12);
@@ -59,7 +59,7 @@ namespace MazandashtInvoiceStudio.Services
             string kind=i.Options.Kind=="purchase"?"فاکتور خرید":"فاکتور فروش",mode=i.Options.Kind=="sale"?(i.Options.SaleMode=="consignment"?"فروش امانی":"فروش نقدی / عادی"):"خرید کالا";
             bool purchase=i.Options.Kind=="purchase";
             var header=Table(usable*.24,usable*.52,usable*.24);var hr=new TableRow();header.RowGroups[0].Rows.Add(hr);
-            var identity=new StackPanel {HorizontalAlignment=HorizontalAlignment.Center};identity.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Logo_MazanDasht.png")),Width=a5?75:100,Height=a5?53:68,Stretch=Stretch.Uniform});
+            var identity=new StackPanel {HorizontalAlignment=HorizontalAlignment.Center};identity.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Logo_MazanDasht.png")),Width=a5?75:a4?120:100,Height=a5?53:a4?82:68,Stretch=Stretch.Uniform});
             var imageCell=new TableCell(new BlockUIContainer(identity)){Padding=new Thickness(2)};if(!purchase)hr.Cells.Add(imageCell);
             var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+(i.Options.Kind=="sale" && i.Options.SaleMode=="consignment"?" · فروش امانی":""),fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
             if(!string.IsNullOrWhiteSpace(subtitle) && subtitle!="فاکتور فروش / خرید")brand.Blocks.Add(P(subtitle,fs-1,false,TextAlignment.Center));

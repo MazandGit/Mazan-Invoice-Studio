@@ -61,7 +61,7 @@ jobs:
             /m `
             /v:minimal
 
-      - name: Verify centralized product version
+      - name: Verify centralized product version and bundled calculator
         shell: pwsh
         run: |
           [xml]$versionConfig = Get-Content version.props -Raw
@@ -70,6 +70,29 @@ jobs:
           $appVersionInfo = (Get-Item $appPath).VersionInfo
           $appVersion = $appVersionInfo.ProductVersion.Split('+')[0]
           if ([string]::IsNullOrWhiteSpace($expectedVersion) -or $appVersion -ne $expectedVersion -or $appVersionInfo.FileVersion -ne ($expectedVersion + '.0')) { throw "Executable version does not match version.props." }
+          $calculatorPath = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtCalculator.exe"
+          if (!(Test-Path $calculatorPath)) { throw "Standalone calculator was not copied beside the application." }
+          $calculatorVersionInfo = (Get-Item $calculatorPath).VersionInfo
+          if ($calculatorVersionInfo.ProductVersion.Split('+')[0] -ne $expectedVersion -or $calculatorVersionInfo.FileVersion -ne ($expectedVersion + '.0')) { throw "Calculator version does not match version.props." }
+
+      - name: Smoke-test standalone calculator arithmetic and window
+        shell: pwsh
+        run: |
+          $calculatorPath = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtCalculator.exe"
+          $arithmetic = Start-Process -FilePath $calculatorPath -ArgumentList "--self-test" -PassThru -Wait -WindowStyle Hidden
+          if ($arithmetic.ExitCode -ne 0) { throw "Standalone calculator arithmetic smoke test failed with exit code $($arithmetic.ExitCode)." }
+          $window = Start-Process -FilePath $calculatorPath -PassThru
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          while ($clock.Elapsed.TotalSeconds -lt 20) {
+            $window.Refresh()
+            if ($window.HasExited) { throw "Standalone calculator window exited unexpectedly with code $($window.ExitCode)." }
+            if ($window.MainWindowTitle -like "*MindMazan*") { break }
+            Start-Sleep -Milliseconds 500
+          }
+          if ($window.MainWindowTitle -notlike "*MindMazan*" -or !$window.Responding) { $window.Kill(); throw "Standalone calculator window did not appear or respond." }
+          if (!$window.CloseMainWindow() -or !$window.WaitForExit(15000)) { $window.Kill(); throw "Standalone calculator did not close normally." }
+          $window.Refresh()
+          if ($window.ExitCode -ne 0) { throw "Standalone calculator closed with exit code $($window.ExitCode)." }
 
       - name: Run domain unit tests
         shell: pwsh
@@ -194,7 +217,7 @@ jobs:
             Start-Sleep -Seconds 5
             $idle.Refresh()
             if ($idle.HasExited) { throw "Normal idle application exited unexpectedly: $($idle.ExitCode)" }
-            if ($clock.Elapsed.TotalSeconds -gt 15 -and $idle.MainWindowTitle -notlike "*مازندشت*") { $idle.Kill(); throw "Expected invoice workspace did not start." }
+            if ($clock.Elapsed.TotalSeconds -gt 15 -and $idle.MainWindowTitle -notlike "*MindMazan*" -and $idle.MainWindowTitle -notlike "*مازندشت*") { $idle.Kill(); throw "Expected the MindMazan workspace or local sign-in to start." }
             if (!$idle.Responding) { $idle.Kill(); throw "Normal idle application stopped responding." }
             $peak = [Math]::Max($peak, $idle.WorkingSet64)
             if ($peak -gt 1GB) { $idle.Kill(); throw "Idle working set exceeded 1 GB." }
@@ -234,9 +257,9 @@ jobs:
           Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
           Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
           Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
-          $setupName = "MazanInvoiceStudio-Setup-x64-$appVersion.exe"
+          $setupName = "MindMazan-Setup-x64-$appVersion.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing or mismatched with the application." }
-          if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch "MazanInvoiceStudio-Setup-x64-*.exe" -Quiet)) { throw "INSTALL.bat does not discover the versioned installer." }
+          if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch "MindMazan-Setup-x64-*.exe" -Quiet)) { throw "INSTALL.bat does not discover the versioned installer." }
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
             "$($hash.Hash)  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
@@ -250,12 +273,15 @@ jobs:
           $install = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Silent install failed with exit code $($install.ExitCode)." }
           $installedExe = Join-Path $env:ProgramFiles "Mazan Invoice Studio\MazandashtInvoiceStudio.exe"
+          $installedCalculator = Join-Path $env:ProgramFiles "Mazan Invoice Studio\MazandashtCalculator.exe"
           $uninstaller = Join-Path $env:ProgramFiles "Mazan Invoice Studio\unins000.exe"
           if (!(Test-Path $installedExe)) { throw "Installed application executable was not found." }
+          if (!(Test-Path $installedCalculator)) { throw "Installed standalone calculator executable was not found." }
           if (!(Test-Path $uninstaller)) { throw "Uninstaller was not created." }
           $remove = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
+          if (Test-Path $installedCalculator) { throw "Calculator executable remains after uninstall." }
 
       - name: Upgrade v0.6, v0.7.1 and v0.8 installations and preserve their databases
         shell: pwsh
@@ -335,7 +361,7 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: MazandashtInvoiceStudio-Setup-x64
+          name: MindMazan-Setup-x64
           path: artifacts/installer/**
           if-no-files-found: error
 
