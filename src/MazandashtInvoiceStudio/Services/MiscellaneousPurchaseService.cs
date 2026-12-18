@@ -258,7 +258,7 @@ SET IsLinked=0,UnlinkedAt=@now,UpdatedAt=@now WHERE Id=@id AND DocumentUid=@uid 
         {
             UserSecurityService.Demand(AppPermission.EditMiscPurchases);
             if (string.IsNullOrWhiteSpace(documentUid)) throw new ArgumentException("شناسهٔ سند الزامی است.", nameof(documentUid));
-            DatabaseBackupService.CreateBackup();
+            string backup = DatabaseBackupService.CreateBackup();
             string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
             using (var connection = Database.Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
