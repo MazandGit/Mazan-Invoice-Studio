@@ -168,6 +168,8 @@ VALUES(@transaction,@invoice,1,'1',1,@now,@now)";
                     command.CommandText = @"PRAGMA foreign_keys=OFF;
 DROP INDEX UX_BankTransactions_SourceKey;
 DROP TRIGGER TR_BankTransactions_AllocatedIdentityGuard;
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 CREATE TABLE BankTransactionsV14(
     TransactionId TEXT PRIMARY KEY NOT NULL,
     CustomerCode TEXT NOT NULL,
