@@ -126,7 +126,6 @@ namespace MazandashtInvoiceStudio.Views
             descriptionBox = Field(documentFields, "یک شرح / دستهٔ هزینه", 1, 1, columnSpan: 2);
             totalBox = Field(documentFields, "مبلغ کل", 2, 0);
             notesBox = Field(documentFields, "توضیحات تکمیلی (اختیاری)", 2, 1, columnSpan: 2, acceptsReturn: true);
-            documentPanel.Child = documentFields;
             summaryText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#315B49"), Margin = new Thickness(2, 8, 2, 0), FontWeight = FontWeights.SemiBold };
             documentPanel.Child = Stack(documentFields, summaryText);
             sections.Children.Add(documentPanel);
