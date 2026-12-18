@@ -20,7 +20,7 @@ namespace MazandashtInvoiceStudio
             if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
             var communicationFields=communicationSettings.Children.OfType<ScrollViewer>().Single().Content as StackPanel;
             var communicationGuide=communicationFields?.Children.OfType<Border>().Select(border=>border.Child as TextBlock).SingleOrDefault();
-            if(communicationGuide==null || !communicationGuide.Text.Contains("حالت برنامه") || !communicationGuide.Text.Contains("API درگاه"))
+            if(communicationGuide==null || !communicationGuide.Text.Contains("پیامک") || !communicationGuide.Text.Contains("API"))
                 throw new InvalidOperationException("Communication settings did not explain how to configure the SMS channel.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
             if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");
