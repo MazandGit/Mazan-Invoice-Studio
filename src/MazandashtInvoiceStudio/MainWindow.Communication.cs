@@ -243,18 +243,34 @@ namespace MazandashtInvoiceStudio
             var smtpFromBox = new TextBox { MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
             var smtpUserBox = new TextBox { MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
             var smtpPasswordBox = new PasswordBox { MinHeight = 34 };
-            var smtpSslCheck = new CheckBox { Content = "اتصال رمزگذاری‌شدهٔ TLS/SSL", IsChecked = true, Margin = new Thickness(4, 7, 4, 7) };
+            var smtpSslCheck = new CheckBox { Content = "استفاده از اتصال رمزگذاری‌شده", IsChecked = true, Margin = new Thickness(4, 7, 4, 7) };
             var clearSmtpPasswordCheck = new CheckBox { Content = "گذرواژهٔ SMTP ذخیره‌شده حذف شود", Margin = new Thickness(4, 5, 4, 5) };
             var smtpSecretStatus = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(82, 105, 91)), Margin = new Thickness(4, 2, 4, 6), TextWrapping = TextWrapping.Wrap };
 
-            fields.Children.Add(CommunicationField("کانال", channelBox));
-            fields.Children.Add(CommunicationField("روش ارسال این کانال", modeBox));
+            fields.Children.Add(CommunicationField("کانال", channelBox,
+                "کانال را انتخاب کنید؛ تنظیمات هر کانال مستقل ذخیره می‌شود. هنگام رفتن به کانال بعدی، تغییرات کانال قبلی ذخیره می‌شود."));
+            fields.Children.Add(CommunicationField("روش ارسال این کانال", modeBox,
+                "«برنامه» متن را کپی و پیوند را باز می‌کند؛ «API» متن را مستقیم می‌فرستد. برای ایمیل، SMTP هم در دسترس است."));
+
+            var setupGuideText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(53, 77, 64)) };
+            var setupGuide = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(235, 245, 238)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(190, 216, 199)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(10),
+                Margin = new Thickness(4, 5, 4, 10),
+                Child = setupGuideText
+            };
+            fields.Children.Add(setupGuide);
 
             var appPanel = new StackPanel();
-            appPanel.Children.Add(CommunicationField("پیوند بازکردن برنامه / صفحهٔ کانال", launchBox));
+            appPanel.Children.Add(CommunicationField("پیوند بازکردن برنامه / صفحهٔ کانال", launchBox,
+                "پیوند رسمی برنامه یا صفحهٔ مقصد را وارد کنید. متن پیش از بازشدن در کلیپ‌بورد کپی می‌شود؛ در برنامهٔ مقصد آن را بازبینی و دستی ارسال کنید."));
             appPanel.Children.Add(new TextBlock
             {
-                Text = "متغیرهای پیوند: {{recipient_url}}، {{message_url}}، {{subject_url}} و {{invoice_number}}. پیش از بازکردن برنامه، متن در کلیپ‌بورد کپی می‌شود.",
+                Text = "متغیرهای پیوند: {{recipient_url}}، {{message_url}}، {{subject_url}} و {{invoice_number}}. از واردکردن کلید API در این فیلد خودداری کنید.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(87, 104, 95)),
                 Margin = new Thickness(4, 3, 4, 10)
@@ -262,18 +278,25 @@ namespace MazandashtInvoiceStudio
             fields.Children.Add(appPanel);
 
             var apiPanel = new StackPanel();
-            apiPanel.Children.Add(CommunicationField("نشانی API · HTTP/HTTPS؛ می‌توانید از {{token}} در مسیر استفاده کنید", endpointBox));
-            apiPanel.Children.Add(CommunicationField("روش HTTP", methodBox));
-            apiPanel.Children.Add(CommunicationField("نوع محتوا", contentTypeBox));
-            apiPanel.Children.Add(CommunicationField("نام هدر احراز هویت (برای نمونه Authorization یا X-API-Key)", authHeaderNameBox));
-            apiPanel.Children.Add(CommunicationField("پیشوند مقدار هدر (برای نمونه Bearer با فاصله؛ برای API Key خالی)", authHeaderPrefixBox));
-            apiPanel.Children.Add(CommunicationField("کلید / توکن API · خالی بگذارید تا مقدار ذخیره‌شده حفظ شود", apiSecretBox));
+            apiPanel.Children.Add(CommunicationField("نشانی API · HTTP/HTTPS؛ می‌توانید از {{token}} در مسیر استفاده کنید", endpointBox,
+                "نشانی کامل و مسیر ارسال را دقیقاً از مستندات همان ارائه‌دهنده کپی کنید. HTTPS را ترجیح دهید؛ اگر توکن در مسیر لازم است فقط {{token}} بگذارید، نه مقدار واقعی توکن."));
+            apiPanel.Children.Add(CommunicationField("روش HTTP", methodBox,
+                "GET، POST، PUT یا PATCH را مطابق مستندات درگاه انتخاب کنید؛ بیشتر درگاه‌های ارسال از POST استفاده می‌کنند، اما مقدار صحیح را حدس نزنید."));
+            apiPanel.Children.Add(CommunicationField("نوع محتوا", contentTypeBox,
+                "مقدار مستندات درگاه را وارد کنید؛ معمولاً application/json یا application/x-www-form-urlencoded است."));
+            apiPanel.Children.Add(CommunicationField("نام هدر احراز هویت (برای نمونه Authorization یا X-API-Key)", authHeaderNameBox,
+                "نام دقیق هدر را از مستندات ارائه‌دهنده وارد کنید. اگر توکن در URL یا بدنه است، این فیلد را فقط در صورت نیاز خالی بگذارید."));
+            apiPanel.Children.Add(CommunicationField("پیشوند مقدار هدر (برای نمونه Bearer با فاصله؛ برای API Key خالی)", authHeaderPrefixBox,
+                "برای Bearer دقیقاً Bearer و یک فاصله وارد کنید؛ برای X-API-Key معمولاً خالی است. دستور ارائه‌دهنده اولویت دارد."));
+            apiPanel.Children.Add(CommunicationField("کلید / توکن API · خالی بگذارید تا مقدار ذخیره‌شده حفظ شود", apiSecretBox,
+                "کلید را فقط در پنل محلی برنامه وارد کنید؛ با DPAPI ویندوز برای همین کاربر رمز می‌شود. خالی‌گذاشتن آن کلید ذخیره‌شده را نگه می‌دارد؛ برای حذف، گزینهٔ پایین را بزنید."));
             apiPanel.Children.Add(clearApiSecretCheck);
             apiPanel.Children.Add(apiSecretStatus);
-            apiPanel.Children.Add(CommunicationField("قالب بدنهٔ درخواست · متغیرها داخل رشتهٔ JSON قرار می‌گیرند", requestBox));
+            apiPanel.Children.Add(CommunicationField("قالب بدنهٔ درخواست · متغیرها داخل رشتهٔ JSON قرار می‌گیرند", requestBox,
+                "نام فیلدها و ساختار را عین مستندات درگاه بنویسید. متغیرهای پیام/گیرنده را جای مقادیر بگذارید؛ بدنه باید JSON معتبر یا فرم URL-encoded باشد. برای GET، پارامترها را در نشانی API بگذارید."));
             apiPanel.Children.Add(new TextBlock
             {
-                Text = "متغیرهای قابل استفاده: {{recipient}}، {{phone}}، {{message}}، {{invoice_number}}، {{customer}}، {{amount}}، {{currency}}، {{subject}} و {{token}}. کلید واقعی را داخل URL یا قالب بدنه ننویسید؛ آن را در فیلد رمزگذاری‌شده وارد و با {{token}} جایگزین کنید. برای GET، پارامترهای لازم را در URL قرار دهید؛ اگر نوع محتوا application/x-www-form-urlencoded باشد، مقدار متغیرها به‌صورت URL-encoded جایگزین می‌شود. نشانی HTTPS توصیه می‌شود.",
+                Text = "متغیرهای قابل استفاده: {{recipient}}، {{phone}}، {{message}}، {{invoice_number}}، {{customer}}، {{amount}}، {{currency}}، {{subject}} و {{token}}. قالب نمونهٔ عمومی: {\"to\":\"{{recipient}}\",\"message\":\"{{message}}\"}؛ نام فیلدهای این نمونه برای همهٔ سرویس‌ها درست نیست. کلید واقعی را در قالب ننویسید. در حالت application/x-www-form-urlencoded، مقدار متغیرها URL-encode می‌شود.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(87, 104, 95)),
                 Margin = new Thickness(4, 3, 4, 10)
@@ -281,14 +304,20 @@ namespace MazandashtInvoiceStudio
             fields.Children.Add(apiPanel);
 
             var smtpPanel = new StackPanel();
-            smtpPanel.Children.Add(CommunicationField("سرور SMTP", smtpHostBox));
-            smtpPanel.Children.Add(CommunicationField("درگاه SMTP", smtpPortBox));
-            smtpPanel.Children.Add(CommunicationField("نشانی فرستنده", smtpFromBox));
-            smtpPanel.Children.Add(CommunicationField("نام کاربری SMTP (در صورت نیاز)", smtpUserBox));
-            smtpPanel.Children.Add(CommunicationField("گذرواژهٔ SMTP · خالی بگذارید تا مقدار ذخیره‌شده حفظ شود", smtpPasswordBox));
+            smtpPanel.Children.Add(CommunicationField("سرور SMTP", smtpHostBox,
+                "نام میزبان SMTP را از بخش تنظیمات ارسال ایمیل ارائه‌دهنده بردارید؛ فقط نام میزبان را وارد کنید، نه نشانی وب."));
+            smtpPanel.Children.Add(CommunicationField("درگاه SMTP", smtpPortBox,
+                "شمارهٔ درگاه دقیق ارائه‌دهنده را وارد کنید؛ 587 مقدار آغازین است، نه تضمین تنظیم صحیح."));
+            smtpPanel.Children.Add(CommunicationField("نشانی فرستنده", smtpFromBox,
+                "نشانی ایمیلی را وارد کنید که در حساب سرویس ایمیل مجاز یا تأیید شده است."));
+            smtpPanel.Children.Add(CommunicationField("نام کاربری SMTP (در صورت نیاز)", smtpUserBox,
+                "نام کاربری SMTP ارائه‌دهنده را وارد کنید؛ گاهی این مقدار با نشانی کامل ایمیل برابر است."));
+            smtpPanel.Children.Add(CommunicationField("گذرواژهٔ SMTP · خالی بگذارید تا مقدار ذخیره‌شده حفظ شود", smtpPasswordBox,
+                "در صورت امکان از گذرواژهٔ برنامه (App Password) استفاده کنید. این مقدار رمز می‌شود؛ برای نگه‌داشتن مقدار قبلی خالی بگذارید."));
             smtpPanel.Children.Add(clearSmtpPasswordCheck);
             smtpPanel.Children.Add(smtpSecretStatus);
-            smtpPanel.Children.Add(smtpSslCheck);
+            smtpPanel.Children.Add(CommunicationField("TLS/SSL", smtpSslCheck,
+                "این گزینه را مطابق تنظیم امن TLS/SSL ارائه‌دهنده انتخاب کنید؛ خاموش‌کردن آن فقط با دستور صریح ارائه‌دهنده توصیه می‌شود."));
             fields.Children.Add(smtpPanel);
 
             bool loading = false;
@@ -296,10 +325,12 @@ namespace MazandashtInvoiceStudio
             Action updateVisibility = () =>
             {
                 string mode = Convert.ToString(modeBox.SelectedValue);
+                string channelKey = Convert.ToString(channelBox.SelectedValue);
                 appPanel.Visibility = mode == "app" ? Visibility.Visible : Visibility.Collapsed;
                 apiPanel.Visibility = mode == "http" ? Visibility.Visible : Visibility.Collapsed;
-                bool isEmail = string.Equals(Convert.ToString(channelBox.SelectedValue), "email", StringComparison.Ordinal);
+                bool isEmail = string.Equals(channelKey, "email", StringComparison.Ordinal);
                 smtpPanel.Visibility = isEmail && mode == "smtp" ? Visibility.Visible : Visibility.Collapsed;
+                setupGuideText.Text = CommunicationSetupGuidance(channelKey, mode);
             };
 
             Action<bool> saveCurrent = showSuccess =>
@@ -400,11 +431,47 @@ namespace MazandashtInvoiceStudio
             return root;
         }
 
-        private static FrameworkElement CommunicationField(string title, Control control)
+        private static string CommunicationSetupGuidance(string channelKey, string mode)
+        {
+            string key = (channelKey ?? "").Trim().ToLowerInvariant();
+            if (mode == "app")
+            {
+                if (key == "sms")
+                    return "حالت برنامه، پیامک را از API درگاه نمی‌فرستد؛ پیوند برنامهٔ پیامک را باز می‌کند و متن را کپی می‌کند. ارسال را در برنامهٔ مقصد بازبینی و تأیید کنید. برای ارسال خودکار، حالت «API» و اطلاعات رسمی سرویس پیامک را لازم دارید.";
+                if (key == "email")
+                    return "حالت برنامه، پیام را در برنامهٔ ایمیل پیش‌فرض آماده می‌کند؛ بعد از بازبینی باید خودتان Send را بزنید. برای ارسال مستقیم، SMTP یا API ایمیل را از ارائه‌دهنده تنظیم کنید.";
+                return "حالت برنامه به API پیام‌رسان وصل نمی‌شود؛ متن را کپی و پیوند برنامه/صفحه را باز می‌کند. گیرنده و پیام را داخل برنامه بازبینی کنید و دستی بفرستید.";
+            }
+            if (mode == "smtp")
+                return "برای ایمیل، میزبان، درگاه، فرستندهٔ مجاز، نام کاربری و TLS را از مستندات سرویس ایمیل بردارید؛ در صورت امکان App Password بسازید. این حالت متن را مستقیم می‌فرستد و پیوست ندارد.";
+            if (key == "sms")
+                return "پیامک: در پنل شرکت ارائه‌دهنده، API ارسال را فعال و URL، متد، نوع محتوا، روش احراز هویت، خط فرستنده و نمونهٔ بدنه را بگیرید. شمارهٔ گیرنده و کلیدهای بدنه باید دقیقاً مطابق مستندات همان شرکت باشند؛ قالب نمونهٔ عمومی برنامه ممکن است با درگاه شما سازگار نباشد و هر پیام می‌تواند هزینه داشته باشد.";
+            if (key == "telegram")
+                return "تلگرام: از BotFather ربات بسازید و توکن را در فیلد رمزگذاری‌شده وارد کنید؛ ربات باید قبلاً در گفت‌وگو شروع شده یا به گروه مجاز افزوده شده باشد. نشانی و قالب پیش‌فرض برای Bot API است؛ گیرنده باید chat_id باشد. مجوزها و chat_id را از روش رسمی ارائه‌دهندهٔ ربات بررسی کنید.";
+            if (key == "whatsapp")
+                return "واتساپ: از WhatsApp Business Platform یا ارائه‌دهندهٔ مجاز خود، نشانی نسخه‌دار API، شناسهٔ شمارهٔ فرستنده و access token را بگیرید. توکن را به‌صورت Bearer تنظیم کنید و قالب JSON را با مستندات هماهنگ کنید؛ قالب پیام، تأیید حساب و محدودیت‌های ارسال تابع ارائه‌دهنده است.";
+            if (key == "email")
+                return "ایمیل API: از سرویس ایمیل تراکنشی، endpoint، توکن، هدر و بدنهٔ دقیق را بردارید. اگر سرویس SMTP می‌دهد و API بدنهٔ پیچیده‌ای دارد، از روش SMTP در فهرست روش‌های ارسال استفاده کنید.";
+            return "بله/ایتا/روبیکا/سروش‌پلاس/گپ: برای ارسال مستقیم، قابلیت رسمی ربات یا API را از همان پلتفرم فعال کنید و endpoint، توکن، شناسهٔ گفت‌وگو/گیرنده و بدنهٔ دقیق را از مستندات جاری آن بردارید. برنامه هیچ endpoint یا کلیدی را حدس نمی‌زند؛ اگر API در دسترس ندارید، حالت برنامه را انتخاب کنید.";
+        }
+
+        private static FrameworkElement CommunicationField(string title, Control control, string help = null)
         {
             var panel = new StackPanel { Margin = new Thickness(4, 5, 4, 7) };
             panel.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3), FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(49, 70, 59)) });
             panel.Children.Add(control);
+            if (!string.IsNullOrWhiteSpace(help))
+            {
+                control.ToolTip = help;
+                panel.Children.Add(new TextBlock
+                {
+                    Text = help,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 11,
+                    Margin = new Thickness(0, 3, 0, 0),
+                    Foreground = new SolidColorBrush(Color.FromRgb(94, 107, 97))
+                });
+            }
             return panel;
         }
     }
