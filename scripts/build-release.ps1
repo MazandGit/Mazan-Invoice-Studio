@@ -64,7 +64,8 @@ Compress-Archive -Path "$gallery/*" -DestinationPath "artifacts/installer/MazanI
 $galleryPackage = "artifacts/installer/MazanInvoiceStudio-Screenshots-$appVersion.zip"
 $galleryHash = Get-FileHash $galleryPackage -Algorithm SHA256
 "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Set-Content -LiteralPath ($galleryPackage + '.sha256') -Encoding ascii
-Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/V140_USER_GUIDE_FA.md -Force
 Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
 Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
 Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
