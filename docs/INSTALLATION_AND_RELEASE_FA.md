@@ -1,11 +1,11 @@
 > سابقه نسخه قبلی: این سند به‌عنوان گزارش تاریخی حفظ شده است. راهنمای جاری نسخه ۰٫۴ در README ریشه و `docs/V040_USER_GUIDE_FA.md` و حدود تأیید در `docs/V040_ACCEPTANCE_FA.md` است. نتیجه CI هر commit فقط برای همان commit معتبر است.
 
-# نصب، اجرا و انتشار — Mazan Invoice Studio
+# نصب، اجرا و انتشار — MindMazan
 
 ## وضعیت بسته‌بندی
 - پروژه WPF روی .NET Framework 4.8 x64 ساخته می‌شود.
 - CI ویندوزی، تست‌های Core و نصب‌کننده x64 با Inno Setup 6 را اجرا می‌کند.
-- نصب‌کننده در Artifact با نام `MazandashtInvoiceStudio-Setup-x64` قرار می‌گیرد.
+- نصب‌کننده در Artifact با نام `MindMazan-Setup-x64` قرار می‌گیرد.
 - نصب‌کننده در حال حاضر امضای دیجیتال ندارد و UI خود Setup انگلیسی است؛ محیط خود نرم‌افزار فارسی است.
 
 ## پیش‌نیاز سیستم مقصد
@@ -28,7 +28,7 @@
 
 ## خروجی CI
 - `MazandashtInvoiceStudio-build`: خروجی کامپایل‌شده برنامه
-- `MazandashtInvoiceStudio-Setup-x64`: نصب‌کننده x64 و فایل checksum
+- `MindMazan-Setup-x64`: نصب‌کننده x64 و فایل checksum
 - `MazandashtInvoiceStudio-test-results`: گزارش تست Core
 
 ## محل داده کاربر

@@ -57,7 +57,12 @@ namespace MazandashtInvoiceStudio
             PageCaption.Text=invoice?.Options.Kind=="sale"?"فروش":"خرید";RefreshBrand();
         }
         private void RefreshBrand()
-        {BrandTitle.Text=Database.GetSetting("IssuerName","مازندشت");BrandSlogan.Text=Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب");}
+        {
+            BrandTitle.Text = "MindMazan";
+            string issuer = Database.GetSetting("IssuerName", "مازندشت");
+            string slogan = Database.GetSetting("IssuerSlogan", "دقت در وزن، شفافیت در حساب");
+            BrandSlogan.Text = string.IsNullOrWhiteSpace(issuer) ? slogan : issuer + " · " + slogan;
+        }
         private void EnsureDashboard()
         {
             if(DashboardHost.Content!=null)return;

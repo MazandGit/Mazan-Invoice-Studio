@@ -194,7 +194,7 @@ jobs:
             Start-Sleep -Seconds 5
             $idle.Refresh()
             if ($idle.HasExited) { throw "Normal idle application exited unexpectedly: $($idle.ExitCode)" }
-            if ($clock.Elapsed.TotalSeconds -gt 15 -and $idle.MainWindowTitle -notlike "*مازندشت*") { $idle.Kill(); throw "Expected invoice workspace did not start." }
+            if ($clock.Elapsed.TotalSeconds -gt 15 -and $idle.MainWindowTitle -notlike "*MindMazan*" -and $idle.MainWindowTitle -notlike "*مازندشت*") { $idle.Kill(); throw "Expected the MindMazan workspace or local sign-in to start." }
             if (!$idle.Responding) { $idle.Kill(); throw "Normal idle application stopped responding." }
             $peak = [Math]::Max($peak, $idle.WorkingSet64)
             if ($peak -gt 1GB) { $idle.Kill(); throw "Idle working set exceeded 1 GB." }
@@ -234,9 +234,9 @@ jobs:
           Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
           Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
           Copy-Item docs/V080_USER_GUIDE_FA.md artifacts/installer/SETTLEMENT_GUIDE_FA.md -Force
-          $setupName = "MazanInvoiceStudio-Setup-x64-$appVersion.exe"
+          $setupName = "MindMazan-Setup-x64-$appVersion.exe"
           if (!(Test-Path (Join-Path "artifacts/installer" $setupName))) { throw "Versioned installer missing or mismatched with the application." }
-          if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch "MazanInvoiceStudio-Setup-x64-*.exe" -Quiet)) { throw "INSTALL.bat does not discover the versioned installer." }
+          if (!(Select-String -Path artifacts/installer/INSTALL.bat -SimpleMatch "MindMazan-Setup-x64-*.exe" -Quiet)) { throw "INSTALL.bat does not discover the versioned installer." }
           Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
             $hash = Get-FileHash $_.FullName -Algorithm SHA256
             "$($hash.Hash)  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
@@ -253,6 +253,17 @@ jobs:
           $uninstaller = Join-Path $env:ProgramFiles "Mazan Invoice Studio\unins000.exe"
           if (!(Test-Path $installedExe)) { throw "Installed application executable was not found." }
           if (!(Test-Path $uninstaller)) { throw "Uninstaller was not created." }
+          $shortcutRoots = @(
+            (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"),
+            (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs")
+          )
+          $shortcut = Get-ChildItem $shortcutRoots -Filter "MindMazan*.lnk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($null -eq $shortcut) { throw "MindMazan Start Menu shortcut was not created." }
+          $shell = New-Object -ComObject WScript.Shell
+          $link = $shell.CreateShortcut($shortcut.FullName)
+          if ([IO.Path]::GetFullPath($link.TargetPath) -ne [IO.Path]::GetFullPath($installedExe)) { throw "MindMazan shortcut target is incorrect." }
+          $shortcutIcon = $link.IconLocation.Split(',')[0].Trim('"')
+          if ([IO.Path]::GetFullPath($shortcutIcon) -ne [IO.Path]::GetFullPath($installedExe)) { throw "MindMazan shortcut does not use the branded executable icon." }
           $remove = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
@@ -335,7 +346,7 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: MazandashtInvoiceStudio-Setup-x64
+          name: MindMazan-Setup-x64
           path: artifacts/installer/**
           if-no-files-found: error
 

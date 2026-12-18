@@ -23,6 +23,8 @@ namespace MazandashtInvoiceStudio
         public MainWindow()
         {
             InitializeComponent();
+            UserManagementNavButton.Visibility = UserSecurityService.HasPermission(AppPermission.ManageUsers)
+                ? Visibility.Visible : Visibility.Collapsed;
             LoadCustomers();
             ReloadCatalog();
             NewInvoice();

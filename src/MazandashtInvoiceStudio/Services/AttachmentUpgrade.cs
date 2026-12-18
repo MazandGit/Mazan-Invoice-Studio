@@ -9,7 +9,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     internal static class AttachmentUpgrade
     {
-        internal const int CurrentVersion = 15;
+        internal const int CurrentVersion = Database.CurrentSchemaVersion;
 
         internal static void Migrate()
         {

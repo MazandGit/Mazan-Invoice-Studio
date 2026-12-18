@@ -185,51 +185,75 @@ namespace MazandashtInvoiceStudio.Services
                     Tuple.Create("صاحب بار", invoice.Options.OwnerName ?? "—"));
             document.Blocks.Add(settings);
 
-            InternalPrintLayout.AddSection(document, fontSize, "ریز وزن و مبلغ هر ردیف", "مقادیر داخلی برای کنترل باسکول، سبد، افت، وزن خالص دقیق و وزن قابل‌محاسبه؛ در صورت اختلاف، مبنای اصلی همان مقادیر ذخیره‌شده و تنظیمات درج‌شده در این نسخه است.");
+            InternalPrintLayout.AddSection(document, fontSize, "ریز کامل هر ردیف فاکتور", "هر قلم در یک سطر مستقل و کامل آمده است؛ وزن باسکول، سبد، افت، وزن دقیق و قابل‌محاسبه، گردکردن، فی، سهم هزینه‌ها و اثر آن‌ها بر مبلغ در همان سطر قابل تطبیق‌اند.");
             var lines = invoice.Lines.Where(line => !string.IsNullOrWhiteSpace(line.ProductName) || line.GrossWeight != 0m || line.BasketCount != 0 || line.Price != 0m).ToList();
-            if (lines.Count == 0) document.Blocks.Add(InternalPrintLayout.Paragraph("ردیف کالای ثبت‌شده‌ای وجود ندارد.", fontSize, false));
+            var lineTable = InternalPrintLayout.Table(width, .2, .2, .2, .2, .2);
+            var lineHeader = new TableRow();
+            lineTable.RowGroups[0].Rows.Add(lineHeader);
+            foreach (string caption in new[] { "کالا، سبد و تعداد", "باسکول و وزن پیش از افت", "افت و وزن خالص / قابل‌محاسبه", "فی و تسهیم", "مبلغ و آثار محاسبات" })
+                InternalPrintLayout.Cell(lineHeader, caption, true, Math.Max(8, fontSize - 1));
+            decimal allocatedCharges = finance.Extra + finance.FreightCharged;
             int index = 0;
             foreach (var line in lines)
             {
                 index++;
-                var lineTable = InternalPrintLayout.Table(width, .19, .31, .19, .31);
-                var title = line.ProductName ?? "(بدون نام)";
-                if (!string.IsNullOrWhiteSpace(line.BasketName)) title += " · " + line.BasketName;
-                var heading = new TableRow();
-                lineTable.RowGroups[0].Rows.Add(heading);
-                InternalPrintLayout.Cell(heading, "ردیف " + PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)) + " · " + title, true, fontSize, 4);
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("تعداد سبد", InternalPrintLayout.Number(line.BasketCount)),
-                    Tuple.Create("وزن باسکول", InternalPrintLayout.Weight(line.GrossWeight)));
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("تنظیم گردکردن وزن همین ردیف", InternalPrintLayout.WeightRounding(line)),
-                    Tuple.Create("وزن کل سبد", InternalPrintLayout.Weight(line.BasketTareTotal)));
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("وزن پس از کسر سبد", InternalPrintLayout.Weight(line.WeightBeforeLoss)),
-                    Tuple.Create("افت ثبت‌شده", InternalPrintLayout.Number(line.LossPercent) + "٪"));
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("مقدار افت", InternalPrintLayout.Weight(line.LossWeight)),
-                    Tuple.Create("وزن خالص دقیق", InternalPrintLayout.Weight(line.NetWeight)));
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("وزن قابل‌محاسبه", InternalPrintLayout.Weight(line.BillableNetWeight)),
-                    Tuple.Create("اختلاف وزن پس از گردکردن", InternalPrintLayout.Weight(line.BillableNetWeight - line.NetWeight)));
                 decimal baseUnitPrice = InternalPrintLayout.EffectiveUnitPrice(invoice, line);
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("فی ثبت‌شده", InternalPrintLayout.Money(line.Price) + " " + invoice.Options.Currency),
-                    Tuple.Create("فی مؤثر پس از تنظیم اعشار", InternalPrintLayout.Money(baseUnitPrice) + " " + invoice.Options.Currency));
-                InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                    Tuple.Create("مبلغ ردیف محاسبه‌شده", InternalPrintLayout.Money(line.Amount) + " " + invoice.Options.Currency),
-                    Tuple.Create("اثر وزن قابل‌محاسبه بر مبلغ", InternalPrintLayout.Money((line.BillableNetWeight - line.NetWeight) * baseUnitPrice) + " " + invoice.Options.Currency));
-                if (!string.IsNullOrWhiteSpace(line.WeighbridgeRecordId))
-                    InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                        Tuple.Create("شناسهٔ باسکول", line.WeighbridgeRecordId),
-                        Tuple.Create("خطای محاسبه", string.IsNullOrWhiteSpace(line.CalculationError) ? "ندارد" : line.CalculationError));
-                else if (!string.IsNullOrWhiteSpace(line.CalculationError))
-                    InternalPrintLayout.AddPairs(lineTable, fontSize - 1,
-                        Tuple.Create("خطای محاسبه", line.CalculationError),
-                        Tuple.Create("پیوند باسکول", "ثبت نشده"));
-                document.Blocks.Add(lineTable);
+                decimal ratio = finance.Subtotal == 0m ? 0m : line.Amount / finance.Subtotal;
+                decimal discountShare = finance.Discount * ratio;
+                decimal chargesShare = allocatedCharges * ratio;
+                decimal adjustedPrice = line.BillableNetWeight == 0m
+                    ? baseUnitPrice
+                    : baseUnitPrice + (chargesShare - discountShare) / line.BillableNetWeight;
+                decimal amountAtEnteredPriceAndRawWeight = line.NetWeight * line.Price;
+                decimal amountAtEffectivePriceAndRawWeight = line.NetWeight * baseUnitPrice;
+                decimal priceSettingEffect = amountAtEffectivePriceAndRawWeight - amountAtEnteredPriceAndRawWeight;
+                decimal weightRoundingEffect = (line.BillableNetWeight - line.NetWeight) * baseUnitPrice;
+                decimal totalLineEffect = line.Amount - amountAtEnteredPriceAndRawWeight;
+
+                string title = string.IsNullOrWhiteSpace(line.ProductName) ? "(بدون نام)" : line.ProductName;
+                if (!string.IsNullOrWhiteSpace(line.BasketName)) title += "\nنوع سبد: " + line.BasketName;
+                string identity = "ردیف " + PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)) + " · " + title +
+                    "\nتعداد سبد: " + PersianText.Digits(line.BasketCount.ToString(CultureInfo.InvariantCulture)) +
+                    "\nتارهٔ هر سبد: " + InternalPrintLayout.Weight(line.TarePerBasket) +
+                    "\nوزن کل سبد: " + InternalPrintLayout.Weight(line.BasketTareTotal);
+                string gross = "وزن باسکول: " + InternalPrintLayout.Weight(line.GrossWeight) +
+                    "\nپس از کسر سبد: " + InternalPrintLayout.Weight(line.WeightBeforeLoss) +
+                    "\nقاعدهٔ گردکردن: " + InternalPrintLayout.WeightRounding(line);
+                string loss = "افت ثبت‌شده: " + InternalPrintLayout.Number(line.LossPercent) + "٪" +
+                    "\nمقدار افت: " + InternalPrintLayout.Weight(line.LossWeight) +
+                    "\nوزن خالص دقیق: " + InternalPrintLayout.Weight(line.NetWeight) +
+                    "\nوزن قابل‌محاسبه: " + InternalPrintLayout.Weight(line.BillableNetWeight) +
+                    "\nاختلاف پس از گردکردن: " + InternalPrintLayout.Weight(line.BillableNetWeight - line.NetWeight);
+                string price = "فی ثبت‌شده: " + InternalPrintLayout.Money(line.Price) + " " + invoice.Options.Currency +
+                    "\nفی مؤثر پس از تنظیم اعشار: " + InternalPrintLayout.Money(baseUnitPrice) + " " + invoice.Options.Currency +
+                    "\nسهم تخفیف: " + InternalPrintLayout.Money(discountShare) + " " + invoice.Options.Currency +
+                    "\nسهم هزینهٔ مؤثر: " + InternalPrintLayout.Money(chargesShare) + " " + invoice.Options.Currency +
+                    "\nفی مؤثر پس از تسهیم: " + InternalPrintLayout.Money(adjustedPrice) + " " + invoice.Options.Currency +
+                    "\nنسبت تخصیص: " + InternalPrintLayout.Number(ratio * 100m) + "٪";
+                string amount = "مبلغ دقیق با فی ثبت‌شده: " + InternalPrintLayout.Money(amountAtEnteredPriceAndRawWeight) + " " + invoice.Options.Currency +
+                    "\nمبلغ دقیق با فی مؤثر: " + InternalPrintLayout.Money(amountAtEffectivePriceAndRawWeight) + " " + invoice.Options.Currency +
+                    "\nمبلغ محاسبه‌شدهٔ ردیف: " + InternalPrintLayout.Money(line.Amount) + " " + invoice.Options.Currency +
+                    "\nاثر تنظیم اعشار در فی: " + InternalPrintLayout.Money(priceSettingEffect) + " " + invoice.Options.Currency +
+                    "\nاثر وزن قابل‌محاسبه بر مبلغ: " + InternalPrintLayout.Money(weightRoundingEffect) + " " + invoice.Options.Currency +
+                    "\nتغییر کل نسبت به مقدار دقیق: " + InternalPrintLayout.Money(totalLineEffect) + " " + invoice.Options.Currency +
+                    "\nشناسهٔ باسکول: " + (string.IsNullOrWhiteSpace(line.WeighbridgeRecordId) ? "ثبت نشده" : line.WeighbridgeRecordId) +
+                    "\nخطای محاسبه: " + (string.IsNullOrWhiteSpace(line.CalculationError) ? "ندارد" : line.CalculationError);
+
+                var row = new TableRow();
+                lineTable.RowGroups[0].Rows.Add(row);
+                foreach (string cellText in new[] { identity, gross, loss, price, amount })
+                {
+                    var cell = InternalPrintLayout.Cell(row, cellText, false, Math.Max(8, fontSize - 2));
+                    cell.Padding = new Thickness(3, 2, 3, 2);
+                }
             }
+            if (lines.Count == 0)
+            {
+                var emptyLine = new TableRow();
+                lineTable.RowGroups[0].Rows.Add(emptyLine);
+                InternalPrintLayout.Cell(emptyLine, "ردیف کالای ثبت‌شده‌ای وجود ندارد.", false, fontSize, 5);
+            }
+            document.Blocks.Add(lineTable);
 
             InternalPrintLayout.AddSection(document, fontSize, "جمع، تخفیف، هزینه‌ها و اختلاف گردکردن");
             var totals = InternalPrintLayout.Table(width, .19, .31, .19, .31);
@@ -271,52 +295,6 @@ namespace MazandashtInvoiceStudio.Services
             document.Blocks.Add(totals);
             if (legacyPayments > 0)
                 document.Blocks.Add(InternalPrintLayout.Paragraph(PersianText.Digits(legacyPayments.ToString(CultureInfo.InvariantCulture)) + " ردیف پرداخت با وضعیت ثبت قدیمی در سوابق نگهداری شده و برای قطعیت به تطبیق مدرک نیاز دارد.", fontSize - 1, true, TextAlignment.Justify, new SolidColorBrush(Color.FromRgb(102, 71, 24))));
-
-            InternalPrintLayout.AddSection(document, fontSize, "فی مؤثر مدیریتی و اثر تنظیم وزن و فی بر مبلغ", "تخفیف و هزینه‌های مؤثر بر مبلغ قابل‌پرداخت، صرفاً برای تحلیل داخلی و به نسبت مبلغ هر ردیف تسهیم شده‌اند؛ این نمایش، فی ثبت‌شده یا مبلغ فاکتور را بازنویسی نمی‌کند. سهم‌ها و فی مؤثر با دو رقم اعشار نمایش داده می‌شوند؛ اثر تنظیم فی و اثر وزن قابل‌محاسبه جداگانه آمده و مالیات و اختلاف گردکردن مبلغ در جمع بالا دیده می‌شوند.");
-            decimal allocatedCharges = finance.Extra + finance.FreightCharged;
-            var priceTable = InternalPrintLayout.Table(width, .19, .31, .19, .31);
-            foreach (var line in lines)
-            {
-                decimal basePrice = InternalPrintLayout.EffectiveUnitPrice(invoice, line);
-                decimal ratio = finance.Subtotal == 0m ? 0m : line.Amount / finance.Subtotal;
-                decimal discountShare = finance.Discount * ratio;
-                decimal chargesShare = allocatedCharges * ratio;
-                decimal adjustedPrice = line.BillableNetWeight == 0m
-                    ? basePrice
-                    : basePrice + (chargesShare - discountShare) / line.BillableNetWeight;
-                decimal amountAtEnteredPriceAndRawWeight = line.NetWeight * line.Price;
-                decimal amountAtEffectivePriceAndRawWeight = line.NetWeight * basePrice;
-                decimal priceSettingEffect = amountAtEffectivePriceAndRawWeight - amountAtEnteredPriceAndRawWeight;
-                decimal weightRoundingEffect = (line.BillableNetWeight - line.NetWeight) * basePrice;
-                decimal totalLineEffect = line.Amount - amountAtEnteredPriceAndRawWeight;
-                var rowTitle = new TableRow();
-                priceTable.RowGroups[0].Rows.Add(rowTitle);
-                InternalPrintLayout.Cell(rowTitle, "ردیف " + PersianText.Digits((lines.IndexOf(line) + 1).ToString(CultureInfo.InvariantCulture)) + " · " + line.ProductName, true, fontSize - 1, 4);
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("فی ثبت‌شده", InternalPrintLayout.Money(line.Price) + " " + invoice.Options.Currency),
-                    Tuple.Create("فی مؤثر پس از تنظیم اعشار", InternalPrintLayout.Money(basePrice) + " " + invoice.Options.Currency));
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("سهم تخفیف", InternalPrintLayout.Money(discountShare) + " " + invoice.Options.Currency),
-                    Tuple.Create("سهم هزینهٔ مؤثر", InternalPrintLayout.Money(chargesShare) + " " + invoice.Options.Currency));
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("فی مؤثر پس از تسهیم", InternalPrintLayout.Money(adjustedPrice) + " " + invoice.Options.Currency),
-                    Tuple.Create("نسبت تخصیص به ردیف", InternalPrintLayout.Number(ratio * 100m) + "٪"));
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("وزن خالص دقیق", InternalPrintLayout.Weight(line.NetWeight)),
-                    Tuple.Create("وزن صورتحساب", InternalPrintLayout.Weight(line.BillableNetWeight)));
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("مبلغ دقیق با فی ثبت‌شده", InternalPrintLayout.Money(amountAtEnteredPriceAndRawWeight) + " " + invoice.Options.Currency),
-                    Tuple.Create("مبلغ دقیق با فی مؤثر", InternalPrintLayout.Money(amountAtEffectivePriceAndRawWeight) + " " + invoice.Options.Currency));
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("اثر تنظیم اعشار در فی", InternalPrintLayout.Money(priceSettingEffect) + " " + invoice.Options.Currency),
-                    Tuple.Create("اثر وزن قابل‌محاسبه بر مبلغ", InternalPrintLayout.Money(weightRoundingEffect) + " " + invoice.Options.Currency));
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1,
-                    Tuple.Create("مبلغ محاسبه‌شدهٔ ردیف", InternalPrintLayout.Money(line.Amount) + " " + invoice.Options.Currency),
-                    Tuple.Create("تغییر کل نسبت به مقدار دقیق", InternalPrintLayout.Money(totalLineEffect) + " " + invoice.Options.Currency));
-            }
-            if (lines.Count == 0)
-                InternalPrintLayout.AddPairs(priceTable, fontSize - 1, Tuple.Create("فی مؤثر", "—"), Tuple.Create("اثر گردکردن", "—"));
-            document.Blocks.Add(priceTable);
 
             InternalPrintLayout.AddSection(document, fontSize, "ردیف‌های پرداخت و اسناد تسویه", "مبلغ‌های در انتظار یا ثبت قدیمی در بخش وضعیت مشخص شده‌اند و لزوماً به معنی دریافت یا پرداخت قطعی نیستند.");
             var paymentTable = InternalPrintLayout.Table(width, .08, .34, .17, .22, .19);
@@ -361,6 +339,7 @@ namespace MazandashtInvoiceStudio.Services
             if (invoice.BankTransactionAllocations.Count == 0) InternalPrintLayout.AddRow(allocationTable, "—", "—", "تخصیص بانکی ثبت نشده است.", "—", "—", "—");
             document.Blocks.Add(allocationTable);
 
+            InternalPrintLayout.AddSection(document, fontSize, "تحلیل تطبیقی اسناد طرف‌حساب", CounterpartyPrintAnalysis.Build(invoice));
             InternalPrintLayout.AddSection(document, fontSize, "توضیح پرونده و تأیید داخلی", ReceiptWording.ManagementReview);
             var signatures = InternalPrintLayout.Table(width, .5, .5);
             var signRow = new TableRow();

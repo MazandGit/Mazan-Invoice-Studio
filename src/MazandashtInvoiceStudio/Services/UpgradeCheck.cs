@@ -50,12 +50,14 @@ namespace MazandashtInvoiceStudio.Services
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBankLedgerMigration-v13-*.db").Any())throw new InvalidOperationException("Bank ledger migration backup is missing.");
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeLocalEvidenceMigration-v14-*.db").Any())throw new InvalidOperationException("Local evidence migration backup is missing.");
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBankTransactionImport-v15-*.db").Any())throw new InvalidOperationException("Bank transaction import migration backup is missing.");
+            if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBasketLedger-v16-*.db").Any())throw new InvalidOperationException("Basket-ledger migration backup is missing.");
             using(var c=Database.Open())using(var q=c.CreateCommand())
             {
-                q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())<15)throw new InvalidOperationException("Bank transaction import migration did not reach schema v15.");
-                q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('BankTransactions','BankTransactionAllocations','EvidenceAttachments','WeighbridgeSettlementLines')";if(Convert.ToInt32(q.ExecuteScalar())!=4)throw new InvalidOperationException("Independent bank ledger or local evidence tables are missing.");
+                q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())<BasketLedgerUpgrade.Version)throw new InvalidOperationException("Basket ledger migration did not reach schema v16.");
+                q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('BankTransactions','BankTransactionAllocations','EvidenceAttachments','WeighbridgeSettlementLines','BasketTransactions','LocalUsers','LocalUserAudit')";if(Convert.ToInt32(q.ExecuteScalar())!=7)throw new InvalidOperationException("Independent bank/basket ledger, local user, or evidence tables are missing.");
                 q.CommandText="SELECT COUNT(*) FROM Payments WHERE length(trim(EvidenceKey))=0";if(Convert.ToInt32(q.ExecuteScalar())!=0)throw new InvalidOperationException("The v14 migration did not assign stable evidence keys to legacy payments.");
                 q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='UX_BankTransactions_SourceKey'";if(Convert.ToInt32(q.ExecuteScalar())!=1)throw new InvalidOperationException("The v15 bank import idempotency index is missing.");
+                q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='UX_BasketTransactions_SourceKey'";if(Convert.ToInt32(q.ExecuteScalar())!=1)throw new InvalidOperationException("The v16 basket import idempotency index is missing.");
             }
             var smokeCargo = Catalog.Loads().FirstOrDefault(item => item.Name == "UI smoke cargo");
             var product = smokeCargo == null ? null : Catalog.Baskets(smokeCargo.Id).FirstOrDefault();
@@ -65,7 +67,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("Upgrade did not preserve v0.6 invoices and migrate basket color/product definitions.");
 
             File.WriteAllText(Path.Combine(Database.DataDirectory, "upgrade-test.log"),
-                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots, legacy settlement, independent bank ledger, v14 local evidence schema, payment keys and migration backups preserved");
+                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots, legacy settlement, independent bank ledger, v14 local evidence, v16 basket ledger/local users, payment keys and migration backups preserved");
         }
     }
 }

@@ -30,7 +30,7 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
                 VerifyV14RollbackAndIdempotence(testDirectory);
-                Assert(SchemaVersion() == 15, "The isolated evidence smoke database did not reach schema v15.");
+                Assert(SchemaVersion() == BasketLedgerUpgrade.Version, "The isolated evidence smoke database did not reach the current schema.");
 
                 const string customerCode = "EVIDENCE-SMOKE-001";
                 const string customerName = "طرف حساب آزمون پیوست";

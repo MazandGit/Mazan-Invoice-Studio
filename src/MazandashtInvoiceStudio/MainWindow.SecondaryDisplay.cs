@@ -99,7 +99,7 @@ namespace MazandashtInvoiceStudio
         {
             if (loadDashboard == null) throw new ArgumentNullException(nameof(loadDashboard));
             load = loadDashboard;
-            Title = "میزکار مازندشت — نمایشگر دوم";
+            Title = "MindMazan — نمایشگر دوم";
             Width = bounds.Width;
             Height = bounds.Height;
             Left = bounds.Left;
