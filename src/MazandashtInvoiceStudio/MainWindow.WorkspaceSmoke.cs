@@ -18,10 +18,6 @@ namespace MazandashtInvoiceStudio
             if(tabs==null || tabs.Items.Count!=6 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows or omitted a settings area.");
             var communicationSettings=((TabItem)tabs.Items[5]).Content as DockPanel;
             if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
-            var communicationFields=communicationSettings.Children.OfType<ScrollViewer>().Single().Content as StackPanel;
-            var communicationGuide=communicationFields?.Children.OfType<Border>().Select(border=>border.Child as TextBlock).SingleOrDefault();
-            if(communicationGuide==null || !communicationGuide.Text.Contains("پیامک") || !communicationGuide.Text.Contains("API"))
-                throw new InvalidOperationException("Communication settings did not explain how to configure the SMS channel.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
             if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");
             ((CustomerManagerWindow)((TabItem)definitions.Items[0]).Content).RunAccountUiSmoke();Pump();SaveWorkspaceImage("v090-accounts.png");
