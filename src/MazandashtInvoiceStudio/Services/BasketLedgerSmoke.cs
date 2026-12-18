@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BasketBackupCount() == beforeMigrationBackups + 1, "A repeat v16 migration created an unnecessary backup.");
 
                 VerifyV16Rollback();
-                Assert(SchemaVersion() == 16, "v16 migration did not recover after its injected rollback.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16/v17 migrations did not recover after the injected rollback tests.");
                 Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionAmount(bank.TransactionId) > 0m,
                     "The rolled-back and recovered v16 migration damaged existing application or bank records.");
 
