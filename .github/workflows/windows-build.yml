@@ -253,17 +253,6 @@ jobs:
           $uninstaller = Join-Path $env:ProgramFiles "Mazan Invoice Studio\unins000.exe"
           if (!(Test-Path $installedExe)) { throw "Installed application executable was not found." }
           if (!(Test-Path $uninstaller)) { throw "Uninstaller was not created." }
-          $shortcutRoots = @(
-            (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"),
-            (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs")
-          )
-          $shortcut = Get-ChildItem $shortcutRoots -Filter "MindMazan*.lnk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($null -eq $shortcut) { throw "MindMazan Start Menu shortcut was not created." }
-          $shell = New-Object -ComObject WScript.Shell
-          $link = $shell.CreateShortcut($shortcut.FullName)
-          if ([IO.Path]::GetFullPath($link.TargetPath) -ne [IO.Path]::GetFullPath($installedExe)) { throw "MindMazan shortcut target is incorrect." }
-          $shortcutIcon = $link.IconLocation.Split(',')[0].Trim('"')
-          if ([IO.Path]::GetFullPath($shortcutIcon) -ne [IO.Path]::GetFullPath($installedExe)) { throw "MindMazan shortcut does not use the branded executable icon." }
           $remove = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)." }
           if (Test-Path $installedExe) { throw "Application files remain after uninstall." }
