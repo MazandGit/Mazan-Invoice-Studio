@@ -212,7 +212,7 @@ namespace MazandashtInvoiceStudio.Services
 
                 string title = string.IsNullOrWhiteSpace(line.ProductName) ? "(بدون نام)" : line.ProductName;
                 if (!string.IsNullOrWhiteSpace(line.BasketName)) title += "\nنوع سبد: " + line.BasketName;
-                string identity = "ردیف " + PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)) + " · " + title +
+                string lineIdentity = "ردیف " + PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)) + " · " + title +
                     "\nتعداد سبد: " + PersianText.Digits(line.BasketCount.ToString(CultureInfo.InvariantCulture)) +
                     "\nتارهٔ هر سبد: " + InternalPrintLayout.Weight(line.TarePerBasket) +
                     "\nوزن کل سبد: " + InternalPrintLayout.Weight(line.BasketTareTotal);
@@ -241,7 +241,7 @@ namespace MazandashtInvoiceStudio.Services
 
                 var row = new TableRow();
                 lineTable.RowGroups[0].Rows.Add(row);
-                foreach (string cellText in new[] { identity, gross, loss, price, amount })
+                foreach (string cellText in new[] { lineIdentity, gross, loss, price, amount })
                 {
                     var cell = InternalPrintLayout.Cell(row, cellText, false, Math.Max(8, fontSize - 2));
                     cell.Padding = new Thickness(3, 2, 3, 2);

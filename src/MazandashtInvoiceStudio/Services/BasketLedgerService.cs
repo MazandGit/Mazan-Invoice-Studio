@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services

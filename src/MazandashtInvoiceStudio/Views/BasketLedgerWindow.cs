@@ -16,6 +16,14 @@ namespace MazandashtInvoiceStudio.Views
     /// <summary>Independent browser and manual editor for basket/vendor statement events.</summary>
     public sealed class BasketLedgerWindow : Window
     {
+        private sealed class ChoiceItem
+        {
+            public string Name { get; set; } = "";
+            public int? BasketId { get; set; }
+            public string Label { get; set; } = "";
+            public override string ToString() => Label;
+        }
+
         private readonly DataGrid ledgerGrid;
         private readonly TextBox searchBox;
         private TextBox dateBox;
