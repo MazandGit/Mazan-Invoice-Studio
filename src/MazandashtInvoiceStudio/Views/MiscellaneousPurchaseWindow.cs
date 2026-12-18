@@ -122,7 +122,7 @@ namespace MazandashtInvoiceStudio.Views
             numberBox = Field(documentFields, "شماره سند", 0, 0, isReadOnly: true);
             dateBox = Field(documentFields, "تاریخ سند (شمسی یا میلادی)", 0, 1);
             currencyBox = Choice(documentFields, "واحد پول", new[] { "تومان", "ریال" }, 0, 2);
-            partyBox = PartyChoice(documentFields, 1, 0);
+            partyBox = PartyChoiceField(documentFields, 1, 0);
             descriptionBox = Field(documentFields, "یک شرح / دستهٔ هزینه", 1, 1, columnSpan: 2);
             totalBox = Field(documentFields, "مبلغ کل", 2, 0);
             notesBox = Field(documentFields, "توضیحات تکمیلی (اختیاری)", 2, 1, columnSpan: 2, acceptsReturn: true);
@@ -279,7 +279,7 @@ namespace MazandashtInvoiceStudio.Views
             var box = new ComboBox { ItemsSource = choices.ToList(), MinHeight = 31, Margin = new Thickness(1), VerticalContentAlignment = VerticalAlignment.Center };
             panel.Children.Add(box); Grid.SetRow(panel, row); Grid.SetColumn(panel, column); grid.Children.Add(panel); return box;
         }
-        private static ComboBox PartyChoice(Grid grid, int row, int column)
+        private static ComboBox PartyChoiceField(Grid grid, int row, int column)
         {
             var panel = new StackPanel { Margin = new Thickness(4, 2, 4, 4) };
             panel.Children.Add(new TextBlock { Text = "فروشنده / طرف حساب (اختیاری)", Foreground = Brush("#4B6257"), Margin = new Thickness(2, 0, 2, 2) });
