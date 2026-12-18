@@ -52,7 +52,13 @@ namespace MazandashtInvoiceStudio.Services
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = @"DROP TABLE IF EXISTS LocalUserAudit;
+                command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
+DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
+DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
+DROP TABLE IF EXISTS LocalUserAudit;
 DROP TABLE IF EXISTS LocalUsers;
 DROP TABLE IF EXISTS BasketTransactions;
 DROP TABLE WeighbridgeSettlementLines;
@@ -111,7 +117,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             AttachmentUpgrade.Migrate();
             BankTransactionImportUpgrade.Migrate();
             BasketLedgerUpgrade.Migrate();
-            Assert(SchemaVersion() == BasketLedgerUpgrade.Version, "The isolated bank smoke database did not reach the current schema.");
+            MiscellaneousPurchaseUpgrade.Migrate();
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated bank smoke database did not reach the current schema.");
         }
 
         private static int SchemaVersion()

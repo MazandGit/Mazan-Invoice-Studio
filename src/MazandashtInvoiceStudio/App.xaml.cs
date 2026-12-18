@@ -203,7 +203,8 @@ namespace MazandashtInvoiceStudio
             {
                 RoleMigrationSmoke.Run,UserSecuritySmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
                 FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
-                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,BankCatalogSmoke.Run
+                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
+                MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run
             })
             {
                 SetSmokeProgress("service smoke: "+smoke.Method.DeclaringType.Name);
@@ -223,6 +224,7 @@ namespace MazandashtInvoiceStudio
                 new System.Collections.Generic.KeyValuePair<string,Action>("v1.1 imports",ui.RunV110Smoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("weighbridge invoice link",ui.RunWeighbridgeInvoiceSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("independent basket ledger",()=>BasketLedgerUiSmoke.Run(ui)),
+                new System.Collections.Generic.KeyValuePair<string,Action>("miscellaneous purchase window",ui.RunMiscPurchaseWindowSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("visual profiles",ui.RunVisualProfilesSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("MindMazan about",ui.RunMindMazanAboutSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("gallery",ui.RunGallery)

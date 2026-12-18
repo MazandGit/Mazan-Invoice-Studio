@@ -23,6 +23,8 @@ namespace MazandashtInvoiceStudio.Services
         ViewBasketLedger,
         EditBasketLedger,
         ImportBasketLedger,
+        ViewMiscPurchases,
+        EditMiscPurchases,
         ImportData,
         ManageSettings,
         ManageUsers,
@@ -462,9 +464,10 @@ WHERE UserId=@id AND RecoveryHash=@expected";
             if (role == "accountant") return permission != AppPermission.ManageUsers && permission != AppPermission.ManageSettings;
             if (role == "operator") return permission == AppPermission.ViewInvoices || permission == AppPermission.EditInvoices ||
                 permission == AppPermission.ViewBasketLedger || permission == AppPermission.EditBasketLedger ||
+                permission == AppPermission.ViewMiscPurchases || permission == AppPermission.EditMiscPurchases ||
                 permission == AppPermission.ViewReports;
             if (role == "viewer") return permission == AppPermission.ViewInvoices || permission == AppPermission.ViewBasketLedger ||
-                permission == AppPermission.ViewReports;
+                permission == AppPermission.ViewMiscPurchases || permission == AppPermission.ViewReports;
             return false;
         }
 

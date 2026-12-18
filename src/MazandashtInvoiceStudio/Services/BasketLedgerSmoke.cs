@@ -34,7 +34,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     UserId = "basket-ledger-smoke-admin", Username = "basket-smoke", DisplayName = "آزمون دفتر سبد", Role = "administrator", IsTestSession = true
                 });
-                Assert(SchemaVersion() == BasketLedgerUpgrade.Version, "Fresh database did not migrate to the basket-ledger schema.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current miscellaneous-purchase schema.");
                 AddCustomer("BASKET-KEEP", "طرف حساب حفظ مهاجرت");
                 SeedCatalogBasket();
 
@@ -59,7 +59,7 @@ namespace MazandashtInvoiceStudio.Services
                     "The v16 basket-ledger migration backup is missing.");
                 Assert(Database.LoadInvoiceByUid(invoice.Uid)?.Lines.Single().Amount == 30m,
                     "v16 migration changed a pre-existing invoice.");
-                Assert(BankTransactionLedgerService.LoadAll().Single(row => row.TransactionId == bank.TransactionId).Amount == 75.25m,
+                Assert(BankTransactionAmount(bank.TransactionId) == 75.25m,
                     "v16 migration changed an existing independent bank-ledger row.");
                 string loginError;
                 AuthenticatedUserSession migratedAdministrator = UserSecurityService.Authenticate("ledger-owner", "LedgerOwnerPass123", out loginError);
@@ -70,7 +70,7 @@ namespace MazandashtInvoiceStudio.Services
 
                 VerifyV16Rollback();
                 Assert(SchemaVersion() == 16, "v16 migration did not recover after its injected rollback.");
-                Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionLedgerService.LoadAll().Any(row => row.TransactionId == bank.TransactionId),
+                Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionAmount(bank.TransactionId) > 0m,
                     "The rolled-back and recovered v16 migration damaged existing application or bank records.");
 
                 VerifyManualRowsAndOptimisticConcurrency();
@@ -294,6 +294,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             BasketLedgerUpgrade.Migrate();
             BasketLedgerUpgrade.Migrate();
             Assert(SchemaVersion() == 16, "v16 migration could not recover after rollback or was not idempotent.");
+            MiscellaneousPurchaseUpgrade.Migrate();
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17 miscellaneous-purchase migration could not recover after the v16 rollback test.");
         }
 
         private static void RollBackToV15()
@@ -301,7 +303,14 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = "DROP TABLE IF EXISTS BasketTransactions; DELETE FROM SchemaMigrations WHERE Version>=16";
+                command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
+DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
+DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
+DROP TABLE IF EXISTS BasketTransactions;
+DELETE FROM SchemaMigrations WHERE Version>=16";
                 command.ExecuteNonQuery();
             }
             Assert(SchemaVersion() == 15, "Test fixture could not reproduce a pre-basket v15 database.");
@@ -336,6 +345,18 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             {
                 command.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                 return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static decimal BankTransactionAmount(string id)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT AmountExact FROM BankTransactions WHERE TransactionId=@id";
+                command.Parameters.AddWithValue("@id", id);
+                object value = command.ExecuteScalar();
+                return value == null || value == DBNull.Value ? 0m : decimal.Parse(Convert.ToString(value, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             }
         }
 

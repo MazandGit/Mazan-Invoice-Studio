@@ -102,6 +102,15 @@ namespace MazandashtInvoiceStudio.Services
             decimal confirmedCredits = 0m;
             decimal confirmedDebits = 0m;
             string code = ResolveCustomerCode(current);
+            List<MiscellaneousPurchaseDocument> miscellaneousPurchases = string.IsNullOrWhiteSpace(code)
+                ? new List<MiscellaneousPurchaseDocument>()
+                : MiscellaneousPurchaseService.LoadAll(false).Where(document =>
+                    string.Equals(document.CustomerCode, code, StringComparison.Ordinal) &&
+                    string.Equals(document.Currency, currency, StringComparison.Ordinal)).ToList();
+            decimal miscellaneousTotal = miscellaneousPurchases.Sum(document => document.Total);
+            decimal miscellaneousPaid = miscellaneousPurchases.Sum(document => document.Paid);
+            decimal miscellaneousBalance = miscellaneousPurchases.Sum(document => document.Balance);
+            decimal miscellaneousPending = miscellaneousPurchases.Sum(document => document.PendingAmount);
             if (!string.IsNullOrWhiteSpace(code))
                 ReadBankLedger(code, currency, ref bankLedgerCount, ref sameCurrencyBankLedgerCount,
                     ref confirmedBankLedgerCount, ref pendingBankLedgerCount, ref confirmedCredits, ref confirmedDebits);
@@ -123,6 +132,14 @@ namespace MazandashtInvoiceStudio.Services
 
             text.Append(" ماندهٔ محاسباتی خریدها: ").Append(Balance(purchase.Balance, "purchase", currency))
                 .Append("؛ ماندهٔ محاسباتی فروش‌ها: ").Append(Balance(sale.Balance, "sale", currency)).Append('.');
+
+            text.Append(" جداگانه، دفتر مستقل خرید متفرقه برای کد طرف‌حساب و واحد پول «").Append(currency).Append("» شامل ")
+                .Append(Count(miscellaneousPurchases.Count)).Append(" سند صادرشده با جمع کل ").Append(Money(miscellaneousTotal, currency))
+                .Append("، پرداخت/تخصیص تأییدشدهٔ ").Append(Money(miscellaneousPaid, currency))
+                .Append(" و ").Append(Balance(miscellaneousBalance, "purchase", currency));
+            if (miscellaneousPending > 0m)
+                text.Append("؛ مبلغ در انتظار تأیید ").Append(Money(miscellaneousPending, currency));
+            text.Append(" دارد؛ این ارقام از فاکتورهای خرید و جمع وزن/سبد جدا هستند و در مبالغ فاکتوری بالا ادغام نشده‌اند.");
 
             text.Append(" در کل پرونده، وزن خالص دقیق ").Append(InternalPrintLayout.Weight(rawNetWeight))
                 .Append("، وزن قابل‌محاسبه ").Append(InternalPrintLayout.Weight(billableWeight))

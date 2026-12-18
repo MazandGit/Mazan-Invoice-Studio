@@ -26,7 +26,7 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", testDirectory);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
-                Assert(SchemaVersion() == BasketLedgerUpgrade.Version, "The isolated import smoke database did not reach the current schema.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated import smoke database did not reach the current schema.");
 
                 AddCustomer("BANK-MIGRATION-SMOKE", "حساب حفظ مهاجرت");
                 AddCustomer("BANK-IMPORT-SMOKE", "حساب واردسازی");
@@ -243,12 +243,27 @@ PRAGMA foreign_keys=ON;";
                 BankTransactionImportUpgrade.Migrate();
                 BankTransactionImportUpgrade.Migrate();
                 Assert(SchemaVersion() == 15, "The v15 bank import migration did not recover and remain idempotent.");
-                BankTransaction preserved = BankTransactionLedgerService.LoadAll().Single(row => row.TransactionId == manualTransactionId);
-                Assert(preserved.Amount == 50.25m && preserved.AmountExact == "50.25" && !preserved.IsImported,
-                    "The recovered v15 migration did not preserve the existing bank transaction.");
-                BankTransactionAllocation allocation = BankTransactionLedgerService.LoadAllocations(invoiceUid).Single();
-                Assert(allocation.TransactionId == manualTransactionId && allocation.Amount == 10.25m && allocation.IsLinked,
-                    "The v15 rebuild changed or detached an existing bank allocation.");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT AmountExact,CustomerCode,SourceFileName FROM BankTransactions WHERE TransactionId=@id";
+                    command.Parameters.AddWithValue("@id", manualTransactionId);
+                    using (var reader = command.ExecuteReader())
+                    {
+                        Assert(reader.Read() && reader.GetString(0) == "50.25" && reader.GetString(1) == "BANK-MIGRATION-SMOKE" &&
+                            (reader.IsDBNull(2) || reader.GetString(2) == ""),
+                            "The recovered v15 migration did not preserve the existing bank transaction.");
+                    }
+                    command.Parameters.Clear();
+                    command.CommandText = "SELECT TransactionId,AmountExact,IsLinked FROM BankTransactionAllocations WHERE InvoiceUid=@uid";
+                    command.Parameters.AddWithValue("@uid", invoiceUid);
+                    using (var reader = command.ExecuteReader())
+                    {
+                        Assert(reader.Read() && reader.GetString(0) == manualTransactionId && reader.GetString(1) == "10.25" && reader.GetInt32(2) == 1,
+                            "The v15 rebuild changed or detached an existing bank allocation.");
+                        Assert(!reader.Read(), "The v15 migration duplicated an existing bank allocation.");
+                    }
+                }
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
