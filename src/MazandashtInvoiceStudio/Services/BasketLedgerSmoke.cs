@@ -198,7 +198,8 @@ namespace MazandashtInvoiceStudio.Services
             Assert(malformedRejected && BasketLedgerService.LoadRows().Count == rowsBeforeMalformedCommit,
                 "A malformed row allowed a valid sibling to be partially committed from the same queue.");
 
-            var importedEntry = BasketLedgerService.LoadRows().Single(row => row.ExternalTransactionId == "BASKET-EXT-001");
+            var importedEntry = BasketLedgerService.LoadRows().Single(row =>
+                row.ExternalTransactionId == "BASKET-EXT-001" && row.SourceFileName == "basket-statement.csv");
             importedEntry.SourceFileName = "replacement.csv";
             bool immutableSourceRejected = false;
             try { BasketLedgerService.SaveEntry(importedEntry); }
