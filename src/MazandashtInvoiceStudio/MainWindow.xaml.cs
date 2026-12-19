@@ -19,6 +19,7 @@ namespace MazandashtInvoiceStudio
         private readonly ObservableCollection<Product> products = new ObservableCollection<Product>();
         private Invoice invoice;
         private bool loadingCustomers;
+        private bool loadingInvoice;
 
         public MainWindow()
         {
@@ -177,7 +178,7 @@ namespace MazandashtInvoiceStudio
 
         private void RefreshTotals()
         {
-            if (invoice == null) return;
+            if (invoice == null || loadingInvoice) return;
             try
             {
             ApplyCalc();
@@ -622,34 +623,43 @@ namespace MazandashtInvoiceStudio
 
         private void LoadDraft(Invoice loaded)
         {
-            ShowInvoiceEditor();
-            invoice = loaded;
-            invoice.Payments.CollectionChanged -= PaymentsChanged;
-            invoice.Payments.CollectionChanged += PaymentsChanged;
-            foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
-            DataContext = invoice;
-            LinesGrid.ItemsSource = invoice.Lines;
-            PaymentsGrid.ItemsSource = invoice.Payments;
-            PaymentsGrid.SelectedItem = null;
-            LoadPaymentTemplatePreference();
-            InvoiceNumberBox.Text = invoice.InvoiceNumber;
-            IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
-            ClearIssueDateError();
-            UpdatePolicyLabels();ApplyAppearance();
-            StatusText.Text = invoice.Status;SetEditorState();
-            CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
-            if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;
-            DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
-            ExtraCostBox.Text = invoice.ExtraCost.ToString(CultureInfo.InvariantCulture);
-            NotesBox.Text = invoice.Notes ?? "";
-            RoundingCombo.SelectedItem = RoundingCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
-                Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));
-            RoundingDirectionCombo.SelectedItem = RoundingDirectionCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
-                Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == (invoice.RoundingDirection ?? "nearest"));
-            ApplyCalc();
-            RefreshTotals();
-            LoadInvoiceWeighbridgeRows();
-            LoadInvoiceBankTransactions();
+            bool previousLoadingInvoice = loadingInvoice;
+            loadingInvoice = true;
+            try
+            {
+                ShowInvoiceEditor();
+                invoice = loaded;
+                invoice.Payments.CollectionChanged -= PaymentsChanged;
+                invoice.Payments.CollectionChanged += PaymentsChanged;
+                foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}
+                DataContext = invoice;
+                LinesGrid.ItemsSource = invoice.Lines;
+                PaymentsGrid.ItemsSource = invoice.Payments;
+                PaymentsGrid.SelectedItem = null;
+                LoadPaymentTemplatePreference();
+                InvoiceNumberBox.Text = invoice.InvoiceNumber;
+                IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
+                ClearIssueDateError();
+                UpdatePolicyLabels();ApplyAppearance();
+                StatusText.Text = invoice.Status;SetEditorState();
+                CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
+                if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;
+                DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
+                ExtraCostBox.Text = invoice.ExtraCost.ToString(CultureInfo.InvariantCulture);
+                NotesBox.Text = invoice.Notes ?? "";
+                RoundingCombo.SelectedItem = RoundingCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
+                    Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));
+                RoundingDirectionCombo.SelectedItem = RoundingDirectionCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
+                    Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == (invoice.RoundingDirection ?? "nearest"));
+            }
+            finally { loadingInvoice = previousLoadingInvoice; }
+            if (!previousLoadingInvoice)
+            {
+                ApplyCalc();
+                RefreshTotals();
+                LoadInvoiceWeighbridgeRows();
+                LoadInvoiceBankTransactions();
+            }
         }
 
         private void Archive_Click(object sender, RoutedEventArgs e)
