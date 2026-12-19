@@ -29,7 +29,7 @@ namespace MazandashtInvoiceStudio.Services
                 Database.Initialize();
                 UserSecurityService.Initialize();
                 UserCredentialResult preservedAdministrator = UserSecurityService.CreateFirstAdministrator(
-                    "ledger-owner", "مدیر حفظ مهاجرت", "LedgerOwnerPass123");
+                    "ledger-owner", "مدیر حفظ مهاجرت", "LedgerOwner12!");
                 UserSecurityService.ActivateSession(new AuthenticatedUserSession
                 {
                     UserId = "basket-ledger-smoke-admin", Username = "basket-smoke", DisplayName = "آزمون دفتر سبد", Role = "administrator", IsTestSession = true
