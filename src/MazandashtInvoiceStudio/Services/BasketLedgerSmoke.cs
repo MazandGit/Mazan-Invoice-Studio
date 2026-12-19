@@ -62,7 +62,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BankTransactionAmount(bank.TransactionId) == 75.25m,
                     "v16 migration changed an existing independent bank-ledger row.");
                 string loginError;
-                AuthenticatedUserSession migratedAdministrator = UserSecurityService.Authenticate("ledger-owner", "LedgerOwnerPass123", out loginError);
+                AuthenticatedUserSession migratedAdministrator = UserSecurityService.Authenticate("ledger-owner", "LedgerOwner12!", out loginError);
                 Assert(migratedAdministrator != null && migratedAdministrator.UserId == preservedAdministrator.Session.UserId,
                     "v16 migration did not preserve a local administrator created by the pre-v16 account setup.");
                 BasketLedgerUpgrade.Migrate();
