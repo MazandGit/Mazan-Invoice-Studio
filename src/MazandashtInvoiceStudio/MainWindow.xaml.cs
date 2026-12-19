@@ -43,7 +43,7 @@ namespace MazandashtInvoiceStudio
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = "SELECT Id,Code,Name,Phone,Details,PartyRole FROM Customers ORDER BY Name";
+                    command.CommandText = "SELECT Id,Code,Name,Phone,Details,PartyRole,Email FROM Customers ORDER BY Name";
                     using (var reader = command.ExecuteReader())
                         while (reader.Read())
                             customers.Add(new Customer
@@ -52,7 +52,8 @@ namespace MazandashtInvoiceStudio
                                 Code = reader.GetString(1),
                                 Name = reader.GetString(2),
                                 Details=reader.IsDBNull(4)?"":reader.GetString(4),PartyRole=reader.IsDBNull(5)?"نامشخص":reader.GetString(5),
-                                Phone = reader.IsDBNull(3) ? "" : reader.GetString(3)
+                                Phone = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                                Email = reader.IsDBNull(6) ? "" : reader.GetString(6)
                             });
                 }
                 CustomerCombo.ItemsSource = customers;

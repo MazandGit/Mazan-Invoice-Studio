@@ -57,6 +57,10 @@ namespace MazandashtInvoiceStudio
             var header=configured.Blocks.OfType<Table>().First();
             if(Math.Abs(header.RowGroups[0].Rows[0].Cells[1].Blocks.OfType<Paragraph>().First().FontSize-23*.85)>.001)
                 throw new InvalidOperationException("Configured title font size was ignored.");
+            var partyCards=configured.Blocks.OfType<Table>().Skip(1).First();
+            if(partyCards.RowGroups[0].Rows[0].Cells.Count!=2 || partyCards.RowGroups[0].Rows[0].Cells.Any(cell=>cell.BorderThickness.Left<1) ||
+                !configuredText.Contains("طرف حساب آزمایشی") || !configuredText.Contains("مازندشت"))
+                throw new InvalidOperationException("Printed buyer and seller details were not rendered in separate framed cards.");
             var configuredItems=configured.Blocks.OfType<Table>().Skip(2).First();
             double ratio=configuredItems.Columns[1].Width.Value/configuredItems.Columns[0].Width.Value;
             if(Math.Abs(ratio-82d/18)>.001)throw new InvalidOperationException("Paper-specific print column widths were ignored.");

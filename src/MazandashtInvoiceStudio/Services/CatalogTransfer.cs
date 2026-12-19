@@ -46,6 +46,7 @@ namespace MazandashtInvoiceStudio.Services
                 return value.ToUpperInvariant();
             }
             if(f.Key=="NationalId")return AccountService.National(value);
+            if(f.Key=="Email")return AccountService.Email(value);
             if(f.Key=="AccountNumber" || f.Key=="Phone")return Digits(value);
             if(f.Key=="PartyRole")
             {string v=value.ToLowerInvariant().Replace('ي','ی').Replace('ك','ک');if(v=="buyer")v="خریدار";if(v=="seller")v="فروشنده";if(v=="both")v="هر دو";if(v=="هردو")v="هر دو";if(!new[]{"خریدار","فروشنده","هر دو","نامشخص"}.Contains(v))throw new FormatException("نوع حساب: خریدار، فروشنده یا هر دو.");return v;}

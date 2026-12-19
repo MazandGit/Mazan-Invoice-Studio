@@ -205,7 +205,7 @@ namespace MazandashtInvoiceStudio
             RunLegacyMigrationSmokeTest();
             foreach(var smoke in new Action[]
             {
-                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
+                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
                 FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
                 BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
                 MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run

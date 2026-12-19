@@ -8,6 +8,29 @@ namespace MazandashtInvoiceStudio.Core.Tests
     public class PrintColumnLayoutTests
     {
         private static readonly double[] Defaults = {42,180,65,90,90,90,110};
+        [TestMethod] public void EveryPaperUsesAnIndependentPersistentColumnProfile()
+        {
+            Assert.AreEqual("PrintColumnWidthsA4", PrintColumnLayout.SettingKey("A4"));
+            Assert.AreEqual("PrintColumnWidthsA5", PrintColumnLayout.SettingKey("A5"));
+            Assert.AreEqual("PrintColumnWidthsA3", PrintColumnLayout.SettingKey("A3"));
+            Assert.AreEqual("PrintColumnWidthsLetter", PrintColumnLayout.SettingKey("Letter"));
+            Assert.AreEqual("PrintColumnWidthsCustom", PrintColumnLayout.SettingKey("Custom"));
+            Assert.AreEqual("PrintColumnWidthsLetter", PrintColumnLayout.SettingKey(" letter "));
+            Assert.AreEqual("PrintColumnWidthsCustom", PrintColumnLayout.SettingKey("custom"));
+            Assert.AreEqual("PrintColumnWidthsA4", PrintColumnLayout.SettingKey("unsupported"));
+        }
+        [TestMethod] public void SettingsAndPrintShareTheSamePerPaperDefaults()
+        {
+            var a4 = new double[] {34,180,58,70,75,72,88};
+            var a5 = new double[] {18,82,32,42,42,38,48};
+            CollectionAssert.AreEqual(a4, PrintColumnLayout.DefaultWidths("A4"));
+            CollectionAssert.AreEqual(a5, PrintColumnLayout.DefaultWidths("A5"));
+            CollectionAssert.AreEqual(a4, PrintColumnLayout.DefaultWidths("A3"));
+            CollectionAssert.AreEqual(a4, PrintColumnLayout.DefaultWidths("Letter"));
+            CollectionAssert.AreEqual(a4, PrintColumnLayout.DefaultWidths("Custom"));
+            Assert.AreEqual("34,180,58,70,75,72,88", PrintColumnLayout.DefaultWidthsText("A4"));
+            Assert.AreEqual("18,82,32,42,42,38,48", PrintColumnLayout.DefaultWidthsText("A5"));
+        }
         [TestMethod] public void PaperWidthsKeepTheirLogicalPositionsWhenOptionalColumnsAreHidden()
         {
             var widths = PrintColumnLayout.Parse("18,82,32,42,45,38,48", Defaults);

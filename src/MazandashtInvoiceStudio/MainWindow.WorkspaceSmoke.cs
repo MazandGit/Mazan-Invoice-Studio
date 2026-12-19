@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio
         internal void RunWorkspaceSmoke()
         {
             SettingsNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();var tabs=InlineContent.Content as TabControl;
-            if(tabs==null || tabs.Items.Count!=6 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Base-data navigation did not open the complete settings hub in its definition section.");
+            if(tabs==null || tabs.Items.Count!=8 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Base-data navigation did not open the central hub with employee and contact books in its definition section.");
             var navigationButtons=(NavigationScroll.Content as StackPanel)?.Children.OfType<Button>().ToArray();
             string settingsName=System.Windows.Automation.AutomationProperties.GetName(SettingsNavButton);
             if(navigationButtons==null || navigationButtons.Length!=10 || !navigationButtons.Any(button=>ReferenceEquals(button,SettingsNavButton)) ||
@@ -25,6 +25,16 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Catalog shortcuts were not consolidated into the accessible base-data navigation item.");
             if(string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) || ReminderManagerButton==null || CalculatorLauncherButton==null)throw new InvalidOperationException("Jalali clock, reminder, or standalone calculator controls did not initialize.");
             if(!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"MazandashtCalculator.exe")))throw new InvalidOperationException("Standalone calculator executable was not bundled beside the invoice workspace.");
+            var printSettings=((TabItem)tabs.Items[2]).Content as SettingsWindow;
+            var employeeBook=((TabItem)tabs.Items[6]).Content as EmployeeDirectoryView;
+            var contactBook=((TabItem)tabs.Items[7]).Content as ContactBookView;
+            if(printSettings==null || employeeBook==null || contactBook==null)throw new InvalidOperationException("Print settings, employee registry, and account-backed contact books are missing from the central information hub.");
+            printSettings.RunPrintSettingsUiSmoke();
+            employeeBook.RunEmployeeUiSmoke();contactBook.RunContactBookUiSmoke();
+            DependencyObject weighbridgeParent=QuickInvoiceWeighbridgeRowButton;
+            while(weighbridgeParent!=null && !ReferenceEquals(weighbridgeParent,ControlFields))weighbridgeParent=System.Windows.LogicalTreeHelper.GetParent(weighbridgeParent);
+            if(ReferenceEquals(weighbridgeParent,ControlFields) || !ReferenceEquals(InvoiceWeighbridgePanel.Parent,LinesGrid.Parent))
+                throw new InvalidOperationException("Quick weighbridge registration must remain beside the invoice line grid, not in the right tools column.");
             var communicationSettings=((TabItem)tabs.Items[5]).Content as DockPanel;
             if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
@@ -50,8 +60,9 @@ namespace MazandashtInvoiceStudio
             if(basketGrid.Items.Count!=basketRows+1 || sortedBasketView.Sort.Length!=0 ||
                !ReferenceEquals(basketGrid.Items[0],basketGrid.SelectedItem))
                 throw new InvalidOperationException("Add basket row button did not clear sorting, insert, and select the new editable row at the top of the table.");
-            int refreshCargo=Catalog.SaveCargo("Tab refresh citrus",0m,0m);
+            int refreshCargo=Catalog.SaveCargo("Tab refresh citrus",5.5m,1250m);
             int refreshBasket=Catalog.SaveBasket("Tab refresh basket",0.375m);
+            Catalog.SaveProductCombination(refreshCargo,refreshBasket,"Tab refresh product");
             definitions.SelectedIndex=2;Pump();
             var cargoPanel=(DockPanel)((TabItem)definitions.Items[2]).Content;
             var cargoGrid=((Grid)cargoPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
@@ -67,17 +78,32 @@ namespace MazandashtInvoiceStudio
                !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="سبد انتخابی" && column is DataGridComboBoxColumn) ||
                !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="وزن خالی سبد" && column.IsReadOnly))
                 throw new InvalidOperationException("Product editor omitted its cargo, basket, derived tare, display name, or active status fields.");
+            var productTop=(StackPanel)productPanel.Children[0];
+            var analysisBorder=productTop.Children.OfType<Border>().FirstOrDefault(border=>(border.Child as StackPanel)?.Children.OfType<TextBlock>().Any(text=>text.Name=="ProductAnalysisText")==true);
+            var analysisText=(analysisBorder?.Child as StackPanel)?.Children.OfType<TextBlock>().FirstOrDefault(text=>text.Name=="ProductAnalysisText");
+            var analysisInput=(analysisBorder?.Child as StackPanel)?.Children.OfType<WrapPanel>().FirstOrDefault()?.Children.OfType<TextBox>().ToArray();
+            var analysisRow=productGrid.Items.Cast<DataRowView>().FirstOrDefault(row=>Convert.ToString(row["CargoName"])=="Tab refresh citrus");
+            if(analysisText==null || analysisInput==null || analysisInput.Length!=2 || analysisRow==null)
+                throw new InvalidOperationException("Product editor omitted the sample-weight analysis controls or registered smoke product.");
+            productGrid.SelectedItem=analysisRow;Pump();
+            if(!analysisText.Text.Contains("وزن خالی هر سبد") || !analysisText.Text.Contains("افت وزنی نمونه") || !analysisText.Text.Contains("خالص پس از افت"))
+                throw new InvalidOperationException("Selected product analysis did not show basket tare, percent-derived loss weight, and net result.");
             var cargoColumn=productGrid.Columns.OfType<DataGridComboBoxColumn>().Single(column=>Convert.ToString(column.Header)=="نوع مرکبات");
             var basketColumn=productGrid.Columns.OfType<DataGridComboBoxColumn>().Single(column=>Convert.ToString(column.Header)=="سبد انتخابی");
             if(!cargoColumn.ItemsSource.Cast<Models.CargoType>().Any(item=>item.Id==refreshCargo) || !basketColumn.ItemsSource.Cast<Models.Basket>().Any(item=>item.Id==refreshBasket))
                 throw new InvalidOperationException("Switching tabs did not refresh newly registered cargo/basket choices.");
             definitions.SelectedIndex=1;Pump();
             if(basketGrid.Items.Count!=basketRows+1)throw new InvalidOperationException("Switching tabs discarded an unsaved definition row.");
-            var defaults=(StackPanel)FinanceEditor(true);var rate=defaults.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent"));var enabled=defaults.Children.OfType<CheckBox>().First(x=>Equals(x.Tag,"TaxEnabled"));decimal originalTax=invoice.Options.TaxPercent;
-            rate.Text="13";enabled.IsChecked=true;defaults.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            if(NewPolicy().TaxPercent!=13 || invoice.Options.TaxPercent!=originalTax)throw new InvalidOperationException("Default policy changed current invoice.");
-            var editor=(StackPanel)FinanceEditor(false);editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent")).Text="7";editor.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"DiscountMode")).SelectedIndex=1;editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"DiscountValue")).Text="5";editor.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            if(invoice.Options.TaxPercent!=7 || invoice.Financial.Discount!=invoice.Subtotal*.05m || NewPolicy().TaxPercent!=13)throw new InvalidOperationException("Per-invoice discount/tax leaked to defaults.");
+            string policyKey="DefaultInvoicePolicy."+invoice.Options.Kind;string originalPolicy=Database.GetSetting(policyKey,"");bool hadOriginalPolicy;
+            using(var connection=Database.Open())using(var command=connection.CreateCommand()){command.CommandText="SELECT COUNT(*) FROM Settings WHERE Key=@key";command.Parameters.AddWithValue("@key",policyKey);hadOriginalPolicy=Convert.ToInt32(command.ExecuteScalar())>0;}
+            var defaults=(StackPanel)FinanceEditor(true);var rate=defaults.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent"));var enabled=defaults.Children.OfType<CheckBox>().First(x=>Equals(x.Tag,"TaxEnabled"));decimal originalTax=invoice.Options.TaxPercent;decimal originalWeightStep=invoice.RoundingUnit;string originalWeightDirection=invoice.RoundingDirection;decimal originalMoneyStep=invoice.Options.MoneyRoundStep;string originalMoneyDirection=invoice.Options.MoneyRoundDirection;
+            rate.Text="13";enabled.IsChecked=true;defaults.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"WeightRoundStep")).SelectedIndex=1;defaults.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"WeightRoundDirection")).SelectedIndex=1;defaults.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"MoneyRoundStep")).Text="25";defaults.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"MoneyRoundDirection")).SelectedIndex=1;defaults.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            var savedDefault=NewPolicy();
+            if(savedDefault.TaxPercent!=13 || savedDefault.WeightStep!=1 || savedDefault.WeightDirection!="up" || savedDefault.MoneyRoundStep!=25 || savedDefault.MoneyRoundDirection!="up" || invoice.Options.TaxPercent!=originalTax || invoice.RoundingUnit!=originalWeightStep || invoice.RoundingDirection!=originalWeightDirection || invoice.Options.MoneyRoundStep!=originalMoneyStep || invoice.Options.MoneyRoundDirection!=originalMoneyDirection)throw new InvalidOperationException("Default rounding policy changed the current invoice or was not saved for new invoices.");
+            var editor=(StackPanel)FinanceEditor(false);editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"TaxPercent")).Text="7";editor.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"DiscountMode")).SelectedIndex=1;editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"DiscountValue")).Text="5";editor.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"WeightRoundStep")).SelectedIndex=2;editor.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"WeightRoundDirection")).SelectedIndex=2;editor.Children.OfType<TextBox>().First(x=>Equals(x.Tag,"MoneyRoundStep")).Text="50";editor.Children.OfType<ComboBox>().First(x=>Equals(x.Tag,"MoneyRoundDirection")).SelectedIndex=2;editor.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            var currentFinance=invoice.Financial;decimal expectedPayable=decimal.Floor(currentFinance.BeforeRounding/50m)*50m;
+            if(invoice.Options.TaxPercent!=7 || invoice.Financial.Discount!=invoice.Subtotal*.05m || invoice.Options.WeightStep!=2 || invoice.Options.WeightDirection!="down" || invoice.RoundingUnit!=2 || invoice.RoundingDirection!="down" || invoice.Options.MoneyRoundStep!=50 || invoice.Options.MoneyRoundDirection!="down" || currentFinance.Payable!=expectedPayable || NewPolicy().TaxPercent!=13 || NewPolicy().MoneyRoundStep!=25)throw new InvalidOperationException("Per-invoice rounding/discount/tax settings changed their scope or produced an incorrect payable total.");
+            if(hadOriginalPolicy)Database.SetSetting(policyKey,originalPolicy);else using(var connection=Database.Open())using(var command=connection.CreateCommand()){command.CommandText="DELETE FROM Settings WHERE Key=@key";command.Parameters.AddWithValue("@key",policyKey);command.ExecuteNonQuery();}
             ShowSettingsHub(4);Pump();if(Application.Current.Windows.Count!=1)throw new InvalidOperationException("Transfer opened a second window.");InlineClose_Click(this,new RoutedEventArgs());
             FullScreen_Click(this,new RoutedEventArgs());Pump();if(WindowStyle!=WindowStyle.None || WindowState!=WindowState.Maximized)throw new InvalidOperationException("Always-full-screen mode did not engage.");WindowState=WindowState.Minimized;Pump();WindowState=WindowState.Normal;Pump();if(WindowState!=WindowState.Maximized)throw new InvalidOperationException("Restoring a minimized main window did not return it to full screen.");
             About_Click(this,new RoutedEventArgs());Pump();if(!InlineTitle.Text.Contains("MindMazan"))throw new InvalidOperationException("About page missing.");SaveWorkspaceImage("v06-about.png");InlineClose_Click(this,new RoutedEventArgs());

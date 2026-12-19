@@ -158,20 +158,22 @@
                     <TextBlock Text="ردیف اول همیشه آماده ثبت است. برای تغییر محصول، سلول «نام نمایشی محصول» را باز کنید و از فهرست انتخاب کنید. راست‌کلیک: تکرار، پاک کردن، حذف یا افزودن ردیف" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#62766D" TextWrapping="Wrap" MaxWidth="430"/>
                   </WrapPanel>
                 </StackPanel>
-                <StackPanel x:Name="InvoiceWeighbridgePanel" DockPanel.Dock="Top" Margin="0,0,0,8">
-                  <TextBlock Text="باسکول همان طرف حساب · در هر فاکتور فقط یک ردیف پیوند می‌خورد؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود." Foreground="#536D64" TextWrapping="Wrap" Margin="2,2,2,4"/>
-                  <WrapPanel>
-                    <Button x:Name="OpenInvoiceDataPickerButton" Content="انتخاب از دفاتر…" Click="OpenInvoiceDataPicker_Click"
-                            ToolTip="ردیف‌های باسکول و پرداخت‌های در انتظار را در دو بخش جدا ببینید و مورد مناسب را انتخاب کنید"/>
-                    <ComboBox x:Name="InvoiceWeighbridgeRowsCombo" Visibility="Collapsed" DisplayMemberPath="InvoiceSelectionLabel"
-                              SelectionChanged="InvoiceWeighbridgeRows_SelectionChanged" ToolTip="فهرست داخلی ردیف‌های انتخاب‌شده از popup"/>
-                    <Button x:Name="AddInvoiceWeighbridgeRowButton" Visibility="Collapsed" Content="افزودن ردیف منتخب" Click="InvoiceWeighbridgeAdd_Click"/>
-                    <Button x:Name="QuickInvoiceWeighbridgeRowButton" Content="ثبت سریع باسکول" Click="InvoiceWeighbridgeQuickAdd_Click" ToolTip="تاریخ و ساعت جاری و طرف حساب فعلی به‌صورت خودکار ثبت می‌شوند"/>
-                    <Button x:Name="UnlinkInvoiceWeighbridgeRowButton" Content="لغو پیوند" Click="InvoiceWeighbridgeUnlink_Click" ToolTip="ردیف را پس از ذخیرهٔ ویرایش‌های جاری از فاکتور جدا می‌کند"/>
-                    <Button x:Name="RefreshInvoiceWeighbridgeRowsButton" Visibility="Collapsed" Content="بازخوانی" Click="InvoiceWeighbridgeRefresh_Click"/>
-                  </WrapPanel>
-                  <TextBlock x:Name="InvoiceWeighbridgeStatus" Foreground="#62766D" TextWrapping="Wrap" Margin="3,2,3,0"/>
-                </StackPanel>
+                <Border x:Name="InvoiceWeighbridgePanel" DockPanel.Dock="Top" Background="#F8FBF9" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="10" Padding="7" Margin="0,0,0,8" ToolTip="انتخاب و ثبت ردیف باسکول در کنار اقلام همین فاکتور">
+                  <StackPanel>
+                    <TextBlock Text="باسکول همین طرف حساب · در هر فاکتور فقط یک ردیف پیوند می‌خورد؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود." Foreground="#536D64" TextWrapping="Wrap" Margin="2,2,2,4"/>
+                    <WrapPanel>
+                      <Button x:Name="OpenInvoiceDataPickerButton" Content="انتخاب از دفاتر…" Click="OpenInvoiceDataPicker_Click"
+                              ToolTip="ردیف‌های باسکول و پرداخت‌های در انتظار را در دو بخش جدا ببینید و مورد مناسب را انتخاب کنید"/>
+                      <ComboBox x:Name="InvoiceWeighbridgeRowsCombo" Visibility="Collapsed" DisplayMemberPath="InvoiceSelectionLabel"
+                                SelectionChanged="InvoiceWeighbridgeRows_SelectionChanged" ToolTip="فهرست داخلی ردیف‌های انتخاب‌شده از popup"/>
+                      <Button x:Name="AddInvoiceWeighbridgeRowButton" Visibility="Collapsed" Content="افزودن ردیف منتخب" Click="InvoiceWeighbridgeAdd_Click"/>
+                      <Button x:Name="QuickInvoiceWeighbridgeRowButton" Content="ثبت سریع باسکول" Click="InvoiceWeighbridgeQuickAdd_Click" ToolTip="تاریخ و ساعت جاری و طرف حساب فعلی به‌صورت خودکار ثبت می‌شوند"/>
+                      <Button x:Name="UnlinkInvoiceWeighbridgeRowButton" Content="لغو پیوند" Click="InvoiceWeighbridgeUnlink_Click" ToolTip="ردیف را پس از ذخیرهٔ ویرایش‌های جاری از فاکتور جدا می‌کند"/>
+                      <Button x:Name="RefreshInvoiceWeighbridgeRowsButton" Visibility="Collapsed" Content="بازخوانی" Click="InvoiceWeighbridgeRefresh_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="InvoiceWeighbridgeStatus" Foreground="#62766D" TextWrapping="Wrap" Margin="3,2,3,0"/>
+                  </StackPanel>
+                </Border>
                 <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed" ContextMenuOpening="LinesGrid_ContextMenuOpening" ToolTip="راستکلیک روی هر ردیف: تکرار، پاک کردن، حذف یا افزودن ردیف">
                   <DataGrid.ContextMenu>
                     <ContextMenu>

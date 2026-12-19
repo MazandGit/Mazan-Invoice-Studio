@@ -49,7 +49,8 @@ namespace MazandashtInvoiceStudio.Services
         private static FlowDocument BuildAt(Invoice i,DateTimeOffset printedAt)
         {
             if(i.Options.KindUnconfirmed)throw new InvalidOperationException("نوع خرید یا فروش این سند قدیمی هنوز تعیین نشده است.");
-            bool a5=Database.GetSetting("PrintPaper","A4")=="A5",a4=Database.GetSetting("PrintPaper","A4")=="A4",mono=Flag("PrintMonochrome");
+            string paperName=Database.GetSetting("PrintPaper","A4");
+            bool a5=paperName=="A5",a4=paperName=="A4",mono=Flag("PrintMonochrome");
             var paper=PrintLayout.Paper();
             double width=paper.Width,height=paper.Height,margin=Math.Max(8,Math.Min(22,Setting("PrintMarginMm",12)))*96/25.4;
             double printFontSize=Setting("PrintFontSize",12);
@@ -68,11 +69,14 @@ namespace MazandashtInvoiceStudio.Services
             var meta=new TableCell();meta.Blocks.Add(Meta("شماره",i.InvoiceNumber,fs-1,true));meta.Blocks.Add(Meta("تاریخ",JalaliDate.Format(i.IssueDate),fs,true));meta.Blocks.Add(P("واحد مبالغ: "+i.Options.Currency,fs-1,true));meta.Blocks.Add(P("نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,false));if(purchase){hr.Cells.Add(meta);hr.Cells.Add(brand);hr.Cells.Add(imageCell);}else hr.Cells.Add(meta);
             doc.Blocks.Add(header);
             meta.Blocks.Add(Meta("زمان چاپ (تهران)",PrintLayout.Stamp(printedAt),fs-2,false));
-            var parties=Table(usable);var pr=new TableRow();parties.RowGroups[0].Rows.Add(pr);
+            var parties=Table(usable*.50,usable*.50);parties.Margin=new Thickness(0,7,0,4);var pr=new TableRow();parties.RowGroups[0].Rows.Add(pr);
             string ourRole=i.Options.Kind=="purchase"?"خریدار":"فروشنده",partyRole=i.Options.Kind=="purchase"?"فروشنده":"خریدار";
-            string issuer=ourRole+": "+i.Options.IssuerName+"\n"+i.Options.IssuerDetails;
-            string party=partyRole+": "+i.CustomerName+"    کد: "+i.CustomerCode+(!Flag("PrintShowCustomerPhone") || string.IsNullOrWhiteSpace(i.CustomerPhone)?"":"\nتلفن: "+i.CustomerPhone)+(string.IsNullOrWhiteSpace(i.Options.PartyDetails)?"":"\n"+i.Options.PartyDetails);
-            Cell(pr,party,true,padding);doc.Blocks.Add(parties);
+            Brush partyAccent=mono?Brushes.Black:(purchase?PurchaseAccent:SaleAccent);
+            Brush partyTint=mono?Brushes.White:(purchase?PurchaseTint:SaleTint);
+            pr.Cells.Add(PartyCard(ourRole,i.Options.IssuerName,"","",i.Options.IssuerDetails,partyAccent,partyTint,fs,padding));
+            string partyPhone=Flag("PrintShowCustomerPhone")?i.CustomerPhone:"";
+            pr.Cells.Add(PartyCard(partyRole,i.CustomerName,i.CustomerCode,partyPhone,i.Options.PartyDetails,partyAccent,partyTint,fs,padding));
+            doc.Blocks.Add(parties);
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
                 new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName} };
@@ -81,9 +85,8 @@ namespace MazandashtInvoiceStudio.Services
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>ExactWeight(l.BillableNetWeight)});
             if(Flag("PrintShowUnitPrice"))columns.Add(new Column {Title=purchase?"فی خرید":"فی فروش",Style=7,Width=90,Value=l=>Money(i,i.Options.CalculateDecimals?l.Price:decimal.Truncate(l.Price))});
             if(Flag("PrintShowAmount"))columns.Add(new Column {Title="مبلغ ردیف",Style=8,Width=110,Value=l=>Money(i,l.Amount)});
-            var defaultWidths=new double[]{42,180,65,90,90,90,110};
-            string paperWidths=Database.GetSetting(a5?"PrintColumnWidthsA5":"PrintColumnWidthsA4","");
-            var widths=PrintColumnLayout.Parse(paperWidths,defaultWidths);
+            string paperWidths=Database.GetSetting(PrintColumnLayout.SettingKey(paperName),"");
+            var widths=PrintColumnLayout.Parse(paperWidths,PrintColumnLayout.DefaultWidths(paperName));
             foreach(var c in columns)if(c.Style<10)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
             // Resolve each column's persisted font, size and color once per document, not once per printed cell.
             var columnStyles=columns.ToDictionary(c=>c.Style,c=>BuildColumnStyle(i,c.Style,a5,mono,printFontSize));
@@ -305,6 +308,19 @@ namespace MazandashtInvoiceStudio.Services
         private static Table Table(params double[] widths){var t=new Table {CellSpacing=0};foreach(double w in widths)t.Columns.Add(new TableColumn {Width=new GridLength(w)});t.RowGroups.Add(new TableRowGroup());return t;}
         private static TableCell Cell(TableRow row,string text,bool strong,double padding)
         {var paragraph=P(text,12,strong,TextAlignment.Center);paragraph.ClearValue(TextElement.FontSizeProperty);var c=new TableCell(paragraph){Padding=new Thickness(padding),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.35),Background=strong?Brushes.LightGray:Brushes.White};row.Cells.Add(c);return c;}
+        private static TableCell PartyCard(string role,string name,string code,string phone,string details,Brush accent,Brush tint,double fontSize,double padding)
+        {
+            var card=new TableCell {Padding=new Thickness(Math.Max(6,padding+4)),BorderBrush=accent,BorderThickness=new Thickness(1.1),Background=tint};
+            var heading=P(role+": "+(name??""),fontSize,true);
+            heading.Foreground=accent;heading.Margin=new Thickness(1,0,1,4);card.Blocks.Add(heading);
+            if(!string.IsNullOrWhiteSpace(code))card.Blocks.Add(Meta("کد حساب",code,fontSize-2,false));
+            if(!string.IsNullOrWhiteSpace(phone))card.Blocks.Add(Meta("تلفن",phone,fontSize-2,false));
+            foreach(string line in (details??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(value=>value.Trim()).Where(value=>value.Length>0))
+            {
+                var detail=P(line,fontSize-2,false);detail.Margin=new Thickness(1,1,1,1);card.Blocks.Add(detail);
+            }
+            return card;
+        }
         public static FlowDocument Printable(Invoice invoice)
         {
             var stamp=DateTimeOffset.UtcNow;

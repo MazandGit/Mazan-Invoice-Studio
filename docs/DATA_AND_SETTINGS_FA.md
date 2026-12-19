@@ -22,9 +22,15 @@
 | اندازه قلم متن | `PrintFontSize` | pt |
 | اندازه عنوان | `PrintTitleFontSize` | pt |
 | فاصله داخلی ردیف | `PrintRowPadding` | DIP |
+| فاصله بخش‌ها | `PrintSectionGapMm` | میلی‌متر |
+| فضای امضا | `PrintSignatureGapMm` | میلی‌متر |
+| فشرده‌سازی تک‌صفحه‌ای | `PrintFitOnePage` | Boolean؛ در صورت جا نشدن، چاپ متوقف می‌شود و ردیفی حذف نمی‌شود |
 | حاشیه | `PrintMarginMm` | میلی‌متر |
 | عرض ستون‌های A4 | `PrintColumnWidthsA4` | ۷ مقدار جداشده با کاما، ردیف/محصول/تعداد/باسکول/خالص/فی/مبلغ |
 | عرض ستون‌های A5 | `PrintColumnWidthsA5` | همان ترتیب، مستقل از A4 |
+| عرض ستون‌های A3 | `PrintColumnWidthsA3` | همان ترتیب، مستقل از اندازه‌های دیگر |
+| عرض ستون‌های Letter | `PrintColumnWidthsLetter` | همان ترتیب، مستقل از اندازه‌های دیگر |
+| عرض ستون‌های کاغذ سفارشی | `PrintColumnWidthsCustom` | همان ترتیب؛ همهٔ ابعاد سفارشی از یک پروفایل استفاده می‌کنند |
 | نمایش تعداد سبد | `PrintShowBasketCount` | Boolean |
 | نمایش وزن باسکول | `PrintShowGrossWeight` | Boolean |
 | نمایش فی | `PrintShowUnitPrice` | Boolean |
@@ -34,6 +40,8 @@
 | نمایش توضیحات | `PrintShowNotes` | Boolean |
 | نمایش محل امضا | `PrintShowSignatures` | Boolean |
 | واحد پول | `CurrencyUnit` | تومان/ریال |
+
+الگوی محاسبات از `DefaultInvoicePolicy.sale` و `DefaultInvoicePolicy.purchase` در تنظیمات ذخیره می‌شود؛ شامل گام/جهت گردکردن وزن و مبلغ است و فقط برای فاکتورهای جدید به‌کار می‌رود. هر فاکتور، تنظیمات محاسبه را در snapshot خودش نگه می‌دارد.
 
 ## داده‌های مدیریتی
 - اشخاص: `Customers`

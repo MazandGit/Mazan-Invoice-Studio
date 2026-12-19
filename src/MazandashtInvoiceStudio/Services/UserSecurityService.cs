@@ -28,6 +28,8 @@ namespace MazandashtInvoiceStudio.Services
         ImportData,
         ManageSettings,
         ManageUsers,
+        ViewEmployees,
+        ManageEmployees,
         ViewReports
     }
 
@@ -685,8 +687,10 @@ ORDER BY user.CreatedAtUtc,user.Username";
         private static bool RoleAllows(string role, AppPermission permission)
         {
             if (role == "administrator") return true;
-            if (role == "accountant") return permission != AppPermission.ManageUsers && permission != AppPermission.ManageSettings;
-            if (role == "operator") return permission == AppPermission.ViewInvoices || permission == AppPermission.EditInvoices ||
+            if (role == "accountant") return permission != AppPermission.ManageUsers && permission != AppPermission.ManageSettings &&
+                permission != AppPermission.ManageEmployees;
+            if (role == "operator") return permission == AppPermission.ViewEmployees ||
+                permission == AppPermission.ViewInvoices || permission == AppPermission.EditInvoices ||
                 permission == AppPermission.ViewBasketLedger || permission == AppPermission.EditBasketLedger ||
                 permission == AppPermission.ViewMiscPurchases || permission == AppPermission.EditMiscPurchases ||
                 permission == AppPermission.ViewReports;

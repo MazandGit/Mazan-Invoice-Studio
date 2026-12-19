@@ -15,6 +15,7 @@
                     <StackPanel><TextBlock Text="نام خانوادگی *"/><TextBox x:Name="LastNameBox"/></StackPanel>
                     <StackPanel><TextBlock Text="شماره موبایل *"/><TextBox x:Name="PhoneBox" FlowDirection="LeftToRight" MaxLength="20"/></StackPanel>
                     <StackPanel><TextBlock Text="کد ملی · اختیاری"/><TextBox x:Name="NationalBox" FlowDirection="LeftToRight" MaxLength="10"/></StackPanel>
+                    <StackPanel><TextBlock Text="ایمیل · اختیاری"/><TextBox x:Name="EmailBox" FlowDirection="LeftToRight" MaxLength="254"/></StackPanel>
                 </UniformGrid>
                 <TextBlock x:Name="LegacyNameText" Foreground="#526762" TextWrapping="Wrap"/>
                 <Expander Header="جزئیات حساب · نشانی و اطلاعات تکمیلی" Margin="0,8">
