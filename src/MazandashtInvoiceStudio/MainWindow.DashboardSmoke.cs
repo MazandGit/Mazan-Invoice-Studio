@@ -24,9 +24,15 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Dashboard live countdown did not advance the next slide.");
             dashboardSlideTimer.Start();
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
-            var commandOrigin=WindowCommands.PointToScreen(new Point(0,0));var logoOrigin=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth,0));
-            if(NavigationRail.ActualWidth<68||NavigationRail.ActualWidth>76||BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-Math.Max(railPoint.X,railOther.X))>3)throw new InvalidOperationException("The left navigation rail is not compact or the brand badge is not centered across its workspace boundary.");
-            if(commandOrigin.X<logoOrigin.X-3||WindowCommands.ActualHeight>60||SecondMonitorDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window and second-display controls are not visible and separated at the upper-left frame.");
+            var commandStart=WindowCommands.PointToScreen(new Point(0,0));var commandEnd=WindowCommands.PointToScreen(new Point(WindowCommands.ActualWidth,0));
+            var badgeStart=BrandBadge.PointToScreen(new Point(0,0));var badgeEnd=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth,0));
+            double commandsRight=Math.Max(commandStart.X,commandEnd.X);double badgeLeft=Math.Min(badgeStart.X,badgeEnd.X);
+            double railInnerBoundary=Math.Min(railPoint.X,railOther.X);
+            var windowPoint=PointToScreen(new Point(0,0));var windowOther=PointToScreen(new Point(ActualWidth,0));
+            double windowCenter=(Math.Min(windowPoint.X,windowOther.X)+Math.Max(windowPoint.X,windowOther.X))/2;
+            double railCenter=(railPoint.X+railOther.X)/2;
+            if(System.Windows.Controls.Grid.GetColumn(NavigationRail)!=0||railCenter<=windowCenter||NavigationRail.ActualWidth<68||NavigationRail.ActualWidth>76||BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-railInnerBoundary)>3)throw new InvalidOperationException("The compact right navigation rail or its centered brand badge is misplaced.");
+            if(WindowCommands.ActualWidth<=0||WindowCommands.ActualHeight>60||commandsRight>=badgeLeft-3||SecondMonitorDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window and second-display controls are not visible and separated from the brand badge at the upper-left frame.");
             if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
             if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
                 System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)
