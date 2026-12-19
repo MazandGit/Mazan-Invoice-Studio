@@ -310,10 +310,10 @@ namespace MazandashtInvoiceStudio.Services
         {var paragraph=P(text,12,strong,TextAlignment.Center);paragraph.ClearValue(TextElement.FontSizeProperty);var c=new TableCell(paragraph){Padding=new Thickness(padding),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(.35),Background=strong?Brushes.LightGray:Brushes.White};row.Cells.Add(c);return c;}
         private static TableCell PartyCard(string role,string name,string code,string phone,string details,Brush accent,Brush tint,double fontSize,double padding)
         {
-            var card=new TableCell {Padding=new Thickness(Math.Max(6,padding+4)),BorderBrush=accent,BorderThickness=new Thickness(1.1),Background=tint};
-            var heading=P(role+": "+(name??""),fontSize,true);
+            var card=new TableCell {Padding=new Thickness(Math.Max(2,padding)),BorderBrush=accent,BorderThickness=new Thickness(1.1),Background=tint};
+            string headingText=role+": "+(name??"")+(string.IsNullOrWhiteSpace(code)?"":" · کد: "+code);
+            var heading=P(headingText,fontSize,true);
             heading.Foreground=accent;heading.Margin=new Thickness(1,0,1,4);card.Blocks.Add(heading);
-            if(!string.IsNullOrWhiteSpace(code))card.Blocks.Add(Meta("کد حساب",code,fontSize-2,false));
             if(!string.IsNullOrWhiteSpace(phone))card.Blocks.Add(Meta("تلفن",phone,fontSize-2,false));
             foreach(string line in (details??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(value=>value.Trim()).Where(value=>value.Length>0))
             {
