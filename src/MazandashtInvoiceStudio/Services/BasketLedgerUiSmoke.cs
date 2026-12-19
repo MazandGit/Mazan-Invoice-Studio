@@ -32,8 +32,10 @@ namespace MazandashtInvoiceStudio.Services
                 importer.Close();
 
                 var users = new UserManagementWindow { Owner = mainWindow };
-                if (users.FlowDirection != FlowDirection.RightToLeft || users.UsersGrid.Columns.Count != 5)
-                    throw new InvalidOperationException("The local user/permission management view did not initialize in RTL.");
+                if (users.FlowDirection != FlowDirection.RightToLeft || users.UsersGrid.Columns.Count != 6 ||
+                    Convert.ToString(users.UsersGrid.Columns[1].Header) != "کاربر در ساختار" ||
+                    Convert.ToString(users.UsersGrid.Columns[2].Header) != "مدیر بالادست")
+                    throw new InvalidOperationException("The local user hierarchy/permission management view did not initialize in RTL.");
                 users.Close();
                 ledger.Close();
             }

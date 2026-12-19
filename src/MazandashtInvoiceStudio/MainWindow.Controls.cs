@@ -70,9 +70,6 @@ namespace MazandashtInvoiceStudio
         }
         private InvoiceLine controlsRow;
         private decimal controlsPrice,controlsLoss,controlsTare;
-        private void CargoCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,2);
-        private void BasketCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,1);
-        private void ProductCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,3);
         private void CatalogFilter_Changed(object s,SelectionChangedEventArgs e)
         {
             if(updatingCatalogFilters || invoice==null)return;

@@ -14,8 +14,9 @@ namespace MazandashtInvoiceStudio
     {
         private bool loadingPolicy;
         private WorkspaceView inlineSourceWindow;
-        private void ShowInline(object content,string title)
+        private bool ShowInline(object content,string title)
         {
+            if(inlineSourceWindow!=null && !inlineSourceWindow.CanClose())return false;
             if(dashboardActive)CancelDashboardFeedRefresh();
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
             if(InlinePanel.Visibility!=Visibility.Visible)returnToDashboard=dashboardActive;
@@ -23,14 +24,26 @@ namespace MazandashtInvoiceStudio
             dashboardActive=false;DashboardScroll.Visibility=Visibility.Collapsed;DashboardHost.Visibility=Visibility.Collapsed;InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;PageCaption.Text="مدیریت";
             InvoiceWorkspace.Visibility=Visibility.Collapsed;
             InlineTitle.Text=title;InlineContent.Content=content;InlinePanel.Visibility=Visibility.Visible;AnimateInlinePanel();
+            return true;
         }
-        private void ShowInlineWindow(WorkspaceView window)
+        private bool ShowInlineWindow(WorkspaceView window)
         {
-            object content=window.Content;window.Content=null;window.Closed+=(s,e)=>{StopInlineAnimation();InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();};
-            ShowInline(content,window.Caption);inlineSourceWindow=window;
+            if(window==null)throw new ArgumentNullException(nameof(window));
+            object content=window.Content;window.Content=null;
+            if(!ShowInline(content,window.Caption)){window.Content=content;return false;}
+            window.Closed+=(s,e)=>{StopInlineAnimation();InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();};
+            inlineSourceWindow=window;
+            return true;
         }
-        private void InlineClose_Click(object sender,RoutedEventArgs e)
-        {StopInlineAnimation();InlineContent.Content=null;if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();LoadInvoiceBankTransactions();}
+        private bool TryCloseInline()
+        {
+            if(inlineSourceWindow!=null && !inlineSourceWindow.CanClose())return false;
+            StopInlineAnimation();InlineContent.Content=null;
+            if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
+            InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();LoadInvoiceBankTransactions();
+            return true;
+        }
+        private void InlineClose_Click(object sender,RoutedEventArgs e)=>TryCloseInline();
         private static TextBlock Label(string text)=>new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,9,4,3)};
         private static TextBox Edit(string value,double height=34)=>new TextBox {Text=value??"",MinHeight=height,AcceptsReturn=height>50,TextWrapping=height>50?TextWrapping.Wrap:TextWrapping.NoWrap};
         private static ComboBox Choice(string[] labels,int index=0)

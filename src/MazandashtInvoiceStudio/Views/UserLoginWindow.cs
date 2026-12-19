@@ -50,26 +50,35 @@ namespace MazandashtInvoiceStudio.Views
             var note = new TextBlock
             {
                 Text = firstRun
-                    ? "حساب‌ها و گذرواژه‌ها فقط روی همین دستگاه در پایگاه‌دادهٔ محلی نگهداری می‌شوند. مدیر نخستین می‌تواند نقش‌های جداگانهٔ مشاهده، ویرایش دفتر سبد، واردسازی و مدیریت کاربر را واگذار کند."
-                    : "ورود محلی و آفلاین · دسترسی‌های دفتر سبد بر اساس نقش حساب اعمال می‌شوند.",
+                    ? "حساب مدیر کل توسعه‌دهنده با نام کاربری majideisapour ساخته می‌شود. برای آن گذرواژه‌ای ازپیش‌تعیین‌شده وجود ندارد؛ گذرواژه را همین‌جا وارد کنید. مدیران بعدی فقط در درخت زیرمجموعهٔ مدیر ایجادکننده دسترسی خواهند داشت."
+                    : "ورود محلی و آفلاین · دسترسی‌های دفتر سبد بر اساس نقش و جایگاه حساب در درخت مدیران اعمال می‌شوند.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#506B5D"), Margin = new Thickness(2, 1, 2, 13)
             };
             Grid.SetRow(note, 1); root.Children.Add(note);
 
             var fields = new StackPanel();
-            fields.Children.Add(Label("نام کاربری"));
+            fields.Children.Add(Label(firstRun ? "نام کاربری مدیر کل" : "نام کاربری"));
             usernameBox = new TextBox { Name = "LocalLoginUsername", Height = 34, Margin = new Thickness(1, 2, 1, 7), FlowDirection = FlowDirection.LeftToRight, MaxLength = 50 };
+            if (firstRun)
+            {
+                usernameBox.Text = UserSecurityService.DeveloperAdministratorUsername;
+                usernameBox.IsReadOnly = true;
+            }
             fields.Children.Add(usernameBox);
             displayNameBox = new TextBox { Name = "LocalLoginDisplayName", Height = 34, Margin = new Thickness(1, 2, 1, 7), MaxLength = 120 };
             if (firstRun)
             {
-                fields.Children.Add(Label("نام نمایشی"));
+                displayNameBox.Text = UserSecurityService.DeveloperAdministratorDisplayName;
+                displayNameBox.IsReadOnly = true;
+                fields.Children.Add(Label("نام نمایشی مدیر کل"));
                 fields.Children.Add(displayNameBox);
             }
             fields.Children.Add(Label("گذرواژه"));
-            passwordBox = new PasswordBox { Name = "LocalLoginPassword", Height = 34, Margin = new Thickness(1, 2, 1, 7), FlowDirection = FlowDirection.LeftToRight, MaxLength = 256 };
+            passwordBox = new PasswordBox { Name = "LocalLoginPassword", Height = 34, Margin = new Thickness(1, 2, 1, 7), FlowDirection = FlowDirection.LeftToRight,
+                MaxLength = firstRun ? UserSecurityService.MaximumPasswordLength : 256 };
             fields.Children.Add(passwordBox);
-            confirmationBox = new PasswordBox { Name = "LocalLoginPasswordConfirmation", Height = 34, Margin = new Thickness(1, 2, 1, 3), FlowDirection = FlowDirection.LeftToRight, MaxLength = 256 };
+            confirmationBox = new PasswordBox { Name = "LocalLoginPasswordConfirmation", Height = 34, Margin = new Thickness(1, 2, 1, 3), FlowDirection = FlowDirection.LeftToRight,
+                MaxLength = UserSecurityService.MaximumPasswordLength };
             if (firstRun)
             {
                 fields.Children.Add(Label("تکرار گذرواژه"));
@@ -81,8 +90,8 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(statusText, 3); root.Children.Add(statusText);
             var passwordNote = new TextBlock
             {
-                Text = firstRun ? "حداقل ۱۲ نویسه، شامل دست‌کم یک حرف و یک عدد. کد بازیابیِ یک‌باره را پس از ساخت، خارج از برنامه یادداشت کنید."
-                    : "پس از ۵ تلاش ناموفق، ورود برای ۱۵ دقیقه موقتاً قفل می‌شود.",
+                Text = firstRun ? "گذرواژهٔ تازه ۸ تا ۱۶ نویسهٔ دلخواه است؛ برای امنیت بیشتر ۱۲ نویسه یا بیشتر انتخاب کنید. کد بازیابیِ یک‌باره را پس از ساخت، خارج از برنامه یادداشت کنید."
+                    : "گذرواژه‌های تازه ۸ تا ۱۶ نویسه‌اند؛ گذرواژه‌های قبلی همچنان پذیرفته می‌شوند. پس از ۵ تلاش ناموفق، ورود برای ۱۵ دقیقه موقتاً قفل می‌شود.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#667A71"), FontSize = 12, Margin = new Thickness(2, 1, 2, 9)
             };
             Grid.SetRow(passwordNote, 4); root.Children.Add(passwordNote);
@@ -108,7 +117,7 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(actions, 5); root.Children.Add(actions);
             Content = root;
 
-            Loaded += (sender, args) => usernameBox.Focus();
+            Loaded += (sender, args) => { if (firstRun) passwordBox.Focus(); else usernameBox.Focus(); };
             passwordBox.KeyDown += (sender, args) =>
             {
                 if (args.Key == System.Windows.Input.Key.Enter)
@@ -218,7 +227,8 @@ namespace MazandashtInvoiceStudio.Views
         private static PasswordBox AddPassword(Panel panel, string label)
         {
             panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(2, 3, 2, 1), Foreground = Brush("#354F43") });
-            var box = new PasswordBox { Height = 34, Margin = new Thickness(1, 2, 1, 6), FlowDirection = FlowDirection.LeftToRight, MaxLength = 256 };
+            var box = new PasswordBox { Height = 34, Margin = new Thickness(1, 2, 1, 6), FlowDirection = FlowDirection.LeftToRight,
+                MaxLength = UserSecurityService.MaximumPasswordLength };
             panel.Children.Add(box); return box;
         }
 

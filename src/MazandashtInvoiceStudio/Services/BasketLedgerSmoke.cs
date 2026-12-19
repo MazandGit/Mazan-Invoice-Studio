@@ -29,7 +29,7 @@ namespace MazandashtInvoiceStudio.Services
                 Database.Initialize();
                 UserSecurityService.Initialize();
                 UserCredentialResult preservedAdministrator = UserSecurityService.CreateFirstAdministrator(
-                    "ledger-owner", "مدیر حفظ مهاجرت", "LedgerOwnerPass123");
+                    UserSecurityService.DeveloperAdministratorUsername, UserSecurityService.DeveloperAdministratorDisplayName, "LedgerOwner12!");
                 UserSecurityService.ActivateSession(new AuthenticatedUserSession
                 {
                     UserId = "basket-ledger-smoke-admin", Username = "basket-smoke", DisplayName = "آزمون دفتر سبد", Role = "administrator", IsTestSession = true
@@ -62,7 +62,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BankTransactionAmount(bank.TransactionId) == 75.25m,
                     "v16 migration changed an existing independent bank-ledger row.");
                 string loginError;
-                AuthenticatedUserSession migratedAdministrator = UserSecurityService.Authenticate("ledger-owner", "LedgerOwnerPass123", out loginError);
+                AuthenticatedUserSession migratedAdministrator = UserSecurityService.Authenticate(UserSecurityService.DeveloperAdministratorUsername, "LedgerOwner12!", out loginError);
                 Assert(migratedAdministrator != null && migratedAdministrator.UserId == preservedAdministrator.Session.UserId,
                     "v16 migration did not preserve a local administrator created by the pre-v16 account setup.");
                 BasketLedgerUpgrade.Migrate();
@@ -285,7 +285,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
                 command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='BasketTransactions'";
                 Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 0,
                     "Failed v16 migration left a partial basket-ledger table.");
-                command.CommandText = "SELECT COUNT(*) FROM LocalUsers WHERE Username='ledger-owner'";
+                command.CommandText = "SELECT COUNT(*) FROM LocalUsers WHERE Username='majideisapour'";
                 Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 1,
                     "Failed v16 migration changed an existing local user table.");
                 command.CommandText = "DROP TRIGGER FailBasketLedgerV16";

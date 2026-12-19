@@ -37,24 +37,12 @@
               <Button x:Name="MiscPurchaseLedgerNavButton" Click="MiscPurchaseLedger_Click" AutomationProperties.Name="دفتر خرید متفرقه" ToolTip="دفتر خرید متفرقه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconReport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="ProductNavButton" Click="ProductCatalog_Click" AutomationProperties.Name="مدیریت محصولات" ToolTip="محصولات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconProduct}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
-              </Button>
-              <Button x:Name="BasketNavButton" Click="BasketCatalog_Click" AutomationProperties.Name="مدیریت سبدها" ToolTip="سبدها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
-              </Button>
-              <Button x:Name="CargoNavButton" Click="CargoCatalog_Click" AutomationProperties.Name="مدیریت انواع بار" ToolTip="انواع بار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconCitrus}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
-              </Button>
               <Separator Margin="10,5" Background="#435963"/>
-              <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تنظیمات و اطلاعات پایه" ToolTip="تنظیمات و اطلاعات پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
+              <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="تعریف اطلاعات پایه و تنظیمات" ToolTip="تعریف اطلاعات پایه و تنظیمات" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="UserManagementNavButton" Click="UserManagement_Click" AutomationProperties.Name="مدیریت کاربران و مجوزها" ToolTip="مدیریت کاربران و مجوزها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
-              </Button>
-              <Button x:Name="TransferNavButton" Click="Transfer_Click" AutomationProperties.Name="ورود و خروج گروهی" ToolTip="ورود و خروج گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconImport}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="AboutNavButton" Click="About_Click" AutomationProperties.Name="معرفی نرم‌افزار" ToolTip="درباره نرم‌افزار" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
                 <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>

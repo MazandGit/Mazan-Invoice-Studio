@@ -34,39 +34,40 @@ namespace MazandashtInvoiceStudio.Views
         public UserManagementWindow()
         {
             UserSecurityService.Demand(AppPermission.ManageUsers);
-            Title = "مدیریت کاربران محلی و دسترسی‌ها";
+            Title = "پنل مدیر · کاربران و درخت دسترسی";
             Width = 980; Height = 700; MinWidth = 760; MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FlowDirection = FlowDirection.RightToLeft; Background = Brush("#F3F7F5");
 
             var root = new Grid { Margin = new Thickness(14) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var heading = new StackPanel { Margin = new Thickness(3, 2, 3, 8) };
-            heading.Children.Add(new TextBlock { Text = "حساب‌های محلی و نقش‌ها", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brush("#164B3D") });
+            heading.Children.Add(new TextBlock { Text = "ایجاد و مدیریت کاربران", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brush("#164B3D") });
             heading.Children.Add(new TextBlock
             {
-                Text = "مدیر سامانه: همهٔ دسترسی‌ها · حسابدار: دفاتر و واردسازی، بدون مدیریت کاربران/تنظیمات · اپراتور: مشاهده و ویرایش دفتر سبد، بدون واردسازی · فقط مشاهده: خواندن دفتر. گذرواژه‌ها روی دستگاه به‌صورت هش salted نگهداری می‌شوند.",
+                Text = "مدیر کل «majideisapour» به همهٔ کاربران دسترسی دارد؛ هر مدیر زیرمجموعه فقط حساب‌های درخت خودش را می‌بیند و مدیریت می‌کند. ساخت کاربر، او را مستقیماً زیرمجموعهٔ مدیر جاری قرار می‌دهد. حسابدار: دفاتر و واردسازی، بدون مدیریت کاربران/تنظیمات · اپراتور: مشاهده و ویرایش دفتر سبد، بدون واردسازی · فقط مشاهده: خواندن دفتر. گذرواژه را مدیر هنگام ساخت وارد می‌کند؛ گذرواژهٔ پیش‌فرضی وجود ندارد و گذرواژه‌ها به‌صورت هش salted نگهداری می‌شوند.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#506B5D"), Margin = new Thickness(0, 4, 0, 0)
             });
             Grid.SetRow(heading, 0); root.Children.Add(heading);
 
             usersGrid = new DataGrid
             {
-                Name = "LocalUsersGrid", AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false,
+                Name = "LocalUsersGrid", AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, CanUserSortColumns = false,
                 SelectionMode = DataGridSelectionMode.Single, HeadersVisibility = DataGridHeadersVisibility.Column,
                 RowHeight = 35, Margin = new Thickness(2), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             AddColumn("نام کاربری", nameof(UserAccountSummary.Username), 150);
-            AddColumn("نام نمایشی", nameof(UserAccountSummary.DisplayName), 190);
+            AddColumn("کاربر در ساختار", nameof(UserAccountSummary.TreeDisplayName), 210);
+            AddColumn("مدیر بالادست", nameof(UserAccountSummary.ManagerLabel), 170);
             AddColumn("نقش", nameof(UserAccountSummary.RoleLabel), 130);
             AddColumn("وضعیت", nameof(UserAccountSummary.ActiveLabel), 90);
             AddColumn("ایجاد", nameof(UserAccountSummary.CreatedAtLabel), 150);
-            Grid.SetRow(usersGrid, 1); root.Children.Add(usersGrid);
+            Grid.SetRow(usersGrid, 2); root.Children.Add(usersGrid);
 
             var editor = new Grid { Margin = new Thickness(3, 8, 3, 4) };
             editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -80,11 +81,15 @@ namespace MazandashtInvoiceStudio.Views
 
             usernameBox = AddText(editor, "نام کاربری", 0, 0, 155, true);
             displayNameBox = AddText(editor, "نام نمایشی", 0, 1, 180, false);
-            passwordBox = AddPassword(editor, "گذرواژهٔ حساب تازه", 0, 2, 180);
+            passwordBox = AddPassword(editor, "گذرواژهٔ حساب تازه (۸ تا ۱۶ نویسه)", 0, 2, 180);
             var rolePanel = FieldPanel("نقش", out FrameworkElement roleElement);
             roleBox = new ComboBox { MinWidth = 165, Height = 33, Margin = new Thickness(2) };
             foreach (string role in UserSecurityService.Roles)
-                roleBox.Items.Add(new RoleChoice { Code = role, Label = UserSecurityService.RoleLabel(role) });
+                roleBox.Items.Add(new RoleChoice
+                {
+                    Code = role,
+                    Label = role == "administrator" ? "مدیر زیرمجموعهٔ جاری" : UserSecurityService.RoleLabel(role)
+                });
             roleBox.SelectedIndex = 3;
             rolePanel.Children.Add(roleBox);
             Grid.SetRow(rolePanel, 1); Grid.SetColumn(rolePanel, 0); editor.Children.Add(rolePanel);
@@ -98,11 +103,11 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(actions, 1); Grid.SetColumn(actions, 2); editor.Children.Add(actions);
             var help = new TextBlock
             {
-                Text = "ایجاد حساب، تهیهٔ پشتیبان می‌کند و کد بازیابی یک‌باره را نمایش می‌دهد. نقش و فعال/غیرفعال‌بودن کاربر منتخب در یک تراکنش ممیزی‌شده ذخیره می‌شود؛ حساب جاری و آخرین مدیر فعال محافظت می‌شوند.",
+                Text = "ایجاد حساب، تهیهٔ پشتیبان می‌کند و کد بازیابی یک‌باره را نمایش می‌دهد. هر حساب با مدیر جاری به‌عنوان مدیر مستقیم در درخت ذخیره می‌شود؛ مدیر زیرمجموعه فقط افراد زیرشاخهٔ خودش را می‌بیند و ویرایش می‌کند. نقش و وضعیت در تراکنش ممیزی‌شده ذخیره می‌شود؛ حساب جاری و آخرین مدیر کل فعال محافظت می‌شوند.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#64786E"), Margin = new Thickness(3, 4, 3, 0)
             };
             Grid.SetRow(help, 2); Grid.SetColumnSpan(help, 4); editor.Children.Add(help);
-            Grid.SetRow(editor, 2); root.Children.Add(editor);
+            Grid.SetRow(editor, 1); root.Children.Add(editor);
 
             var footer = new DockPanel { LastChildFill = true, Margin = new Thickness(2) };
             var close = new Button { Content = "بستن", MinWidth = 88, Height = 34, Margin = new Thickness(3) };
@@ -204,7 +209,8 @@ namespace MazandashtInvoiceStudio.Views
         {
             var panel = new StackPanel { Margin = new Thickness(3) };
             panel.Children.Add(new TextBlock { Text = label, Foreground = Brush("#354F43"), Margin = new Thickness(2, 1, 2, 1) });
-            var box = new PasswordBox { Height = 33, MinWidth = width, MaxLength = 256, FlowDirection = FlowDirection.LeftToRight };
+            var box = new PasswordBox { Height = 33, MinWidth = width, MaxLength = UserSecurityService.MaximumPasswordLength,
+                FlowDirection = FlowDirection.LeftToRight };
             panel.Children.Add(box); Grid.SetRow(panel, row); Grid.SetColumn(panel, column); grid.Children.Add(panel); return box;
         }
 

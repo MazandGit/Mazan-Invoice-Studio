@@ -32,7 +32,7 @@ namespace MazandashtInvoiceStudio
         private int dashboardSlideIndex,dashboardSecondsToNextSlide=12;
         private void ShowDashboard()
         {
-            CloseNavigation();if(InlinePanel.Visibility==Visibility.Visible)InlineClose_Click(this,new RoutedEventArgs());
+            CloseNavigation();if(InlinePanel.Visibility==Visibility.Visible && !TryCloseInline())return;
             ShowDashboardCore();
         }
         private void ShowDashboardCore()
@@ -45,8 +45,8 @@ namespace MazandashtInvoiceStudio
         }
         private void ShowInvoiceEditor()
         {
+            if(InlinePanel.Visibility==Visibility.Visible && !TryCloseInline())return;
             returnToDashboard=false;dashboardActive=false;dashboardSlideTimer?.Stop();CancelDashboardFeedRefresh();
-            if(InlinePanel.Visibility==Visibility.Visible)InlineClose_Click(this,new RoutedEventArgs());
             RestoreWorkspaceRoute();
         }
         private void RestoreWorkspaceRoute()

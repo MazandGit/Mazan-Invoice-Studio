@@ -31,7 +31,7 @@ namespace MazandashtInvoiceStudio
                     for(int i=0;i<15;i++)
                     {
                         App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" opening flyout");
-                        TransferNavButton.Focus();OpenNavigation(TransferNavButton);Pump();
+                        SettingsNavButton.Focus();OpenNavigation(SettingsNavButton);Pump();
                         var action=navigationAction;
                         if(action==null||action.HasAnimatedProperties!=(level>0)||(navigationIconMotion!=null)!=(level==2))throw new InvalidOperationException("Navigation animation budget disagrees with profile.");
                         if(i==0)
