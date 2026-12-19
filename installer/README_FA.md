@@ -2,11 +2,14 @@
 
 این بسته برای Windows x64 آماده می‌شود. شمارهٔ نسخه به‌تنهایی نشانهٔ انتشار نیست؛ فایل‌ها را فقط از Artifact اجرای موفق GitHub Actions برای commit موردنظر دریافت کنید و SHA-256 را با فایل هش و `build-provenance.json` همان بسته تطبیق دهید.
 
+پنجرهٔ نصب با چیدمان راست‌به‌چپ، متن‌های فارسی و نشان MindMazan طراحی شده است. محیط نصب، از صفحهٔ خوشامدگویی تا انتخاب گزینه‌ها و پایان نصب، فارسی نمایش داده می‌شود.
+
 ## محتویات بسته
 
 - `MindMazan-Setup-x64-<version>.exe` — نصب‌کنندهٔ برنامه
 - `INSTALL.bat` — راه‌انداز قابل مشاهده که نصب‌کنندهٔ هم‌نسخه را باز می‌کند
 - `MazanInvoiceStudio-Screenshots-<version>.zip` — راهنمای تصویری `guide.html`، گالری کامل `index.html`، تصاویر صفحه/چاپ و `manifest.json`
+- `Farsi-LICENSE.txt` — مجوز MIT و انتساب ترجمهٔ فارسی محیط نصب
 - `USER_GUIDE_FA.md` — راهنمای کاربر فارسی همراه بسته
 - `V150_USER_GUIDE_FA.md`، `V140_USER_GUIDE_FA.md`، `V120_USER_GUIDE_FA.md`، `V110_USER_GUIDE_FA.md` و `SETTLEMENT_GUIDE_FA.md` — راهنماهای نسخه‌های پیشین
 - فایل‌های `.sha256` و `build-provenance.json` — هش بسته و commit ساخت

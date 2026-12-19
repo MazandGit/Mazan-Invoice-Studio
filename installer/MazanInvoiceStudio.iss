@@ -15,6 +15,7 @@ AppPublisher={#MyAppPublisher}
 AppCopyright=طراحی و توسعه: مجید عیسی پور
 AppComments=MindMazan — سامانه ثبت، صدور و گزارش‌گیری صورتحساب مازندشت
 InfoBeforeFile=ABOUT_FA.txt
+SetupIconFile=..\src\MazandashtInvoiceStudio\Assets\MindMazan.ico
 DefaultDirName={autopf}\Mazan Invoice Studio
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -27,6 +28,8 @@ OutputBaseFilename=MindMazan-Setup-x64-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=assets\WizardSidebar.bmp
+WizardSmallImageFile=assets\WizardSmallLogo.bmp
 SetupLogging=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoVersion={#MyAppFileVersion}
@@ -34,10 +37,10 @@ VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "farsi"; MessagesFile: "Farsi.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "ایجاد میانبر روی دسکتاپ"; GroupDescription: "میانبرها:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "..\src\MazandashtInvoiceStudio\bin\Release\net48\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -47,7 +50,7 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFile
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "اجرای {#MyAppName}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: postinstall nowait skipifsilent
 
 [Code]
 function IsNetFramework48Installed: Boolean;
