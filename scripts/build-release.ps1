@@ -60,6 +60,7 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
 }
 Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
 Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
+Copy-Item installer/Farsi-LICENSE.txt artifacts/installer/Farsi-LICENSE.txt -Force
 $gallery = Join-Path $env:MAZAN_INVOICE_DATA_DIR "Screenshots"
 foreach ($required in @('manifest.json', 'guide.html', 'index.html')) {
     if (!(Test-Path (Join-Path $gallery $required))) { throw "Required screenshot package file is missing: $required" }
