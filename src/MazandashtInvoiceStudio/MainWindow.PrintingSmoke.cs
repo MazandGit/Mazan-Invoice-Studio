@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Documents;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 
