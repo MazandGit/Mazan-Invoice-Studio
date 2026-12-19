@@ -131,20 +131,26 @@ namespace MazandashtInvoiceStudio
             currencyBox.Items.Add("ریال");
             currencyBox.SelectedIndex = 0;
             options.Children.Add(currencyBox);
-            options.Children.Add(FieldLabel("جداکننده CSV"));
-            delimiterBox = new ComboBox { MinWidth = 135, Margin = new Thickness(2, 2, 10, 2) };
+            options.Children.Add(FieldLabel("جداکنندهٔ فایل متنی"));
+            delimiterBox = new ComboBox { MinWidth = 150, Margin = new Thickness(2, 2, 10, 2) };
             delimiterBox.Items.Add(new DelimiterChoice(',', "کاما (,)"));
             delimiterBox.Items.Add(new DelimiterChoice(';', "نقطه‌ویرگول (;)"));
             delimiterBox.Items.Add(new DelimiterChoice('\t', "تب (Tab)"));
-            delimiterBox.SelectedIndex = 0;
-            delimiterBox.IsEnabled = string.Equals(Path.GetExtension(filePath), ".csv", StringComparison.OrdinalIgnoreCase);
+            string fileExtension = Path.GetExtension(filePath);
+            bool isDelimitedText = new[] { ".csv", ".tsv", ".txt" }.Contains(fileExtension, StringComparer.OrdinalIgnoreCase);
+            delimiterBox.SelectedIndex = string.Equals(fileExtension, ".tsv", StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+            delimiterBox.IsEnabled = isDelimitedText;
+            delimiterBox.ToolTip = isDelimitedText
+                ? "برای CSV، TSV یا TXT؛ در فایل XLSX ستون‌ها از خود شیت خوانده می‌شوند و جداکننده کاربرد ندارد."
+                : "فقط فایل‌های متنی جداشده (CSV، TSV، TXT) جداکننده دارند؛ فایل XLSX ساختار ستون واقعی دارد.";
             options.Children.Add(delimiterBox);
-            options.Children.Add(FieldLabel("کدگذاری CSV"));
-            encodingBox = new ComboBox { MinWidth = 135, Margin = new Thickness(2, 2, 10, 2) };
+            options.Children.Add(FieldLabel("کدگذاری فایل متنی"));
+            encodingBox = new ComboBox { MinWidth = 150, Margin = new Thickness(2, 2, 10, 2) };
             encodingBox.Items.Add(new EncodingChoice("utf-8", "UTF-8"));
             encodingBox.Items.Add(new EncodingChoice("windows-1256", "فارسی · Windows-1256"));
             encodingBox.SelectedIndex = 0;
-            encodingBox.IsEnabled = delimiterBox.IsEnabled;
+            encodingBox.IsEnabled = isDelimitedText;
+            encodingBox.ToolTip = delimiterBox.ToolTip;
             options.Children.Add(encodingBox);
             options.Children.Add(FieldLabel("قالب عدد"));
             numberFormatBox = new ComboBox { MinWidth = 190, Margin = new Thickness(2, 2, 10, 2) };
@@ -158,7 +164,7 @@ namespace MazandashtInvoiceStudio
 
             var info = new TextBlock
             {
-                Text = "برای CSV جداکنندهٔ کاما، نقطه‌ویرگول یا تب و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ قالب اعداد اروپایی (1.234,56) نیز قابل انتخاب است. ردیف‌های ناقص هم وارد دفتر مستقل می‌شوند؛ مقدار نامعلوم خالی می‌ماند و «ناقص» از وضعیت تأیید جداست. ستون‌های بدون مقصد در شرح نگهداری می‌شوند. هیچ پرداخت فاکتوری ساخته نمی‌شود.",
+                Text = "برای فایل متنی CSV/TSV/TXT جداکنندهٔ کاما، نقطه‌ویرگول یا تب و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ فایل XLSX ستون‌های واقعی دارد و جداکننده برای آن کاربرد ندارد. قالب اعداد اروپایی (1.234,56) نیز قابل انتخاب است. ردیف‌های ناقص هم وارد دفتر مستقل می‌شوند؛ مقدار نامعلوم خالی می‌ماند و «ناقص» از وضعیت تأیید جداست. ستون‌های بدون مقصد در شرح نگهداری می‌شوند. هیچ پرداخت فاکتوری ساخته نمی‌شود.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(65, 87, 78)),
                 Margin = new Thickness(3, 4, 3, 0)
@@ -376,7 +382,9 @@ namespace MazandashtInvoiceStudio
             {
                 plan = null;
                 stageButton.IsEnabled = false;
-                statusText.Text = "پیش‌نمایش ساخته نشد؛ هیچ ردیفی ثبت نشده است. " + ex.Message;
+                string diagnosticPath = RuntimeDiagnostics.Record("bank-import-preview", ex);
+                statusText.Text = "پیش‌نمایش ساخته نشد؛ هیچ ردیفی ثبت نشده است. " + ex.Message +
+                    (string.IsNullOrWhiteSpace(diagnosticPath) ? "" : " گزارش فنی: " + diagnosticPath);
                 previewGrid.ItemsSource = null;
             }
         }
@@ -437,7 +445,9 @@ namespace MazandashtInvoiceStudio
             {
                 batchPlan = null;
                 importButton.IsEnabled = false;
-                statusText.Text = "پیش‌نمایش صف ساخته نشد؛ هیچ ردیفی ثبت نشده است. " + ex.Message;
+                string diagnosticPath = RuntimeDiagnostics.Record("bank-import-batch-preview", ex);
+                statusText.Text = "پیش‌نمایش صف ساخته نشد؛ هیچ ردیفی ثبت نشده است. " + ex.Message +
+                    (string.IsNullOrWhiteSpace(diagnosticPath) ? "" : " گزارش فنی: " + diagnosticPath);
             }
         }
 
@@ -487,7 +497,9 @@ namespace MazandashtInvoiceStudio
             }
             catch (Exception ex)
             {
-                statusText.Text = "ثبت انجام نشد و تراکنش پایگاه داده بازگردانده شد؛ پیش‌نمایش را بازبینی کنید. " + ex.Message;
+                string diagnosticPath = RuntimeDiagnostics.Record("bank-import-persist", ex);
+                statusText.Text = "ثبت انجام نشد و تراکنش پایگاه داده بازگردانده شد؛ هیچ ردیفی از این نوبت ثبت نشد. " + ex.Message +
+                    (string.IsNullOrWhiteSpace(diagnosticPath) ? "" : " گزارش فنی: " + diagnosticPath);
             }
         }
 

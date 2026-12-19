@@ -54,7 +54,16 @@ namespace MazandashtInvoiceStudio.Services
                         for(int col=1;col<=count;col++)
                         {
                             var cell=ws.Cell(r,col);
-                            if(cell.HasFormula)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
+                            if(cell.HasFormula)
+                            {
+                                try { _ = cell.Value; }
+                                catch(Exception ex)
+                                {
+                                    throw new FormatException("فرمول سلول "+cell.Address+" نتیجهٔ قابل‌استفاده ندارد؛ فایل را در Excel باز و ذخیره کنید یا نتیجهٔ همین فرمول را به‌صورت مقدار بچسبانید.",ex);
+                                }
+                                if(cell.DataType==XLDataType.Error)
+                                    throw new FormatException("فرمول سلول "+cell.Address+" نتیجهٔ خطادار «"+cell.GetFormattedString()+"» دارد؛ فایل را در Excel باز و بررسی کنید یا نتیجهٔ معتبر را به‌صورت مقدار ثابت بچسبانید.");
+                            }
                             string title=ws.Cell(skipRows+1,col).GetString();
                             string normalizedTitle=WeighbridgeColumnCatalog.NormalizeHeader(title);
                             WeighbridgeColumnDefinition weighField=header?WeighbridgeColumnCatalog.Match(title):null;
@@ -92,13 +101,16 @@ namespace MazandashtInvoiceStudio.Services
             {
                 Encoding enc=encoding=="windows-1256"?Encoding.GetEncoding(1256):new UTF8Encoding(false,true);
                 string text;using(var reader=new StreamReader(path,enc,true))text=reader.ReadToEnd();
-                if(Path.GetExtension(path).Equals(".csv",StringComparison.OrdinalIgnoreCase))rows=TabularText.Csv(text,delimiter,preserveEmptyRows:true);
-                else
+                string extension=Path.GetExtension(path);
+                if(extension.Equals(".csv",StringComparison.OrdinalIgnoreCase) || extension.Equals(".tsv",StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt",StringComparison.OrdinalIgnoreCase))
+                    rows=TabularText.Csv(text,delimiter,preserveEmptyRows:true);
+                else if(extension.Equals(".html",StringComparison.OrdinalIgnoreCase) || extension.Equals(".htm",StringComparison.OrdinalIgnoreCase))
                 {
                     var tables=HtmlTables(text);int index=0;
                     if(sheet!=null && (!int.TryParse(sheet.Replace("جدول ",""),out index) || --index<0 || index>=tables.Length))throw new FormatException("جدول انتخابی در فایل وجود ندارد.");
                     rows=TabularText.Html(tables[index]);
                 }
+                else throw new FormatException("قالب فایل پشتیبانی نمی‌شود؛ از XLSX، CSV، TSV، TXT یا HTML استفاده کنید.");
                 rows=rows.Skip(skipRows).ToList();
                 numericRows=rows.Select(r=>new string[r.Length]).ToList();
             }

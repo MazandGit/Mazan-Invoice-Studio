@@ -80,7 +80,7 @@ namespace MazandashtInvoiceStudio.Views
 
             usernameBox = AddText(editor, "نام کاربری", 0, 0, 155, true);
             displayNameBox = AddText(editor, "نام نمایشی", 0, 1, 180, false);
-            passwordBox = AddPassword(editor, "گذرواژهٔ حساب تازه", 0, 2, 180);
+            passwordBox = AddPassword(editor, "گذرواژهٔ حساب تازه (۸ تا ۱۶ نویسه)", 0, 2, 180);
             var rolePanel = FieldPanel("نقش", out FrameworkElement roleElement);
             roleBox = new ComboBox { MinWidth = 165, Height = 33, Margin = new Thickness(2) };
             foreach (string role in UserSecurityService.Roles)
@@ -204,7 +204,8 @@ namespace MazandashtInvoiceStudio.Views
         {
             var panel = new StackPanel { Margin = new Thickness(3) };
             panel.Children.Add(new TextBlock { Text = label, Foreground = Brush("#354F43"), Margin = new Thickness(2, 1, 2, 1) });
-            var box = new PasswordBox { Height = 33, MinWidth = width, MaxLength = 256, FlowDirection = FlowDirection.LeftToRight };
+            var box = new PasswordBox { Height = 33, MinWidth = width, MaxLength = UserSecurityService.MaximumPasswordLength,
+                FlowDirection = FlowDirection.LeftToRight };
             panel.Children.Add(box); Grid.SetRow(panel, row); Grid.SetColumn(panel, column); grid.Children.Add(panel); return box;
         }
 

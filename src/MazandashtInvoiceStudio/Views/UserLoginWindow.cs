@@ -67,9 +67,11 @@ namespace MazandashtInvoiceStudio.Views
                 fields.Children.Add(displayNameBox);
             }
             fields.Children.Add(Label("گذرواژه"));
-            passwordBox = new PasswordBox { Name = "LocalLoginPassword", Height = 34, Margin = new Thickness(1, 2, 1, 7), FlowDirection = FlowDirection.LeftToRight, MaxLength = 256 };
+            passwordBox = new PasswordBox { Name = "LocalLoginPassword", Height = 34, Margin = new Thickness(1, 2, 1, 7), FlowDirection = FlowDirection.LeftToRight,
+                MaxLength = firstRun ? UserSecurityService.MaximumPasswordLength : 256 };
             fields.Children.Add(passwordBox);
-            confirmationBox = new PasswordBox { Name = "LocalLoginPasswordConfirmation", Height = 34, Margin = new Thickness(1, 2, 1, 3), FlowDirection = FlowDirection.LeftToRight, MaxLength = 256 };
+            confirmationBox = new PasswordBox { Name = "LocalLoginPasswordConfirmation", Height = 34, Margin = new Thickness(1, 2, 1, 3), FlowDirection = FlowDirection.LeftToRight,
+                MaxLength = UserSecurityService.MaximumPasswordLength };
             if (firstRun)
             {
                 fields.Children.Add(Label("تکرار گذرواژه"));
@@ -81,8 +83,8 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(statusText, 3); root.Children.Add(statusText);
             var passwordNote = new TextBlock
             {
-                Text = firstRun ? "حداقل ۱۲ نویسه، شامل دست‌کم یک حرف و یک عدد. کد بازیابیِ یک‌باره را پس از ساخت، خارج از برنامه یادداشت کنید."
-                    : "پس از ۵ تلاش ناموفق، ورود برای ۱۵ دقیقه موقتاً قفل می‌شود.",
+                Text = firstRun ? "گذرواژهٔ تازه ۸ تا ۱۶ نویسهٔ دلخواه است؛ برای امنیت بیشتر ۱۲ نویسه یا بیشتر انتخاب کنید. کد بازیابیِ یک‌باره را پس از ساخت، خارج از برنامه یادداشت کنید."
+                    : "گذرواژه‌های تازه ۸ تا ۱۶ نویسه‌اند؛ گذرواژه‌های قبلی همچنان پذیرفته می‌شوند. پس از ۵ تلاش ناموفق، ورود برای ۱۵ دقیقه موقتاً قفل می‌شود.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#667A71"), FontSize = 12, Margin = new Thickness(2, 1, 2, 9)
             };
             Grid.SetRow(passwordNote, 4); root.Children.Add(passwordNote);
@@ -218,7 +220,8 @@ namespace MazandashtInvoiceStudio.Views
         private static PasswordBox AddPassword(Panel panel, string label)
         {
             panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(2, 3, 2, 1), Foreground = Brush("#354F43") });
-            var box = new PasswordBox { Height = 34, Margin = new Thickness(1, 2, 1, 6), FlowDirection = FlowDirection.LeftToRight, MaxLength = 256 };
+            var box = new PasswordBox { Height = 34, Margin = new Thickness(1, 2, 1, 6), FlowDirection = FlowDirection.LeftToRight,
+                MaxLength = UserSecurityService.MaximumPasswordLength };
             panel.Children.Add(box); return box;
         }
 
