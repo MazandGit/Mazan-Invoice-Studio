@@ -936,7 +936,12 @@ namespace MazandashtInvoiceStudio
             entry.BasketCount = "3";
             entry.GrossWeight = "100.125";
             entry.VehiclePlate = "12 ب 345 67";
-            string createdWeighbridgeRecordId = WeighbridgeLedgerService.SaveManual(entry);
+            WeighbridgeLedgerService.SaveManual(entry);
+            WeighbridgeLedgerRecord createdWeighbridgeRecord = WeighbridgeLedgerService.LoadRows()
+                .SingleOrDefault(row => row.EventDateFA == entry.EventDateFA && row.EventTime == entry.EventTime);
+            if (createdWeighbridgeRecord == null)
+                throw new InvalidOperationException("The saved weighbridge smoke row could not be reloaded from the ledger by its unique date/time key.");
+            string createdWeighbridgeRecordId = createdWeighbridgeRecord.RecordId;
 
             Customer account = customers.FirstOrDefault(customer => customer.Code == entry.AccountCode);
             if (account == null)
