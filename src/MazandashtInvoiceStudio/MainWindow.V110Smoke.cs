@@ -47,9 +47,12 @@ namespace MazandashtInvoiceStudio
                 double workspaceWidth=InvoiceScroll.ActualWidth;
                 TransferNavButton.Focus();OpenNavigation(TransferNavButton);Pump();
                 if(navigationFlyout?.IsOpen!=true||navigationAction==null||navigationAction.ActualWidth!=216||NavigationRail.ActualWidth!=72||InvoiceScroll.ActualWidth!=workspaceWidth)throw new InvalidOperationException("Navigation flyout changed workspace size or failed to expand.");
-                var actionRight=navigationAction.PointToScreen(new Point(navigationAction.ActualWidth,0));
-                var ownerRight=TransferNavButton.PointToScreen(new Point(TransferNavButton.ActualWidth,0));
-                if(actionRight.X<=ownerRight.X+100)throw new InvalidOperationException("RTL navigation did not expand into the workspace.");
+                var actionPoint=navigationAction.PointToScreen(new Point(0,0));
+                var actionOther=navigationAction.PointToScreen(new Point(navigationAction.ActualWidth,0));
+                var ownerPoint=TransferNavButton.PointToScreen(new Point(0,0));
+                var ownerOther=TransferNavButton.PointToScreen(new Point(TransferNavButton.ActualWidth,0));
+                double actionLeft=Math.Min(actionPoint.X,actionOther.X),ownerLeft=Math.Min(ownerPoint.X,ownerOther.X);
+                if(actionLeft>=ownerLeft-100)throw new InvalidOperationException("The right-side navigation flyout did not expand left into the workspace.");
                 var image=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);image.Render(navigationAction);
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"v110-navigation-flyout.png"))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));png.Save(output);}
                 navigationAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();

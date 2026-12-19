@@ -76,8 +76,11 @@ namespace MazandashtInvoiceStudio
             PanelLossBox.Text="۱٫۲۵";ApplyRowControls_Click(this,new RoutedEventArgs());
             if(line.Price!=25000.75m || line.LossPercent!=1.25m){SaveWorkspaceImage("v081-input-failure.png");throw new InvalidOperationException("Pinned controls: price="+line.Price+";loss="+line.LossPercent+";typed="+typedPrice+";error="+PanelErrorText.Text);}
             if(CargoFilterChoice.Items.Count<2 || BasketFilterChoice.Items.Count<2)throw new InvalidOperationException("Citrus/basket lists are not available in the workspace.");
-            if(InvoiceControls.PointToScreen(new Point(0,0)).X<=InvoiceWorkspace.PointToScreen(new Point(0,0)).X)
-                throw new InvalidOperationException("Per-invoice controls are not on the physical right.");
+            var controlsOrigin=InvoiceControls.PointToScreen(new Point(0,0));var controlsOther=InvoiceControls.PointToScreen(new Point(InvoiceControls.ActualWidth,0));
+            var invoiceOrigin=InvoiceWorkspace.PointToScreen(new Point(0,0));var invoiceOther=InvoiceWorkspace.PointToScreen(new Point(InvoiceWorkspace.ActualWidth,0));
+            double controlsCenter=(Math.Min(controlsOrigin.X,controlsOther.X)+Math.Max(controlsOrigin.X,controlsOther.X))/2;
+            double invoiceCenter=(Math.Min(invoiceOrigin.X,invoiceOther.X)+Math.Max(invoiceOrigin.X,invoiceOther.X))/2;
+            if(controlsCenter>=invoiceCenter)throw new InvalidOperationException("Per-invoice controls are not on the physical left of the editor after moving navigation right.");
             line.GrossWeight=100m;line.BasketCount=0;line.LossPercent=2.75m;
             if(line.LossWeight!=2.75m)throw new InvalidOperationException("Percent-to-loss UI calculation failed.");
             FocusLine(0,9);Pump();var weightEditor=FindChild<TextBox>(LinesGrid.Columns[9].GetCellContent(line));weightEditor.SelectAll();InputCharacter('1');InputDecimalKey();foreach(char digit in "234")InputCharacter(digit);RaiseKey(Key.Enter);Pump();

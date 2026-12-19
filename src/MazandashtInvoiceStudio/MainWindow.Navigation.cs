@@ -61,12 +61,25 @@ namespace MazandashtInvoiceStudio
             navigationAction = new Button { Style = (Style)FindResource("NavigationExpandedButton"), Content = content, Width = 216, Height = 48, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = VisualFlyoutBrushes[AnimationLevel], BorderBrush = new SolidColorBrush(Color.FromRgb(88, 196, 165)), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, Focusable = false };
             AutomationProperties.SetName(navigationAction, AutomationProperties.GetName(owner));
             var action = navigationAction;
+            bool expandLeft = Grid.GetColumn(NavigationRail) == 0;
+            action.HorizontalAlignment = expandLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
             action.MouseLeave += (s, e) => QueueNavigationClose();
             action.Click += (s, e) => { CloseNavigation(); owner.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, owner)); };
             var host = new Grid { Width = 216, Height = 48, FlowDirection = FlowDirection.LeftToRight };
-            action.HorizontalAlignment = HorizontalAlignment.Right;
             host.Children.Add(action);
-            navigationFlyout = new Popup { PlacementTarget = owner, Placement = PlacementMode.Custom, AllowsTransparency = true, StaysOpen = true, Child = host, FlowDirection = FlowDirection.LeftToRight, CustomPopupPlacementCallback = (popupSize, targetSize, offset) => new[] { new CustomPopupPlacement(new Point(0, 0), PopupPrimaryAxis.Horizontal) } };
+            navigationFlyout = new Popup
+            {
+                PlacementTarget = owner,
+                Placement = PlacementMode.Custom,
+                AllowsTransparency = true,
+                StaysOpen = true,
+                Child = host,
+                FlowDirection = FlowDirection.LeftToRight,
+                CustomPopupPlacementCallback = (popupSize, targetSize, offset) => new[]
+                {
+                    new CustomPopupPlacement(new Point(expandLeft ? -popupSize.Width : 0, 0), PopupPrimaryAxis.Horizontal)
+                }
+            };
             navigationFlyout.IsOpen = true;
             int level = AnimationLevel;
             if (level > 0)
