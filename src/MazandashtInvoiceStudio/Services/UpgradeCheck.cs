@@ -52,10 +52,12 @@ namespace MazandashtInvoiceStudio.Services
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBankTransactionImport-v15-*.db").Any())throw new InvalidOperationException("Bank transaction import migration backup is missing.");
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeBasketLedger-v16-*.db").Any())throw new InvalidOperationException("Basket-ledger migration backup is missing.");
             if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeMiscPurchaseLedger-v17-*.db").Any())throw new InvalidOperationException("Miscellaneous-purchase migration backup is missing.");
+            if(!Directory.GetFiles(DatabaseBackupService.BackupDirectory,"BeforeEmployeeDirectory-v18-*.db").Any())throw new InvalidOperationException("Employee-directory migration backup is missing.");
             using(var c=Database.Open())using(var q=c.CreateCommand())
             {
-                q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())<Database.CurrentSchemaVersion)throw new InvalidOperationException("The schema migration did not reach the current v17 version.");
-                q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('BankTransactions','BankTransactionAllocations','EvidenceAttachments','WeighbridgeSettlementLines','BasketTransactions','LocalUsers','LocalUserAudit','MiscellaneousPurchaseDocuments','MiscellaneousPurchasePayments','MiscPurchaseBankAllocations')";if(Convert.ToInt32(q.ExecuteScalar())!=10)throw new InvalidOperationException("Independent bank, basket, miscellaneous-purchase, local-user or evidence tables are missing.");
+                q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";if(Convert.ToInt32(q.ExecuteScalar())<Database.CurrentSchemaVersion)throw new InvalidOperationException("The schema migration did not reach the current v18 version.");
+                q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('BankTransactions','BankTransactionAllocations','EvidenceAttachments','WeighbridgeSettlementLines','BasketTransactions','LocalUsers','LocalUserAudit','MiscellaneousPurchaseDocuments','MiscellaneousPurchasePayments','MiscPurchaseBankAllocations','Employees','EmployeeSequence','EmployeeEvents')";if(Convert.ToInt32(q.ExecuteScalar())!=13)throw new InvalidOperationException("Independent bank, basket, employee, miscellaneous-purchase, local-user or evidence tables are missing.");
+                q.CommandText="PRAGMA table_info(Customers)";bool hasEmail=false;using(var columns=q.ExecuteReader())while(columns.Read())if(Convert.ToString(columns["name"])=="Email")hasEmail=true;if(!hasEmail)throw new InvalidOperationException("Account email column is missing after upgrade.");
                 q.CommandText="SELECT COUNT(*) FROM Payments WHERE length(trim(EvidenceKey))=0";if(Convert.ToInt32(q.ExecuteScalar())!=0)throw new InvalidOperationException("The v14 migration did not assign stable evidence keys to legacy payments.");
                 q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='UX_BankTransactions_SourceKey'";if(Convert.ToInt32(q.ExecuteScalar())!=1)throw new InvalidOperationException("The v15 bank import idempotency index is missing.");
                 q.CommandText="SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='UX_BasketTransactions_SourceKey'";if(Convert.ToInt32(q.ExecuteScalar())!=1)throw new InvalidOperationException("The v16 basket import idempotency index is missing.");
@@ -68,7 +70,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("Upgrade did not preserve v0.6 invoices and migrate basket color/product definitions.");
 
             File.WriteAllText(Path.Combine(Database.DataDirectory, "upgrade-test.log"),
-                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots, legacy settlement, independent bank ledger, v14 local evidence, v16 basket ledger/local users, v17 miscellaneous purchases, payment keys and migration backups preserved");
+                "PASS previous installation to v0.8; invoices, exact decimals, catalog products, basket color, snapshots, legacy settlement, independent bank ledger, v14 local evidence, v16 basket ledger/local users, v17 miscellaneous purchases, v18 employee registry/account email, payment keys and migration backups preserved");
         }
     }
 }

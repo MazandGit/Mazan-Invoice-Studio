@@ -62,7 +62,7 @@ namespace MazandashtInvoiceStudio
             {
                 if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
             };
-            tabs.Items.Add(Tab("تعریف اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));tabs.SelectedIndex=selected;ShowInline(tabs,"مرکز اطلاعات پایه و تنظیمات");
+            tabs.Items.Add(Tab("تعریف اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));if(UserSecurityService.HasPermission(AppPermission.ViewEmployees))tabs.Items.Add(Tab("دفتر کارکنان",new EmployeeDirectoryView()));tabs.Items.Add(Tab("دفترچه تلفن",new ContactBookView()));tabs.SelectedIndex=selected>=0 && selected<tabs.Items.Count?selected:0;ShowInline(tabs,"مرکز اطلاعات پایه و دفترها");
         }
         private FrameworkElement AccountEditor()
         {
@@ -85,6 +85,27 @@ namespace MazandashtInvoiceStudio
             top.Children.Add(bar);
             var message = Label("پس از ثبت، اطلاعات در فاکتورهای جدید قابل انتخاب هستند. حذف ردیف از این جدول، رکورد قبلی را از دیتابیس پاک نمی‌کند؛ برای توقف انتخاب‌های جدید، وضعیت را غیرفعال کنید.");
             top.Children.Add(message);
+            TextBox productSampleBasketsBox = null;
+            TextBox productSampleGrossBox = null;
+            TextBlock productAnalysisText = null;
+            if (schema.Key == "CargoBaskets")
+            {
+                var analysis = new Border { Background = new SolidColorBrush(Color.FromRgb(239, 247, 243)), BorderBrush = new SolidColorBrush(Color.FromRgb(193, 216, 203)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(2, 4, 2, 7) };
+                var analysisPanel = new StackPanel();
+                analysisPanel.Children.Add(new TextBlock { Text = "تحلیل مشخصات محصول منتخب", FontWeight = FontWeights.Bold, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(23, 75, 61)), Margin = new Thickness(2, 0, 2, 4) });
+                var sampleInputs = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+                productSampleBasketsBox = new TextBox { Name = "ProductAnalysisBasketCountBox", Text = "1", Width = 72, FlowDirection = FlowDirection.LeftToRight, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(3), ToolTip = "تعداد سبد در نمونهٔ محاسبه" };
+                productSampleGrossBox = new TextBox { Name = "ProductAnalysisGrossBox", Text = "100", Width = 92, FlowDirection = FlowDirection.LeftToRight, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(3), ToolTip = "وزن باسکول نمونه به کیلوگرم" };
+                sampleInputs.Children.Add(new TextBlock { Text = "نمونهٔ تحلیل · تعداد سبد:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3) });
+                sampleInputs.Children.Add(productSampleBasketsBox);
+                sampleInputs.Children.Add(new TextBlock { Text = "وزن باسکول (کیلوگرم):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 3, 3, 3) });
+                sampleInputs.Children.Add(productSampleGrossBox);
+                analysisPanel.Children.Add(sampleInputs);
+                productAnalysisText = new TextBlock { Name = "ProductAnalysisText", Text = "یک محصول را از جدول انتخاب کنید؛ وزن خالی، درصد افت و افت وزنی نمونه در اینجا محاسبه می‌شود.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(47, 81, 65)), Margin = new Thickness(4, 5, 4, 1) };
+                analysisPanel.Children.Add(productAnalysisText);
+                analysis.Child = analysisPanel;
+                top.Children.Add(analysis);
+            }
             DockPanel.SetDock(top, Dock.Top);
             panel.Children.Add(top);
 
@@ -108,6 +129,49 @@ namespace MazandashtInvoiceStudio
                 RowHeight = 38,
                 HeadersVisibility = DataGridHeadersVisibility.Column
             };
+
+            if (schema.Key == "CargoBaskets")
+            {
+                Action updateProductAnalysis = () =>
+                {
+                    DataRowView selected = grid.SelectedItem as DataRowView;
+                    if (selected == null || selected.Row.RowState == DataRowState.Deleted)
+                    {
+                        productAnalysisText.Text = "یک محصول را از جدول انتخاب کنید؛ وزن خالی، درصد افت و افت وزنی نمونه در اینجا محاسبه می‌شود.";
+                        return;
+                    }
+                    if (!LocalizedNumberParser.TryParseDecimal(productSampleBasketsBox.Text, out decimal basketCountValue) || basketCountValue < 0m ||
+                        basketCountValue != decimal.Truncate(basketCountValue) || basketCountValue > int.MaxValue ||
+                        !LocalizedNumberParser.TryParseDecimal(productSampleGrossBox.Text, out decimal grossWeight) || grossWeight < 0m)
+                    {
+                        productAnalysisText.Text = "تعداد سبد باید عدد صحیح نامنفی و وزن باسکول باید عدد نامنفی باشد.";
+                        return;
+                    }
+                    string cargoName = Convert.ToString(selected["CargoName"], CultureInfo.InvariantCulture);
+                    string basketName = Convert.ToString(selected["BasketName"], CultureInfo.InvariantCulture);
+                    string productName = Convert.ToString(selected["ProductName"], CultureInfo.InvariantCulture);
+                    if (!decimal.TryParse(Convert.ToString(selected["TareExact"], CultureInfo.InvariantCulture), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal tare)) tare = 0m;
+                    var cargo = Catalog.LoadsForManagement().FirstOrDefault(item => item.Name == cargoName);
+                    if (cargo == null)
+                    {
+                        productAnalysisText.Text = "نوع بار محصول پیدا نشد؛ ابتدا تعریف بار را بررسی کنید.";
+                        return;
+                    }
+                    decimal tareTotal = checked((int)basketCountValue * tare);
+                    decimal beforeLoss = Math.Max(0m, grossWeight - tareTotal);
+                    decimal lossWeight = beforeLoss * cargo.LossPercent / 100m;
+                    decimal afterLoss = beforeLoss - lossWeight;
+                    Func<decimal, string> show = value => PersianText.Digits(value.ToString("#,0.############################", CultureInfo.InvariantCulture).Replace('.', '٫'));
+                    productAnalysisText.Text = "محصول: " + productName + " · بار: " + cargoName + " · سبد: " + basketName +
+                        " · وزن خالی هر سبد: " + show(tare) + " کیلوگرم · وزن خالی کل: " + show(tareTotal) + " کیلوگرم" +
+                        " · افت: " + show(cargo.LossPercent) + "٪ · وزن قبل از افت: " + show(beforeLoss) + " کیلوگرم" +
+                        " · افت وزنی نمونه: " + show(lossWeight) + " کیلوگرم · خالص پس از افت: " + show(afterLoss) + " کیلوگرم" +
+                        " · فی پیش‌فرض هر کیلو: " + show(cargo.Price);
+                };
+                grid.SelectionChanged += (sender, args) => updateProductAnalysis();
+                productSampleBasketsBox.TextChanged += (sender, args) => updateProductAnalysis();
+                productSampleGrossBox.TextChanged += (sender, args) => updateProductAnalysis();
+            }
 
             var colorOptions = new[]
             {

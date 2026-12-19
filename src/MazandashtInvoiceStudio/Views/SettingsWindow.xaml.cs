@@ -32,6 +32,7 @@ namespace MazandashtInvoiceStudio
             PaddingBox.Text = Database.GetSetting("PrintRowPadding", "2");
             MarginBox.Text = Database.GetSetting("PrintMarginMm", "12");
             Select(PaperCombo, Database.GetSetting("PrintPaper", "A4"));
+            CustomPaperSizePanel.Visibility = Convert.ToString((PaperCombo.SelectedItem as ComboBoxItem)?.Content) == "Custom" ? Visibility.Visible : Visibility.Collapsed;
             Select(CurrencyCombo, Database.GetSetting("CurrencyUnit", "تومان"));
             LoadColumnWidths();
 
@@ -66,14 +67,16 @@ namespace MazandashtInvoiceStudio
 
         private void LoadColumnWidths()
         {
-            bool a5 = Convert.ToString((PaperCombo.SelectedItem as ComboBoxItem)?.Content) == "A5";
-            string key = a5 ? "PrintColumnWidthsA5" : "PrintColumnWidthsA4";
-            string fallback = a5 ? "18,82,32,42,42,38,48" : "34,180,58,70,75,72,88";
-            ColumnWidthsBox.Text = Database.GetSetting(key, fallback);
+            string paper = Convert.ToString((PaperCombo.SelectedItem as ComboBoxItem)?.Content);
+            string configured = Database.GetSetting(PrintColumnLayout.SettingKey(paper), "");
+            ColumnWidthsBox.Text = string.IsNullOrWhiteSpace(configured) ? PrintColumnLayout.DefaultWidthsText(paper) : configured;
         }
 
         private void PaperCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            string paper = Convert.ToString((PaperCombo.SelectedItem as ComboBoxItem)?.Content);
+            if (CustomPaperSizePanel != null)
+                CustomPaperSizePanel.Visibility = paper == "Custom" ? Visibility.Visible : Visibility.Collapsed;
             if (ColumnWidthsBox != null) LoadColumnWidths();
         }
 
@@ -139,7 +142,7 @@ namespace MazandashtInvoiceStudio
                 return;
             }
 
-            bool a5 = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content) == "A5";
+            string selectedPaper = Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content);
             Database.SetSetting("SalePrintTitle",SaleTitleBox.Text.Trim());
             Database.SetSetting("PurchasePrintTitle",PurchaseTitleBox.Text.Trim());
             Database.SetSetting("IssuerSlogan",SloganBox.Text.Trim());
@@ -158,7 +161,7 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PrintMarginMm", margin.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintPaper", Convert.ToString(((ComboBoxItem)PaperCombo.SelectedItem).Content));
             Database.SetSetting("CurrencyUnit", Convert.ToString(((ComboBoxItem)CurrencyCombo.SelectedItem).Content));
-            Database.SetSetting(a5 ? "PrintColumnWidthsA5" : "PrintColumnWidthsA4", columnWidths);
+            Database.SetSetting(PrintColumnLayout.SettingKey(selectedPaper), columnWidths);
             Database.SetSetting("PrintShowBasketCount", (ShowBasketCountCheck.IsChecked == true).ToString());
             Database.SetSetting("PrintShowGrossWeight", (ShowGrossWeightCheck.IsChecked == true).ToString());
             Database.SetSetting("PrintShowUnitPrice", (ShowUnitPriceCheck.IsChecked == true).ToString());
@@ -212,6 +215,31 @@ namespace MazandashtInvoiceStudio
             {
                 UiNotice.Show("بازیابی کامل نشد:\n" + ex.Message,
                     "خطای بازیابی", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        internal void RunPrintSettingsUiSmoke()
+        {
+            string previousPaper = Convert.ToString((PaperCombo.SelectedItem as ComboBoxItem)?.Content);
+            string previousWidths = ColumnWidthsBox.Text;
+            try
+            {
+                foreach (string paper in new[] {"A4", "A5", "A3", "Letter", "Custom"})
+                {
+                    Select(PaperCombo, paper);
+                    bool customVisible = CustomPaperSizePanel.Visibility == Visibility.Visible;
+                    if (customVisible != (paper == "Custom"))
+                        throw new InvalidOperationException("Custom paper dimensions were not shown only for the custom paper profile.");
+                    string expected = Database.GetSetting(PrintColumnLayout.SettingKey(paper), "");
+                    if (string.IsNullOrWhiteSpace(expected)) expected = PrintColumnLayout.DefaultWidthsText(paper);
+                    if (!string.Equals(ColumnWidthsBox.Text, expected, StringComparison.Ordinal))
+                        throw new InvalidOperationException("The print settings editor did not load the selected paper's independent column profile.");
+                }
+            }
+            finally
+            {
+                Select(PaperCombo, previousPaper);
+                ColumnWidthsBox.Text = previousWidths;
             }
         }
 

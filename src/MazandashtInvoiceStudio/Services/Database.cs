@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     public static class Database
     {
-        internal const int CurrentSchemaVersion = MiscellaneousPurchaseUpgrade.Version;
+        internal const int CurrentSchemaVersion = EmployeeDirectoryUpgrade.Version;
 
         public static string DataDirectory
         {
@@ -160,6 +160,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             BankTransactionImportUpgrade.Migrate();
             BasketLedgerUpgrade.Migrate();
             MiscellaneousPurchaseUpgrade.Migrate();
+            EmployeeDirectoryUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");

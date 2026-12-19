@@ -22,7 +22,7 @@ namespace MazandashtInvoiceStudio
                 {
                     string header=Convert.ToString(col.Header);
                     if(new[]{"Id","FirstName","LastName"}.Contains(header))col.Visibility=Visibility.Collapsed;
-                    if(new[]{"کد","موبایل","کد ملی"}.Contains(header) && col is DataGridTextColumn text)
+                    if(new[]{"کد","موبایل","کد ملی","ایمیل"}.Contains(header) && col is DataGridTextColumn text)
                     {
                         var style=new Style(typeof(TextBlock));style.Setters.Add(new Setter(FrameworkElement.FlowDirectionProperty,FlowDirection.LeftToRight));style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,TextAlignment.Center));text.ElementStyle=style;
                     }
@@ -35,7 +35,7 @@ namespace MazandashtInvoiceStudio
         {
             using (var connection = Services.Database.Open())
             using (var adapter = new SQLiteDataAdapter(
-                "SELECT Id,Code AS [کد],PartyRole AS [نوع حساب],Name AS [نام],Phone AS [موبایل],FirstName,LastName,NationalId AS [کد ملی],Address AS [نشانی],Details AS [مشخصات تکمیلی] FROM Customers ORDER BY Name",
+                "SELECT Id,Code AS [کد],PartyRole AS [نوع حساب],Name AS [نام],Phone AS [موبایل],FirstName,LastName,NationalId AS [کد ملی],Email AS [ایمیل],Address AS [نشانی],Details AS [مشخصات تکمیلی] FROM Customers ORDER BY Name",
                 connection))
             {
                 var table = new DataTable();
@@ -49,7 +49,7 @@ namespace MazandashtInvoiceStudio
             try
             {
                 Services.AccountService.Save(NameBox.Text,LastNameBox.Text,PhoneBox.Text,NationalBox.Text,selectedCustomerId,
-                    Convert.ToString((RoleCombo.SelectedItem as ComboBoxItem)?.Content??"هر دو"),AddressBox.Text,DetailsBox.Text,legacyName);
+                    Convert.ToString((RoleCombo.SelectedItem as ComboBoxItem)?.Content??"هر دو"),AddressBox.Text,DetailsBox.Text,legacyName,EmailBox.Text);
                 NewForm();Refresh();
             }
             catch(Exception ex){ErrorText.Text=ex.Message;}
@@ -67,6 +67,7 @@ namespace MazandashtInvoiceStudio
             NationalBox.Text=Convert.ToString(row["کد ملی"]);AddressBox.Text=Convert.ToString(row["نشانی"]);
             LegacyNameText.Text=string.IsNullOrEmpty(NameBox.Text)?"نام قبلی: "+legacyName+" · برای حفظ آن، نام و نام خانوادگی را خالی بگذارید.":"";ErrorText.Text="";
             PhoneBox.Text = Convert.ToString(row["موبایل"]);
+            EmailBox.Text = Convert.ToString(row["ایمیل"]);
             foreach(ComboBoxItem item in RoleCombo.Items)if(Convert.ToString(item.Content)==Convert.ToString(row["نوع حساب"]))RoleCombo.SelectedItem=item;
             DetailsBox.Text=Convert.ToString(row["مشخصات تکمیلی"]);
         }
@@ -77,9 +78,9 @@ namespace MazandashtInvoiceStudio
             GridCustomers.SelectedItem = null;
             RoleCombo.SelectedIndex=2;
             CodeBox.Text="پس از ثبت، خودکار اختصاص می‌یابد";legacyName=null;
-            LastNameBox.Clear();NationalBox.Clear();AddressBox.Clear();LegacyNameText.Text="";ErrorText.Text="";
+            LastNameBox.Clear();NationalBox.Clear();AddressBox.Clear();EmailBox.Clear();LegacyNameText.Text="";ErrorText.Text="";
             NameBox.Clear();
-            PhoneBox.Clear();DetailsBox.Clear();
+            PhoneBox.Clear();EmailBox.Clear();DetailsBox.Clear();
             NameBox.Focus();
         }
 
@@ -97,11 +98,11 @@ namespace MazandashtInvoiceStudio
         {
             var label=FindLabel(this,"نام *");
             if(label==null || !(label.Foreground is System.Windows.Media.SolidColorBrush brush) || brush.Color.R>220 && brush.Color.G>220 && brush.Color.B>220)throw new InvalidOperationException("Account labels have insufficient contrast on the selected tab.");
-            NewForm();NameBox.Text="کاربر";LastNameBox.Text="آزمون فرم";PhoneBox.Text="۰۹۱۲۹۹۹۸۸۷۷";NationalBox.Text="";
+            NewForm();NameBox.Text="کاربر";LastNameBox.Text="آزمون فرم";PhoneBox.Text="۰۹۱۲۹۹۹۸۸۷۷";NationalBox.Text="";EmailBox.Text="customer-smoke@example.com";
             Save_Click(this,new RoutedEventArgs());
             if(!string.IsNullOrEmpty(ErrorText.Text))throw new InvalidOperationException("Account UI save failed: "+ErrorText.Text);
             using(var c=Services.Database.Open())using(var q=c.CreateCommand())
-            {q.CommandText="SELECT Code FROM Customers WHERE Name='کاربر آزمون فرم' AND Phone='09129998877'";if(!Convert.ToString(q.ExecuteScalar()).StartsWith("P-"))throw new InvalidOperationException("Account UI did not persist an automatic code.");}
+            {q.CommandText="SELECT Code FROM Customers WHERE Name='کاربر آزمون فرم' AND Phone='09129998877' AND Email='customer-smoke@example.com'";if(!Convert.ToString(q.ExecuteScalar()).StartsWith("P-"))throw new InvalidOperationException("Account UI did not persist an automatic code and email.");}
         }
         private void New_Click(object sender, RoutedEventArgs e) => NewForm();
         private void Close_Click(object sender, RoutedEventArgs e) => Close();

@@ -5,6 +5,27 @@ namespace MazandashtInvoiceStudio.Core
 {
     public static class PrintColumnLayout
     {
+        private static readonly double[] A4Widths = {34,180,58,70,75,72,88};
+        private static readonly double[] A5Widths = {18,82,32,42,42,38,48};
+
+        public static string SettingKey(string paper)
+        {
+            switch ((paper ?? "").Trim().ToUpperInvariant())
+            {
+                case "A5": return "PrintColumnWidthsA5";
+                case "A3": return "PrintColumnWidthsA3";
+                case "LETTER": return "PrintColumnWidthsLetter";
+                case "CUSTOM": return "PrintColumnWidthsCustom";
+                default: return "PrintColumnWidthsA4";
+            }
+        }
+
+        public static double[] DefaultWidths(string paper) =>
+            (double[])(string.Equals((paper ?? "").Trim(), "A5", StringComparison.OrdinalIgnoreCase) ? A5Widths : A4Widths).Clone();
+
+        public static string DefaultWidthsText(string paper) =>
+            string.Join(",", Array.ConvertAll(DefaultWidths(paper), value => value.ToString("0.##", CultureInfo.InvariantCulture)));
+
         // Paper settings always describe all seven logical columns, including hidden ones.
         public static double[] Parse(string setting, double[] fallback)
         {

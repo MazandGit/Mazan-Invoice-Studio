@@ -13,6 +13,7 @@ namespace MazandashtInvoiceStudio.Models
         public string PartyRole {get;set;}="نامشخص";
         public string Name { get; set; }
         public string Phone { get; set; }
+        public string Email { get; set; }
         public string Details { get; set; }
         public override string ToString() => Name;
     }

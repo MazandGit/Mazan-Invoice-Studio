@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Documents;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 
@@ -61,9 +62,58 @@ namespace MazandashtInvoiceStudio
             }
         }
 
+        private static void RunPrintColumnProfileSmoke()
+        {
+            string previousPaper = Database.GetSetting("PrintPaper", "A4");
+            string[] papers = {"A4", "A5", "A3", "Letter", "Custom"};
+            var previousProfiles = papers.ToDictionary(paper => PrintColumnLayout.SettingKey(paper),
+                paper => Database.GetSetting(PrintColumnLayout.SettingKey(paper), ""));
+            var profiles = new[]
+            {
+                Tuple.Create("A4", new double[] {24,160,32,45,52,66,84}),
+                Tuple.Create("A5", new double[] {22,90,28,36,44,50,62}),
+                Tuple.Create("A3", new double[] {30,210,40,50,60,70,80}),
+                Tuple.Create("Letter", new double[] {25,145,34,46,58,69,83}),
+                Tuple.Create("Custom", new double[] {28,190,38,48,56,68,82})
+            };
+            try
+            {
+                var invoice = new Invoice {InvoiceNumber = "PRINT-PROFILE-SMOKE", CustomerName = "آزمون چیدمان چاپ"};
+                invoice.Lines.Add(new InvoiceLine {ProductName = "قلم نمونه", GrossWeight = 12m, Price = 100m});
+                foreach (var profile in profiles)
+                {
+                    Database.SetSetting("PrintPaper", profile.Item1);
+                    Database.SetSetting(PrintColumnLayout.SettingKey(profile.Item1),
+                        string.Join(",", profile.Item2.Select(value => value.ToString(CultureInfo.InvariantCulture))));
+                    var document = InvoiceDocument.Build(invoice);
+                    var items = document.Blocks.OfType<Table>().Skip(2).First();
+                    double actual = items.Columns[1].Width.Value / items.Columns[0].Width.Value;
+                    double expected = profile.Item2[1] / profile.Item2[0];
+                    if (Math.Abs(actual - expected) > .001)
+                        throw new InvalidOperationException("The " + profile.Item1 + " print page did not use its own column-width profile.");
+                }
+
+                Database.SetSetting("PrintPaper", "A4");
+                Database.SetSetting(PrintColumnLayout.SettingKey("A4"), "");
+                var defaults = PrintColumnLayout.DefaultWidths("A4");
+                var defaultDocument = InvoiceDocument.Build(invoice);
+                var defaultItems = defaultDocument.Blocks.OfType<Table>().Skip(2).First();
+                double defaultRatio = defaultItems.Columns[1].Width.Value / defaultItems.Columns[0].Width.Value;
+                if (Math.Abs(defaultRatio - defaults[1] / defaults[0]) > .001)
+                    throw new InvalidOperationException("The settings fallback does not match the printed default column widths.");
+            }
+            finally
+            {
+                Database.SetSetting("PrintPaper", previousPaper);
+                foreach (var profile in previousProfiles)
+                    Database.SetSetting(profile.Key, profile.Value);
+            }
+        }
+
         private void RunManagementPrintDocumentsSmoke()
         {
             RunPrintPaperSizeSmoke();
+            RunPrintColumnProfileSmoke();
             string previousSignatures = Database.GetSetting("PrintShowSignatures", "True");
             try
             {

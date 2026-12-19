@@ -3,6 +3,7 @@ using System.Data;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Mail;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -36,6 +37,19 @@ namespace MazandashtInvoiceStudio.Services
             if(value.Length!=11||!value.StartsWith("09",StringComparison.Ordinal)||value.Any(ch=>ch<'0'||ch>'9'))throw new ArgumentException("شماره موبایل الزامی است؛ شماره ۱۱ رقمی با ۰۹ وارد کنید.");
             return value;
         }
+        internal static string Email(string text)
+        {
+            string value=(text??"").Trim();
+            if(value.Length==0)return "";
+            if(value.Length>254 || value.Any(char.IsControl) || value.Any(char.IsWhiteSpace))throw new ArgumentException("نشانی ایمیل معتبر نیست یا بیش از ۲۵۴ نویسه دارد.");
+            try
+            {
+                var address=new MailAddress(value);
+                if(!string.Equals(address.Address,value,StringComparison.OrdinalIgnoreCase))throw new ArgumentException("نشانی ایمیل معتبر نیست.");
+            }
+            catch(FormatException ex){throw new ArgumentException("نشانی ایمیل معتبر نیست.",ex);}
+            return value;
+        }
         internal static string National(string text)
         {
             var value=Digits(text);
@@ -45,12 +59,12 @@ namespace MazandashtInvoiceStudio.Services
             if(value[9]-'0'!=(rem<2?rem:11-rem))throw new ArgumentException("رقم کنترل کد ملی صحیح نیست؛ کد را اصلاح کنید یا خالی بگذارید.");
             return value;
         }
-        internal static string Save(string first,string last,string phone,string national,int id=0,string role="هر دو",string address="",string details="",string legacyName=null)
+        internal static string Save(string first,string last,string phone,string national,int id=0,string role="هر دو",string address="",string details="",string legacyName=null,string email="")
         {
             first=(first??"").Trim();last=(last??"").Trim();
             bool keepLegacy=id>0&&first.Length==0&&last.Length==0&&!string.IsNullOrWhiteSpace(legacyName);
             if(!keepLegacy&&(first.Length==0||last.Length==0))throw new ArgumentException("نام و نام خانوادگی را وارد کنید.");
-            phone=Mobile(phone);national=National(national);
+            phone=Mobile(phone);national=National(national);email=Email(email);
             if(!new[]{"هر دو","خریدار","فروشنده","نامشخص"}.Contains(role))throw new ArgumentException("نوع حساب معتبر نیست.");
             Backup("BeforeAccountSave");
             using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))using(var q=c.CreateCommand())
@@ -69,8 +83,8 @@ namespace MazandashtInvoiceStudio.Services
                     q.CommandText="UPDATE AccountSequence SET NextValue=@next WHERE Id=1";q.Parameters.Clear();q.Parameters.AddWithValue("@next",next);q.ExecuteNonQuery();
                 }
                 q.Parameters.Clear();
-                q.CommandText=id>0?"UPDATE Customers SET Name=@name,FirstName=@first,LastName=@last,Phone=@phone,NationalId=@national,PartyRole=@role,Address=@address,Details=@details WHERE Id=@id":"INSERT INTO Customers(Code,Name,FirstName,LastName,Phone,NationalId,PartyRole,Address,Details) VALUES(@code,@name,@first,@last,@phone,@national,@role,@address,@details)";
-                q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@code",code);q.Parameters.AddWithValue("@name",keepLegacy?legacyName.Trim():first+" "+last);q.Parameters.AddWithValue("@first",first);q.Parameters.AddWithValue("@last",last);q.Parameters.AddWithValue("@phone",phone);q.Parameters.AddWithValue("@national",national);q.Parameters.AddWithValue("@role",role);q.Parameters.AddWithValue("@address",(address??"").Trim());q.Parameters.AddWithValue("@details",(details??"").Trim());
+                q.CommandText=id>0?"UPDATE Customers SET Name=@name,FirstName=@first,LastName=@last,Phone=@phone,NationalId=@national,PartyRole=@role,Address=@address,Details=@details,Email=@email WHERE Id=@id":"INSERT INTO Customers(Code,Name,FirstName,LastName,Phone,NationalId,PartyRole,Address,Details,Email) VALUES(@code,@name,@first,@last,@phone,@national,@role,@address,@details,@email)";
+                q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@code",code);q.Parameters.AddWithValue("@name",keepLegacy?legacyName.Trim():first+" "+last);q.Parameters.AddWithValue("@first",first);q.Parameters.AddWithValue("@last",last);q.Parameters.AddWithValue("@phone",phone);q.Parameters.AddWithValue("@national",national);q.Parameters.AddWithValue("@role",role);q.Parameters.AddWithValue("@address",(address??"").Trim());q.Parameters.AddWithValue("@details",(details??"").Trim());q.Parameters.AddWithValue("@email",email);
                 q.ExecuteNonQuery();tx.Commit();return code;
             }
         }
