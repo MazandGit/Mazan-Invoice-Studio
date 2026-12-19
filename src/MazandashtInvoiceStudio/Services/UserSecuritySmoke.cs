@@ -111,7 +111,7 @@ namespace MazandashtInvoiceStudio.Services
                     UserSecurityService.LoadUsers().All(user => user.ParentUserId == administrator.Session.UserId || user.UserId == administrator.Session.UserId),
                     "The root administrator's direct accounts were not persisted as children in the hierarchy.");
 
-                UserCredentialResult branchManager = UserSecurityService.CreateUser("branch-manager", "مدیر شاخهٔ آزمون", "administrator", "BranchManager123!");
+                UserCredentialResult branchManager = UserSecurityService.CreateUser("branch-manager", "مدیر شاخهٔ آزمون", "administrator", "BranchBoss123!");
                 Assert(branchManager.Session.ParentUserId == administrator.Session.UserId,
                     "A new middle manager was not assigned to the creating global administrator.");
                 UserSecurityService.ActivateSession(branchManager.Session);
