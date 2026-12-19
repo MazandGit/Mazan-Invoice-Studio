@@ -66,11 +66,7 @@ namespace MazandashtInvoiceStudio
                 }
                 else
                 {
-                    string diagnosticPath = RuntimeDiagnostics.Record("startup-error", ex);
-                    string report = string.IsNullOrWhiteSpace(diagnosticPath) ? "گزارش فنی ساخته نشد." : "گزارش فنی کامل: " + diagnosticPath;
-                    MessageBox.Show("راه‌اندازی برنامه یا پایگاه داده ناموفق بود:\n" + ex.Message +
-                        "\n\nپایگاه داده را حذف نکنید؛ این کار ممکن است سوابق را از بین ببرد. فایل فعال: " + Database.DbPath +
-                        "\nپشتیبان‌ها: " + DatabaseBackupService.BackupDirectory + "\n" + report,
+                    MessageBox.Show("راه‌اندازی پایگاه داده ناموفق بود:\n" + ex.Message,
                         "خطای راه‌اندازی", MessageBoxButton.OK, MessageBoxImage.Error);
                     Shutdown(1);
                 }

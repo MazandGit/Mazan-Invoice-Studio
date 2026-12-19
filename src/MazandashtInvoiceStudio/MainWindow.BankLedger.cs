@@ -285,7 +285,7 @@ namespace MazandashtInvoiceStudio
                 var file = new OpenFileDialog
                 {
                     Title = "انتخاب فایل صورت‌حساب بانکی",
-                    Filter = "صورت‌حساب Excel/CSV/TSV/TXT/HTML|*.xlsx;*.csv;*.tsv;*.txt;*.html;*.htm|Excel Workbook (*.xlsx)|*.xlsx|Delimited text (*.csv;*.tsv;*.txt)|*.csv;*.tsv;*.txt|HTML table (*.html;*.htm)|*.html;*.htm",
+                    Filter = "فایل‌های Excel، CSV و HTML|*.xlsx;*.csv;*.html;*.htm|Excel Workbook (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv|HTML table (*.html;*.htm)|*.html;*.htm",
                     CheckFileExists = true,
                     Multiselect = false
                 };
@@ -304,12 +304,7 @@ namespace MazandashtInvoiceStudio
                             ". پشتیبان: " + (string.IsNullOrWhiteSpace(result.BackupPath) ? "لازم نبود" : System.IO.Path.GetFileName(result.BackupPath));
                     }
                 }
-                catch (Exception ex)
-                {
-                    string diagnosticPath = RuntimeDiagnostics.Record("bank-import-open", ex);
-                    message.Text = "واردسازی انجام نشد: " + ex.Message +
-                        (string.IsNullOrWhiteSpace(diagnosticPath) ? "" : " گزارش فنی: " + diagnosticPath);
-                }
+                catch (Exception ex) { message.Text = "واردسازی انجام نشد: " + ex.Message; }
             };
             receipt.Click += (sender, args) =>
             {

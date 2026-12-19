@@ -63,8 +63,6 @@ namespace MazandashtInvoiceStudio.Services
     internal static class UserSecurityService
     {
         private const int PasswordIterations = 180000;
-        internal const int MinimumPasswordLength = 8;
-        internal const int MaximumPasswordLength = 16;
         private const int LockoutThreshold = 5;
         private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
         private static readonly object SessionLock = new object();
@@ -575,11 +573,11 @@ VALUES(@id,@username,@name,@role,@salt,@hash,@iterations,@recoverySalt,@recovery
                 throw new ArgumentException("نام نمایشی معتبر نیست.", nameof(displayName));
         }
 
-        internal static void ValidatePassword(string password)
+        private static void ValidatePassword(string password)
         {
-            if (string.IsNullOrWhiteSpace(password) || password.Length < MinimumPasswordLength ||
-                password.Length > MaximumPasswordLength || password.Any(char.IsControl))
-                throw new ArgumentException("گذرواژه باید بین ۸ تا ۱۶ نویسه باشد و نویسهٔ کنترلی نداشته باشد.", nameof(password));
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 12 || password.Length > 256 ||
+                !password.Any(char.IsLetter) || !password.Any(char.IsDigit))
+                throw new ArgumentException("گذرواژه باید دست‌کم ۱۲ نویسه و شامل حرف و عدد باشد.", nameof(password));
         }
 
         private static void ValidateRole(string role)

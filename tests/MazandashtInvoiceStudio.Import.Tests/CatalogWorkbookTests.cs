@@ -61,15 +61,6 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
-        public void TabSeparatedTextUsesTabAsTheColumnDelimiter()
-        {
-            string path=FilePath("statement.tsv");File.WriteAllText(path,"تاریخ\tمبلغ\tشرح\r\n۱۴۰۵/۰۲/۰۳\t۱۲۵۰۰\tواریز آزمون");
-            var table=CatalogWorkbook.Read(path,delimiter:'\t');
-            Assert.AreEqual(3,table.Columns.Count);Assert.AreEqual(1,table.Rows.Count);
-            Assert.AreEqual("۱۲۵۰۰",table.Rows[0]["مبلغ"]);Assert.AreEqual("واریز آزمون",table.Rows[0]["شرح"]);
-        }
-
-        [TestMethod]
         public void StructuredAccountHeadersMapWithoutOverwritingLegacyFullName()
         {
             var table=new System.Data.DataTable();foreach(string column in new[]{"نام صاحب حساب","نام کوچک","نام خانوادگی","FirstName","NationalId","نشانی"})table.Columns.Add(column);
@@ -137,7 +128,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
-        public void ReaderEvaluatesFormulaValuesAndRestoresCulture()
+        public void ReaderRestoresCultureAndRejectsFormulasWithoutEvaluatingThem()
         {
             string path = FilePath("formula.xlsx");
             using (var book = new XLWorkbook())
@@ -148,41 +139,10 @@ namespace MazandashtInvoiceStudio.Import.Tests
             try
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fa-IR");
-                var source = CatalogWorkbook.Read(path, evaluateFormulas: true);
-                Assert.AreEqual("2", source.Rows[0][0]);
+                Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path));
                 Assert.AreEqual("fa-IR", CultureInfo.CurrentCulture.Name);
             }
             finally { CultureInfo.CurrentCulture = previous; }
-        }
-
-        [TestMethod]
-        public void ReaderRejectsFormulaErrorsWithTheCellLocation()
-        {
-            string path = FilePath("formula-error.xlsx");
-            using (var book = new XLWorkbook())
-            {
-                var sheet = book.AddWorksheet("Cargo");
-                sheet.Cell(1, 1).Value = "نام مرکبات";
-                sheet.Cell(2, 1).FormulaA1 = "1/0";
-                book.SaveAs(path);
-            }
-            var error = Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path, evaluateFormulas: true));
-            StringAssert.Contains(error.Message, "A2");
-        }
-
-        [TestMethod]
-        public void GenericImportRejectsFormulaCellsUnlessEvaluationIsExplicitlyEnabled()
-        {
-            string path = FilePath("formula-opt-in.xlsx");
-            using (var book = new XLWorkbook())
-            {
-                var sheet = book.AddWorksheet("Cargo");
-                sheet.Cell(1, 1).Value = "نام مرکبات";
-                sheet.Cell(2, 1).FormulaA1 = "1+1";
-                book.SaveAs(path);
-            }
-            Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path));
-            Assert.AreEqual("2", CatalogWorkbook.Read(path, evaluateFormulas: true).Rows[0][0]);
         }
 
         [TestMethod]

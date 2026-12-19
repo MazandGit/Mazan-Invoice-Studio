@@ -13,12 +13,6 @@ namespace MazandashtInvoiceStudio.Services
             if (!value) throw new InvalidOperationException(message);
         }
 
-        private static bool PasswordRejected(string value)
-        {
-            try { UserSecurityService.ValidatePassword(value); return false; }
-            catch (ArgumentException) { return true; }
-        }
-
         internal static void Run()
         {
             string originalDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
@@ -33,11 +27,6 @@ namespace MazandashtInvoiceStudio.Services
                 Database.Initialize();
                 UserSecurityService.Initialize();
                 Assert(UserSecurityService.UserCount() == 0, "The isolated user database was not empty.");
-                UserSecurityService.ValidatePassword("!@#$%^&*()");
-                UserSecurityService.ValidatePassword(new string('x', UserSecurityService.MaximumPasswordLength));
-                Assert(PasswordRejected("1234"), "The four-digit numeric password was still accepted.");
-                Assert(PasswordRejected(new string('x', UserSecurityService.MaximumPasswordLength + 1)),
-                    "A password longer than the configured 16-character maximum was accepted.");
 
                 UserCredentialResult administrator = UserSecurityService.CreateFirstAdministrator("owner", "مدیر آزمون", "SecurePass12345");
                 Assert(administrator.Session.Role == "administrator" && !string.IsNullOrWhiteSpace(administrator.RecoveryCode),
@@ -55,7 +44,7 @@ namespace MazandashtInvoiceStudio.Services
                     "Case-insensitive local username or salted-password verification failed.");
                 UserSecurityService.ActivateSession(verified);
 
-                UserCredentialResult accountant = UserSecurityService.CreateUser("accountant", "حسابدار آزمون", "accountant", "Bookkeep123!");
+                UserCredentialResult accountant = UserSecurityService.CreateUser("accountant", "حسابدار آزمون", "accountant", "AccountingPass123");
                 UserCredentialResult operatorUser = UserSecurityService.CreateUser("operator", "اپراتور آزمون", "operator", "OperatorPass1234");
                 UserCredentialResult viewer = UserSecurityService.CreateUser("viewer", "مشاهده‌گر آزمون", "viewer", "ViewerPass12345");
                 Assert(UserSecurityService.UserCount() == 4 && UserSecurityService.LoadUsers().Count == 4,
@@ -115,11 +104,11 @@ namespace MazandashtInvoiceStudio.Services
 
                 UserSecurityService.ActivateSession(administrator.Session);
                 string oldRecovery = administrator.RecoveryCode;
-                UserCredentialResult reset = UserSecurityService.ResetPasswordWithRecovery("owner", oldRecovery, "NewPass!5678");
+                UserCredentialResult reset = UserSecurityService.ResetPasswordWithRecovery("owner", oldRecovery, "NewSecurePass56789");
                 Assert(reset != null && !string.IsNullOrWhiteSpace(reset.RecoveryCode), "One-time recovery did not replace the recovery secret.");
                 Assert(UserSecurityService.ResetPasswordWithRecovery("owner", oldRecovery, "AnotherPass12345") == null,
                     "A used recovery code was accepted a second time.");
-                AuthenticatedUserSession newLogin = UserSecurityService.Authenticate("owner", "NewPass!5678", out loginError);
+                AuthenticatedUserSession newLogin = UserSecurityService.Authenticate("owner", "NewSecurePass56789", out loginError);
                 Assert(newLogin != null, "The reset password was not accepted.");
 
                 using (var connection = Database.Open())
@@ -132,7 +121,7 @@ namespace MazandashtInvoiceStudio.Services
                         byte[] hash = (byte[])reader[0]; byte[] salt = (byte[])reader[1]; byte[] recoveryHash = (byte[])reader[2];
                         Assert(hash.Length == 32 && salt.Length == 32 && recoveryHash.Length == 32,
                             "Local credentials are not stored as salted PBKDF2 hashes.");
-                        Assert(!hash.SequenceEqual(System.Text.Encoding.UTF8.GetBytes("NewPass!5678")),
+                        Assert(!hash.SequenceEqual(System.Text.Encoding.UTF8.GetBytes("NewSecurePass56789")),
                             "A local password was stored as plaintext.");
                     }
                     command.CommandText = "SELECT COUNT(*) FROM LocalUserAudit WHERE EventType IN ('FIRST_ADMIN_CREATED','USER_CREATED','PASSWORD_RESET')";

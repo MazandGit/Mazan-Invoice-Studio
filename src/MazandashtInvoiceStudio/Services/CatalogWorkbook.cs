@@ -30,13 +30,13 @@ namespace MazandashtInvoiceStudio.Services
             if(System.Text.RegularExpressions.Regex.Matches(text,@"<table\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count>matches.Count)throw new FormatException("جدول‌های HTML تو در تو باید ابتدا به جدول‌های مستقل یا CSV تبدیل شوند.");
             return matches.Count==0?new[]{text}:matches.Cast<System.Text.RegularExpressions.Match>().Select(m=>m.Value).ToArray();
         }
-        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true,int skipRows=0,bool evaluateFormulas=false)
+        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true,int skipRows=0)
         {
             var culture=System.Threading.Thread.CurrentThread.CurrentCulture;
-            try{System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;return ReadInvariant(path,sheet,delimiter,encoding,header,skipRows,evaluateFormulas);}
+            try{System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;return ReadInvariant(path,sheet,delimiter,encoding,header,skipRows);}
             finally{System.Threading.Thread.CurrentThread.CurrentCulture=culture;}
         }
-        private static DataTable ReadInvariant(string path,string sheet,char delimiter,string encoding,bool header,int skipRows,bool evaluateFormulas)
+        private static DataTable ReadInvariant(string path,string sheet,char delimiter,string encoding,bool header,int skipRows)
         {
             ValidateFile(path);
             if(skipRows<0 || skipRows>20000)throw new FormatException("تعداد ردیف‌های ابتدایی باید بین صفر و ۲۰۰۰۰ باشد.");
@@ -54,17 +54,7 @@ namespace MazandashtInvoiceStudio.Services
                         for(int col=1;col<=count;col++)
                         {
                             var cell=ws.Cell(r,col);
-                            if(cell.HasFormula)
-                            {
-                                if(!evaluateFormulas)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
-                                try { _ = cell.Value; }
-                                catch(Exception ex)
-                                {
-                                    throw new FormatException("فرمول سلول "+cell.Address+" نتیجهٔ قابل‌استفاده ندارد؛ فایل را در Excel باز و ذخیره کنید یا نتیجهٔ همین فرمول را به‌صورت مقدار بچسبانید.",ex);
-                                }
-                                if(cell.DataType==XLDataType.Error)
-                                    throw new FormatException("فرمول سلول "+cell.Address+" نتیجهٔ خطادار «"+cell.GetFormattedString()+"» دارد؛ فایل را در Excel باز و بررسی کنید یا نتیجهٔ معتبر را به‌صورت مقدار ثابت بچسبانید.");
-                            }
+                            if(cell.HasFormula)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
                             string title=ws.Cell(skipRows+1,col).GetString();
                             string normalizedTitle=WeighbridgeColumnCatalog.NormalizeHeader(title);
                             WeighbridgeColumnDefinition weighField=header?WeighbridgeColumnCatalog.Match(title):null;
@@ -102,16 +92,13 @@ namespace MazandashtInvoiceStudio.Services
             {
                 Encoding enc=encoding=="windows-1256"?Encoding.GetEncoding(1256):new UTF8Encoding(false,true);
                 string text;using(var reader=new StreamReader(path,enc,true))text=reader.ReadToEnd();
-                string extension=Path.GetExtension(path);
-                if(extension.Equals(".csv",StringComparison.OrdinalIgnoreCase) || extension.Equals(".tsv",StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt",StringComparison.OrdinalIgnoreCase))
-                    rows=TabularText.Csv(text,delimiter,preserveEmptyRows:true);
-                else if(extension.Equals(".html",StringComparison.OrdinalIgnoreCase) || extension.Equals(".htm",StringComparison.OrdinalIgnoreCase))
+                if(Path.GetExtension(path).Equals(".csv",StringComparison.OrdinalIgnoreCase))rows=TabularText.Csv(text,delimiter,preserveEmptyRows:true);
+                else
                 {
                     var tables=HtmlTables(text);int index=0;
                     if(sheet!=null && (!int.TryParse(sheet.Replace("جدول ",""),out index) || --index<0 || index>=tables.Length))throw new FormatException("جدول انتخابی در فایل وجود ندارد.");
                     rows=TabularText.Html(tables[index]);
                 }
-                else throw new FormatException("قالب فایل پشتیبانی نمی‌شود؛ از XLSX، CSV، TSV، TXT یا HTML استفاده کنید.");
                 rows=rows.Skip(skipRows).ToList();
                 numericRows=rows.Select(r=>new string[r.Length]).ToList();
             }

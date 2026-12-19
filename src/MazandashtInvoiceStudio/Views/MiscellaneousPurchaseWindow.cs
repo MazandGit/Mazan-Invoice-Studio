@@ -8,15 +8,14 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
-using MazandashtInvoiceStudio;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio.Views
 {
-    /// <summary>Embedded editor for one-description, one-total purchases outside produce, basket and invoice flows.</summary>
-    public sealed class MiscellaneousPurchaseView : WorkspaceView
+    /// <summary>Standalone editor for one-description, one-total purchases outside produce, basket and invoice flows.</summary>
+    public sealed class MiscellaneousPurchaseWindow : Window
     {
         private sealed class PartyChoice
         {
@@ -61,12 +60,13 @@ namespace MazandashtInvoiceStudio.Views
         private bool loading, documentDirty, paymentEditorDirty, paymentRowsDirty;
         private readonly bool canEdit;
 
-        public MiscellaneousPurchaseView(string documentUid = null)
+        public MiscellaneousPurchaseWindow(string documentUid = null)
         {
             UserSecurityService.Demand(AppPermission.ViewMiscPurchases);
             canEdit = UserSecurityService.HasPermission(AppPermission.EditMiscPurchases);
-            Caption = "دفتر خرید متفرقه | ثبت و صدور سند";
-            MinWidth = 1040; MinHeight = 720;
+            Title = "خرید متفرقه | ثبت و صدور سند";
+            Width = 1320; Height = 930; MinWidth = 1040; MinHeight = 720;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FlowDirection = FlowDirection.RightToLeft;
             Background = Brush("#F2F6F3");
             FontFamily = Application.Current?.TryFindResource("AppFont") as FontFamily;
@@ -207,6 +207,7 @@ namespace MazandashtInvoiceStudio.Views
             ConfigurePaymentChoices();
             AttachDirtyHandlers();
             documentsGrid.SelectionChanged += DocumentSelectionChanged;
+            Closing += (sender, args) => { if (!ConfirmDiscardDocumentEdits()) args.Cancel = true; };
             newButton.Click += (sender, args) => BeginNewDocument();
             refreshButton.Click += (sender, args) => { if (ConfirmDiscardDocumentEdits()) RefreshDocuments(); };
             saveButton.Click += (sender, args) => SaveDocument(false);
@@ -225,8 +226,6 @@ namespace MazandashtInvoiceStudio.Views
             RefreshDocuments(documentUid);
             if (string.IsNullOrWhiteSpace(documentUid)) BeginNewDocument();
         }
-
-        public override bool CanClose() => ConfirmDiscardDocumentEdits();
 
         private void AddDocumentColumn(string header, string property, double width)
         {
@@ -396,14 +395,14 @@ namespace MazandashtInvoiceStudio.Views
         private bool ConfirmDiscardDocumentEdits()
         {
             if (!documentDirty && !paymentEditorDirty && !paymentRowsDirty) return true;
-            return MessageBox.Show(Window.GetWindow(this), "تغییرات ذخیره‌نشده کنار گذاشته شوند؟", "تغییرات ذخیره‌نشده",
+            return MessageBox.Show(this, "تغییرات ذخیره‌نشده کنار گذاشته شوند؟", "تغییرات ذخیره‌نشده",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
         private bool ConfirmDiscardPaymentEditor()
         {
             if (!paymentEditorDirty) return true;
-            return MessageBox.Show(Window.GetWindow(this), "تغییرات اعمال‌نشدهٔ فرم پرداخت کنار گذاشته شوند؟", "ردیف پرداخت",
+            return MessageBox.Show(this, "تغییرات اعمال‌نشدهٔ فرم پرداخت کنار گذاشته شوند؟", "ردیف پرداخت",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
@@ -495,7 +494,7 @@ namespace MazandashtInvoiceStudio.Views
             try
             {
                 if (!canEdit) throw new UnauthorizedAccessException("این حساب اجازهٔ ثبت یا صدور سند خرید متفرقه را ندارد.");
-                if (issue && MessageBox.Show(Window.GetWindow(this), "این سند خرید متفرقه صادر و در گزارش‌های مالی قطعی شود؟", "صدور سند",
+                if (issue && MessageBox.Show(this, "این سند خرید متفرقه صادر و در گزارش‌های مالی قطعی شود؟", "صدور سند",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 MiscellaneousPurchaseDocument document = BuildDocumentFromFields();
                 currentDocument = MiscellaneousPurchaseService.SaveDocument(document, issue);
@@ -527,7 +526,7 @@ namespace MazandashtInvoiceStudio.Views
             try
             {
                 if (currentDocument == null || string.IsNullOrWhiteSpace(currentDocument.Uid)) return;
-                if (MessageBox.Show(Window.GetWindow(this), "پیش‌نویس «" + currentDocument.DocumentNumber + "» حذف شود؟", "حذف پیش‌نویس",
+                if (MessageBox.Show(this, "پیش‌نویس «" + currentDocument.DocumentNumber + "» حذف شود؟", "حذف پیش‌نویس",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 MiscellaneousPurchaseService.DeleteDraft(currentDocument.Uid, currentDocument.UpdatedAt);
                 string deleted = currentDocument.DocumentNumber;
@@ -686,7 +685,7 @@ namespace MazandashtInvoiceStudio.Views
                 if (currentDocument == null) throw new InvalidOperationException("سند خرید متفرقه را انتخاب کنید.");
                 if (!(allocationsGrid.SelectedItem is MiscPurchaseBankAllocation allocation))
                     throw new InvalidOperationException("ابتدا یک تخصیص بانکی را انتخاب کنید.");
-                if (MessageBox.Show(Window.GetWindow(this), "پیوند این تراکنش از سند برداشته شود؟ مبلغ آزاد خواهد شد و در ماندهٔ پرداخت‌شده منظور نمی‌شود.",
+                if (MessageBox.Show(this, "پیوند این تراکنش از سند برداشته شود؟ مبلغ آزاد خواهد شد و در ماندهٔ پرداخت‌شده منظور نمی‌شود.",
                     "لغو تخصیص بانکی", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 MiscellaneousPurchaseService.UnlinkBankAllocation(allocation.AllocationId, currentDocument.Uid);
                 RefreshDocuments(currentDocument.Uid);
@@ -705,7 +704,7 @@ namespace MazandashtInvoiceStudio.Views
                 if (saved == null) throw new InvalidOperationException("سند صادرشده پیدا نشد.");
                 var preview = new Window
                 {
-                    Owner = Window.GetWindow(this), Title = "پیش‌نمایش سند خرید متفرقه · " + saved.DocumentNumber,
+                    Owner = this, Title = "پیش‌نمایش سند خرید متفرقه · " + saved.DocumentNumber,
                     Width = 850, Height = 900, MinWidth = 650, MinHeight = 600,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner, FlowDirection = FlowDirection.RightToLeft,
                     Background = Brush("#F4F7F5"), FontFamily = FontFamily,

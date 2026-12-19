@@ -14,18 +14,13 @@ namespace MazandashtInvoiceStudio
 
         internal void RunMiscPurchaseWindowSmoke()
         {
-            var view = new MiscellaneousPurchaseView();
-            if (view.Content == null || view.MinWidth < 1000 || view.MinHeight < 700)
-                throw new InvalidOperationException("The miscellaneous-purchase workspace did not initialize its embedded view.");
-            int windowCount = Application.Current?.Windows.Count ?? 0;
-            if (!ShowInlineWindow(view))
-                throw new InvalidOperationException("The miscellaneous-purchase view could not be shown in the main workspace.");
-            UpdateLayout();
-            if (InlinePanel.Visibility != Visibility.Visible || InlineContent.Content == null ||
-                (Application.Current?.Windows.Count ?? 0) != windowCount)
-                throw new InvalidOperationException("The miscellaneous-purchase ledger opened a separate window instead of the main workspace.");
-
-            var preview = view.CreatePrintPreviewContent(new MiscellaneousPurchaseDocument
+            var window = new MiscellaneousPurchaseWindow { Owner = this };
+            if (window.Content == null || window.Width < 1000 || window.Height < 700)
+                throw new InvalidOperationException("The miscellaneous-purchase window did not initialize its workspace.");
+            window.Show();
+            window.UpdateLayout();
+            if (!window.IsVisible) throw new InvalidOperationException("The miscellaneous-purchase ledger did not appear.");
+            var preview = window.CreatePrintPreviewContent(new MiscellaneousPurchaseDocument
             {
                 DocumentNumber = "MP-UI-SMOKE", IssueDate = DateTime.Today,
                 Description = "سند آزمایشی چاپ خرید متفرقه", Total = 250m,
@@ -38,7 +33,7 @@ namespace MazandashtInvoiceStudio
                 !previewToolbar.Children.OfType<Button>().Any(button => Convert.ToString(button.Content) == "تناسب با پهنای صفحه") ||
                 !previewToolbar.Children.OfType<TextBlock>().Any(label => Convert.ToString(label.Text).Contains("کاغذ:")))
                 throw new InvalidOperationException("Miscellaneous-purchase print preview did not include print, paper-size and zoom controls.");
-            InlineClose_Click(this, new RoutedEventArgs());
+            window.Close();
         }
 
         private void OpenMiscPurchaseWindow(string documentUid)
@@ -50,8 +45,9 @@ namespace MazandashtInvoiceStudio
             }
             try
             {
-                var view = new MiscellaneousPurchaseView(documentUid);
-                ShowInlineWindow(view);
+                var window = new MiscellaneousPurchaseWindow(documentUid) { Owner = this };
+                window.ShowDialog();
+                if (dashboardActive) dashboardLoading = RefreshDashboard();
             }
             catch (Exception ex) { UiNotice.Show("دفتر خرید متفرقه باز نشد: " + ex.Message, "خطای دفتر"); }
         }
