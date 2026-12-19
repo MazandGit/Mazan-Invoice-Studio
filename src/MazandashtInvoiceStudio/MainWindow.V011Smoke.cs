@@ -18,7 +18,9 @@ namespace MazandashtInvoiceStudio
             invoice=new Invoice {InvoiceNumber="CUSTOMER-011",CustomerName="رضا احمدی",CustomerCode="TEST-011"};invoice.Options.ShowPayments=true;
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=10m,Price=100m,LossPercent=2.75m};invoice.Lines.Add(line);LoadDraft(invoice);
             DiscountBox.Text="۱۰۰";TaxRateBox.Text="۱۰";ApplyInvoiceTax_Click(this,new RoutedEventArgs());Pump();
-            if(invoice.Financial.Discount!=100m || invoice.Financial.Tax!=87.25m || invoice.Total!=959.75m)throw new InvalidOperationException("Visible discount/VAT rows did not calculate after discount.");
+            var adjustedFinance=invoice.Financial;
+            if(adjustedFinance.Discount!=100m || adjustedFinance.Tax!=87.25m || invoice.Total!=959.75m)
+                throw new InvalidOperationException("Visible discount/VAT rows did not calculate after discount: subtotal="+invoice.Subtotal.ToString(System.Globalization.CultureInfo.InvariantCulture)+", discount="+adjustedFinance.Discount.ToString(System.Globalization.CultureInfo.InvariantCulture)+", tax="+adjustedFinance.Tax.ToString(System.Globalization.CultureInfo.InvariantCulture)+", payable="+invoice.Total.ToString(System.Globalization.CultureInfo.InvariantCulture)+", mode="+invoice.Options.DiscountMode+", discountValue="+invoice.Options.DiscountValue.ToString(System.Globalization.CultureInfo.InvariantCulture)+", taxEnabled="+invoice.Options.TaxEnabled+", taxRate="+invoice.Options.TaxPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)+", moneyRoundStep="+invoice.Options.MoneyRoundStep.ToString(System.Globalization.CultureInfo.InvariantCulture)+", calculateDecimals="+invoice.Options.CalculateDecimals+".");
             if(!DiscountAmountText.Text.Contains("۱۰۰") || string.IsNullOrEmpty(TaxAmountText.Text))throw new InvalidOperationException("Visible invoice adjustments have no computed values.");
             TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());
             DateTime issueDateBefore=invoice.IssueDate;
