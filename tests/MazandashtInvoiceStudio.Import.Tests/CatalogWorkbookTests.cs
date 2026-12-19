@@ -148,7 +148,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
             try
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fa-IR");
-                var source = CatalogWorkbook.Read(path);
+                var source = CatalogWorkbook.Read(path, evaluateFormulas: true);
                 Assert.AreEqual("2", source.Rows[0][0]);
                 Assert.AreEqual("fa-IR", CultureInfo.CurrentCulture.Name);
             }
@@ -166,8 +166,23 @@ namespace MazandashtInvoiceStudio.Import.Tests
                 sheet.Cell(2, 1).FormulaA1 = "1/0";
                 book.SaveAs(path);
             }
-            var error = Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path));
+            var error = Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path, evaluateFormulas: true));
             StringAssert.Contains(error.Message, "A2");
+        }
+
+        [TestMethod]
+        public void GenericImportRejectsFormulaCellsUnlessEvaluationIsExplicitlyEnabled()
+        {
+            string path = FilePath("formula-opt-in.xlsx");
+            using (var book = new XLWorkbook())
+            {
+                var sheet = book.AddWorksheet("Cargo");
+                sheet.Cell(1, 1).Value = "نام مرکبات";
+                sheet.Cell(2, 1).FormulaA1 = "1+1";
+                book.SaveAs(path);
+            }
+            Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path));
+            Assert.AreEqual("2", CatalogWorkbook.Read(path, evaluateFormulas: true).Rows[0][0]);
         }
 
         [TestMethod]

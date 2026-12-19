@@ -333,7 +333,8 @@ namespace MazandashtInvoiceStudio
                 string sheet = SelectedSheet();
                 char delimiter = (delimiterBox.SelectedItem as DelimiterChoice)?.Character ?? ',';
                 string encoding = (encodingBox.SelectedItem as EncodingChoice)?.Name ?? "utf-8";
-                DataTable source = CatalogWorkbook.Read(filePath, sheet, delimiter: delimiter, encoding: encoding, header: true, skipRows: headerRow - 1);
+                DataTable source = CatalogWorkbook.Read(filePath, sheet, delimiter: delimiter, encoding: encoding,
+                    header: true, skipRows: headerRow - 1, evaluateFormulas: true);
                 if (source.Rows.Count == 0) throw new FormatException("در فایل، ردیف داده‌ای پس از سرستون پیدا نشد.");
 
                 string signature = filePath + "|" + (sheet ?? "") + "|" + headerRow.ToString(CultureInfo.InvariantCulture) + "|" +

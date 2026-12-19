@@ -30,13 +30,13 @@ namespace MazandashtInvoiceStudio.Services
             if(System.Text.RegularExpressions.Regex.Matches(text,@"<table\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count>matches.Count)throw new FormatException("جدول‌های HTML تو در تو باید ابتدا به جدول‌های مستقل یا CSV تبدیل شوند.");
             return matches.Count==0?new[]{text}:matches.Cast<System.Text.RegularExpressions.Match>().Select(m=>m.Value).ToArray();
         }
-        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true,int skipRows=0)
+        public static DataTable Read(string path,string sheet=null,char delimiter=',',string encoding="utf-8",bool header=true,int skipRows=0,bool evaluateFormulas=false)
         {
             var culture=System.Threading.Thread.CurrentThread.CurrentCulture;
-            try{System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;return ReadInvariant(path,sheet,delimiter,encoding,header,skipRows);}
+            try{System.Threading.Thread.CurrentThread.CurrentCulture=CultureInfo.InvariantCulture;return ReadInvariant(path,sheet,delimiter,encoding,header,skipRows,evaluateFormulas);}
             finally{System.Threading.Thread.CurrentThread.CurrentCulture=culture;}
         }
-        private static DataTable ReadInvariant(string path,string sheet,char delimiter,string encoding,bool header,int skipRows)
+        private static DataTable ReadInvariant(string path,string sheet,char delimiter,string encoding,bool header,int skipRows,bool evaluateFormulas)
         {
             ValidateFile(path);
             if(skipRows<0 || skipRows>20000)throw new FormatException("تعداد ردیف‌های ابتدایی باید بین صفر و ۲۰۰۰۰ باشد.");
@@ -56,6 +56,7 @@ namespace MazandashtInvoiceStudio.Services
                             var cell=ws.Cell(r,col);
                             if(cell.HasFormula)
                             {
+                                if(!evaluateFormulas)throw new FormatException("فرمول ورودی را ابتدا در Excel به مقدار ثابت تبدیل کنید.");
                                 try { _ = cell.Value; }
                                 catch(Exception ex)
                                 {
