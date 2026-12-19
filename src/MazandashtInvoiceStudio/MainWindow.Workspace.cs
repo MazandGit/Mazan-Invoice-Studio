@@ -62,20 +62,22 @@ namespace MazandashtInvoiceStudio
             {
                 if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
             };
-            tabs.Items.Add(Tab("اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));tabs.SelectedIndex=selected;ShowInline(tabs,"تنظیمات و تعریف اطلاعات پایه");
+            tabs.Items.Add(Tab("تعریف اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));tabs.SelectedIndex=selected;ShowInline(tabs,"مرکز اطلاعات پایه و تنظیمات");
         }
         private FrameworkElement AccountEditor()
         {
             var editor=new CustomerManagerWindow();editor.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());return editor;
         }
-        private void Transfer_Click(object sender,RoutedEventArgs e)=>ShowSettingsHub(4);
         private FrameworkElement DefinitionEditor(CatalogSchema schema)
         {
             var panel = new DockPanel { Margin = new Thickness(8) };
             var top = new StackPanel();
-            top.Children.Add(Label("برای هر تعریف، «افزودن ردیف» را بزنید؛ پس از تکمیل چند ردیف، «بررسی و پیش‌نمایش» و سپس «ثبت اطلاعات» را انتخاب کنید. ثبت نهایی با نسخه پشتیبان و در یک تراکنش انجام می‌شود."));
+            string guidance=schema.Key=="CargoBaskets"
+                ? "تعریف کامل محصول از ترکیب نوع بار و سبد ساخته می‌شود. وزن خالی و رنگ از برگهٔ «سبدها»، افت و فی پیش‌فرض از برگهٔ «انواع مرکبات / نوع بار» و نام نمایشی از همین برگه تنظیم می‌شود؛ همهٔ این موارد در بخش تعریف اطلاعات پایه قابل مدیریت‌اند. ردیف تازه همیشه در ابتدای جدول قرار می‌گیرد."
+                : "ردیف تازه در ابتدای جدول قرار می‌گیرد. برای هر تعریف، «افزودن ردیف» را بزنید؛ پس از تکمیل چند ردیف، «بررسی و پیش‌نمایش» و سپس «ثبت اطلاعات» را انتخاب کنید. ثبت نهایی با نسخه پشتیبان و در یک تراکنش انجام می‌شود.";
+            top.Children.Add(Label(guidance));
             var bar = new WrapPanel();
-            var add = new Button { Name = "AddDefinitionRowButton", Content = "＋ افزودن ردیف", MinWidth = 118, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
+            var add = new Button { Name = "AddDefinitionRowButton", Content = "＋ افزودن ردیف", ToolTip = "ردیف تازه را در ابتدای جدول قرار می‌دهد", MinWidth = 118, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
             var preview = new Button { Content = "بررسی و پیش‌نمایش", MinWidth = 132, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
             var commit = new Button { Name = "DefinitionCommitButton", Content = "ثبت اطلاعات", MinWidth = 112, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7), IsEnabled = false };
             var refresh = new Button { Content = "بارگذاری مجدد", MinWidth = 112, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7) };
@@ -274,8 +276,9 @@ namespace MazandashtInvoiceStudio
                     else row[field.Key] = "";
                 }
                 if (schema.Key == "CargoBaskets") row["BasketId"] = DBNull.Value;
-                table.Rows.Add(row);
-                var view = table.DefaultView[table.Rows.Count - 1];
+                table.DefaultView.Sort = string.Empty;
+                table.Rows.InsertAt(row, 0);
+                var view = table.DefaultView[0];
                 grid.SelectedItem = view;
                 grid.ScrollIntoView(view);
                 var first = grid.Columns.FirstOrDefault(column => !column.IsReadOnly && column.Visibility == Visibility.Visible);

@@ -15,6 +15,18 @@ namespace MazandashtInvoiceStudio.Services
             if(Database.GetSetting("PrintOrientation","Portrait")=="Landscape"){double swap=w;w=h;h=swap;}
             return new Size(w*96/25.4,h*96/25.4);
         }
+
+        internal static string PaperDescription()
+        {
+            string paper=Database.GetSetting("PrintPaper","A4");
+            string name=paper=="Custom"?"سفارشی":paper;
+            string orientation=Database.GetSetting("PrintOrientation","Portrait")=="Landscape"?"افقی":"عمودی";
+            Size size=Paper();
+            double widthMm=size.Width*25.4/96;
+            double heightMm=size.Height*25.4/96;
+            string dimensions=widthMm.ToString("0.##",CultureInfo.InvariantCulture)+" × "+heightMm.ToString("0.##",CultureInfo.InvariantCulture)+" mm";
+            return "کاغذ: "+name+" · "+orientation+" · "+Core.PersianText.Digits(dimensions);
+        }
         internal static void Configure(System.Windows.Controls.PrintDialog dialog)
         {
             var size=Paper();bool landscape=Database.GetSetting("PrintOrientation","Portrait")=="Landscape";

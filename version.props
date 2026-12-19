@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
     <!-- Single source for the product's three-part release version. -->
-    <MazanProductVersion>1.4.0</MazanProductVersion>
+    <MazanProductVersion>3.0.0</MazanProductVersion>
   </PropertyGroup>
 </Project>

@@ -936,7 +936,10 @@ namespace MazandashtInvoiceStudio
             entry.BasketCount = "3";
             entry.GrossWeight = "100.125";
             entry.VehiclePlate = "12 ب 345 67";
-            WeighbridgeLedgerService.SaveManual(entry);
+            WeighbridgeLedgerService.SaveManual(entry, out string createdWeighbridgeRecordId);
+            if (string.IsNullOrWhiteSpace(createdWeighbridgeRecordId) ||
+                !WeighbridgeLedgerService.LoadRows().Any(row => row.RecordId == createdWeighbridgeRecordId))
+                throw new InvalidOperationException("The saved weighbridge smoke row did not return a persisted RecordId.");
 
             Customer account = customers.FirstOrDefault(customer => customer.Code == entry.AccountCode);
             if (account == null)
@@ -956,10 +959,19 @@ namespace MazandashtInvoiceStudio
             CustomerCombo.SelectedItem = account;
             Pump();
             LoadInvoiceWeighbridgeRows();
-            var available = InvoiceWeighbridgeRowsCombo.Items.OfType<WeighbridgeLedgerRecord>()
-                .SingleOrDefault(row => row.EventDateFA == entry.EventDateFA && row.EventTime == entry.EventTime);
+            var availableRows = InvoiceWeighbridgeRowsCombo.Items.OfType<WeighbridgeLedgerRecord>().ToList();
+            var available = availableRows.SingleOrDefault(row => row.RecordId == createdWeighbridgeRecordId);
             if (available == null || !QuickInvoiceWeighbridgeRowButton.IsEnabled)
-                throw new InvalidOperationException("Selecting an invoice party did not load its available weighbridge row or enable the quick-entry action.");
+            {
+                Customer selectedAccount = CustomerCombo.SelectedItem as Customer;
+                string selectedCode = selectedAccount == null ? "<none>" : selectedAccount.Code ?? "<null>";
+                throw new InvalidOperationException("Selecting an invoice party did not load its available weighbridge row or enable the quick-entry action. " +
+                    "selectedAccount=" + selectedCode + "; invoiceAccount=" + (invoice.CustomerCode ?? "<null>") +
+                    "; expectedRecord=" + (createdWeighbridgeRecordId ?? "<null>") + "; loadedRows=" + availableRows.Count.ToString(CultureInfo.InvariantCulture) +
+                    "; quickEntryEnabled=" + QuickInvoiceWeighbridgeRowButton.IsEnabled.ToString(CultureInfo.InvariantCulture) +
+                    "; loadingCustomers=" + loadingCustomers.ToString(CultureInfo.InvariantCulture) +
+                    "; status=" + (InvoiceWeighbridgeStatus.Text ?? "<null>"));
+            }
 
             InvoiceWeighbridgeRowsCombo.SelectedItem = available;
             AddInvoiceWeighbridgeRowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

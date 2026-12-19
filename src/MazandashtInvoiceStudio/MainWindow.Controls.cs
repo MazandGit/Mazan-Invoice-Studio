@@ -33,11 +33,43 @@ namespace MazandashtInvoiceStudio
             if (!(ProductCombo.SelectedItem is CatalogProduct)) return;
             AddSelectedProduct_Click(this, new RoutedEventArgs());
         }
+        private void InvoiceLineProduct_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!(sender is ComboBox selector) || (!selector.IsKeyboardFocusWithin && !selector.IsDropDownOpen) ||
+                !(selector.DataContext is InvoiceLine line) || !(selector.SelectedItem is CatalogProduct selected) ||
+                !CanEditInvoice()) return;
+
+            CatalogProduct product = Catalog.Products().FirstOrDefault(item =>
+                item.CargoId == selected.CargoId && item.BasketId == selected.BasketId);
+            if (product == null)
+            {
+                ArchiveStatus.Text = "این محصول دیگر فعال نیست؛ فهرست را دوباره انتخاب کنید.";
+                ReloadCatalog();
+                return;
+            }
+
+            line.CargoId = product.CargoId;
+            line.BasketId = product.BasketId;
+            line.ProductName = product.Name;
+            line.BasketName = product.BasketName;
+            line.TarePerBasket = product.TareKg;
+            line.LossPercent = product.LossPercent;
+            line.Price = product.Price;
+            line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
+            line.NotifyCatalogChanged();
+            selector.Text = product.Name;
+            CurrentLine_Changed(this, EventArgs.Empty);
+            RefreshTotals();
+        }
+        private void InvoiceLineProductCombo_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (!(sender is ComboBox combo)) return;
+            combo.ApplyTemplate();
+            var editor = FindChild<TextBox>(combo);
+            if (editor != null) editor.MaxLength = 200;
+        }
         private InvoiceLine controlsRow;
         private decimal controlsPrice,controlsLoss,controlsTare;
-        private void CargoCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,2);
-        private void BasketCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,1);
-        private void ProductCatalog_Click(object s,RoutedEventArgs e)=>ShowSettingsHub(0,3);
         private void CatalogFilter_Changed(object s,SelectionChangedEventArgs e)
         {
             if(updatingCatalogFilters || invoice==null)return;

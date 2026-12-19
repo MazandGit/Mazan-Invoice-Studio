@@ -8,6 +8,7 @@ using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
+using MazandashtInvoiceStudio.Views;
 
 namespace MazandashtInvoiceStudio
 {
@@ -28,6 +29,10 @@ namespace MazandashtInvoiceStudio
                 if (selfTest)
                 {
                     ShutdownMode=ShutdownMode.OnExplicitShutdown;
+                    UserSecurityService.ActivateSession(new AuthenticatedUserSession
+                    {
+                        UserId = "ci-self-test", Username = "ci-self-test", DisplayName = "CI Smoke Test", Role = "administrator", IsTestSession = true
+                    });
                     if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);else RunSmokeTest();
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
@@ -35,6 +40,14 @@ namespace MazandashtInvoiceStudio
                 }
                 else
                 {
+                    ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                    var loginWindow = new UserLoginWindow();
+                    if (loginWindow.ShowDialog() != true)
+                    {
+                        UserSecurityService.ClearSession();
+                        Shutdown(0);
+                        return;
+                    }
                     var mainWindow = new MainWindow();
                     ShutdownMode=ShutdownMode.OnMainWindowClose;
                     MainWindow = mainWindow;
@@ -53,7 +66,11 @@ namespace MazandashtInvoiceStudio
                 }
                 else
                 {
-                    MessageBox.Show("راه‌اندازی پایگاه داده ناموفق بود:\n" + ex.Message,
+                    string diagnosticPath = RuntimeDiagnostics.Record("startup-error", ex);
+                    string report = string.IsNullOrWhiteSpace(diagnosticPath) ? "گزارش فنی ساخته نشد." : "گزارش فنی کامل: " + diagnosticPath;
+                    MessageBox.Show("راه‌اندازی برنامه یا پایگاه داده ناموفق بود:\n" + ex.Message +
+                        "\n\nپایگاه داده را حذف نکنید؛ این کار ممکن است سوابق را از بین ببرد. فایل فعال: " + Database.DbPath +
+                        "\nپشتیبان‌ها: " + DatabaseBackupService.BackupDirectory + "\n" + report,
                         "خطای راه‌اندازی", MessageBoxButton.OK, MessageBoxImage.Error);
                     Shutdown(1);
                 }
@@ -188,9 +205,10 @@ namespace MazandashtInvoiceStudio
             RunLegacyMigrationSmokeTest();
             foreach(var smoke in new Action[]
             {
-                RoleMigrationSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
+                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
                 FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
-                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run
+                BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
+                MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run
             })
             {
                 SetSmokeProgress("service smoke: "+smoke.Method.DeclaringType.Name);
@@ -209,6 +227,8 @@ namespace MazandashtInvoiceStudio
                 new System.Collections.Generic.KeyValuePair<string,Action>("v0.11",ui.RunV011Smoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("v1.1 imports",ui.RunV110Smoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("weighbridge invoice link",ui.RunWeighbridgeInvoiceSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("independent basket ledger",()=>BasketLedgerUiSmoke.Run(ui)),
+                new System.Collections.Generic.KeyValuePair<string,Action>("miscellaneous purchase window",ui.RunMiscPurchaseWindowSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("visual profiles",ui.RunVisualProfilesSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("MindMazan about",ui.RunMindMazanAboutSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("gallery",ui.RunGallery)

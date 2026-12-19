@@ -15,7 +15,7 @@ namespace MazandashtInvoiceStudio
         {
             var panel=new DockPanel {Margin=new Thickness(10)};var top=new StackPanel();
             top.Children.Add(Label("دفتر روزنامه · مبالغ از دید طرف حساب | چک‌های در انتظار در بدهکار و بستانکار منظور نمی‌شوند."));
-            var bar=new WrapPanel();var search=new TextBox {Width=220,ToolTip="جست‌وجوی نام، کد حساب یا شماره فاکتور"};var unit=Choice(new[]{"تومان","ریال"});var from=new TextBox{Width=115,ToolTip="از تاریخ شمسی یا میلادی کامل"};var to=new TextBox{Width=115,ToolTip="تا تاریخ شمسی یا میلادی کامل"};var drafts=Check("نمایش پیش‌نویس‌ها",false);var refresh=new Button{Content="اعمال فیلتر / بازخوانی"};var open=new Button{Content="مشاهده سند و تسویه"};var import=new Button{Content="ورود پرداخت از فایل"};
+            var bar=new WrapPanel();var search=new TextBox {Width=220,ToolTip="جست‌وجوی نام، کد حساب، شماره سند یا شرح"};var unit=Choice(new[]{"تومان","ریال"});var from=new TextBox{Width=115,ToolTip="از تاریخ شمسی یا میلادی کامل"};var to=new TextBox{Width=115,ToolTip="تا تاریخ شمسی یا میلادی کامل"};var drafts=Check("نمایش پیش‌نویس‌ها",false);var refresh=new Button{Content="اعمال فیلتر / بازخوانی"};var open=new Button{Content="مشاهده سند و تسویه"};var import=new Button{Content="ورود پرداخت از فایل"};
             foreach(var element in new FrameworkElement[]{search,unit,new TextBlock{Text="از",VerticalAlignment=VerticalAlignment.Center},from,new TextBlock{Text="تا",VerticalAlignment=VerticalAlignment.Center},to,drafts,refresh,open,import})bar.Children.Add(element);
             top.Children.Add(bar);var totals=Label("");top.Children.Add(totals);DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
             var grid=new DataGrid{IsReadOnly=true,AutoGenerateColumns=true,CanUserAddRows=false,SelectionMode=DataGridSelectionMode.Single};
@@ -31,7 +31,7 @@ namespace MazandashtInvoiceStudio
                     if(start.HasValue&&end.HasValue&&start>end)throw new FormatException("تاریخ آغاز بعد از پایان است.");
                     string needle=search.Text.Trim(),currency=Convert.ToString(unit.SelectedItem);var filtered=table.Clone();
                     foreach(DataRow row in table.Rows)
-                        if(Convert.ToString(row["واحد پول"])==currency&&(!start.HasValue||(DateTime)row["تاریخ مرتب‌سازی"]>=start.Value)&&(!end.HasValue||(DateTime)row["تاریخ مرتب‌سازی"]<=end.Value)&&(needle.Length==0||new[]{"شماره فاکتور","طرف حساب","کد حساب"}.Any(col=>Convert.ToString(row[col]).IndexOf(needle,StringComparison.CurrentCultureIgnoreCase)>=0)))filtered.ImportRow(row);
+                        if(Convert.ToString(row["واحد پول"])==currency&&(!start.HasValue||(DateTime)row["تاریخ مرتب‌سازی"]>=start.Value)&&(!end.HasValue||(DateTime)row["تاریخ مرتب‌سازی"]<=end.Value)&&(needle.Length==0||new[]{"شماره سند","طرف حساب","کد حساب","شرح"}.Any(col=>Convert.ToString(row[col]).IndexOf(needle,StringComparison.CurrentCultureIgnoreCase)>=0)))filtered.ImportRow(row);
                     filtered.DefaultView.Sort="[تاریخ مرتب‌سازی] DESC";grid.ItemsSource=filtered.DefaultView;
                     decimal debit=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]),credit=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]),pending=filtered.Rows.Cast<DataRow>().Sum(r=>(decimal)r["مبلغ در انتظار"]);
                     int unknown=filtered.Rows.Cast<DataRow>().Count(r=>Convert.ToString(r["وضعیت"])=="نیازمند تعیین نوع");
@@ -43,7 +43,13 @@ namespace MazandashtInvoiceStudio
             refresh.Click+=async(s,args)=>await load();open.Click+=(s,args)=>
             {
                 if(!(grid.SelectedItem is DataRowView selected)){totals.Text="ابتدا یک رویداد را انتخاب کنید.";return;}
-                try{OpenStoredInvoice(Convert.ToString(selected["شناسه سند"]));}
+                try
+                {
+                    string uid=Convert.ToString(selected["شناسه سند"]);
+                    if(uid.StartsWith(MiscellaneousPurchaseService.BankDocumentPrefix,StringComparison.Ordinal))
+                        OpenMiscPurchaseWindow(uid.Substring(MiscellaneousPurchaseService.BankDocumentPrefix.Length));
+                    else OpenStoredInvoice(uid);
+                }
                 catch(Exception ex){totals.Text=ex.Message;}
             };
             import.Click+=(s,args)=>{ShowSettingsHub(4);if(InlineContent.Content is TabControl hub && ((TabItem)hub.Items[4]).Content is TabControl transfer){transfer.SelectedIndex=1;var editor=((TabItem)transfer.Items[1]).Content as StackPanel;var group=editor?.Children.OfType<ComboBox>().SingleOrDefault(c=>c.Name=="FinancialImportGroup");if(group!=null)group.SelectedIndex=2;}};ShowInline(panel,"دفتر روزنامه و گردش پرداخت‌ها");journalLoading=load();

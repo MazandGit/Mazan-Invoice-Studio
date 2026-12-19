@@ -45,15 +45,19 @@ namespace MazandashtInvoiceStudio
             {
                 Database.SetSetting("AnimationLevel","0");
                 double workspaceWidth=InvoiceScroll.ActualWidth;
-                TransferNavButton.Focus();OpenNavigation(TransferNavButton);Pump();
+                SettingsNavButton.Focus();OpenNavigation(SettingsNavButton);Pump();
                 if(navigationFlyout?.IsOpen!=true||navigationAction==null||navigationAction.ActualWidth!=216||NavigationRail.ActualWidth!=72||InvoiceScroll.ActualWidth!=workspaceWidth)throw new InvalidOperationException("Navigation flyout changed workspace size or failed to expand.");
-                var actionRight=navigationAction.PointToScreen(new Point(navigationAction.ActualWidth,0));
-                var ownerRight=TransferNavButton.PointToScreen(new Point(TransferNavButton.ActualWidth,0));
-                if(actionRight.X<=ownerRight.X+100)throw new InvalidOperationException("RTL navigation did not expand into the workspace.");
+                var actionPoint=navigationAction.PointToScreen(new Point(0,0));
+                var actionOther=navigationAction.PointToScreen(new Point(navigationAction.ActualWidth,0));
+                var ownerPoint=SettingsNavButton.PointToScreen(new Point(0,0));
+                var ownerOther=SettingsNavButton.PointToScreen(new Point(SettingsNavButton.ActualWidth,0));
+                double actionLeft=Math.Min(actionPoint.X,actionOther.X),ownerLeft=Math.Min(ownerPoint.X,ownerOther.X);
+                if(actionLeft>=ownerLeft-100)throw new InvalidOperationException("The right-side navigation flyout did not expand left into the workspace.");
                 var image=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);image.Render(navigationAction);
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"v110-navigation-flyout.png"))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));png.Save(output);}
                 navigationAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
-                if(navigationFlyout.IsOpen||!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=4)throw new InvalidOperationException("Expanded navigation action did not route to import workspace.");
+                if(navigationFlyout.IsOpen||!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=0)throw new InvalidOperationException("Expanded navigation action did not route to the base-data hub.");
+                hub.SelectedIndex=4;Pump();
                 var transfer=((TabItem)hub.Items[4]).Content as TabControl;
                 if(transfer==null||transfer.Items.Count!=4)throw new InvalidOperationException("Import workspace must separate basic data, invoice/payment import and multi-ledger import.");
                 transfer.SelectedIndex=2;Pump();
@@ -348,7 +352,7 @@ namespace MazandashtInvoiceStudio
                 SaveWorkspaceImage("v110-journal.png");InlineClose_Click(this,new RoutedEventArgs());
                 if(MinimizeWindowButton==null || CloseWindowButton==null || System.Windows.Automation.AutomationProperties.GetName(MinimizeWindowButton)!="کمینه‌کردن نرم‌افزار" || System.Windows.Automation.AutomationProperties.GetName(CloseWindowButton)!="بستن نرم‌افزار")throw new InvalidOperationException("Fullscreen window controls are missing accessible names.");
                 CloseNavigation();
-                Database.SetSetting("AnimationLevel","2");ProductNavButton.Focus();OpenNavigation(ProductNavButton);Pump();
+                Database.SetSetting("AnimationLevel","2");SettingsNavButton.Focus();OpenNavigation(SettingsNavButton);Pump();
                 if(!navigationAction.HasAnimatedProperties)throw new InvalidOperationException("Enabled navigation animation was not started.");
                 CloseNavigation();
             }

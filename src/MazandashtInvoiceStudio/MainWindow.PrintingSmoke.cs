@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Documents;
 using MazandashtInvoiceStudio.Models;
@@ -8,8 +9,61 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private static void RunPrintPaperSizeSmoke()
+        {
+            string previousPaper = Database.GetSetting("PrintPaper", "A4");
+            string previousOrientation = Database.GetSetting("PrintOrientation", "Portrait");
+            string previousWidth = Database.GetSetting("PrintWidthMm", "210");
+            string previousHeight = Database.GetSetting("PrintHeightMm", "297");
+            try
+            {
+                var papers = new[]
+                {
+                    Tuple.Create("A4", 210d, 297d),
+                    Tuple.Create("A5", 148d, 210d),
+                    Tuple.Create("A3", 297d, 420d),
+                    Tuple.Create("Letter", 215.9d, 279.4d),
+                    Tuple.Create("Custom", 250d, 350d)
+                };
+                foreach (var paper in papers)
+                {
+                    Database.SetSetting("PrintPaper", paper.Item1);
+                    if (paper.Item1 == "Custom")
+                    {
+                        Database.SetSetting("PrintWidthMm", paper.Item2.ToString(CultureInfo.InvariantCulture));
+                        Database.SetSetting("PrintHeightMm", paper.Item3.ToString(CultureInfo.InvariantCulture));
+                    }
+                    foreach (string orientation in new[] { "Portrait", "Landscape" })
+                    {
+                        Database.SetSetting("PrintOrientation", orientation);
+                        var size = PrintLayout.Paper();
+                        double expectedWidth = orientation == "Landscape" ? paper.Item3 : paper.Item2;
+                        double expectedHeight = orientation == "Landscape" ? paper.Item2 : paper.Item3;
+                        if (Math.Abs(size.Width * 25.4 / 96 - expectedWidth) > .01 ||
+                            Math.Abs(size.Height * 25.4 / 96 - expectedHeight) > .01 ||
+                            !PrintLayout.PaperDescription().Contains(paper.Item1 == "Custom" ? "سفارشی" : paper.Item1))
+                            throw new InvalidOperationException("Paper size, orientation, or preview label did not match " + paper.Item1 + " / " + orientation + ".");
+                    }
+                }
+                Database.SetSetting("PrintPaper", "Custom");
+                Database.SetSetting("PrintWidthMm", "70");
+                bool rejectedInvalidPaper = false;
+                try { PrintLayout.Paper(); }
+                catch (ArgumentException) { rejectedInvalidPaper = true; }
+                if (!rejectedInvalidPaper) throw new InvalidOperationException("An out-of-range custom paper width was accepted.");
+            }
+            finally
+            {
+                Database.SetSetting("PrintPaper", previousPaper);
+                Database.SetSetting("PrintOrientation", previousOrientation);
+                Database.SetSetting("PrintWidthMm", previousWidth);
+                Database.SetSetting("PrintHeightMm", previousHeight);
+            }
+        }
+
         private void RunManagementPrintDocumentsSmoke()
         {
+            RunPrintPaperSizeSmoke();
             string previousSignatures = Database.GetSetting("PrintShowSignatures", "True");
             try
             {
@@ -18,7 +72,7 @@ namespace MazandashtInvoiceStudio
                 {
                     InvoiceNumber = "MGMT-PRINT-TEST",
                     CustomerName = "فروشندهٔ آزمایشی",
-                    CustomerCode = "MGMT-01",
+                    CustomerCode = "MGMT-" + Guid.NewGuid().ToString("N"),
                     Status = "صادرشده",
                     IssueDate = DateTime.Today,
                     Options = NewPolicy("purchase")
@@ -72,13 +126,33 @@ namespace MazandashtInvoiceStudio
                     IsLinked = true
                 });
 
+                var historicalInvoice = new Invoice
+                {
+                    InvoiceNumber = "MGMT-HIST-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+                    CustomerName = internalInvoice.CustomerName,
+                    CustomerCode = internalInvoice.CustomerCode,
+                    CustomerPhone = internalInvoice.CustomerPhone,
+                    Status = "صادرشده",
+                    IssueDate = DateTime.Today.AddDays(-10),
+                    Options = NewPolicy("purchase")
+                };
+                historicalInvoice.Lines.Add(new InvoiceLine { ProductName = "کالای سابقهٔ تطبیق", BasketName = "سبد معیار", BasketCount = 2, GrossWeight = 20m, TarePerBasket = .5m, Price = 1000m });
+                historicalInvoice.Payments.Add(new Payment { Method = "نقدی", Amount = 500m, PaymentDate = DateTime.Today.AddDays(-9), IsConfirmed = true });
+                string counterpartyAnalysis = CounterpartyPrintAnalysis.Build(internalInvoice, new[] { historicalInvoice });
+
                 FlowDocument management = ManagementPrintDocument.Printable(internalInvoice);
                 string managementText = new TextRange(management.ContentStart, management.ContentEnd).Text;
                 if (!managementText.Contains("نسخهٔ داخلی مدیریت") || !managementText.Contains("تنظیمات محاسبهٔ اعمال‌شده") ||
-                    !managementText.Contains("وزن خالص دقیق") || !managementText.Contains("تنظیم گردکردن وزن همین ردیف") || !managementText.Contains("فی مؤثر پس از تسهیم") ||
+                    !managementText.Contains("ریز کامل هر ردیف فاکتور") || !managementText.Contains("وزن خالص دقیق") || !managementText.Contains("قاعدهٔ گردکردن") || !managementText.Contains("فی مؤثر پس از تسهیم") ||
                     !managementText.Contains("اثر وزن قابل‌محاسبه بر مبلغ") || !managementText.Contains("اثر تنظیم اعشار در فی") || !managementText.Contains("اثر ثبت قدیمی در ماندهٔ فعلی") || !managementText.Contains("CHK-PRINT-۰۲") ||
-                    !managementText.Contains("BANK-PRINT-۱۷") || !managementText.Contains("مدیر / مافوق حسابدار"))
-                    throw new InvalidOperationException("Management print omitted internal calculations, payment rows, bank allocations, or reviewer signatures.");
+                    !managementText.Contains("BANK-PRINT-۱۷") || !managementText.Contains("تحلیل تطبیقی اسناد طرف‌حساب") || !managementText.Contains("تعداد سبد") || !counterpartyAnalysis.Contains("میانگین ۱ فاکتور پیشین") || !managementText.Contains("مدیر / مافوق حسابدار"))
+                    throw new InvalidOperationException("Management print omitted one-row line details, counterparty analysis, payment rows, bank allocations, or reviewer signatures.");
+                var detailedLineTables = management.Blocks.OfType<Table>()
+                    .Where(table => new TextRange(table.ContentStart, table.ContentEnd).Text.Contains("بار آزمایشی مدیریت"))
+                    .ToArray();
+                if (detailedLineTables.Length != 1 || detailedLineTables[0].Columns.Count != 5 ||
+                    detailedLineTables[0].RowGroups.Sum(group => group.Rows.Count) != 2)
+                    throw new InvalidOperationException("Management print did not keep all calculations for one invoice line in a single five-cell row.");
 
                 FlowDocument customer = InvoiceDocument.Printable(internalInvoice);
                 string customerText = new TextRange(customer.ContentStart, customer.ContentEnd).Text;

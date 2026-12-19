@@ -52,7 +52,18 @@ namespace MazandashtInvoiceStudio.Services
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = @"DROP TABLE WeighbridgeSettlementLines;
+                command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
+DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
+DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
+DROP TABLE IF EXISTS LocalUserAudit;
+DROP TABLE IF EXISTS LocalUsers;
+DROP TABLE IF EXISTS BasketTransactions;
+DROP TABLE WeighbridgeSettlementLines;
 DROP TABLE EvidenceAttachments;
 DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
@@ -107,7 +118,9 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             Assert(SchemaVersion() == 13, "The v13 bank-ledger migration did not complete idempotently.");
             AttachmentUpgrade.Migrate();
             BankTransactionImportUpgrade.Migrate();
-            Assert(SchemaVersion() == 15, "The isolated bank smoke database did not reach its v15 import schema.");
+            BasketLedgerUpgrade.Migrate();
+            MiscellaneousPurchaseUpgrade.Migrate();
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated bank smoke database did not reach the current schema.");
         }
 
         private static int SchemaVersion()

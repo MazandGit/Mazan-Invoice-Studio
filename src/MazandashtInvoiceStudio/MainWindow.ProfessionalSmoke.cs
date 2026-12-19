@@ -18,13 +18,34 @@ namespace MazandashtInvoiceStudio
         {
             int b=Catalog.SaveBasket("UI smoke basket",0.5m);
             int c=Catalog.SaveCargo("UI smoke cargo",2m,1000m);
-            Catalog.AllowBasket(c,b);ReloadCatalog();
+            Catalog.AllowBasket(c,b);
+            int alternateBasket=Catalog.SaveBasket("UI smoke alternate basket",0.75m);
+            Catalog.AllowBasket(c,alternateBasket);
+            Catalog.SaveProductCombination(c,alternateBasket,"UI smoke alternate product");
+            ReloadCatalog();
             var first=invoice.Lines[0];
-            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b));
+            var primaryProduct=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            SetProductComboSelection(primaryProduct);
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             FocusLine(0,0);Pump();
-            var nameEditor=FindChild<TextBox>(LinesGrid.Columns[0].GetCellContent(first));
-            if(nameEditor==null || !nameEditor.IsKeyboardFocusWithin)throw new InvalidOperationException("Display-name editor did not receive focus.");
+            var rowProductCombo=FindChild<ComboBox>(LinesGrid.Columns[0].GetCellContent(first));
+            if(rowProductCombo==null || !rowProductCombo.IsEditable || !rowProductCombo.IsTextSearchEnabled ||
+                !rowProductCombo.Items.Cast<CatalogProduct>().Any(p=>p.CargoId==c && p.BasketId==alternateBasket))
+                throw new InvalidOperationException("Invoice row product dropdown is not editable or does not list active catalog combinations.");
+            rowProductCombo.SelectedItem=rowProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==alternateBasket);
+            Pump();
+            if(first.ProductName!="UI smoke alternate product" || first.CargoId!=c || first.BasketId!=alternateBasket ||
+                first.BasketName!="UI smoke alternate basket" || first.TarePerBasket!=0.75m)
+                throw new InvalidOperationException("Changing the invoice-row product dropdown did not refresh that row's catalog snapshot.");
+            if(!CommitGrid(LinesGrid))throw new InvalidOperationException("Invoice row product dropdown did not commit.");
+            FocusLine(0,0);Pump();
+            rowProductCombo=FindChild<ComboBox>(LinesGrid.Columns[0].GetCellContent(first));
+            rowProductCombo.SelectedItem=rowProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            Pump();
+            if(first.ProductName!=primaryProduct.Name || first.BasketId!=b || first.TarePerBasket!=0.5m)
+                throw new InvalidOperationException("Changing the invoice-row product dropdown back did not restore its catalog snapshot.");
+            var nameEditor=FindChild<TextBox>(rowProductCombo);
+            if(nameEditor==null || !nameEditor.IsKeyboardFocusWithin)throw new InvalidOperationException("Editable invoice-row product name did not receive focus.");
             nameEditor.Text="تامسون ممتاز — نام دلخواه کاربر";RaiseKey(Key.Enter);Pump();
             if(first.ProductName!="تامسون ممتاز — نام دلخواه کاربر" || first.CargoId!=c || first.BasketId!=b || first.TarePerBasket!=0.5m)
                 throw new InvalidOperationException("User display name changed catalog identity or was not saved.");

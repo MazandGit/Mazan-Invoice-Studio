@@ -1,4 +1,5 @@
 using System;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -14,12 +15,23 @@ namespace MazandashtInvoiceStudio
     {
         internal void RunWorkspaceSmoke()
         {
-            ShowSettingsHub();Pump();var tabs=InlineContent.Content as TabControl;
-            if(tabs==null || tabs.Items.Count!=6 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Workspace tabs created extra windows or omitted a settings area.");
+            SettingsNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();var tabs=InlineContent.Content as TabControl;
+            if(tabs==null || tabs.Items.Count!=6 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Base-data navigation did not open the complete settings hub in its definition section.");
+            var navigationButtons=(NavigationScroll.Content as StackPanel)?.Children.OfType<Button>().ToArray();
+            string settingsName=System.Windows.Automation.AutomationProperties.GetName(SettingsNavButton);
+            if(navigationButtons==null || navigationButtons.Length!=10 || !navigationButtons.Any(button=>ReferenceEquals(button,SettingsNavButton)) ||
+                navigationButtons.Any(button=>new[]{"ProductNavButton","BasketNavButton","CargoNavButton","TransferNavButton"}.Contains(button.Name)) ||
+                string.IsNullOrWhiteSpace(settingsName) || !settingsName.Contains("اطلاعات پایه"))
+                throw new InvalidOperationException("Catalog shortcuts were not consolidated into the accessible base-data navigation item.");
+            if(string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) || ReminderManagerButton==null || CalculatorLauncherButton==null)throw new InvalidOperationException("Jalali clock, reminder, or standalone calculator controls did not initialize.");
+            if(!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"MazandashtCalculator.exe")))throw new InvalidOperationException("Standalone calculator executable was not bundled beside the invoice workspace.");
             var communicationSettings=((TabItem)tabs.Items[5]).Content as DockPanel;
             if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
-            if(definitions==null || definitions.Items.Count!=6)throw new InvalidOperationException("Six base-data definition groups are not available.");
+            string[] baseDataSections={"حساب اشخاص","سبدها","انواع مرکبات / نوع بار","محصولات (ترکیب مرکبات و سبد)","بانک‌ها","روش‌های پرداخت"};
+            if(definitions==null || definitions.Items.Count!=baseDataSections.Length ||
+                baseDataSections.Any(section=>!definitions.Items.OfType<TabItem>().Any(tab=>string.Equals(Convert.ToString(tab.Header),section,StringComparison.Ordinal))))
+                throw new InvalidOperationException("Base-data hub omitted accounts, baskets, cargo/product details, banks, or payment methods.");
             ((CustomerManagerWindow)((TabItem)definitions.Items[0]).Content).RunAccountUiSmoke();Pump();SaveWorkspaceImage("v090-accounts.png");
             var basketPanel=(DockPanel)((TabItem)definitions.Items[1]).Content;
             var basketTop=(StackPanel)basketPanel.Children[0];
@@ -27,19 +39,34 @@ namespace MazandashtInvoiceStudio
             var addBasket=basketActions.Children.OfType<Button>().FirstOrDefault(button=>button.Name=="AddDefinitionRowButton");
             var registerBasket=basketActions.Children.OfType<Button>().FirstOrDefault(button=>button.Name=="DefinitionCommitButton");
             var basketGrid=((Grid)basketPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
-            if(addBasket==null || registerBasket==null || !basketGrid.Columns.Any(column=>Convert.ToString(column.Header)=="رنگ سبد"))
-                throw new InvalidOperationException("Basket editor is missing explicit add/register controls or color selector.");
+            string[] basketFields={"نام سبد","وزن خالی (کیلوگرم)","رنگ سبد","وضعیت"};
+            if(addBasket==null || registerBasket==null || basketFields.Any(field=>!basketGrid.Columns.Any(column=>Convert.ToString(column.Header)==field)))
+                throw new InvalidOperationException("Base-data basket editor omitted name, tare, color, or active status.");
             int basketRows=basketGrid.Items.Count;
+            var sortedBasketView=basketGrid.ItemsSource as DataView;
+            if(sortedBasketView==null)throw new InvalidOperationException("The base-data basket table is not bound to its editable data view.");
+            sortedBasketView.Sort="Name ASC";
             addBasket.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
-            if(basketGrid.Items.Count!=basketRows+1)throw new InvalidOperationException("Add basket row button did not create an editable row.");
+            if(basketGrid.Items.Count!=basketRows+1 || sortedBasketView.Sort.Length!=0 ||
+               !ReferenceEquals(basketGrid.Items[0],basketGrid.SelectedItem))
+                throw new InvalidOperationException("Add basket row button did not clear sorting, insert, and select the new editable row at the top of the table.");
             int refreshCargo=Catalog.SaveCargo("Tab refresh citrus",0m,0m);
             int refreshBasket=Catalog.SaveBasket("Tab refresh basket",0.375m);
+            definitions.SelectedIndex=2;Pump();
+            var cargoPanel=(DockPanel)((TabItem)definitions.Items[2]).Content;
+            var cargoGrid=((Grid)cargoPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
+            string[] cargoFields={"نام مرکبات","افت درصد","فی پیش‌فرض","وضعیت"};
+            if(cargoFields.Any(field=>!cargoGrid.Columns.Any(column=>Convert.ToString(column.Header)==field)))
+                throw new InvalidOperationException("Base-data cargo definitions omitted default loss, price, or active status.");
             definitions.SelectedIndex=3;Pump();
             var productPanel=(DockPanel)((TabItem)definitions.Items[3]).Content;
             var productGrid=((Grid)productPanel.Children.OfType<Grid>().First()).Children.OfType<DataGrid>().First();
-            if(!productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="سبد انتخابی" && column is DataGridComboBoxColumn) ||
+            string[] productFields={"نوع مرکبات","سبد انتخابی","وزن خالی سبد","نام محصول","وضعیت"};
+            if(productFields.Any(field=>!productGrid.Columns.Any(column=>Convert.ToString(column.Header)==field)) ||
+               !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="نوع مرکبات" && column is DataGridComboBoxColumn) ||
+               !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="سبد انتخابی" && column is DataGridComboBoxColumn) ||
                !productGrid.Columns.Any(column=>Convert.ToString(column.Header)=="وزن خالی سبد" && column.IsReadOnly))
-                throw new InvalidOperationException("Product editor does not select a registered basket or derive its tare as read-only.");
+                throw new InvalidOperationException("Product editor omitted its cargo, basket, derived tare, display name, or active status fields.");
             var cargoColumn=productGrid.Columns.OfType<DataGridComboBoxColumn>().Single(column=>Convert.ToString(column.Header)=="نوع مرکبات");
             var basketColumn=productGrid.Columns.OfType<DataGridComboBoxColumn>().Single(column=>Convert.ToString(column.Header)=="سبد انتخابی");
             if(!cargoColumn.ItemsSource.Cast<Models.CargoType>().Any(item=>item.Id==refreshCargo) || !basketColumn.ItemsSource.Cast<Models.Basket>().Any(item=>item.Id==refreshBasket))
@@ -60,15 +87,15 @@ namespace MazandashtInvoiceStudio
             int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
             var messagePanel=(DockPanel)BuildInvoiceCommunicationPanel(invoice);var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();var messageFields=(StackPanel)messageScroll.Content;var messageText=messageFields.Children.OfType<TextBox>().Last();
             if(!messageText.Text.Contains(PersianText.Digits(invoice.InvoiceNumber)))throw new InvalidOperationException("Invoice communication composer does not include the Persian-formatted invoice number.");
-            Preview_Click(this,new RoutedEventArgs());Pump();var invoicePreview=InlineContent.Content as DockPanel;var previewButtons=invoicePreview?.Children.OfType<WrapPanel>().SelectMany(panel=>panel.Children.OfType<Button>()).Select(button=>Convert.ToString(button.Content)).ToArray();
-            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1 || previewButtons==null || !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF"))throw new InvalidOperationException("Read-only invoice preview or PNG/PDF export controls failed.");InlineClose_Click(this,new RoutedEventArgs());
-            PreviewManagement_Click(this,new RoutedEventArgs());Pump();var managementViewer=InlineContent.Content as FlowDocumentPageViewer;var managementDocument=managementViewer?.Document as System.Windows.Documents.FlowDocument;
-            if(managementDocument==null || !new System.Windows.Documents.TextRange(managementDocument.ContentStart,managementDocument.ContentEnd).Text.Contains("نسخهٔ داخلی مدیریت"))throw new InvalidOperationException("Internal management preview did not open the persisted report.");InlineClose_Click(this,new RoutedEventArgs());
+            Preview_Click(this,new RoutedEventArgs());Pump();var invoicePreview=InlineContent.Content as DockPanel;var invoiceToolbar=invoicePreview?.Children.OfType<WrapPanel>().SingleOrDefault();var previewButtons=invoiceToolbar?.Children.OfType<Button>().Select(button=>Convert.ToString(button.Content)).ToArray();
+            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1 || previewButtons==null || !previewButtons.Contains("چاپ…") || !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF") || !previewButtons.Contains("تناسب با پهنای صفحه") || !invoiceToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")))throw new InvalidOperationException("Read-only invoice preview, print action, paper-size label, fit-to-width zoom or PNG/PDF export controls failed.");InlineClose_Click(this,new RoutedEventArgs());
+            PreviewManagement_Click(this,new RoutedEventArgs());Pump();var managementPreview=InlineContent.Content as DockPanel;var managementViewer=managementPreview?.Children.OfType<FlowDocumentPageViewer>().SingleOrDefault();var managementDocument=managementViewer?.Document as System.Windows.Documents.FlowDocument;var managementToolbar=managementPreview?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if(managementDocument==null || managementToolbar==null || !new System.Windows.Documents.TextRange(managementDocument.ContentStart,managementDocument.ContentEnd).Text.Contains("نسخهٔ داخلی مدیریت") || !managementToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="تناسب با پهنای صفحه") || !managementToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="چاپ…") || !managementToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")))throw new InvalidOperationException("Internal management preview, print button, paper-size label, or fit-to-width zoom controls did not open.");InlineClose_Click(this,new RoutedEventArgs());
             Settlement_Click(this,new RoutedEventArgs());Pump();var settlementPanel=InlineContent.Content as StackPanel;var settlementGrids=settlementPanel?.Children.OfType<DataGrid>().ToArray();
             if(settlementGrids==null || settlementGrids.Length<2 || !settlementGrids[0].Columns.Any(column=>Convert.ToString(column.Header)=="رسید") || !settlementGrids[0].Columns.Any(column=>Convert.ToString(column.Header)=="چاپ") || !settlementGrids[1].Columns.Any(column=>Convert.ToString(column.Header)=="برگه") || !settlementGrids[1].Columns.Any(column=>Convert.ToString(column.Header)=="چاپ"))
                 throw new InvalidOperationException("Per-row payment and bank-allocation preview/print controls are missing from settlement.");
-            InlineClose_Click(this,new RoutedEventArgs());PreviewPaymentReceipt(invoice,receiptSmokePayment);Pump();var receiptViewer=InlineContent.Content as FlowDocumentPageViewer;var receiptDocument=receiptViewer?.Document as System.Windows.Documents.FlowDocument;
-            if(receiptDocument==null || !new System.Windows.Documents.TextRange(receiptDocument.ContentStart,receiptDocument.ContentEnd).Text.Contains("آزمون رسید مستقل"))throw new InvalidOperationException("Stored per-row payment receipt preview failed.");InlineClose_Click(this,new RoutedEventArgs());
+            InlineClose_Click(this,new RoutedEventArgs());PreviewPaymentReceipt(invoice,receiptSmokePayment);Pump();var receiptPreview=InlineContent.Content as DockPanel;var receiptViewer=receiptPreview?.Children.OfType<FlowDocumentPageViewer>().SingleOrDefault();var receiptDocument=receiptViewer?.Document as System.Windows.Documents.FlowDocument;var receiptToolbar=receiptPreview?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if(receiptDocument==null || receiptToolbar==null || !new System.Windows.Documents.TextRange(receiptDocument.ContentStart,receiptDocument.ContentEnd).Text.Contains("آزمون رسید مستقل") || !receiptToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="چاپ…"))throw new InvalidOperationException("Stored per-row payment receipt preview or its print toolbar failed.");InlineClose_Click(this,new RoutedEventArgs());
             if(!AmountWordsSummary.Text.Contains(invoice.Options.Currency))throw new InvalidOperationException("Money in words not displayed.");
             SaveWorkspaceImage("v06-workspace.png");ShowSettingsHub(0);Pump();SaveWorkspaceImage("v06-base-data.png");InlineClose_Click(this,new RoutedEventArgs());
         }

@@ -14,6 +14,7 @@ namespace MazandashtInvoiceStudio.Services
     internal sealed class OperationalSnapshot
     {
         internal readonly List<Invoice> Invoices=new List<Invoice>();
+        internal readonly List<MiscellaneousPurchaseDocument> MiscellaneousPurchases=new List<MiscellaneousPurchaseDocument>();
         internal readonly Dictionary<string,ProductVolume> Volumes=new Dictionary<string,ProductVolume>(StringComparer.Ordinal);
     }
     internal static class OperationalLedger
@@ -52,6 +53,7 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 foreach(BankTransactionAllocation allocation in BankTransactionLedgerService.LoadAllActiveAllocations(c,tx))
                     if(invoices.TryGetValue(allocation.InvoiceUid,out Invoice allocationInvoice))allocationInvoice.BankTransactionAllocations.Add(allocation);
+                snapshot.MiscellaneousPurchases.AddRange(MiscellaneousPurchaseService.ReadAll(c,tx,includeDrafts));
                 tx.Commit();
             }
             snapshot.Invoices.AddRange(invoices.Values);return snapshot;

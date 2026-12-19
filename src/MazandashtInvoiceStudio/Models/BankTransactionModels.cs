@@ -42,6 +42,7 @@ namespace MazandashtInvoiceStudio.Models
         public string ReceiptEvidenceLabel => HasReceiptEvidence ? "مشاهده / تغییر رسید" : "افزودن تصویر رسید";
         public decimal AllocatedAmount { get; set; }
         public decimal AllocatedToCurrentInvoiceAmount { get; set; }
+        public decimal AllocatedToCurrentMiscPurchaseAmount { get; set; }
         public bool IsImported => !string.IsNullOrWhiteSpace(SourceFileName);
         public string SourceLocation => (string.IsNullOrWhiteSpace(SourceFileName) ? "دفتر دستی" : SourceFileName) +
             (string.IsNullOrWhiteSpace(SourceSheet) ? "" : " / " + SourceSheet) +

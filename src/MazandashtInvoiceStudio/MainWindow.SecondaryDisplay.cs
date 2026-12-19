@@ -99,7 +99,7 @@ namespace MazandashtInvoiceStudio
         {
             if (loadDashboard == null) throw new ArgumentNullException(nameof(loadDashboard));
             load = loadDashboard;
-            Title = "میزکار مازندشت — نمایشگر دوم";
+            Title = "MindMazan — نمایشگر دوم";
             Width = bounds.Width;
             Height = bounds.Height;
             Left = bounds.Left;
@@ -140,8 +140,8 @@ namespace MazandashtInvoiceStudio
             header.Children.Add(controls);
             root.Children.Add(header);
 
-            var metrics = new UniformGrid { Columns = 4, Rows = 2, Margin = new Thickness(0, 0, 0, 14) };
-            string[] metricTitles = { "خرید ثبت‌شده", "فروش ثبت‌شده", "مطالبات", "بدهی", "پرداخت ثبت‌شده", "دریافت ثبت‌شده", "وزن خالص خرید", "سبد خرید" };
+            var metrics = new UniformGrid { Columns = 5, Rows = 2, Margin = new Thickness(0, 0, 0, 14) };
+            string[] metricTitles = { "خرید کل ثبت‌شده", "خرید متفرقه", "فروش ثبت‌شده", "مطالبات", "بدهی", "پرداخت ثبت‌شده", "دریافت ثبت‌شده", "وزن خالص خرید", "سبد خرید" };
             metricValues = new TextBlock[metricTitles.Length];
             for (int index = 0; index < metricTitles.Length; index++)
             {
@@ -168,7 +168,7 @@ namespace MazandashtInvoiceStudio
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             lists.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             lists.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            lists.Children.Add(SectionTitle("فاکتورهای اخیر"));
+            lists.Children.Add(SectionTitle("اسناد اخیر"));
             var pendingTitle = SectionTitle("پرداخت‌ها و وصول‌های در انتظار بررسی");
             Grid.SetColumn(pendingTitle, 1);
             lists.Children.Add(pendingTitle);
@@ -209,10 +209,10 @@ namespace MazandashtInvoiceStudio
                 var data = await load(Convert.ToString(currencyChoice.SelectedItem), periodChoice.SelectedIndex);
                 if (!IsVisible || current != generation) return;
                 string currency = Convert.ToString(currencyChoice.SelectedItem);
-                decimal[] values = { data.Purchases, data.Sales, data.Receivables, data.Payables, data.Paid, data.Received, data.NetPurchased, data.Baskets };
+                decimal[] values = { data.Purchases, data.MiscPurchases, data.Sales, data.Receivables, data.Payables, data.Paid, data.Received, data.NetPurchased, data.Baskets };
                 for (int index = 0; index < values.Length; index++)
                 {
-                    string unit = index == 6 ? " کیلوگرم" : index == 7 ? " عدد" : " " + currency;
+                    string unit = index == 7 ? " کیلوگرم" : index == 8 ? " عدد" : " " + currency;
                     metricValues[index].Text = PersianText.Digits(values[index].ToString("#,0.##", CultureInfo.InvariantCulture)) + unit;
                 }
                 recentGrid.ItemsSource = data.Recent.DefaultView;
@@ -250,7 +250,7 @@ namespace MazandashtInvoiceStudio
             };
             grid.AutoGeneratingColumn += (sender, args) =>
             {
-                if (args.PropertyName == "شناسه") args.Cancel = true;
+                if (args.PropertyName == "شناسه" || args.PropertyName == "تاریخ مرتب‌سازی") args.Cancel = true;
                 else args.Column.MinWidth = 90;
             };
             return grid;

@@ -12,11 +12,11 @@
     <Version>$(MazanProductVersion)</Version>
     <Company>مجید عیسی پور - مازندشت</Company>
     <Authors>مجید عیسی پور</Authors>
-    <Description>میز کار تخصصی ثبت، صدور و گزارش‌گیری صورتحساب مازندشت</Description>
+    <Description>MindMazan — میزکار مالی، ثبت و صدور فاکتور مازندشت</Description>
     <AssemblyVersion>$(MazanProductVersion).0</AssemblyVersion>
     <FileVersion>$(MazanProductVersion).0</FileVersion>
     <RootNamespace>MazandashtInvoiceStudio</RootNamespace>
-    <ApplicationIcon />
+    <ApplicationIcon>Assets\MindMazan.ico</ApplicationIcon>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>
   <ItemGroup>
@@ -32,9 +32,18 @@
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
     <PackageReference Include="ClosedXML" Version="0.102.3" />
   </ItemGroup>
-  <ItemGroup><Resource Include="Assets\Logo_MazanDasht.png" /><Resource Include="Assets\Fonts\*.ttf" /><Content Include="Assets\Fonts\OFL.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
+  <ItemGroup><Resource Include="Assets\Logo_MazanDasht.png" /><Resource Include="Assets\MindMazan.ico" /><Resource Include="Assets\MindMazanIcon.png" /><Resource Include="Assets\Fonts\*.ttf" /><Content Include="Assets\Fonts\OFL.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MazandashtInvoiceStudio.Core\MazandashtInvoiceStudio.Core.csproj" />
+    <ProjectReference Include="..\MazandashtCalculator\MazandashtCalculator.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <Target Name="CopyStandaloneCalculator" AfterTargets="Build">
+    <PropertyGroup>
+      <CalculatorExecutable>$(MSBuildThisFileDirectory)..\MazandashtCalculator\bin\$(Configuration)\$(TargetFramework)\MazandashtCalculator.exe</CalculatorExecutable>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(CalculatorExecutable)')" Text="The standalone MindMazan calculator was not built: $(CalculatorExecutable)" />
+    <Copy SourceFiles="$(CalculatorExecutable)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(CalculatorExecutable).config" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('$(CalculatorExecutable).config')" />
+  </Target>
 </Project>
 

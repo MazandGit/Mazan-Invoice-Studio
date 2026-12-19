@@ -25,7 +25,9 @@ namespace MazandashtInvoiceStudio
             var cargo=Catalog.Loads();cargo.Insert(0,new CargoType {Id=0,Name="همهٔ مرکبات"});CargoFilterChoice.ItemsSource=cargo;CargoFilterChoice.SelectedIndex=0;
             var baskets=Catalog.Baskets();baskets.Insert(0,new Basket {Id=0,Name="همهٔ سبدها"});BasketFilterChoice.ItemsSource=baskets;BasketFilterChoice.SelectedIndex=0;
             updatingCatalogFilters=false;
-            SetProductComboItems(Catalog.Products());
+            var productChoices=Catalog.Products();
+            LinesGrid.Tag=productChoices;
+            SetProductComboItems(productChoices);
             QuickBasketChoice.ItemsSource=Catalog.Baskets();
         }
         private void CargoChanged(object sender, SelectionChangedEventArgs e)

@@ -25,6 +25,9 @@ namespace MazandashtInvoiceStudio.Models
         public decimal LossPercent { get; set; }
         public decimal Price { get; set; }
         public string DisplayLabel => Name;
+        public string InvoiceRowLabel => (Name ?? "") +
+            (string.IsNullOrWhiteSpace(CargoName) ? "" : " · " + CargoName) +
+            (string.IsNullOrWhiteSpace(BasketName) ? "" : " · " + BasketName);
     }
 
     public sealed class Basket

@@ -1,4 +1,4 @@
-# مشخصات محصول — Mazandasht Invoice Studio
+# مشخصات محصول — MindMazan
 
 ## 1. هدف محصول
 

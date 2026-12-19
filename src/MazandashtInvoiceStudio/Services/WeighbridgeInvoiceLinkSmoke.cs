@@ -35,7 +35,12 @@ namespace MazandashtInvoiceStudio.Services
                 long paymentsBeforeManual = Count("Payments");
                 long customersBeforeManual = Count("Customers");
                 long keysBeforeManual = Count("FinancialImportKeys");
-                WeighbridgeLedgerService.SaveManual(Entry(defaults, "پرتقال آزمایشی", "3", "100.125001"));
+                string firstManualBackup = WeighbridgeLedgerService.SaveManual(
+                    Entry(defaults, "پرتقال آزمایشی", "3", "100.125001"), out string firstManualRecordId);
+                Assert(!string.IsNullOrWhiteSpace(firstManualBackup) && File.Exists(firstManualBackup) &&
+                    !string.IsNullOrWhiteSpace(firstManualRecordId) &&
+                    WeighbridgeLedgerService.LoadRows().Any(row => row.RecordId == firstManualRecordId),
+                    "Manual weighbridge save did not return its persisted record ID separately from the backup path.");
                 WeighbridgeLedgerEntry secondDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "purchase", time.AddSeconds(1));
                 WeighbridgeLedgerService.SaveManual(Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5"));
                 WeighbridgeLedgerEntry saleDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "sale", time.AddSeconds(2));
@@ -50,6 +55,7 @@ namespace MazandashtInvoiceStudio.Services
                     "Selecting a party did not return only its available rows for the matching invoice direction.");
                 WeighbridgeLedgerRecord first = available.Single(row => row.ProductDisplay == "پرتقال آزمایشی");
                 WeighbridgeLedgerRecord second = available.Single(row => row.ProductDisplay == "نارنگی آزمایشی");
+                Assert(first.RecordId == firstManualRecordId, "The returned manual-record ID did not identify the selected ledger row.");
 
                 Invoice invoice = NewInvoice(accountCode, accountName, "خرید");
                 invoice.Lines.Add(Line(first, 1000m));
