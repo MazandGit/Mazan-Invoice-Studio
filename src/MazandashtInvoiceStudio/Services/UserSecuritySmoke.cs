@@ -31,19 +31,17 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", fixture);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
+                bool legacySchemaHasParentColumn = false;
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = @"CREATE TABLE LocalUsers(
-    UserId TEXT PRIMARY KEY NOT NULL,Username TEXT NOT NULL COLLATE NOCASE UNIQUE,DisplayName TEXT NOT NULL,
-    Role TEXT NOT NULL CHECK(Role IN ('administrator','accountant','operator','viewer')),
-    PasswordSalt BLOB NOT NULL,PasswordHash BLOB NOT NULL,PasswordIterations INTEGER NOT NULL CHECK(PasswordIterations>=100000),
-    RecoverySalt BLOB NOT NULL,RecoveryHash BLOB NOT NULL,IsActive INTEGER NOT NULL DEFAULT 1 CHECK(IsActive IN (0,1)),
-    FailedLoginCount INTEGER NOT NULL DEFAULT 0 CHECK(FailedLoginCount>=0),LockedUntilUtc TEXT,CreatedAtUtc TEXT NOT NULL,UpdatedAtUtc TEXT NOT NULL);
-CREATE TABLE LocalUserAudit(EventId INTEGER PRIMARY KEY AUTOINCREMENT,UserId TEXT NOT NULL,EventType TEXT NOT NULL,
-    ActorUserId TEXT NOT NULL DEFAULT '',CreatedAtUtc TEXT NOT NULL,Details TEXT NOT NULL DEFAULT '');";
-                    command.ExecuteNonQuery();
+                    command.CommandText = "PRAGMA table_info(LocalUsers)";
+                    using (var reader = command.ExecuteReader())
+                        while (reader.Read())
+                            if (string.Equals(reader.GetString(1), "ParentUserId", StringComparison.OrdinalIgnoreCase)) legacySchemaHasParentColumn = true;
                 }
+                Assert(!legacySchemaHasParentColumn,
+                    "The isolated database did not retain the pre-hierarchy local-user schema for migration coverage.");
                 UserSecurityService.Initialize();
                 bool parentColumnAdded = false;
                 using (var connection = Database.Open())
