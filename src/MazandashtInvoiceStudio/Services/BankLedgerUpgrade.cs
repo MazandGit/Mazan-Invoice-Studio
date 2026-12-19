@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Services
         internal static void Migrate()
         {
             int version = ReadVersion();
-            if (version > 15)
+            if (version > Database.CurrentSchemaVersion)
                 throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
             if (version < 12)
                 throw new InvalidOperationException("برای مهاجرت دفتر بانکی، مهاجرت‌های نسخه ۱۱ و ۱۲ باید کامل باشند.");
@@ -79,9 +79,9 @@ namespace MazandashtInvoiceStudio.Services
                     version = Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
                 }
 
-                if (version > 13)
+                if (version > Database.CurrentSchemaVersion)
                     throw new InvalidOperationException("پایگاه داده هنگام مهاجرت به نسخه جدیدتری تغییر کرد؛ این نسخه اجازه تغییر آن را ندارد.");
-                if (version == 13)
+                if (version >= 13)
                 {
                     transaction.Commit();
                     return;

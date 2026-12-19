@@ -23,12 +23,14 @@ namespace MazandashtInvoiceStudio
         public MainWindow()
         {
             InitializeComponent();
+            UserManagementNavButton.Visibility = UserSecurityService.HasPermission(AppPermission.ManageUsers)
+                ? Visibility.Visible : Visibility.Collapsed;
             LoadCustomers();
             ReloadCatalog();
             NewInvoice();
             ShowDashboardCore();
-            Loaded+=(sender,args)=>{if(dashboardActive){dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();}};
-            Closed+=(sender,args)=>{dashboardClosed=true;++dashboardGeneration;dashboardSlideTimer?.Stop();CancelDashboardFeedRefresh();};
+            Loaded+=(sender,args)=>{InitializeReminderClock();if(dashboardActive){dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();}};
+            Closed+=(sender,args)=>{reminderClockTimer?.Stop();dashboardClosed=true;++dashboardGeneration;dashboardSlideTimer?.Stop();CancelDashboardFeedRefresh();};
         }
 
         private void LoadCustomers()

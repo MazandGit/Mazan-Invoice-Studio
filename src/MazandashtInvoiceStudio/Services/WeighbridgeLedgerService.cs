@@ -119,6 +119,11 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
             return WeighbridgeImportService.SaveManualEntry(entry);
         }
 
+        public static string SaveManual(WeighbridgeLedgerEntry entry, out string recordId)
+        {
+            return WeighbridgeImportService.SaveManualEntry(entry, out recordId);
+        }
+
         private static string Value(IDictionary<string, string> payload, string key)
         {
             string value;

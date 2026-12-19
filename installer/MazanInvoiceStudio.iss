@@ -1,4 +1,4 @@
-#define MyAppName "مازندشت - میز کار صورتحساب"
+#define MyAppName "MindMazan - فاکتور و حساب مازندشت"
 #define MyAppExePath SourcePath + "\..\src\MazandashtInvoiceStudio\bin\Release\net48\MazandashtInvoiceStudio.exe"
 #dim MyAppVersionParts[4]
 #define MyAppFileVersion GetVersionComponents(MyAppExePath, MyAppVersionParts[0], MyAppVersionParts[1], MyAppVersionParts[2], MyAppVersionParts[3])
@@ -13,7 +13,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppCopyright=طراحی و توسعه: مجید عیسی پور
-AppComments=سامانه تخصصی ثبت، صدور و گزارش‌گیری صورتحساب مازندشت
+AppComments=MindMazan — سامانه ثبت، صدور و گزارش‌گیری صورتحساب مازندشت
 InfoBeforeFile=ABOUT_FA.txt
 DefaultDirName={autopf}\Mazan Invoice Studio
 DefaultGroupName={#MyAppName}
@@ -23,7 +23,7 @@ ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
 MinVersion=6.3.9600
 OutputDir=..\artifacts\installer
-OutputBaseFilename=MazanInvoiceStudio-Setup-x64-{#MyAppVersion}
+OutputBaseFilename=MindMazan-Setup-x64-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -43,8 +43,8 @@ Name: "desktopicon"; Description: "ایجاد میانبر روی دسکتاپ";
 Source: "..\src\MazandashtInvoiceStudio\bin\Release\net48\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "اجرای {#MyAppName}"; Flags: postinstall nowait skipifsilent

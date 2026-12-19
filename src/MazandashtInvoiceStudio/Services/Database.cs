@@ -11,6 +11,8 @@ namespace MazandashtInvoiceStudio.Services
 {
     public static class Database
     {
+        internal const int CurrentSchemaVersion = MiscellaneousPurchaseUpgrade.Version;
+
         public static string DataDirectory
         {
             get
@@ -39,7 +41,7 @@ namespace MazandashtInvoiceStudio.Services
                         if(Convert.ToInt32(q.ExecuteScalar())>0) {q.CommandText="SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";existingVersion=Convert.ToInt32(q.ExecuteScalar());}
                     }
                 }
-                if(existingVersion>15)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
+                if(existingVersion>CurrentSchemaVersion)throw new InvalidOperationException("پایگاه داده متعلق به نسخه جدیدتری است؛ این نسخه اجازه تغییر آن را ندارد.");
                 if(existingVersion<5)DatabaseBackupService.CreateBackup(Path.Combine(DatabaseBackupService.BackupDirectory,"BeforeUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff")+".db"));
             }
             using (var connection = new SQLiteConnection(ConnectionString))
@@ -156,6 +158,8 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             BankLedgerUpgrade.Migrate();
             AttachmentUpgrade.Migrate();
             BankTransactionImportUpgrade.Migrate();
+            BasketLedgerUpgrade.Migrate();
+            MiscellaneousPurchaseUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -175,6 +179,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             SeedPaymentMethod("کارتخوان", 3);
             SeedPaymentMethod("تهاتر", 4);
             SeedPaymentMethod("سایر", 5);
+            SeedDefaultBanks();
             MazandashtInvoiceStudio.PaymentMethods.Reload();
             MazandashtInvoiceStudio.BankMethods.Reload();
         }
@@ -188,6 +193,70 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                 command.Parameters.AddWithValue("@name", name);
                 command.Parameters.AddWithValue("@sortOrder", sortOrder);
                 command.ExecuteNonQuery();
+            }
+        }
+
+        private static void SeedDefaultBanks()
+        {
+            var banks = new[]
+            {
+                Tuple.Create("بانک ملی ایران", true),
+                Tuple.Create("بانک سپه", true),
+                Tuple.Create("بانک ملت", true),
+                Tuple.Create("بانک تجارت", true),
+                Tuple.Create("بانک صادرات ایران", true),
+                Tuple.Create("بانک رفاه کارگران", true),
+                Tuple.Create("بانک کشاورزی", true),
+                Tuple.Create("بانک مسکن", true),
+                Tuple.Create("بانک صنعت و معدن", true),
+                Tuple.Create("بانک توسعه صادرات ایران", true),
+                Tuple.Create("بانک توسعه تعاون", true),
+                Tuple.Create("پست بانک ایران", true),
+                Tuple.Create("بانک اقتصاد نوین", true),
+                Tuple.Create("بانک پارسیان", true),
+                Tuple.Create("بانک پاسارگاد", true),
+                Tuple.Create("بانک سامان", true),
+                Tuple.Create("بانک کارآفرین", true),
+                Tuple.Create("بانک سرمایه", true),
+                Tuple.Create("بانک سینا", true),
+                Tuple.Create("بانک شهر", true),
+                Tuple.Create("بانک دی", true),
+                Tuple.Create("بانک گردشگری", true),
+                Tuple.Create("بانک ایران زمین", true),
+                Tuple.Create("بانک خاورمیانه", true),
+                Tuple.Create("بانک قرض‌الحسنه مهر ایران", true),
+                Tuple.Create("بانک قرض‌الحسنه رسالت", true),
+                Tuple.Create("بانک آینده", true),
+                Tuple.Create("بانک ایران و ونزوئلا", true),
+                Tuple.Create("مؤسسه اعتباری ملل", true),
+                // Historical merged institutions remain available in setup for legacy matching,
+                // but are not offered for new payment entries unless an administrator reactivates them.
+                Tuple.Create("بانک انصار", false),
+                Tuple.Create("بانک قوامین", false),
+                Tuple.Create("بانک مهر اقتصاد", false),
+                Tuple.Create("بانک حکمت ایرانیان", false),
+                Tuple.Create("مؤسسه اعتباری کوثر", false),
+                Tuple.Create("مؤسسه اعتباری نور", false),
+                Tuple.Create("مؤسسه اعتباری توسعه", false),
+                Tuple.Create("مؤسسه اعتباری کاسپین", false),
+                Tuple.Create("بانک تات", false)
+            };
+
+            using (var connection = Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "INSERT OR IGNORE INTO Banks(Name,IsActive,SortOrder) VALUES(@name,@active,@order)";
+                for (int index = 0; index < banks.Length; index++)
+                {
+                    command.Parameters.Clear();
+                    command.Parameters.AddWithValue("@name", banks[index].Item1);
+                    command.Parameters.AddWithValue("@active", banks[index].Item2 ? 1 : 0);
+                    command.Parameters.AddWithValue("@order", index);
+                    command.ExecuteNonQuery();
+                }
+                transaction.Commit();
             }
         }
 

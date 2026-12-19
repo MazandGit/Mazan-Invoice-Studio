@@ -178,6 +178,13 @@ namespace MazandashtInvoiceStudio.Services
 
         public static string SaveManualEntry(WeighbridgeLedgerEntry entry)
         {
+            string ignoredRecordId;
+            return SaveManualEntry(entry, out ignoredRecordId);
+        }
+
+        public static string SaveManualEntry(WeighbridgeLedgerEntry entry, out string recordId)
+        {
+            recordId = null;
             if (entry == null) throw new ArgumentNullException(nameof(entry));
             if (string.IsNullOrWhiteSpace(entry.VehiclePlate))
                 throw new InvalidOperationException("شماره پلاک ایرانی برای ثبت دستی باسکول الزامی است.");
@@ -227,7 +234,10 @@ namespace MazandashtInvoiceStudio.Services
             operation.EventDescription = "ثبت دستی از دفتر عملیاتی باسکول";
             operation.SourceRows = "ثبت دستی";
             operation.CalculateCumulativeOutbound = true;
-            return Commit(plan);
+            string savedRecordId = operation.RecordId;
+            string backupPath = Commit(plan);
+            recordId = savedRecordId;
+            return backupPath;
         }
 
         public static string Commit(WeighbridgeImportPlan plan) => CommitBatch(new[] { plan });

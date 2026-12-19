@@ -13,7 +13,7 @@ namespace MazandashtInvoiceStudio.Services
     /// </summary>
     internal static class BankTransactionImportUpgrade
     {
-        internal const int CurrentVersion = 15;
+        internal const int CurrentVersion = Database.CurrentSchemaVersion;
 
         internal static void Migrate()
         {
@@ -65,7 +65,7 @@ namespace MazandashtInvoiceStudio.Services
                         }
                         if (version > CurrentVersion)
                             throw new InvalidOperationException("پایگاه داده هنگام مهاجرت به نسخه جدیدتری تغییر کرد؛ این نسخه اجازه تغییر آن را ندارد.");
-                        if (version == CurrentVersion)
+                        if (version >= 15)
                         {
                             transaction.Commit();
                             ValidateV15Objects();
