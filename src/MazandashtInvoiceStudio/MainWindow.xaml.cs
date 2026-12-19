@@ -636,6 +636,7 @@ namespace MazandashtInvoiceStudio
             IssueDateBox.Text=PersianText.Digits(JalaliDate.Format(invoice.IssueDate));
             ClearIssueDateError();
             UpdatePolicyLabels();ApplyAppearance();
+            StatusText.Text = invoice.Status;SetEditorState();
             CustomerCombo.SelectedItem = customers.FirstOrDefault(x => x.Id == invoice.CustomerId);
             if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = invoice.CustomerName;
             DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
@@ -645,7 +646,6 @@ namespace MazandashtInvoiceStudio
                 Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));
             RoundingDirectionCombo.SelectedItem = RoundingDirectionCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
                 Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == (invoice.RoundingDirection ?? "nearest"));
-            StatusText.Text = invoice.Status;SetEditorState();
             ApplyCalc();
             RefreshTotals();
             LoadInvoiceWeighbridgeRows();
