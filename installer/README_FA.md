@@ -8,7 +8,7 @@
 - `INSTALL.bat` — راه‌انداز قابل مشاهده که نصب‌کنندهٔ هم‌نسخه را باز می‌کند
 - `MazanInvoiceStudio-Screenshots-<version>.zip` — راهنمای تصویری `guide.html`، گالری کامل `index.html`، تصاویر صفحه/چاپ و `manifest.json`
 - `USER_GUIDE_FA.md` — راهنمای کاربر فارسی همراه بسته
-- `V140_USER_GUIDE_FA.md`، `V120_USER_GUIDE_FA.md`، `V110_USER_GUIDE_FA.md` و `SETTLEMENT_GUIDE_FA.md` — راهنماهای نسخه‌های پیشین
+- `V150_USER_GUIDE_FA.md`، `V140_USER_GUIDE_FA.md`، `V120_USER_GUIDE_FA.md`، `V110_USER_GUIDE_FA.md` و `SETTLEMENT_GUIDE_FA.md` — راهنماهای نسخه‌های پیشین
 - فایل‌های `.sha256` و `build-provenance.json` — هش بسته و commit ساخت
 
 ## پیش‌نیازها

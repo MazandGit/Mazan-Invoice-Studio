@@ -66,6 +66,10 @@ jobs:
         run: |
           [xml]$versionConfig = Get-Content version.props -Raw
           $expectedVersion = [string]$versionConfig.Project.PropertyGroup.MazanProductVersion
+          $guidePath = "docs/V300_USER_GUIDE_FA.md"
+          if (!(Test-Path $guidePath)) { throw "Current Persian guide is missing." }
+          $guideText = Get-Content $guidePath -Raw
+          if (!$guideText.Contains("۳٫۰٫۰")) { throw "Current Persian guide does not identify the requested 3.0.0 build." }
           $appPath = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
           $appVersionInfo = (Get-Item $appPath).VersionInfo
           $appVersion = $appVersionInfo.ProductVersion.Split('+')[0]
@@ -253,7 +257,8 @@ jobs:
           "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Out-File -FilePath "${galleryPackage}.sha256" -Encoding ascii
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
-          Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V300_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+          Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/V150_USER_GUIDE_FA.md -Force
           Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/V140_USER_GUIDE_FA.md -Force
           Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
           Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force

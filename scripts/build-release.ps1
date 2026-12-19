@@ -12,6 +12,10 @@ $env:MAZAN_INVOICE_DATA_DIR = Join-Path (Get-Location) ('artifacts\smoke-' + [Gu
 $app = Join-Path (Get-Location) 'src\MazandashtInvoiceStudio\bin\Release\net48\MazandashtInvoiceStudio.exe'
 [xml]$versionConfig = Get-Content version.props -Raw
 $expectedVersion = [string]$versionConfig.Project.PropertyGroup.MazanProductVersion
+$guidePath = Join-Path (Get-Location) 'docs/V300_USER_GUIDE_FA.md'
+if (!(Test-Path $guidePath)) { throw 'Current Persian guide is missing.' }
+$guideText = Get-Content $guidePath -Raw
+if (!$guideText.Contains('۳٫۰٫۰')) { throw 'Current Persian guide does not identify the requested 3.0.0 build.' }
 $appVersionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($app)
 $appVersion = ($appVersionInfo.ProductVersion -split '\+')[0]
 if ([string]::IsNullOrWhiteSpace($expectedVersion) -or $appVersion -ne $expectedVersion -or $appVersionInfo.FileVersion -ne ($expectedVersion + '.0')) { throw 'Built executable version does not match version.props.' }
@@ -64,7 +68,8 @@ Compress-Archive -Path "$gallery/*" -DestinationPath "artifacts/installer/MazanI
 $galleryPackage = "artifacts/installer/MazanInvoiceStudio-Screenshots-$appVersion.zip"
 $galleryHash = Get-FileHash $galleryPackage -Algorithm SHA256
 "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Set-Content -LiteralPath ($galleryPackage + '.sha256') -Encoding ascii
-Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V300_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
+Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/V150_USER_GUIDE_FA.md -Force
 Copy-Item docs/V140_USER_GUIDE_FA.md artifacts/installer/V140_USER_GUIDE_FA.md -Force
 Copy-Item docs/V120_USER_GUIDE_FA.md artifacts/installer/V120_USER_GUIDE_FA.md -Force
 Copy-Item docs/V110_USER_GUIDE_FA.md artifacts/installer/V110_USER_GUIDE_FA.md -Force
