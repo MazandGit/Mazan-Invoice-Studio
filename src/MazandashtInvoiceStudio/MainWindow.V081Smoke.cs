@@ -43,6 +43,11 @@ namespace MazandashtInvoiceStudio
             ProductCombo.IsDropDownOpen=false;Pump();
             invoice=new Invoice {InvoiceNumber="DECIMAL-081",CustomerName="طرف حساب آزمون"};
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=100m,Price=1000m};invoice.Lines.Add(line);LoadDraft(invoice);Activate();
+            InvoiceToolsToggle_Click(this,new RoutedEventArgs());Pump();
+            if(!InvoiceToolsPopup.IsOpen || InvoiceControls.Visibility!=Visibility.Visible || InvoiceToolsToggleButton.Content.ToString().IndexOf("پنهان",StringComparison.Ordinal)<0 ||
+                !ClockWidget.IsVisible || string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) ||
+                CurrentInvoiceMenuItem.Visibility!=Visibility.Visible || InvoiceOperationsMenu.Visibility!=Visibility.Visible || InvoiceToolsMenuItem.Visibility!=Visibility.Visible)
+                throw new InvalidOperationException("Invoice tools did not open as a collapsible corner panel with current-document menu routes.");
             FocusLine(0,5);Pump();var invalidNumberEditor=FindChild<TextBox>(LinesGrid.Columns[5].GetCellContent(line));
             invalidNumberEditor.Text="این عدد نیست";
             if(CommitGrid(LinesGrid) || !Validation.GetHasError(invalidNumberEditor) || line.LossPercent!=0m)
@@ -76,11 +81,25 @@ namespace MazandashtInvoiceStudio
             PanelLossBox.Text="۱٫۲۵";ApplyRowControls_Click(this,new RoutedEventArgs());
             if(line.Price!=25000.75m || line.LossPercent!=1.25m){SaveWorkspaceImage("v081-input-failure.png");throw new InvalidOperationException("Pinned controls: price="+line.Price+";loss="+line.LossPercent+";typed="+typedPrice+";error="+PanelErrorText.Text);}
             if(CargoFilterChoice.Items.Count<2 || BasketFilterChoice.Items.Count<2)throw new InvalidOperationException("Citrus/basket lists are not available in the workspace.");
-            var controlsOrigin=InvoiceControls.PointToScreen(new Point(0,0));var controlsOther=InvoiceControls.PointToScreen(new Point(InvoiceControls.ActualWidth,0));
-            var invoiceOrigin=InvoiceWorkspace.PointToScreen(new Point(0,0));var invoiceOther=InvoiceWorkspace.PointToScreen(new Point(InvoiceWorkspace.ActualWidth,0));
-            double controlsCenter=(Math.Min(controlsOrigin.X,controlsOther.X)+Math.Max(controlsOrigin.X,controlsOther.X))/2;
+            var controlsOrigin=InvoiceControls.PointToScreen(new Point(0,0));
+            var controlsOther=InvoiceControls.PointToScreen(new Point(InvoiceControls.ActualWidth,InvoiceControls.ActualHeight));
+            var invoiceOrigin=InvoiceWorkspace.PointToScreen(new Point(0,0));
+            var invoiceOther=InvoiceWorkspace.PointToScreen(new Point(InvoiceWorkspace.ActualWidth,0));
+            var workspaceOrigin=WorkspaceRoot.PointToScreen(new Point(0,0));
+            var workspaceOther=WorkspaceRoot.PointToScreen(new Point(WorkspaceRoot.ActualWidth,WorkspaceRoot.ActualHeight));
+            var menuBottom=WorkspaceRoot.PointToScreen(new Point(0,WorkspaceRoot.RowDefinitions[0].ActualHeight));
+            double controlsLeft=Math.Min(controlsOrigin.X,controlsOther.X);
+            double controlsRight=Math.Max(controlsOrigin.X,controlsOther.X);
+            double controlsTop=Math.Min(controlsOrigin.Y,controlsOther.Y);
+            double controlsBottom=Math.Max(controlsOrigin.Y,controlsOther.Y);
+            double workspaceLeft=Math.Min(workspaceOrigin.X,workspaceOther.X);
+            double workspaceRight=Math.Max(workspaceOrigin.X,workspaceOther.X);
+            double workspaceTop=Math.Min(workspaceOrigin.Y,workspaceOther.Y);
+            double workspaceBottom=Math.Max(workspaceOrigin.Y,workspaceOther.Y);
+            double controlsCenter=(controlsLeft+controlsRight)/2;
             double invoiceCenter=(Math.Min(invoiceOrigin.X,invoiceOther.X)+Math.Max(invoiceOrigin.X,invoiceOther.X))/2;
-            if(controlsCenter>=invoiceCenter)throw new InvalidOperationException("Per-invoice controls are not on the physical left of the editor after moving navigation right.");
+            if(controlsLeft<workspaceLeft-2 || controlsRight>workspaceRight+2 || controlsTop<workspaceTop-2 || controlsTop<menuBottom.Y-2 || controlsBottom>workspaceBottom+2 || controlsCenter>=invoiceCenter || InvoiceControls.ActualWidth<=0 || InvoiceControls.ActualHeight<=0)
+                throw new InvalidOperationException("Invoice tools popup must stay fully inside the workspace below the menu and to the physical left of the invoice editor.");
             line.GrossWeight=100m;line.BasketCount=0;line.LossPercent=2.75m;
             if(line.LossWeight!=2.75m)throw new InvalidOperationException("Percent-to-loss UI calculation failed.");
             FocusLine(0,9);Pump();var weightEditor=FindChild<TextBox>(LinesGrid.Columns[9].GetCellContent(line));weightEditor.SelectAll();InputCharacter('1');InputDecimalKey();foreach(char digit in "234")InputCharacter(digit);RaiseKey(Key.Enter);Pump();
@@ -97,6 +116,9 @@ namespace MazandashtInvoiceStudio
             for(int i=0;i<30;i++){Width=1120+(i%3)*80;Pump();}
             if(!IsVisible)throw new InvalidOperationException("Window closed while resizing the workspace.");
             SaveWorkspaceImage("v081-controls.png");
+            CloseInvoiceTools_Click(this,new RoutedEventArgs());Pump();
+            if(InvoiceToolsPopup.IsOpen || InvoiceControls.Visibility!=Visibility.Visible || InvoiceToolsToggleButton.Visibility!=Visibility.Visible || !ClockWidget.IsVisible)
+                throw new InvalidOperationException("Collapsing the invoice tools did not return them to the corner launcher while retaining the clock widget.");
         }
     }
 }

@@ -25,7 +25,7 @@ namespace MazandashtInvoiceStudio
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
             if(InlinePanel.Visibility!=Visibility.Visible)returnToDashboard=dashboardActive;
             QuickPanel.Visibility=Visibility.Collapsed;
-            dashboardActive=false;DashboardScroll.Visibility=Visibility.Collapsed;DashboardHost.Visibility=Visibility.Collapsed;InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;PageCaption.Text="مدیریت";
+            dashboardActive=false;DashboardScroll.Visibility=Visibility.Collapsed;DashboardHost.Visibility=Visibility.Collapsed;InvoiceScroll.Visibility=Visibility.Collapsed;SetInvoiceToolsAvailable(false);PageCaption.Text="مدیریت";
             InvoiceWorkspace.Visibility=Visibility.Collapsed;
             InlineTitle.Text=title;InlineContent.Content=content;InlinePanel.Visibility=Visibility.Visible;AnimateInlinePanel();
             return true;

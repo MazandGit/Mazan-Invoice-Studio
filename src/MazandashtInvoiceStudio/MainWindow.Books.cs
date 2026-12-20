@@ -27,12 +27,15 @@ namespace MazandashtInvoiceStudio
             internal DateTime SortDate;
         }
 
-        private void RegistrationHub_Click(object sender, RoutedEventArgs e)
+        private void RegistrationHub_Click(object sender, RoutedEventArgs e) => OpenRegistrationHubAt(0);
+
+        private void OpenRegistrationHubAt(int selectedTab)
         {
             var tabs = new TabControl { Name = "RegistrationWorkflowTabs" };
             tabs.Items.Add(Tab("ثبت روزانه", BuildRegistrationEntries()));
             tabs.Items.Add(Tab("ورود از فایل", BuildRegistrationImports()));
             tabs.Items.Add(Tab("اطلاعات مرجع", BuildRegistrationReference()));
+            tabs.SelectedIndex = Math.Max(0, Math.Min(selectedTab, tabs.Items.Count - 1));
             ShowInline(tabs, "مرکز ثبت و ورود داده");
         }
 
@@ -211,7 +214,9 @@ namespace MazandashtInvoiceStudio
             return null;
         }
 
-        private void InvoiceBook_Click(object sender, RoutedEventArgs e)
+        private void InvoiceBook_Click(object sender, RoutedEventArgs e) => OpenInvoiceBookAt(0);
+
+        private void OpenInvoiceBookAt(int selectedTab)
         {
             if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
             {
@@ -221,12 +226,16 @@ namespace MazandashtInvoiceStudio
             var tabs = new TabControl { Name = "InvoiceBookTabs" };
             tabs.Items.Add(Tab("فهرست فاکتورها", BuildInvoiceRegister(false)));
             tabs.Items.Add(Tab("گزارش و تحلیل", BuildOperationsAnalysis(false, false)));
+            tabs.SelectedIndex = Math.Max(0, Math.Min(selectedTab, tabs.Items.Count - 1));
             ShowInline(tabs, "دفتر فاکتور · فهرست، گزارش و تحلیل اسناد");
         }
 
-        private void PurchaseBook_Click(object sender, RoutedEventArgs e)
+        private void PurchaseBook_Click(object sender, RoutedEventArgs e) => OpenPurchaseBookAt(0);
+
+        private void OpenPurchaseBookAt(int selectedSection)
         {
             var tabs = new TabControl { Name = "PurchaseBookTabs" };
+            int analysisIndex = -1;
             if (UserSecurityService.HasPermission(AppPermission.ViewInvoices))
                 tabs.Items.Add(Tab("فاکتورهای خرید", BuildInvoiceRegister(true)));
             if (UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases))
@@ -238,12 +247,16 @@ namespace MazandashtInvoiceStudio
                 tabs.Items.Add(Tab("گردش سبد و فروشندگان", basketBook));
             }
             if (UserSecurityService.HasPermission(AppPermission.ViewReports))
+            {
+                analysisIndex = tabs.Items.Count;
                 tabs.Items.Add(Tab("تحلیل خرید", BuildOperationsAnalysis(true, true)));
+            }
             if (tabs.Items.Count == 0)
             {
                 UiNotice.Show("این حساب به دفاتر خرید دسترسی ندارد.", "دسترسی محدود");
                 return;
             }
+            tabs.SelectedIndex = selectedSection == 1 && analysisIndex >= 0 ? analysisIndex : 0;
             ShowInline(tabs, "دفتر خرید · فاکتور، خرید متفرقه، سبد و تحلیل");
         }
 
