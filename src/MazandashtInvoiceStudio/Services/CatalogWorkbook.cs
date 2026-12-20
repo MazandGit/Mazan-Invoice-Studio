@@ -148,7 +148,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         public static ImportRequest Automatic(string entity,DataTable table,string policy="merge")
         {var r=new ImportRequest {Entity=entity,Data=table,Policy=policy};foreach(DataColumn col in table.Columns){var fields=Schema(entity).Fields;var f=fields.FirstOrDefault(x=>CatalogImportNames.Matches(col.ColumnName,x.Key,x.Title)) ?? fields.FirstOrDefault(x=>x.Key==CatalogImportNames.Field(entity,col.ColumnName));if(f!=null)r.Mapping[col.ColumnName]=f.Key;}return r;}
-        public static List<ImportRequest> ReadPackage(string path,string policy)
+        public static List<ImportRequest> ReadPackage(string path,string policy,bool evaluateFormulas=false)
         {
             var result=new List<ImportRequest>();var entities=new HashSet<string>();
             foreach(string name in Worksheets(path))
@@ -157,7 +157,7 @@ namespace MazandashtInvoiceStudio.Services
                 string entity=CatalogImportNames.Entity(name);
                 if(entity==null)throw new FormatException("شیت ناشناخته «"+name+"»؛ برای فایل قدیمی از انتخاب فایل ورودی و نگاشت ستون‌ها استفاده کنید، یا نام شیت را مطابق قالب تغییر دهید. هیچ داده‌ای ثبت نشد.");
                 if(!entities.Add(entity))throw new FormatException("برای یک گروه بیش از یک شیت وجود دارد: "+Schema(entity).Title);
-                var table=Read(path,name);
+                var table=Read(path,name,evaluateFormulas:evaluateFormulas);
                 if(table.Rows.Count==0)continue;
                 var request=Automatic(entity,table,policy);
                 var unknown=table.Columns.Cast<DataColumn>().Where(col=>!request.Mapping.ContainsKey(col.ColumnName)).Select(col=>col.ColumnName).ToArray();
@@ -180,7 +180,7 @@ namespace MazandashtInvoiceStudio.Services
                     "Baskets: نام سبد، وزن خالی دقیق کیلوگرم، رنگ #RRGGBB و وضعیت فعال/غیرفعال.",
                     "CargoBaskets: نام مرکبات و سبد دقیقاً مطابق شیت‌های مرجع؛ وزن خالی باید همان وزن سبد باشد. فقط نام محصول را دلخواه بنویسید.",
                     "همه شیت‌ها یکجا اعتبارسنجی و پس از پیش‌نمایش، با پشتیبان و در یک تراکنش ثبت می‌شوند.",
-                    "کدهای دارای صفر ابتدایی و شماره تلفن را متن وارد کنید. فرمول‌ها را قبل از ورود به مقدار ثابت تبدیل کنید.",
+                    "کدهای دارای صفر ابتدایی و شماره تلفن را متن وارد کنید. نتیجهٔ فرمول فقط با فعال‌بودن گزینهٔ محاسبهٔ Excel و برای فرمول‌های پشتیبانی‌شده خوانده می‌شود؛ در غیر این صورت نتیجه را به مقدار ثابت تبدیل کنید.",
                     "شیت خالی نادیده گرفته می‌شود؛ شیت یا ستون ناشناخته، ثبت گروهی را متوقف می‌کند.",
                     "این قالب برای اطلاعات پایه است؛ اسناد مالی، فاکتورها و مانده‌ها به نگاشت و تطبیق جداگانه نیاز دارند."};
                 for(int r=0;r<instructions.Length;r++)guide.Cell(r+1,1).Value=instructions[r];

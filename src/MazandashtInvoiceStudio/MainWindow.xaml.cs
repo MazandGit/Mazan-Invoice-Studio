@@ -16,16 +16,22 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow : Window
     {
         private readonly ObservableCollection<Customer> customers = new ObservableCollection<Customer>();
+        private readonly ObservableCollection<object> customerChoices = new ObservableCollection<object>();
         private readonly ObservableCollection<Product> products = new ObservableCollection<Product>();
         private Invoice invoice;
         private bool loadingCustomers;
+        private bool handlingQuickAccountSelection;
         private bool loadingInvoice;
+        private string lastCustomerComboText = "";
 
         public MainWindow()
         {
             InitializeComponent();
-            UserManagementNavButton.Visibility = UserSecurityService.HasPermission(AppPermission.ManageUsers)
+            EmployeeBookNavButton.Visibility = UserSecurityService.HasPermission(AppPermission.ViewEmployees)
                 ? Visibility.Visible : Visibility.Collapsed;
+            QuickCustomerButton.Visibility = QuickAddItems.CanAdd(QuickAddEntity.Account) ? Visibility.Visible : Visibility.Collapsed;
+            CustomerCombo.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler(CustomerCombo_TextChanged));
+            customers.CollectionChanged += Customers_CollectionChanged;
             LoadCustomers();
             ReloadCatalog();
             NewInvoice();
@@ -57,10 +63,39 @@ namespace MazandashtInvoiceStudio
                                 Email = reader.IsDBNull(6) ? "" : reader.GetString(6)
                             });
                 }
-                CustomerCombo.ItemsSource = customers;
-                if(selectedId>0)CustomerCombo.SelectedItem=customers.FirstOrDefault(c=>c.Id==selectedId);
+                RefreshCustomerChoices(selectedId);
             }
             finally{loadingCustomers=false;}
+        }
+
+        private void Customers_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if (loadingCustomers) return;
+            int selectedId = (CustomerCombo?.SelectedItem as Customer)?.Id ?? invoice?.CustomerId ?? 0;
+            RefreshCustomerChoices(selectedId);
+        }
+
+        private void RefreshCustomerChoices(int selectedId)
+        {
+            bool wasLoading = loadingCustomers;
+            loadingCustomers = true;
+            try
+            {
+                object selected = CustomerCombo?.SelectedItem;
+                string text = CustomerCombo?.Text;
+                customerChoices.Clear();
+                foreach (Customer customer in customers) customerChoices.Add(customer);
+                if (QuickAddItems.CanAdd(QuickAddEntity.Account)) customerChoices.Add(QuickAddChoice.Instance);
+                if (CustomerCombo != null)
+                {
+                    CustomerCombo.ItemsSource = customerChoices;
+                    CustomerCombo.SelectedItem = selectedId > 0
+                        ? (object)customers.FirstOrDefault(customer => customer.Id == selectedId)
+                        : selected is Customer existing ? existing : null;
+                    if (CustomerCombo.SelectedItem == null && !string.IsNullOrWhiteSpace(text)) CustomerCombo.Text = text;
+                }
+            }
+            finally { loadingCustomers = wasLoading; }
         }
 
         private void LoadProducts()
@@ -512,9 +547,52 @@ namespace MazandashtInvoiceStudio
             RefreshTotals();
         }
 
+        private void CustomerCombo_TextChanged(object sender,TextChangedEventArgs e)
+        {
+            if(!QuickAddItems.IsChoice(CustomerCombo.SelectedItem) &&
+                !string.Equals(CustomerCombo.Text,QuickAddChoice.Instance.Name,StringComparison.Ordinal))
+                lastCustomerComboText=CustomerCombo.Text??"";
+        }
+
         private void CustomerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if(loadingCustomers)return;
+            if (loadingCustomers || handlingQuickAccountSelection) return;
+            if (QuickAddItems.IsChoice(CustomerCombo.SelectedItem))
+            {
+                QuickAddAccountFromInvoice(e);
+                return;
+            }
+            InvoicePartySelectionChanged();
+            LoadInvoiceBankTransactions();
+        }
+
+        private void QuickAddAccountFromInvoice(SelectionChangedEventArgs e)
+        {
+            Customer previous = e.RemovedItems.OfType<Customer>().FirstOrDefault();
+            string previousCode = previous?.Code ?? invoice?.CustomerCode ?? "";
+            string previousName = previous?.Name ?? (!string.IsNullOrEmpty(lastCustomerComboText) ? lastCustomerComboText : invoice?.CustomerName ?? "");
+            handlingQuickAccountSelection = true;
+            try
+            {
+                QuickAddResult result = QuickAddItems.Show(this, QuickAddEntity.Account);
+                if (result != null && !string.IsNullOrWhiteSpace(result.Code))
+                {
+                    LoadCustomers();
+                    CustomerCombo.SelectedItem = customers.FirstOrDefault(customer => customer.Code == result.Code);
+                }
+                else
+                {
+                    CustomerCombo.SelectedItem = customers.FirstOrDefault(customer => customer.Code == previousCode);
+                    if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = previousName;
+                }
+            }
+            catch (Exception ex)
+            {
+                CustomerCombo.SelectedItem = customers.FirstOrDefault(customer => customer.Code == previousCode);
+                if (CustomerCombo.SelectedItem == null) CustomerCombo.Text = previousName;
+                UiNotice.Show("افزودن طرف حساب انجام نشد: " + ex.Message, "افزودن سریع");
+            }
+            finally { handlingQuickAccountSelection = false; }
             InvoicePartySelectionChanged();
             LoadInvoiceBankTransactions();
         }
@@ -662,67 +740,7 @@ namespace MazandashtInvoiceStudio
             }
         }
 
-        private void Archive_Click(object sender, RoutedEventArgs e)
-        {
-            var window = new WorkspaceView { Caption = "آرشیو فاکتورها", Width = 1200, Height = 700 };
-            var panel = new DockPanel { Margin = new Thickness(10) };
-            var bar = new StackPanel { Orientation = Orientation.Horizontal };
-            var sync = new Button
-            {
-                Content = "همگام‌سازی کامل Excel",
-                Background = System.Windows.Media.Brushes.SeaGreen,
-                Foreground = System.Windows.Media.Brushes.White
-            };
-            sync.Click += (a, b) =>
-            {
-                try
-                {
-                    int count = ExcelArchive.RebuildAll();
-                    UiNotice.Show(count + " فاکتور در Excel همگام‌سازی شد.");
-                }
-                catch (Exception ex) { UiNotice.Show("همگام‌سازی ناموفق بود: " + ex.Message); }
-            };
-
-            var openDraft = new Button { Content = "مشاهده سند / ویرایش پیش‌نویس", Background = System.Windows.Media.Brushes.SteelBlue, Foreground = System.Windows.Media.Brushes.White };
-            var grid = new DataGrid
-            {
-                IsReadOnly = true,
-                AutoGenerateColumns = true,
-                SelectionMode = DataGridSelectionMode.Single,
-                ItemsSource = Database.LoadInvoices().DefaultView,
-                Margin = new Thickness(0, 10, 0, 0)
-            };
-            openDraft.Click += (a, b) =>
-            {
-                var selected = grid.SelectedItem as DataRowView;
-                if (selected == null)
-                {
-                    UiNotice.Show("ابتدا یک فاکتور را انتخاب کنید.");
-                    return;
-                }
-
-                string uid = Convert.ToString(selected["شناسه یکتا"]);
-                try
-                {
-                    if(OpenStoredInvoice(uid))window.Close();
-                }
-                catch (Exception ex) { UiNotice.Show("بازیابی پیش‌نویس ناموفق بود: " + ex.Message); }
-            };
-
-            bar.Children.Add(sync);
-            bar.Children.Add(openDraft);
-            bar.Children.Add(new TextBlock
-            {
-                Text = "هر شناسه یکتا یک ردیف آرشیو دارد",
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(12, 0, 0, 0)
-            });
-            DockPanel.SetDock(bar, Dock.Top);
-            panel.Children.Add(bar);
-            panel.Children.Add(grid);
-            window.Content = panel;
-            ShowInlineWindow(window);
-        }
+        private void Archive_Click(object sender, RoutedEventArgs e) => InvoiceBook_Click(sender, e);
 
         private void Customers_Click(object sender, RoutedEventArgs e)
         {
@@ -737,7 +755,7 @@ namespace MazandashtInvoiceStudio
 
         private void PaymentsSetup_Click(object sender, RoutedEventArgs e)
         {
-            ShowSettingsHub(0,4);
+            ShowSettingsHub(0,5);
             PaymentMethods.Reload();
             BankMethods.Reload();
         }

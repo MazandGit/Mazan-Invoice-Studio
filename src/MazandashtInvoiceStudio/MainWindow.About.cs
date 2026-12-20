@@ -18,9 +18,73 @@ namespace MazandashtInvoiceStudio
         private Button mindMazanDashboardButton;
         private Button mindMazanNewInvoiceButton;
 
-        private void About_Click(object sender, RoutedEventArgs e) => ShowMindMazanAbout();
+        private void About_Click(object sender, RoutedEventArgs e) => ShowHelpAndBrandingBook();
 
-        private void ShowMindMazanAbout()
+        private void ShowHelpAndBrandingBook()
+        {
+            var tabs = new TabControl { Name = "HelpBrandingTabs" };
+            tabs.Items.Add(Tab("راهنمای استفاده", BuildMindMazanGuide()));
+            tabs.Items.Add(Tab("معرفی و تبلیغات", BuildMindMazanPromotion()));
+            ShowMindMazanAbout(false);
+            tabs.Items.Add(Tab("اطلاعات نرم‌افزار و طراح", mindMazanAboutView));
+            ShowInline(tabs, "راهنما، معرفی و برندینگ MindMazan");
+        }
+
+        private FrameworkElement BuildMindMazanGuide()
+        {
+            var root = new StackPanel { Margin = new Thickness(18, 12, 18, 24), MaxWidth = 1120, HorizontalAlignment = HorizontalAlignment.Stretch };
+            root.Children.Add(AboutSectionHeading("راهنمای سریع MindMazan", "از یک مسیر روشن برای ثبت روزانه، مرور دفترها و نگهداری داده استفاده کنید."));
+            var steps = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 12) };
+            steps.Children.Add(AboutStep("۰۱", "ثبت و ورود داده", "از گزینهٔ یگانهٔ «ثبت و ورود داده» برای فاکتور فروش و خرید، باسکول، بانک، گردش سبد و واردسازی استفاده کنید."));
+            steps.Children.Add(AboutStep("۰۲", "دفتر فاکتور", "فهرست را با نوع سند، وضعیت، واحد پول، طرف حساب و بازهٔ تاریخ محدود کنید؛ پیش‌نویس را از سند صادرشده تشخیص دهید."));
+            steps.Children.Add(AboutStep("۰۳", "دفتر مالی و بانک", "دفتر روزنامه، تراکنش‌های بانکی، تخصیص و مانده را جداگانه بررسی کنید؛ چک در انتظار را پرداخت قطعی فرض نکنید."));
+            steps.Children.Add(AboutStep("۰۴", "دفتر خرید", "فاکتور خرید، خرید متفرقه و گردش سبد در زبانه‌های جدا هستند؛ گزارش ماهانه و حجم کالا را با سند مبنا تطبیق دهید."));
+            steps.Children.Add(AboutStep("۰۵", "دفتر کارکنان", "اطلاعات استخدامی و حقوق پایه را مطابق مجوز حساب ثبت کنید؛ تغییر وضعیت کارکنان در سابقهٔ سامانه ثبت می‌شود."));
+            steps.Children.Add(AboutStep("۰۶", "تنظیمات و کاتالوگ", "محصول از ترکیب نوع بار و سبد ساخته می‌شود؛ محصولات و زیرمجموعه‌ها در تنظیمات و اطلاعات پایه قرار دارند."));
+            root.Children.Add(steps);
+            root.Children.Add(AboutCard("پشتیبان و کنترل انسانی",
+                "پیش از ورود گروهی یا بازیابی پایگاه داده، نسخهٔ پشتیبان بگیرید. هر فایل واردشده را در پیش‌نمایش بررسی کنید؛ گزارش‌ها ابزار تطبیق هستند و جایگزین سند قانونی یا کنترل حسابدار نیستند.",
+                "#F9F5E9", "#8A6A2D"));
+            return root;
+        }
+
+        private FrameworkElement BuildMindMazanPromotion()
+        {
+            const string promotionText = "MindMazan | راهکار عملیاتی مازندشت برای ثبت وزن و فاکتور، پیگیری پرداخت، مدیریت دفترها و مرور گزارش‌های قابل تطبیق. اندازه‌گیری دقیق؛ ثبت روشن؛ تصمیم آگاهانه.";
+            var root = new StackPanel { Margin = new Thickness(18, 12, 18, 24), MaxWidth = 1120, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var hero = new Border
+            {
+                CornerRadius = new CornerRadius(22), Padding = new Thickness(24), Margin = new Thickness(0, 0, 0, 14),
+                Background = new LinearGradientBrush(Color.FromRgb(16, 63, 53), Color.FromRgb(38, 111, 82), 22),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(115, 180, 143)), BorderThickness = new Thickness(1)
+            };
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = "MindMazan", FlowDirection = FlowDirection.LeftToRight, FontSize = 34, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+            content.Children.Add(AboutCopy("اندازه‌گیری دقیق؛ ثبت روشن؛ تصمیم آگاهانه", 18, true, "#E0F3E7"));
+            content.Children.Add(AboutCopy(promotionText, 14, false, "#F3FAF5"));
+            var copy = new Button { Name = "MindMazanCopyPromotionButton", Content = "کپی متن معرفی نرم‌افزار", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(3, 10, 3, 2), HorizontalAlignment = HorizontalAlignment.Right };
+            AutomationProperties.SetName(copy, "کپی متن کوتاه معرفی و تبلیغ MindMazan");
+            copy.Click += (sender, args) =>
+            {
+                try { Clipboard.SetText(promotionText); }
+                catch (Exception ex) { UiNotice.Show("کپی متن معرفی انجام نشد: " + ex.Message, "کپی معرفی نرم‌افزار"); }
+            };
+            content.Children.Add(copy);
+            hero.Child = content;
+            root.Children.Add(hero);
+            root.Children.Add(AboutSectionHeading("هویت و مزیت‌های قابل معرفی", "متن معرفی بر قابلیت‌های موجود تکیه دارد و جایگزین مشاورهٔ مالی یا کنترل عملیاتی نیست."));
+            var features = new UniformGrid { Columns = 3, Margin = new Thickness(0, 4, 0, 12) };
+            features.Children.Add(AboutPrinciple("برند روشن", "نام MindMazan، هویت بصری سبز مازندشت و شعار ثابت در صفحه‌ها و سربرگ."));
+            features.Children.Add(AboutPrinciple("گردش قابل پیگیری", "پیوند اطلاعات پایه، وزن، فاکتور، پرداخت و دفترهای گزارش در یک مسیر کاری."));
+            features.Children.Add(AboutPrinciple("تحلیل با واحد جدا", "گزارش‌های ماهانه و مانده‌ها با تفکیک ریال و تومان و جداسازی وضعیت‌های در انتظار."));
+            root.Children.Add(features);
+            root.Children.Add(AboutCard("طراحی و توسعه",
+                "مجید عیسی‌پور · مازندشت  |  09112265584  |  @majideisapour",
+                "#E8F3ED", "#1A5945"));
+            return root;
+        }
+
+        private void ShowMindMazanAbout(bool showInWorkspace = true)
         {
             mindMazanAboutView = new StackPanel
             {
@@ -219,7 +283,7 @@ namespace MazandashtInvoiceStudio
                 "MindMazan · مازندشت  |  نسخهٔ " + typeof(App).Assembly.GetName().Version.ToString(3),
                 11, true, "#5E7067", TextAlignment.Center));
 
-            ShowInline(mindMazanAboutView, "دربارهٔ MindMazan | معرفی و راهکارها");
+            if (showInWorkspace) ShowInline(mindMazanAboutView, "دربارهٔ MindMazan | اطلاعات و برند");
         }
 
         private static Canvas BuildMindMazanConcept()

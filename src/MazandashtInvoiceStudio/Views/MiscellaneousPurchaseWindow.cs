@@ -59,6 +59,7 @@ namespace MazandashtInvoiceStudio.Views
         private MiscellaneousPurchaseDocument currentDocument;
         private MiscellaneousPurchasePayment editingPayment;
         private bool loading, documentDirty, paymentEditorDirty, paymentRowsDirty;
+        private bool quickAddingParty, quickAddingPaymentMethod;
         private readonly bool canEdit;
 
         public MiscellaneousPurchaseView(string documentUid = null)
@@ -306,8 +307,10 @@ namespace MazandashtInvoiceStudio.Views
         private void ConfigurePaymentChoices()
         {
             PaymentMethods.Reload();
-            paymentMethodBox.ItemsSource = PaymentMethods.Items.ToList();
-            if (paymentMethodBox.Items.Count == 0) paymentMethodBox.ItemsSource = new[] { "نقدی", "انتقال بانکی", "چک", "سایر" };
+            IEnumerable<string> methods = PaymentMethods.Items.Count == 0
+                ? (IEnumerable<string>)new[] { "نقدی", "انتقال بانکی", "چک", "سایر" }
+                : PaymentMethods.Items.ToList();
+            paymentMethodBox.ItemsSource = QuickAddItems.WithOption(methods,QuickAddItems.CanAdd(QuickAddEntity.PaymentMethod));
             paymentStateBox.ItemsSource = new[]
             {
                 new StateChoice { Value = "confirmed", Label = "تأییدشده" },
@@ -322,11 +325,11 @@ namespace MazandashtInvoiceStudio.Views
         private void AttachDirtyHandlers()
         {
             foreach (TextBox box in new[] { dateBox, descriptionBox, totalBox, notesBox }) box.TextChanged += (sender, args) => { if (!loading) documentDirty = true; };
-            partyBox.SelectionChanged += (sender, args) => { if (!loading) documentDirty = true; };
+            partyBox.SelectionChanged += Party_SelectionChanged;
             currencyBox.SelectionChanged += (sender, args) => { if (!loading) documentDirty = true; };
             foreach (TextBox box in new[] { paymentAmountBox, paymentDateBox, paymentDueDateBox, paymentBankBox, paymentReferenceBox, paymentChequeBox, paymentNotesBox })
                 box.TextChanged += (sender, args) => { if (!loading) paymentEditorDirty = true; };
-            paymentMethodBox.SelectionChanged += (sender, args) => { if (!loading) paymentEditorDirty = true; };
+            paymentMethodBox.SelectionChanged += PaymentMethod_SelectionChanged;
             paymentStateBox.SelectionChanged += (sender, args) =>
             {
                 if (loading) return;
@@ -335,8 +338,74 @@ namespace MazandashtInvoiceStudio.Views
             };
         }
 
-        private void LoadParties()
+        private void Party_SelectionChanged(object sender,SelectionChangedEventArgs args)
         {
+            if(loading || quickAddingParty)return;
+            if(QuickAddItems.IsChoice(partyBox.SelectedItem))
+            {
+                QuickAddVendor(args);
+                return;
+            }
+            documentDirty=true;
+        }
+
+        private void QuickAddVendor(SelectionChangedEventArgs args)
+        {
+            PartyChoice previous=args.RemovedItems.Cast<object>().OfType<PartyChoice>().FirstOrDefault();
+            string previousCode=previous?.Code??"";
+            quickAddingParty=true;
+            try
+            {
+                QuickAddResult result=QuickAddItems.Show(Application.Current?.MainWindow,QuickAddEntity.Account,"فروشنده");
+                string selectedCode=result?.Code??previousCode;
+                LoadParties(selectedCode);
+                if(result!=null)documentDirty=true;
+            }
+            catch(Exception ex)
+            {
+                LoadParties(previousCode);
+                statusText.Text="افزودن فروشنده انجام نشد: "+ex.Message;
+            }
+            finally {quickAddingParty=false;}
+        }
+
+        private void PaymentMethod_SelectionChanged(object sender,SelectionChangedEventArgs args)
+        {
+            if(loading || quickAddingPaymentMethod)return;
+            if(!QuickAddItems.IsChoice(paymentMethodBox.SelectedItem))
+            {
+                paymentEditorDirty=true;
+                return;
+            }
+            string previous=args.RemovedItems.Cast<object>().OfType<string>().FirstOrDefault()??"";
+            quickAddingPaymentMethod=true;
+            try
+            {
+                QuickAddResult result=QuickAddItems.Show(Application.Current?.MainWindow,QuickAddEntity.PaymentMethod);
+                PaymentMethods.Reload();
+                var methods=PaymentMethods.Items.Count==0
+                    ?new List<string>{"نقدی","انتقال بانکی","چک","سایر"}:PaymentMethods.Items.ToList();
+                string selected=result?.Name??previous;
+                if(!string.IsNullOrWhiteSpace(selected)&&!methods.Contains(selected,StringComparer.Ordinal))methods.Add(selected);
+                paymentMethodBox.ItemsSource=QuickAddItems.WithOption(methods,QuickAddItems.CanAdd(QuickAddEntity.PaymentMethod));
+                paymentMethodBox.SelectedItem=string.IsNullOrWhiteSpace(selected)?null:(object)selected;
+                if(result!=null)paymentEditorDirty=true;
+            }
+            catch(Exception ex)
+            {
+                var methods=PaymentMethods.Items.ToList();
+                if(methods.Count==0)methods.AddRange(new[]{"نقدی","انتقال بانکی","چک","سایر"});
+                if(!string.IsNullOrWhiteSpace(previous)&&!methods.Contains(previous,StringComparer.Ordinal))methods.Add(previous);
+                paymentMethodBox.ItemsSource=QuickAddItems.WithOption(methods,QuickAddItems.CanAdd(QuickAddEntity.PaymentMethod));
+                paymentMethodBox.SelectedItem=string.IsNullOrWhiteSpace(previous)?null:(object)previous;
+                statusText.Text="افزودن روش پرداخت انجام نشد: "+ex.Message;
+            }
+            finally {quickAddingPaymentMethod=false;}
+        }
+
+        private void LoadParties(string selectedCode = null)
+        {
+            if (selectedCode == null) selectedCode = (partyBox?.SelectedItem as PartyChoice)?.Code;
             loading = true;
             try
             {
@@ -348,8 +417,9 @@ namespace MazandashtInvoiceStudio.Views
                     using (var reader = command.ExecuteReader())
                         while (reader.Read()) choices.Add(new PartyChoice { Code = reader.GetString(0), Label = reader.GetString(1) + " · " + reader.GetString(0) });
                 }
-                partyBox.ItemsSource = choices;
-                partyBox.SelectedIndex = 0;
+                var items = QuickAddItems.WithOption(choices,QuickAddItems.CanAdd(QuickAddEntity.Account));
+                partyBox.ItemsSource = items;
+                partyBox.SelectedItem = items.Cast<object>().OfType<PartyChoice>().FirstOrDefault(item => item.Code == (selectedCode ?? "")) ?? choices[0];
             }
             finally { loading = false; }
         }
@@ -396,14 +466,14 @@ namespace MazandashtInvoiceStudio.Views
         private bool ConfirmDiscardDocumentEdits()
         {
             if (!documentDirty && !paymentEditorDirty && !paymentRowsDirty) return true;
-            return MessageBox.Show(Window.GetWindow(this), "تغییرات ذخیره‌نشده کنار گذاشته شوند؟", "تغییرات ذخیره‌نشده",
+            return MessageBox.Show(Application.Current?.MainWindow, "تغییرات ذخیره‌نشده کنار گذاشته شوند؟", "تغییرات ذخیره‌نشده",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
         private bool ConfirmDiscardPaymentEditor()
         {
             if (!paymentEditorDirty) return true;
-            return MessageBox.Show(Window.GetWindow(this), "تغییرات اعمال‌نشدهٔ فرم پرداخت کنار گذاشته شوند؟", "ردیف پرداخت",
+            return MessageBox.Show(Application.Current?.MainWindow, "تغییرات اعمال‌نشدهٔ فرم پرداخت کنار گذاشته شوند؟", "ردیف پرداخت",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
@@ -495,7 +565,7 @@ namespace MazandashtInvoiceStudio.Views
             try
             {
                 if (!canEdit) throw new UnauthorizedAccessException("این حساب اجازهٔ ثبت یا صدور سند خرید متفرقه را ندارد.");
-                if (issue && MessageBox.Show(Window.GetWindow(this), "این سند خرید متفرقه صادر و در گزارش‌های مالی قطعی شود؟", "صدور سند",
+                if (issue && MessageBox.Show(Application.Current?.MainWindow, "این سند خرید متفرقه صادر و در گزارش‌های مالی قطعی شود؟", "صدور سند",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 MiscellaneousPurchaseDocument document = BuildDocumentFromFields();
                 currentDocument = MiscellaneousPurchaseService.SaveDocument(document, issue);
@@ -527,7 +597,7 @@ namespace MazandashtInvoiceStudio.Views
             try
             {
                 if (currentDocument == null || string.IsNullOrWhiteSpace(currentDocument.Uid)) return;
-                if (MessageBox.Show(Window.GetWindow(this), "پیش‌نویس «" + currentDocument.DocumentNumber + "» حذف شود؟", "حذف پیش‌نویس",
+                if (MessageBox.Show(Application.Current?.MainWindow, "پیش‌نویس «" + currentDocument.DocumentNumber + "» حذف شود؟", "حذف پیش‌نویس",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 MiscellaneousPurchaseService.DeleteDraft(currentDocument.Uid, currentDocument.UpdatedAt);
                 string deleted = currentDocument.DocumentNumber;
@@ -686,7 +756,7 @@ namespace MazandashtInvoiceStudio.Views
                 if (currentDocument == null) throw new InvalidOperationException("سند خرید متفرقه را انتخاب کنید.");
                 if (!(allocationsGrid.SelectedItem is MiscPurchaseBankAllocation allocation))
                     throw new InvalidOperationException("ابتدا یک تخصیص بانکی را انتخاب کنید.");
-                if (MessageBox.Show(Window.GetWindow(this), "پیوند این تراکنش از سند برداشته شود؟ مبلغ آزاد خواهد شد و در ماندهٔ پرداخت‌شده منظور نمی‌شود.",
+                if (MessageBox.Show(Application.Current?.MainWindow, "پیوند این تراکنش از سند برداشته شود؟ مبلغ آزاد خواهد شد و در ماندهٔ پرداخت‌شده منظور نمی‌شود.",
                     "لغو تخصیص بانکی", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 MiscellaneousPurchaseService.UnlinkBankAllocation(allocation.AllocationId, currentDocument.Uid);
                 RefreshDocuments(currentDocument.Uid);
@@ -703,15 +773,9 @@ namespace MazandashtInvoiceStudio.Views
                 if (currentDocument == null || !currentDocument.IsIssued) throw new InvalidOperationException("پیش‌نمایش و چاپ پس از صدور سند فعال است.");
                 MiscellaneousPurchaseDocument saved = MiscellaneousPurchaseService.LoadByUid(currentDocument.Uid);
                 if (saved == null) throw new InvalidOperationException("سند صادرشده پیدا نشد.");
-                var preview = new Window
-                {
-                    Owner = Window.GetWindow(this), Title = "پیش‌نمایش سند خرید متفرقه · " + saved.DocumentNumber,
-                    Width = 850, Height = 900, MinWidth = 650, MinHeight = 600,
-                    WindowStartupLocation = WindowStartupLocation.CenterOwner, FlowDirection = FlowDirection.RightToLeft,
-                    Background = Brush("#F4F7F5"), FontFamily = FontFamily,
-                    Content = CreatePrintPreviewContent(saved)
-                };
-                preview.ShowDialog();
+                var host = Application.Current?.MainWindow as MainWindow;
+                if (host == null) throw new InvalidOperationException("پنجرهٔ اصلی برای نمایش پیش‌نمایش پیدا نشد.");
+                host.ShowInlineSubpage(CreatePrintPreviewContent(saved), "پیش‌نمایش سند خرید متفرقه · " + saved.DocumentNumber);
             }
             catch (Exception ex) { statusText.Text = "پیش‌نمایش / چاپ انجام نشد: " + ex.Message; }
         }

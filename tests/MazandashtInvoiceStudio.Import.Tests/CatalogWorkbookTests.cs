@@ -156,6 +156,48 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void FormulaResultsKeepPersianTextAndExactNumericValuesForLedgerMappings()
+        {
+            string path = FilePath("formula-ledger-values.xlsx");
+            using (var book = new XLWorkbook())
+            {
+                var sheet = book.AddWorksheet("گردش");
+                sheet.Cell(1, 1).Value = "واریز";
+                sheet.Cell(1, 2).Value = "توضیحات";
+                sheet.Cell(2, 1).FormulaA1 = "1234.567+0.008";
+                sheet.Cell(2, 1).Style.NumberFormat.Format = "#,##0.00";
+                sheet.Cell(2, 2).FormulaA1 = "\"پرداخت فارسی\"";
+                book.SaveAs(path);
+            }
+
+            DataTable source = CatalogWorkbook.Read(path, "گردش", evaluateFormulas: true);
+            var mapping = new System.Collections.Generic.Dictionary<string, string>
+            {
+                ["واریز"] = "BANK.DEPOSIT"
+            };
+            DataTable mapped = CatalogWorkbook.MappedData(source, mapping);
+            var bankPreview = BankTransactionImportWizard.BuildPreview(source, path, "گردش", 1, "ریال");
+
+            Assert.AreEqual("1234.575", mapped.Rows[0]["واریز"].ToString(), "The unrounded formula result is preserved for numeric destinations.");
+            Assert.AreEqual("1234.575", bankPreview.Rows[0].Transaction.DepositExact);
+            Assert.AreEqual("پرداخت فارسی", source.Rows[0]["توضیحات"], "Formula text must retain its Persian characters.");
+            Assert.AreEqual("پرداخت فارسی", bankPreview.Rows[0].Transaction.Description);
+        }
+
+        [TestMethod]
+        public void Utf8CsvRetainsPersianDescriptionsAndPersianNumberDigits()
+        {
+            string path = FilePath("persian-utf8.csv");
+            File.WriteAllText(path, "توضیحات,واریز\r\nواریز بابت فروش,۱۲٬۳۴۵٫۶۷");
+
+            DataTable source = CatalogWorkbook.Read(path);
+            var plan = BankTransactionImportWizard.BuildPreview(source, path, "", 1, "ریال");
+
+            Assert.AreEqual("واریز بابت فروش", plan.Rows[0].Transaction.Description);
+            Assert.AreEqual("12345.67", plan.Rows[0].Transaction.DepositExact);
+        }
+
+        [TestMethod]
         public void ReaderRejectsFormulaErrorsWithTheCellLocation()
         {
             string path = FilePath("formula-error.xlsx");
@@ -183,6 +225,23 @@ namespace MazandashtInvoiceStudio.Import.Tests
             }
             Assert.ThrowsException<FormatException>(() => CatalogWorkbook.Read(path));
             Assert.AreEqual("2", CatalogWorkbook.Read(path, evaluateFormulas: true).Rows[0][0]);
+        }
+
+        [TestMethod]
+        public void PackageImportCanEvaluateFormulaResultsWhenExplicitlyEnabled()
+        {
+            string path = FilePath("formula-package.xlsx");
+            CatalogWorkbook.ExportTemplate(path);
+            using (var book = new XLWorkbook(path))
+            {
+                book.Worksheet("Cargo").Cell(2, 1).FormulaA1 = "\"تامسون\"";
+                book.Save();
+            }
+
+            Assert.ThrowsException<FormatException>(() => CatalogWorkbook.ReadPackage(path, "merge"));
+            var requests = CatalogWorkbook.ReadPackage(path, "merge", evaluateFormulas: true);
+            ImportRequest cargo = requests.Single(request => request.Entity == "Cargo");
+            Assert.AreEqual("تامسون", cargo.Data.Rows[0]["نام مرکبات"]);
         }
 
         [TestMethod]

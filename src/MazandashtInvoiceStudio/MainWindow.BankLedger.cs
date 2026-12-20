@@ -19,7 +19,12 @@ namespace MazandashtInvoiceStudio
 
         private void BankLedger_Click(object sender, RoutedEventArgs e)
         {
-            ShowInline(BankLedgerManager(), "دفتر تراکنش‌های بانکی");
+            if (!UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
+            {
+                UiNotice.Show("این حساب اجازهٔ مشاهده و مدیریت دفتر تراکنش‌های بانکی را ندارد.", "دسترسی محدود");
+                return;
+            }
+            OpenFinancialBankBook(1);
         }
 
         private void BankTransactionsPane_Changed(object sender, RoutedEventArgs e)
@@ -156,11 +161,11 @@ namespace MazandashtInvoiceStudio
         {
             var root = new DockPanel { Margin = new Thickness(10) };
             var top = new StackPanel();
-            top.Children.Add(Label("این دفتر مستقل از پرداخت‌های فاکتور است. تراکنش کاملِ دارای طرف حساب، جهت، مبلغ و واحد پول می‌تواند جداگانه به پیش‌نویس تخصیص یابد؛ ردیف ناقص واردشده هم با فیلدهای خالی و برچسب «ناقص» نگهداری می‌شود و قابل تخصیص نیست. وضعیت تأیید از وضعیت تکمیل جداست."));
+            top.Children.Add(Label("این دفتر مستقل از پرداخت‌های فاکتور است. تراکنش کاملِ دارای طرف حساب، جهت، مبلغ و واحد پول می‌تواند جداگانه به پیش‌نویس تخصیص یابد؛ ردیف ناقص واردشده هم با فیلدهای خالی و برچسب «ناقص» نگهداری می‌شود و قابل تخصیص نیست. ماندهٔ محاسباتی از صفر و به تفکیک بانک/حساب و واحد پول مشخص، با جمع تجمعی واریز منهای برداشت ساخته می‌شود؛ اگر حساب، واحد پول، تاریخ یا حرکت نامشخص باشد، برای پرهیز از حدس مانده «نامشخص» می‌ماند. ماندهٔ فایل مبدأ برای تطبیق جداگانه نمایش داده می‌شود. وضعیت تأیید از وضعیت تکمیل جداست."));
 
             var form = new StackPanel { Margin = new Thickness(3, 4, 3, 8) };
             var firstRow = new WrapPanel();
-            var customer = new ComboBox { ItemsSource = customers, DisplayMemberPath = "Name", SelectedValuePath = "Code", MinWidth = 220, ToolTip = "طرف حساب ثبت‌شده؛ کد آن در زمان تخصیص دقیقاً تطبیق داده می‌شود." };
+            var customer = new ComboBox { ItemsSource = QuickAddItems.WithOption(customers,QuickAddItems.CanAdd(QuickAddEntity.Account)), DisplayMemberPath = "Name", SelectedValuePath = "Code", MinWidth = 220, ToolTip = "طرف حساب ثبت‌شده؛ کد آن در زمان تخصیص دقیقاً تطبیق داده می‌شود." };
             var date = Edit(PersianText.Digits(JalaliDate.Format(DateTime.Today))); date.Width = 130; date.ToolTip = "تاریخ شمسی کامل یا میلادی کامل";
             var direction = Choice(new[] { "دریافت / واریز", "پرداخت / برداشت" }); direction.SelectedIndex = 0;
             firstRow.Children.Add(Label("طرف حساب")); firstRow.Children.Add(customer);
@@ -195,6 +200,32 @@ namespace MazandashtInvoiceStudio
             form.Children.Add(actions);
             var message = Label("برای فاکتورهای صادرشده، تغییر وضعیت تأیید تراکنش‌های تخصیص‌یافته می‌تواند مانده را به‌روزرسانی کند.");
             message.TextWrapping = TextWrapping.Wrap;
+            bool quickAddingAccount = false;
+            customer.SelectionChanged += (sender,args) =>
+            {
+                if (quickAddingAccount || !QuickAddItems.IsChoice(customer.SelectedItem)) return;
+                Customer previous = args.RemovedItems.Cast<object>().OfType<Customer>().FirstOrDefault();
+                string previousCode = previous?.Code ?? "";
+                quickAddingAccount = true;
+                try
+                {
+                    QuickAddResult result = QuickAddItems.Show(this,QuickAddEntity.Account);
+                    if (result != null && !string.IsNullOrWhiteSpace(result.Code))
+                    {
+                        LoadCustomers();
+                        customer.ItemsSource = QuickAddItems.WithOption(customers,QuickAddItems.CanAdd(QuickAddEntity.Account));
+                        customer.SelectedValue = result.Code;
+                        message.Text = "طرف حساب افزوده و در این فهرست انتخاب شد: " + result.Name;
+                    }
+                    else customer.SelectedValue = previousCode;
+                }
+                catch (Exception ex)
+                {
+                    customer.SelectedValue = previousCode;
+                    message.Text = "افزودن طرف حساب انجام نشد: " + ex.Message;
+                }
+                finally { quickAddingAccount = false; }
+            };
             form.Children.Add(message);
             DockPanel.SetDock(top, Dock.Top); root.Children.Add(top);
             DockPanel.SetDock(form, Dock.Top); root.Children.Add(form);
@@ -208,17 +239,18 @@ namespace MazandashtInvoiceStudio
             };
             AddBankLedgerColumn(grid, "تاریخ", "DateLabel", 100);
             AddBankLedgerColumn(grid, "ساعت", "TimeLabel", 75);
-            AddBankLedgerColumn(grid, "عملیات", "OperationType", 105);
-            AddBankLedgerColumn(grid, "طرف حساب", "CustomerName", 145);
+            AddBankLedgerColumn(grid, "نوع عملیات", "OperationType", 120);
+            AddBankLedgerColumn(grid, "طرف حساب", "CustomerName", 155);
+            AddBankLedgerColumn(grid, "گروه", "GroupName", 110);
+            AddBankLedgerColumn(grid, "زیرگروه", "SubgroupName", 115);
+            AddBankLedgerColumn(grid, "مبلغ برداشت", "WithdrawalLabel", 120);
+            AddBankLedgerColumn(grid, "مبلغ واریز", "DepositLabel", 120);
+            AddBankLedgerColumn(grid, "مانده محاسباتی", "CalculatedBalanceLabel", 130);
             AddBankLedgerColumn(grid, "کد حساب", "CustomerCode", 105);
-            AddBankLedgerColumn(grid, "گروه", "GroupName", 95);
-            AddBankLedgerColumn(grid, "زیرگروه", "SubgroupName", 100);
             AddBankLedgerColumn(grid, "جهت", "DirectionLabel", 120);
-            AddBankLedgerColumn(grid, "بانک", "Bank", 105);
+            AddBankLedgerColumn(grid, "بانک / حساب", "Bank", 125);
+            AddBankLedgerColumn(grid, "مانده فایل مبدأ", "BalanceLabel", 130);
             AddBankLedgerColumn(grid, "شناسه / پیگیری", "Reference", 125);
-            AddBankLedgerColumn(grid, "واریز", "DepositLabel", 100);
-            AddBankLedgerColumn(grid, "برداشت", "WithdrawalLabel", 100);
-            AddBankLedgerColumn(grid, "مانده حساب", "BalanceLabel", 110);
             AddBankLedgerColumn(grid, "مبلغ قابل تخصیص", "AmountLabel", 115);
             AddBankLedgerColumn(grid, "تخصیص فعال", "AllocatedAmountLabel", 115);
             AddBankLedgerColumn(grid, "آزاد", "AvailableAmountLabel", 105);
@@ -275,8 +307,10 @@ namespace MazandashtInvoiceStudio
             {
                 string keep = selectedId;
                 List<BankTransaction> rows = BankTransactionLedgerService.LoadAll();
-                grid.ItemsSource = rows;
-                grid.SelectedItem = rows.FirstOrDefault(row => row.TransactionId == keep);
+                BankTransactionBalanceCalculator.ApplyRunningBalances(rows);
+                List<BankTransaction> displayRows = BankTransactionBalanceCalculator.NewestFirst(rows);
+                grid.ItemsSource = displayRows;
+                grid.SelectedItem = displayRows.FirstOrDefault(row => row.TransactionId == keep);
                 if (rows.Count == 0) message.Text = "دفتر بانکی خالی است؛ برای شروع «تراکنش جدید» را بزنید.";
             };
             root.Tag = (Action)reload;
@@ -292,17 +326,23 @@ namespace MazandashtInvoiceStudio
                 if (file.ShowDialog(this) != true) return;
                 try
                 {
-                    var importWindow = new BankTransactionImportWindow(file.FileName) { Owner = this };
-                    if (importWindow.ShowDialog() == true)
+                    var importWindow = new BankTransactionImportWindow(file.FileName);
+                    importWindow.ImportCompleted += result =>
                     {
-                        reload();
-                        BankTransactionImportResult result = importWindow.Result;
-                        message.Text = "واردسازی دفتر بانکی انجام شد: " + PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture)) +
-                            " ردیف جدید؛ " + PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture)) +
-                            " ردیف ناقص. تکراری: " + PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture)) +
-                            "؛ تعارض شناسه مبدأ: " + PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture)) +
-                            ". پشتیبان: " + (string.IsNullOrWhiteSpace(result.BackupPath) ? "لازم نبود" : System.IO.Path.GetFileName(result.BackupPath));
-                    }
+                        try
+                        {
+                            reload();
+                            message.Text = "واردسازی دفتر بانکی انجام شد: " + PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture)) +
+                                " ردیف جدید؛ " + PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture)) +
+                                " ردیف ناقص. تکراری: " + PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture)) +
+                                "؛ تعارض شناسه مبدأ: " + PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture)) +
+                                ". پشتیبان: " + (string.IsNullOrWhiteSpace(result.BackupPath) ? "لازم نبود" : System.IO.Path.GetFileName(result.BackupPath));
+                        }
+                        catch (Exception ex) { message.Text = "ثبت انجام شد؛ بازخوانی دفتر ناموفق بود: " + ex.Message; }
+                    };
+                    FrameworkElement content = importWindow.Content as FrameworkElement;
+                    importWindow.Content = null;
+                    if (!ShowInlineSubpage(content, importWindow.Caption)) importWindow.Content = content;
                 }
                 catch (Exception ex)
                 {

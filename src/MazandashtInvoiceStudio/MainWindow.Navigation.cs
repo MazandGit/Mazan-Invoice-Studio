@@ -50,9 +50,16 @@ namespace MazandashtInvoiceStudio
             if (owner == null || !owner.IsEnabled || navigationOwner == owner) return;
             CloseNavigation();
             navigationOwner = owner;
-            var original = (owner.Content as Border)?.Child as Image;
+            var originalPlate = owner.Content as Border;
+            var original = originalPlate?.Child as Image;
             var icon = new Image { Source = original?.Source, Width = 20, Height = 20 };
-            var plate = new Border { Style = (Style)FindResource("NavigationIconPlate"), Child = icon, Margin = new Thickness(4) };
+            var plate = new Border
+            {
+                Style = (Style)FindResource("NavigationIconPlate"),
+                Background = originalPlate?.Background ?? (Brush)FindResource("VisualIconBackground"),
+                Child = icon,
+                Margin = new Thickness(4)
+            };
             DockPanel.SetDock(plate, Dock.Right);
             var label = new TextBlock { FlowDirection = FlowDirection.RightToLeft, Text = Convert.ToString(owner.ToolTip), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 7, 0), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 1 };
             navigationLabel=label;

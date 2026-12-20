@@ -32,7 +32,7 @@ namespace MazandashtInvoiceStudio
             double windowCenter=(Math.Min(windowPoint.X,windowOther.X)+Math.Max(windowPoint.X,windowOther.X))/2;
             double railCenter=(railPoint.X+railOther.X)/2;
             if(System.Windows.Controls.Grid.GetColumn(NavigationRail)!=0||railCenter<=windowCenter||NavigationRail.ActualWidth<68||NavigationRail.ActualWidth>76||BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-railInnerBoundary)>3)throw new InvalidOperationException("The compact right navigation rail or its centered brand badge is misplaced.");
-            if(WindowCommands.ActualWidth<=0||WindowCommands.ActualHeight>60||commandsRight>=badgeLeft-3||SecondMonitorDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window and second-display controls are not visible and separated from the brand badge at the upper-left frame.");
+            if(WindowCommands.ActualWidth<=0||WindowCommands.ActualHeight>60||commandsRight>=badgeLeft-3||StatisticsDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window controls and the statistics-dashboard shortcut are not visible and separated from the brand badge at the upper-left frame.");
             if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
             if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
                 System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)
@@ -61,6 +61,24 @@ namespace MazandashtInvoiceStudio
             var archive=Database.LoadInvoices().Rows.Cast<DataRow>().Single(r=>Convert.ToString(r["شناسه یکتا"])==buy.Uid);if((decimal)archive["پرداخت"]!=20000m)throw new InvalidOperationException("Archive still counts unconfirmed cheque as paid.");
             dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);if(dashboardData==null)throw new InvalidOperationException("Dashboard refresh failed.");
             ShowSettingsHub(3);InlineClose_Click(this,new RoutedEventArgs());if(!dashboardActive)throw new InvalidOperationException("Closing a dashboard tool did not return to the dashboard.");
+            bool hasSecondDisplay=FindSecondaryDisplay()!=null;
+            StatisticsDashboardButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));Pump();
+            if(hasSecondDisplay)
+            {
+                if(statisticsDashboardWindow==null||!statisticsDashboardWindow.IsVisible||statisticsDashboardView==null||statisticsDashboardView.IsDevelopmentFallback||
+                    !statisticsDashboardView.DisplayNoticeText.Contains("روی نمایشگر دوم باز شد")||InlinePanel.Visibility==Visibility.Visible||Application.Current.Windows.Count!=2)
+                    throw new InvalidOperationException("The statistics dashboard did not open on the connected second display.");
+                statisticsDashboardWindow.Close();Pump();
+            }
+            else
+            {
+                if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="میزکار آماری"||InlineContent.Content==null||Application.Current.Windows.Count!=1||
+                    statisticsDashboardView==null||!statisticsDashboardView.IsDevelopmentFallback||
+                    !statisticsDashboardView.DisplayNoticeText.Contains("نمایشگر دوم متصل نیست"))
+                    throw new InvalidOperationException("Without a second display, the development dashboard preview and notice did not open in the main window.");
+                InlineClose_Click(this,new RoutedEventArgs());Pump();
+            }
+            if(!dashboardActive||statisticsDashboardView!=null)throw new InvalidOperationException("Closing the statistics dashboard did not restore the main dashboard.");
             RunPaymentTemplateSmoke();
             invoice=null;if(!TryNewInvoice("purchase"))throw new InvalidOperationException("New purchase route was cancelled.");ShowInvoiceEditor();Pump();if(dashboardActive||InvoiceScroll.Visibility!=Visibility.Visible||invoice.Options.Kind!="purchase")throw new InvalidOperationException("Invoice registration route failed.");if(InvoiceActionBar.Visibility!=Visibility.Visible)throw new InvalidOperationException("The pinned invoice actions did not follow the active invoice workspace.");
             PaymentsExpander.IsExpanded=true;Pump();if(InvoiceRowsCard.Visibility!=Visibility.Visible)throw new InvalidOperationException("Opening payments hid invoice lines.");PaymentsExpander.IsExpanded=false;

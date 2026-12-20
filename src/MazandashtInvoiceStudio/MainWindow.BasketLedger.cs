@@ -16,8 +16,7 @@ namespace MazandashtInvoiceStudio
             }
             try
             {
-                var window = new BasketLedgerWindow { Owner = this };
-                window.ShowDialog();
+                ShowInlineWindow(new BasketLedgerWindow());
             }
             catch (Exception ex) { UiNotice.Show("دفتر گردش سبد باز نشد: " + ex.Message, "خطای دفتر"); }
         }
@@ -31,8 +30,7 @@ namespace MazandashtInvoiceStudio
             }
             try
             {
-                var window = new UserManagementWindow { Owner = this };
-                window.ShowDialog();
+                ShowInlineWindow(new UserManagementWindow());
             }
             catch (Exception ex) { UiNotice.Show("مدیریت کاربران باز نشد: " + ex.Message, "خطای دسترسی"); }
         }

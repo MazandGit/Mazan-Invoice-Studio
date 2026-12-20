@@ -14,9 +14,9 @@ namespace MazandashtInvoiceStudio.Services
             if (mainWindow.FlowDirection != FlowDirection.RightToLeft)
                 throw new InvalidOperationException("The main workspace is not configured for a Persian RTL basket-ledger entry point.");
 
-            var ledger = new BasketLedgerWindow { Owner = mainWindow };
+            var ledger = new BasketLedgerWindow();
             if (ledger.FlowDirection != FlowDirection.RightToLeft || ledger.LedgerGrid.Columns.Count < 14 || !ledger.LedgerGrid.IsReadOnly)
-                throw new InvalidOperationException("The independent basket-ledger window did not initialize its RTL read-only ledger grid.");
+                throw new InvalidOperationException("The embedded basket-ledger view did not initialize its RTL read-only ledger grid.");
 
             string csv = Path.Combine(Path.GetTempPath(), "basket-ledger-ui-smoke-" + Guid.NewGuid().ToString("N") + ".csv");
             try
@@ -25,13 +25,13 @@ namespace MazandashtInvoiceStudio.Services
                     "Date,Type,Account Code,Account Name,Basket,Qty,Quantity Unit,Amount,Currency,External Id,Notes,Balance\r\n" +
                     "1405/02/03,تحویل سبد به شخص,UI-SMOKE,طرف حساب رابط,سبد سبز,2,سبد,125.50,تومان,UI-EXT-1,یادداشت,4500\r\n",
                     new UTF8Encoding(true));
-                var importer = new BasketTransactionImportWindow(csv) { Owner = mainWindow };
+                var importer = new BasketTransactionImportWindow(csv);
                 if (importer.FlowDirection != FlowDirection.RightToLeft || !importer.HasPreview ||
-                    !importer.CanStagePreview || importer.MappingGrid.Items.Count != 12 || importer.PreviewGrid.ItemsSource == null)
+                    !importer.CanStagePreview || importer.MappingGrid.Items.Count != BasketTransactionImportWizard.MappingTargets.Count - 1 || importer.PreviewGrid.ItemsSource == null)
                     throw new InvalidOperationException("The basket file-import preview, column mapping, or RTL layout did not initialize.");
                 importer.Close();
 
-                var users = new UserManagementWindow { Owner = mainWindow };
+                var users = new UserManagementWindow();
                 if (users.FlowDirection != FlowDirection.RightToLeft || users.UsersGrid.Columns.Count != 6 ||
                     Convert.ToString(users.UsersGrid.Columns[1].Header) != "کاربر در ساختار" ||
                     Convert.ToString(users.UsersGrid.Columns[2].Header) != "مدیر بالادست")

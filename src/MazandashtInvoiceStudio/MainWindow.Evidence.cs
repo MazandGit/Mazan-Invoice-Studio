@@ -65,18 +65,6 @@ namespace MazandashtInvoiceStudio
             bool imageChanged = false;
             bool removeImage = false;
 
-            var window = new Window
-            {
-                Title = caption,
-                Owner = this,
-                Width = 850,
-                Height = 600,
-                MinWidth = 680,
-                MinHeight = 480,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                FlowDirection = FlowDirection.RightToLeft,
-                Background = new SolidColorBrush(Color.FromRgb(242, 246, 244))
-            };
             var root = new Grid { Margin = new Thickness(14) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -129,8 +117,6 @@ namespace MazandashtInvoiceStudio
             footer.Children.Add(buttons); footer.Children.Add(fileLabel); footer.Children.Add(status);
             Grid.SetRow(footer, 2);
             root.Children.Add(footer);
-            window.Content = root;
-
             Action refresh = () =>
             {
                 preview.Source = stagedImage == null ? null : BitmapSourceFromBytes(stagedImage);
@@ -151,7 +137,7 @@ namespace MazandashtInvoiceStudio
                     CheckFileExists = true,
                     Multiselect = false
                 };
-                if (dialog.ShowDialog(window) != true) return;
+                if (dialog.ShowDialog(this) != true) return;
                 try
                 {
                     byte[] bytes = File.ReadAllBytes(dialog.FileName);
@@ -197,8 +183,8 @@ namespace MazandashtInvoiceStudio
                 }
                 catch (Exception ex) { status.Text = ex.Message; }
             };
-            close.Click += (sender, args) => window.Close();
-            window.ShowDialog();
+            close.Click += (sender, args) => CloseInlineSubpage();
+            ShowInlineSubpage(root, caption);
         }
 
         private void OpenWeighbridgeSettlementEditor(string recordId)
@@ -212,18 +198,6 @@ namespace MazandashtInvoiceStudio
                 bool imageChanged = false;
                 bool removeImage = false;
 
-                var window = new Window
-                {
-                    Title = "تصویر صافی و مقایسه وزن · " + session.ProductDisplay,
-                    Owner = this,
-                    Width = 1360,
-                    Height = 850,
-                    MinWidth = 1080,
-                    MinHeight = 700,
-                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                    FlowDirection = FlowDirection.RightToLeft,
-                    Background = new SolidColorBrush(Color.FromRgb(242, 246, 244))
-                };
                 var root = new Grid { Margin = new Thickness(12) };
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -395,7 +369,6 @@ namespace MazandashtInvoiceStudio
                 footer.Children.Add(footerButtons); footer.Children.Add(status);
                 Grid.SetRow(footer, 2);
                 root.Children.Add(footer);
-                window.Content = root;
 
                 Action refreshImage = () =>
                 {
@@ -479,7 +452,7 @@ namespace MazandashtInvoiceStudio
                         CheckFileExists = true,
                         Multiselect = false
                     };
-                    if (dialog.ShowDialog(window) != true) return;
+                    if (dialog.ShowDialog(this) != true) return;
                     try
                     {
                         byte[] bytes = File.ReadAllBytes(dialog.FileName);
@@ -565,12 +538,11 @@ namespace MazandashtInvoiceStudio
                     catch (Exception ex) { status.Text = ex.Message; }
                     finally { root.IsEnabled = true; }
                 };
-                closeButton.Click += (sender, args) => window.Close();
+                closeButton.Click += (sender, args) => CloseInlineSubpage();
 
                 refreshImage();
                 UpdateComparison();
-                window.Content = root;
-                window.ShowDialog();
+                ShowInlineSubpage(root, "تصویر صافی و مقایسه وزن · " + session.ProductDisplay);
             }
             catch (Exception ex) { UiNotice.Show(ex.Message, "صافی باسکول"); }
         }

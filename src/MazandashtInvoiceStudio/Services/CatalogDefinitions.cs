@@ -5,7 +5,11 @@ namespace MazandashtInvoiceStudio.Services
 {
     public sealed class CatalogField
     {
-        public string Key,Title;public bool Required;public CatalogField(string key,string title,bool required=false){Key=key;Title=title;Required=required;}public override string ToString()=>Title;
+        public string Key {get;set;}
+        public string Title {get;set;}
+        public bool Required {get;set;}
+        public CatalogField(string key,string title,bool required=false){Key=key;Title=title;Required=required;}
+        public override string ToString()=>Title;
     }
     public sealed class CatalogSchema
     {

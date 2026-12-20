@@ -1,6 +1,8 @@
 using System;
 using System.Data;
 using System.Globalization;
+using System.IO;
+using ClosedXML.Excel;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -88,6 +90,45 @@ namespace MazandashtInvoiceStudio.Import.Tests
                 "A source row's idempotency key must remain stable if its contents change.");
             Assert.AreNotEqual(first.Rows[0].PayloadHash, changed.Rows[0].PayloadHash,
                 "Changed content under a stable source row key must be detected as a conflict.");
+        }
+
+        [TestMethod]
+        public void FormulaAmountsAndPersianTextAreAvailableToTheBasketLedgerPreview()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "MazanBasketFormula-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "basket-formula.xlsx");
+            try
+            {
+                using (var book = new XLWorkbook())
+                {
+                    var sheet = book.AddWorksheet("گردش سبد");
+                    string[] headers = { "Date", "Type", "Account Code", "Account Name", "Qty", "Quantity Unit", "Deposit", "Currency", "Notes" };
+                    for (int column = 0; column < headers.Length; column++) sheet.Cell(1, column + 1).Value = headers[column];
+                    sheet.Cell(2, 1).Value = "۱۴۰۵/۰۲/۰۳";
+                    sheet.Cell(2, 2).Value = "تحویل سبد به شخص";
+                    sheet.Cell(2, 3).Value = "P-فارسی";
+                    sheet.Cell(2, 4).Value = "طرف حساب فارسی";
+                    sheet.Cell(2, 5).Value = 2;
+                    sheet.Cell(2, 6).Value = "سبد";
+                    sheet.Cell(2, 7).FormulaA1 = "1000*2.5";
+                    sheet.Cell(2, 8).Value = "تومان";
+                    sheet.Cell(2, 9).Value = "شرح فارسی";
+                    book.SaveAs(path);
+                }
+
+                DataTable source = CatalogWorkbook.Read(path, "گردش سبد", evaluateFormulas: true);
+                BasketTransactionImportPlan plan = BasketTransactionImportWizard.BuildPreview(source, path, "گردش سبد", 1,
+                    numberFormat: BasketTransactionImportWizard.NumberFormatLocalized);
+
+                Assert.AreEqual("2500", plan.Rows[0].Entry.DepositExact);
+                Assert.AreEqual("طرف حساب فارسی", plan.Rows[0].Entry.AccountNameSnapshot);
+                Assert.AreEqual("شرح فارسی", plan.Rows[0].Entry.Description);
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            }
         }
 
         [TestMethod]

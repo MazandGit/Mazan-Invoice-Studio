@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio.Services
         public string ProductDisplay { get; set; }
         public string BasketCount { get; set; }
         public string GrossWeight { get; set; }
+        public string Amount { get; set; }
         public string VehiclePlate { get; set; }
         public string TransportCost { get; set; }
         public string Description { get; set; }
@@ -36,6 +37,7 @@ namespace MazandashtInvoiceStudio.Services
         public string ProductDisplay { get; set; }
         public string BasketCount { get; set; }
         public string GrossWeight { get; set; }
+        public string Amount { get; set; }
         public string VehiclePlate { get; set; }
         public string CumulativeOutboundWeight { get; set; }
         public string TransportCost { get; set; }
@@ -88,6 +90,7 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                             ProductDisplay = reader.GetString(6),
                             BasketCount = reader.GetString(7),
                             GrossWeight = reader.GetString(8),
+                            Amount = Value(payload, "WEIGH.AMOUNT_IRR"),
                             ProductGroupDisplay = Value(payload, "WEIGH.PRODUCT_GROUP_DISPLAY"),
                             ProductSubgroupDisplay = Value(payload, "WEIGH.PRODUCT_SUBGROUP_DISPLAY"),
                             VehiclePlate = Value(payload, "WEIGH.VEHICLE_PLATE"),

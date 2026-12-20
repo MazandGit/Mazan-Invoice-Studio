@@ -13,8 +13,8 @@ using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio.Views
 {
-    /// <summary>Independent browser and manual editor for basket/vendor statement events.</summary>
-    public sealed class BasketLedgerWindow : Window
+    /// <summary>Embedded browser and manual editor for basket/vendor statement events.</summary>
+    public sealed class BasketLedgerWindow : WorkspaceView
     {
         private sealed class ChoiceItem
         {
@@ -47,18 +47,17 @@ namespace MazandashtInvoiceStudio.Views
         private readonly Button importButton;
         private List<BasketLedgerEntry> allRows = new List<BasketLedgerEntry>();
         private BasketLedgerEntry selectedEntry;
+        private bool quickAddingBasket;
+        private string lastBasketText = "";
 
         internal DataGrid LedgerGrid => ledgerGrid;
 
         public BasketLedgerWindow()
         {
             UserSecurityService.Demand(AppPermission.ViewBasketLedger);
-            Title = "دفتر مستقل گردش سبد و صورت‌حساب فروشندگان";
-            Width = 1420;
-            Height = 940;
+            Caption = "دفتر مستقل گردش سبد و صورت‌حساب فروشندگان";
             MinWidth = 1080;
-            MinHeight = 720;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            MinHeight = 600;
             FlowDirection = FlowDirection.RightToLeft;
             Background = Brush("#F3F7F5");
 
@@ -142,6 +141,12 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(footer, 4); root.Children.Add(footer);
             Content = root;
 
+            basketBox.SelectionChanged += BasketBox_SelectionChanged;
+            basketBox.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler((sender,args)=>
+            {
+                if(!QuickAddItems.IsChoice(basketBox.SelectedItem) && !string.Equals(basketBox.Text,QuickAddChoice.Instance.Name,StringComparison.Ordinal))
+                    lastBasketText=basketBox.Text??"";
+            }));
             ledgerGrid.SelectionChanged += LedgerGrid_SelectionChanged;
             searchBox.TextChanged += (sender, args) => ApplySearch();
             BeginNewEntry();
@@ -164,7 +169,7 @@ namespace MazandashtInvoiceStudio.Views
             var row2 = new WrapPanel { Margin = new Thickness(1, 2, 1, 5) };
             row2.Children.Add(Label("نوع / نام سبد"));
             basketBox = new ComboBox { Width = 190, IsEditable = true, Margin = new Thickness(2) };
-            foreach (Basket basket in Catalog.BasketsForManagement()) basketBox.Items.Add(new ChoiceItem { BasketId = basket.Id, Name = basket.Name, Label = basket.Name });
+            RefreshBasketChoices();
             row2.Children.Add(basketBox);
             quantityBox = AddTextField(row2, "مقدار دقیق", "", 105);
             unitBox = AddChoices(row2, "واحد مقدار", BasketTransactionImportWizard.QuantityUnits, "نامشخص", 125);
@@ -191,6 +196,51 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(guidance, 4); grid.Children.Add(guidance);
             border.Child = grid;
             return border;
+        }
+
+        private void BasketBox_SelectionChanged(object sender,SelectionChangedEventArgs args)
+        {
+            if(quickAddingBasket || !QuickAddItems.IsChoice(basketBox.SelectedItem))return;
+            ChoiceItem previous=args.RemovedItems.Cast<object>().OfType<ChoiceItem>().FirstOrDefault();
+            int? previousBasketId=previous?.BasketId;
+            string previousText=lastBasketText;
+            quickAddingBasket=true;
+            try
+            {
+                QuickAddResult result=QuickAddItems.Show(Application.Current?.MainWindow,QuickAddEntity.Basket);
+                int? selectId=result?.Id??previousBasketId;
+                string fallback=result==null?previousText:result.Name;
+                RefreshBasketChoices(selectId,fallback);
+                if(result!=null)statusText.Text="سبد افزوده و انتخاب شد؛ ردیف گردش پس از ثبت به آن پیوند می‌خورد.";
+            }
+            catch(Exception ex)
+            {
+                RefreshBasketChoices(previousBasketId,previousText);
+                statusText.Text="افزودن سبد انجام نشد: "+ex.Message;
+            }
+            finally {quickAddingBasket=false;}
+        }
+
+        private void RefreshBasketChoices(int? selectedBasketId = null,string fallbackText = null)
+        {
+            basketBox.Items.Clear();
+            foreach(Basket basket in Catalog.BasketsForManagement())
+                basketBox.Items.Add(new ChoiceItem {BasketId=basket.Id,Name=basket.Name,Label=basket.Name});
+            if(QuickAddItems.CanAdd(QuickAddEntity.Basket))basketBox.Items.Add(QuickAddChoice.Instance);
+            ChoiceItem selected=selectedBasketId.HasValue
+                ?basketBox.Items.Cast<object>().OfType<ChoiceItem>().FirstOrDefault(item=>item.BasketId==selectedBasketId)
+                :null;
+            if(selected!=null)
+            {
+                basketBox.SelectedItem=selected;
+                lastBasketText=selected.Name;
+            }
+            else
+            {
+                basketBox.SelectedIndex=-1;
+                basketBox.Text=fallbackText??"";
+                lastBasketText=basketBox.Text;
+            }
         }
 
         private void AddColumn(string header, string property, double width)
@@ -352,20 +402,27 @@ namespace MazandashtInvoiceStudio.Views
                 CheckFileExists = true,
                 Multiselect = false
             };
-            if (dialog.ShowDialog(this) != true) return;
+            var host = Application.Current?.MainWindow as MainWindow;
+            if (host == null || dialog.ShowDialog(host) != true) return;
             try
             {
-                var importer = new BasketTransactionImportWindow(dialog.FileName) { Owner = this };
-                if (importer.ShowDialog() == true)
+                var importer = new BasketTransactionImportWindow(dialog.FileName);
+                importer.ImportCompleted += result =>
                 {
-                    RefreshRows();
-                    BasketTransactionImportResult result = importer.Result;
-                    statusText.Text = "ثبت شد: " + PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture)) +
-                        " ردیف، ناقص " + PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture)) +
-                        "، تکراری " + PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture)) +
-                        "، تعارض " + PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture)) +
-                        " · پشتیبان: " + System.IO.Path.GetFileName(result.BackupPath);
-                }
+                    try
+                    {
+                        RefreshRows();
+                        statusText.Text = "ثبت شد: " + PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture)) +
+                            " ردیف، ناقص " + PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture)) +
+                            "، تکراری " + PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture)) +
+                            "، تعارض " + PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture)) +
+                            " · پشتیبان: " + System.IO.Path.GetFileName(result.BackupPath);
+                    }
+                    catch (Exception ex) { statusText.Text = "ثبت انجام شد؛ بازخوانی فهرست ناموفق بود: " + ex.Message; }
+                };
+                FrameworkElement content = importer.Content as FrameworkElement;
+                importer.Content = null;
+                if (!host.ShowInlineSubpage(content, importer.Caption)) importer.Content = content;
             }
             catch (Exception ex) { statusText.Text = "واردسازی انجام نشد: " + ex.Message; }
         }

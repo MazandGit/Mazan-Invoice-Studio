@@ -54,7 +54,23 @@ namespace MazandashtInvoiceStudio
             WindowState=WindowState.Maximized;
         }
         private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>ShowDashboard();
-        private static TabItem Tab(string title,object content)=>new TabItem {Header=title,Content=content,Padding=new Thickness(12,9,12,9)};
+        private static TabItem Tab(string title,object content)=>Tab(title,content,TabIdentity(title));
+        private static TabItem Tab(string title,object content,string identity)=>new TabItem {Header=title,Content=content,Tag=identity,Padding=new Thickness(12,9,12,9)};
+        private static string TabIdentity(string title)
+        {
+            string value=title??"";
+            if(TabTitleContains(value,"باسکول"))return "weighbridge";
+            if(TabTitleContains(value,"راهنما","معرفی","تبلیغات","نرم‌افزار","طراح"))return "help";
+            if(TabTitleContains(value,"تحلیل","گزارش","روند","ماهانه"))return "reports";
+            if(TabTitleContains(value,"واردسازی","وارد","ورود","نگاشت","پیش‌نمایش","فایل","گروهی"))return "imports";
+            if(TabTitleContains(value,"بانک","مالی","پرداخت","روزنامه","مانده"))return "finance";
+            if(TabTitleContains(value,"گردش سبد","خرید"))return "purchase";
+            if(TabTitleContains(value,"فروش","فاکتور"))return "sales";
+            if(TabTitleContains(value,"کارکن","کاربر","تماس","اشخاص"))return "people";
+            if(TabTitleContains(value,"تنظیم","اطلاعات پایه","محصول","سبد","نوع بار","سربرگ","چاپ","ظاهر","محاسبات","ارتباط","شرکت","کاتالوگ","داده"))return "settings";
+            return "operations";
+        }
+        private static bool TabTitleContains(string title,params string[] terms)=>terms.Any(term=>title.IndexOf(term,StringComparison.Ordinal)>=0);
         private void ShowSettingsHub(int selected=0,int catalog=0)
         {
             var tabs=new TabControl();var definitions=new TabControl();foreach(var schema in CatalogTransfer.Schemas)definitions.Items.Add(Tab(schema.Title,schema.Key=="Accounts" ? AccountEditor() : DefinitionEditor(schema)));definitions.SelectedIndex=catalog;
@@ -62,7 +78,7 @@ namespace MazandashtInvoiceStudio
             {
                 if(args.Source==definitions && definitions.SelectedItem is TabItem selectedTab && selectedTab.Content is FrameworkElement editor && editor.Tag is Action reload)reload();
             };
-            tabs.Items.Add(Tab("تعریف اطلاعات پایه",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));if(UserSecurityService.HasPermission(AppPermission.ViewEmployees))tabs.Items.Add(Tab("دفتر کارکنان",new EmployeeDirectoryView()));tabs.Items.Add(Tab("دفترچه تلفن",new ContactBookView()));tabs.SelectedIndex=selected>=0 && selected<tabs.Items.Count?selected:0;ShowInline(tabs,"مرکز اطلاعات پایه و دفترها");
+            tabs.Items.Add(Tab("اطلاعات پایه، محصولات و زیرمجموعه‌ها",definitions));tabs.Items.Add(Tab("الگوی ثابت محاسبات",FinanceEditor(true)));var company=new SettingsWindow();company.Closed+=(s,e)=>InlineClose_Click(s,new RoutedEventArgs());tabs.Items.Add(Tab("سربرگ، چاپ و پشتیبان",company));tabs.Items.Add(Tab("ظاهر و نمایش",AppearanceEditor()));tabs.Items.Add(Tab("ورود و خروج گروهی",TransferEditor()));tabs.Items.Add(Tab("ارتباطات و ارسال",CommunicationSettingsPanel()));tabs.Items.Add(Tab("دفترچه تماس",new ContactBookView()));if(UserSecurityService.HasPermission(AppPermission.ManageUsers))tabs.Items.Add(Tab("کاربران و مجوزها",new MazandashtInvoiceStudio.Views.UserManagementWindow()));tabs.SelectedIndex=selected>=0 && selected<tabs.Items.Count?selected:0;ShowInline(tabs,"دفتر تنظیمات · محصولات، داده‌های پایه و امنیت");
         }
         private FrameworkElement AccountEditor()
         {
@@ -427,6 +443,7 @@ namespace MazandashtInvoiceStudio
             var destinationBar=new WrapPanel {Margin=new Thickness(0,2,0,8)};
             destinationBar.Children.Add(new TextBlock {Text="دفتر مقصد",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,3,8,3)});
             var destination=Choice(new[]{"دفتر باسکول","دفتر تراکنش‌های بانکی"});
+            destination.Name="LedgerImportDestinationChoice";
             destination.MinWidth=220;
             destinationBar.Children.Add(destination);
             top.Children.Add(destinationBar);
@@ -445,7 +462,7 @@ namespace MazandashtInvoiceStudio
         {
             var root=new StackPanel {Margin=new Thickness(8)};
             root.Children.Add(Label("واردسازی دفتر مستقل بانکی: شیت‌های یک فایل را جداگانه نگاشت و به صف اضافه کنید. ردیف ناقص با هشدار در دفتر می‌ماند و تا تکمیل، قابل تخصیص به فاکتور نیست؛ پرداخت فاکتوری ساخته نمی‌شود."));
-            var open=new Button {Name="OpenBankLedgerImportButton",Content="۱ · انتخاب فایل گردش بانکی",MinWidth=210,Margin=new Thickness(3),ToolTip="فایل Excel، CSV یا HTML را انتخاب کنید؛ در پنجره بعد شیت‌های لازم را به یک صف واردسازی می‌افزایید."};
+            var open=new Button {Name="OpenBankLedgerImportButton",Content="۱ · انتخاب فایل گردش بانکی",MinWidth=210,Margin=new Thickness(3),ToolTip="فایل Excel، CSV یا HTML را انتخاب کنید؛ در پنل بعد شیت‌های لازم را به یک صف واردسازی می‌افزایید."};
             var message=Label("فایل انتخاب نشده است.");
             message.TextWrapping=TextWrapping.Wrap;
             root.Children.Add(open);
@@ -456,16 +473,17 @@ namespace MazandashtInvoiceStudio
                 if(dialog.ShowDialog(this)!=true)return;
                 try
                 {
-                    var importWindow=new BankTransactionImportWindow(dialog.FileName) {Owner=this};
-                    if(importWindow.ShowDialog()==true)
+                    var importWindow=new BankTransactionImportWindow(dialog.FileName);
+                    importWindow.ImportCompleted+=result=>
                     {
-                        var result=importWindow.Result;
                         message.Text="گزارش دفتر بانکی: "+PersianText.Digits(result.InsertedRows.ToString(CultureInfo.InvariantCulture))+" ردیف جدید؛ "+
                             PersianText.Digits(result.IncompleteRows.ToString(CultureInfo.InvariantCulture))+" ناقص؛ "+
                             PersianText.Digits(result.AlreadyImportedRows.ToString(CultureInfo.InvariantCulture))+" تکراری؛ "+
                             PersianText.Digits(result.ConflictingRows.ToString(CultureInfo.InvariantCulture))+" تعارض. منابع: "+result.SourceSummary+
                             " پشتیبان: "+(string.IsNullOrWhiteSpace(result.BackupPath)?"لازم نبود":Path.GetFileName(result.BackupPath));
-                    }
+                    };
+                    FrameworkElement importContent=importWindow.Content as FrameworkElement;importWindow.Content=null;
+                    if(!ShowInlineSubpage(importContent,importWindow.Caption))importWindow.Content=importContent;
                 }
                 catch(Exception ex){message.Text="واردسازی انجام نشد: "+ex.Message;}
             };
@@ -474,9 +492,9 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement WeighbridgeTemplateEditor()
         {
             var tabs=new TabControl();
-            tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor()));
+            tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor(),"weighbridge"));
             FrameworkElement ledger=WeighbridgeLedgerEditor();
-            tabs.Items.Add(Tab("دفتر عملیاتی",ledger));
+            tabs.Items.Add(Tab("دفتر عملیاتی",ledger,"weighbridge"));
             tabs.SelectionChanged+=(sender,args)=>
             {
                 if(args.Source==tabs&&tabs.SelectedIndex==1&&ledger.Tag is Action reload)reload();
@@ -490,7 +508,7 @@ namespace MazandashtInvoiceStudio
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
-            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
+            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. مبلغ فقط برای عملیات درآمد و انعام قابل ثبت است؛ ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
             var actions=new WrapPanel {Margin=new Thickness(0,3,0,4)};
             var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند."};
             var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید."};
@@ -509,31 +527,47 @@ namespace MazandashtInvoiceStudio
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 FlowDirection=FlowDirection.RightToLeft,ItemsSource=ledgerRows
             };
+            var quickAddContext=new WeighbridgeQuickAddContext {Status=message};
             grid.Columns.Add(LedgerTextColumn("تاریخ","EventDateFA",112));
             grid.Columns.Add(LedgerTextColumn("ساعت","EventTime",82));
             var operationColumn=new DataGridComboBoxColumn
             {
-                Header="نوع عملیات",ItemsSource=new[]{"","خرید","فروش"},SelectedItemBinding=new Binding("OperationDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=100
+                Header="نوع عملیات",ItemsSource=new[]{"","خرید","فروش","درآمد","انعام"},SelectedItemBinding=new Binding("OperationDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=100
             };
             grid.Columns.Add(operationColumn);
             var accountColumn=new DataGridComboBoxColumn
             {
                 Header="طرف حساب",DisplayMemberPath="Name",SelectedValuePath="Code",SelectedValueBinding=new Binding("AccountCode"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=145
             };
+            quickAddContext.AccountColumn=accountColumn;
+            accountColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeAccountQuickAdd_SelectionChanged);
             grid.Columns.Add(accountColumn);
+            grid.Columns.Add(LedgerTextColumn("تعداد سبد","BasketCount",86));
+            grid.Columns.Add(LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120));
+            var amountColumn=LedgerTextColumn("مبلغ (ریال)","Amount",128);
+            var amountCellStyle=new Style(typeof(DataGridCell));
+            amountCellStyle.Setters.Add(new Setter(Control.ToolTipProperty,"مبلغ فقط برای عملیات «درآمد» و «انعام» قابل ثبت است."));
+            var amountDisabled=new DataTrigger {Binding=new Binding(nameof(WeighbridgeLedgerUiRow.CanEnterAmount)),Value=false};
+            amountDisabled.Setters.Add(new Setter(Control.BackgroundProperty,new SolidColorBrush(Color.FromRgb(242,245,243))));
+            amountDisabled.Setters.Add(new Setter(UIElement.OpacityProperty,0.62));
+            amountCellStyle.Triggers.Add(amountDisabled);
+            amountColumn.CellStyle=amountCellStyle;
+            grid.Columns.Add(amountColumn);
             var groupColumn=new DataGridComboBoxColumn
             {
                 Header="گروه",SelectedItemBinding=new Binding("ProductGroupDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=110
             };
+            quickAddContext.GroupColumn=groupColumn;
+            groupColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeGroupQuickAdd_SelectionChanged);
             grid.Columns.Add(groupColumn);
             grid.Columns.Add(LedgerTextColumn("زیرگروه","ProductSubgroupDisplay",108,false));
             var productColumn=new DataGridComboBoxColumn
             {
                 Header="محصول",DisplayMemberPath="Name",SelectedValuePath="Name",SelectedValueBinding=new Binding("ProductDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=125
             };
+            quickAddContext.ProductColumn=productColumn;
+            productColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeProductQuickAdd_SelectionChanged);
             grid.Columns.Add(productColumn);
-            grid.Columns.Add(LedgerTextColumn("تعداد سبد","BasketCount",86));
-            grid.Columns.Add(LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120));
             grid.Columns.Add(LedgerTextColumn("پلاک ایرانی","VehiclePlate",126));
             var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112,true,BindingMode.OneWay);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
             var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135,true,BindingMode.OneWay);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
@@ -565,7 +599,14 @@ namespace MazandashtInvoiceStudio
             grid.BeginningEdit+=(sender,args)=>
             {
                 var row=args.Row.Item as WeighbridgeLedgerUiRow;
-                if(row==null||!row.IsDraft||args.Column==transportColumn||args.Column==cumulativeColumn||args.Column==statusColumn||args.Column==confirmColumn)
+                if(row==null){args.Cancel=true;return;}
+                if(args.Column==amountColumn&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay))
+                {
+                    args.Cancel=true;
+                    message.Text="ثبت مبلغ فقط برای عملیات «درآمد» و «انعام» مجاز است.";
+                    return;
+                }
+                if(!row.IsDraft||args.Column==transportColumn||args.Column==cumulativeColumn||args.Column==statusColumn||args.Column==confirmColumn)
                     args.Cancel=true;
             };
 
@@ -590,22 +631,25 @@ namespace MazandashtInvoiceStudio
             List<Customer> accountChoices=new List<Customer>();
             List<CatalogProduct> productChoices=new List<CatalogProduct>();
             List<string> groupChoices=new List<string>();
+            quickAddContext.AccountChoices=accountChoices;quickAddContext.ProductChoices=productChoices;quickAddContext.GroupChoices=groupChoices;
             WeighbridgeLedgerUiRow popupTarget=null;bool saving=false;
             Action loadRows=()=>
             {
                 List<WeighbridgeLedgerRecord> records=WeighbridgeLedgerService.LoadRows();
-                accountChoices=customers.ToList();
+                accountChoices.Clear();accountChoices.AddRange(customers);
                 foreach(WeighbridgeLedgerRecord record in records)
                     if(!accountChoices.Any(account=>string.Equals(account.Code,record.AccountCode,StringComparison.Ordinal)))
                         accountChoices.Add(new Customer {Code=record.AccountCode,Name=record.AccountDisplay});
-                productChoices=Catalog.Products().GroupBy(product=>product.Name,StringComparer.Ordinal).Select(group=>group.First()).ToList();
+                productChoices.Clear();productChoices.AddRange(Catalog.Products().GroupBy(product=>product.Name,StringComparer.Ordinal).Select(group=>group.First()));
                 foreach(WeighbridgeLedgerRecord record in records)
                     if(!productChoices.Any(product=>string.Equals(product.Name,record.ProductDisplay,StringComparison.Ordinal)))
                         productChoices.Add(new CatalogProduct {Name=record.ProductDisplay,CargoName=record.ProductGroupDisplay});
-                groupChoices=Catalog.Loads().Select(cargo=>cargo.Name).Distinct(StringComparer.Ordinal).ToList();
+                groupChoices.Clear();groupChoices.AddRange(Catalog.Loads().Select(cargo=>cargo.Name).Distinct(StringComparer.Ordinal));
                 foreach(WeighbridgeLedgerRecord record in records)
                     if(!string.IsNullOrWhiteSpace(record.ProductGroupDisplay)&&!groupChoices.Contains(record.ProductGroupDisplay,StringComparer.Ordinal))groupChoices.Add(record.ProductGroupDisplay);
-                accountColumn.ItemsSource=accountChoices;productColumn.ItemsSource=productChoices;groupColumn.ItemsSource=groupChoices;
+                accountColumn.ItemsSource=QuickAddItems.WithOption(accountChoices,QuickAddItems.CanAdd(QuickAddEntity.Account));
+                productColumn.ItemsSource=QuickAddItems.WithOption(productChoices,QuickAddItems.CanAdd(QuickAddEntity.Product));
+                groupColumn.ItemsSource=QuickAddItems.WithOption(groupChoices,QuickAddItems.CanAdd(QuickAddEntity.Cargo));
                 ledgerRows.Clear();
                 var firstDraft=new WeighbridgeLedgerUiRow
                 {
@@ -619,7 +663,7 @@ namespace MazandashtInvoiceStudio
                         RecordId=record.RecordId,IsDraft=false,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
                         ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketCount=record.BasketCount,
-                        GrossWeight=record.GrossWeight,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
+                        GrossWeight=record.GrossWeight,Amount=record.Amount,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
                         HasSettlementImage=record.HasSettlementImage
                     });
@@ -686,7 +730,7 @@ namespace MazandashtInvoiceStudio
                     {
                         EventDateFA=row.EventDateFA,EventTime=row.EventTime,OperationDisplay=row.OperationDisplay,AccountCode=selectedAccount.Code,
                         AccountDisplay=selectedAccount.Name,ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
-                        ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,VehiclePlate=row.VehiclePlate,
+                        ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,Amount=row.Amount,VehiclePlate=row.VehiclePlate,
                         TransportCost=row.TransportCost,Description=row.Description
                     }));
                     popupTarget=null;costPopup.IsOpen=false;loadRowsPreservingDrafts(row);message.Text="ردیف باسکول ثبت شد. پشتیبان پیش از ثبت: "+backup;
@@ -703,6 +747,132 @@ namespace MazandashtInvoiceStudio
             transport.IsEnabled=true;
             return root;
         }
+
+        private static Style QuickAddWeighbridgeStyle(WeighbridgeQuickAddContext context,SelectionChangedEventHandler handler)
+        {
+            var style=new Style(typeof(ComboBox));
+            style.Setters.Add(new Setter(FrameworkElement.TagProperty,context));
+            style.Setters.Add(new EventSetter(ComboBox.SelectionChangedEvent,handler));
+            return style;
+        }
+
+        private void WeighbridgeAccountQuickAdd_SelectionChanged(object sender,SelectionChangedEventArgs args)
+        {
+            var combo=sender as ComboBox;
+            var context=combo?.Tag as WeighbridgeQuickAddContext;
+            if(context==null||context.Handling||!QuickAddItems.IsChoice(combo.SelectedItem))return;
+            var row=combo.DataContext as WeighbridgeLedgerUiRow;
+            if(row==null)return;
+            string previousCode=args.RemovedItems.Cast<object>().OfType<Customer>().FirstOrDefault()?.Code??row.AccountCode??"";
+            context.Handling=true;
+            try
+            {
+                QuickAddResult result=QuickAddItems.Show(this,QuickAddEntity.Account);
+                var created=result?.Item as Customer;
+                if(created==null)
+                {
+                    combo.SelectedValue=previousCode;row.AccountCode=previousCode;
+                    return;
+                }
+                LoadCustomers();
+                context.AccountChoices.Clear();context.AccountChoices.AddRange(customers);
+                foreach(WeighbridgeLedgerRecord record in WeighbridgeLedgerService.LoadRows())
+                    if(!context.AccountChoices.Any(account=>string.Equals(account.Code,record.AccountCode,StringComparison.Ordinal)))
+                        context.AccountChoices.Add(new Customer {Code=record.AccountCode,Name=record.AccountDisplay});
+                context.AccountColumn.ItemsSource=QuickAddItems.WithOption(context.AccountChoices,QuickAddItems.CanAdd(QuickAddEntity.Account));
+                combo.ItemsSource=context.AccountColumn.ItemsSource;
+                combo.SelectedValue=created.Code;
+                row.AccountCode=created.Code;row.AccountDisplay=created.Name;
+                context.Status.Text="طرف حساب افزوده و در ردیف باسکول انتخاب شد: "+created.Name;
+            }
+            catch(Exception ex)
+            {
+                combo.SelectedValue=previousCode;row.AccountCode=previousCode;
+                context.Status.Text="افزودن طرف حساب انجام نشد: "+ex.Message;
+            }
+            finally {context.Handling=false;}
+        }
+
+        private void WeighbridgeProductQuickAdd_SelectionChanged(object sender,SelectionChangedEventArgs args)
+        {
+            var combo=sender as ComboBox;
+            var context=combo?.Tag as WeighbridgeQuickAddContext;
+            if(context==null||context.Handling||!QuickAddItems.IsChoice(combo.SelectedItem))return;
+            var row=combo.DataContext as WeighbridgeLedgerUiRow;
+            if(row==null)return;
+            CatalogProduct previous=args.RemovedItems.Cast<object>().OfType<CatalogProduct>().FirstOrDefault();
+            string previousName=previous?.Name??row.ProductDisplay??"";
+            if(string.Equals(previousName,QuickAddChoice.Instance.Name,StringComparison.Ordinal))previousName="";
+            context.Handling=true;
+            try
+            {
+                QuickAddResult result=QuickAddItems.Show(this,QuickAddEntity.Product);
+                var created=result?.Item as CatalogProduct;
+                if(created==null)
+                {
+                    combo.SelectedValue=previousName;row.ProductDisplay=previousName;
+                    return;
+                }
+                List<CatalogProduct> refreshedProducts=Catalog.Products().GroupBy(product=>product.Name,StringComparer.Ordinal).Select(group=>group.First()).ToList();
+                foreach(CatalogProduct existing in context.ProductChoices)
+                    if(!refreshedProducts.Any(product=>product.CargoId==existing.CargoId&&product.BasketId==existing.BasketId))
+                        refreshedProducts.Add(existing);
+                context.ProductChoices.Clear();context.ProductChoices.AddRange(refreshedProducts);
+                List<string> refreshedGroups=Catalog.Loads().Select(cargo=>cargo.Name).Distinct(StringComparer.Ordinal).ToList();
+                foreach(string existing in context.GroupChoices)
+                    if(!refreshedGroups.Contains(existing,StringComparer.Ordinal))refreshedGroups.Add(existing);
+                if(!string.IsNullOrWhiteSpace(created.CargoName)&&!refreshedGroups.Contains(created.CargoName,StringComparer.Ordinal))
+                    refreshedGroups.Add(created.CargoName);
+                context.GroupChoices.Clear();context.GroupChoices.AddRange(refreshedGroups);
+                context.ProductColumn.ItemsSource=QuickAddItems.WithOption(context.ProductChoices,QuickAddItems.CanAdd(QuickAddEntity.Product));
+                context.GroupColumn.ItemsSource=QuickAddItems.WithOption(context.GroupChoices,QuickAddItems.CanAdd(QuickAddEntity.Cargo));
+                combo.ItemsSource=context.ProductColumn.ItemsSource;
+                combo.SelectedValue=created.Name;
+                row.ProductDisplay=created.Name;
+                if(!string.IsNullOrWhiteSpace(created.CargoName))row.ProductGroupDisplay=created.CargoName;
+                context.Status.Text="محصول افزوده و در ردیف باسکول انتخاب شد: "+created.Name;
+            }
+            catch(Exception ex)
+            {
+                combo.SelectedValue=previousName;row.ProductDisplay=previousName;
+                context.Status.Text="افزودن محصول انجام نشد: "+ex.Message;
+            }
+            finally {context.Handling=false;}
+        }
+
+        private void WeighbridgeGroupQuickAdd_SelectionChanged(object sender,SelectionChangedEventArgs args)
+        {
+            var combo=sender as ComboBox;
+            var context=combo?.Tag as WeighbridgeQuickAddContext;
+            if(context==null||context.Handling||!QuickAddItems.IsChoice(combo.SelectedItem))return;
+            var row=combo.DataContext as WeighbridgeLedgerUiRow;
+            if(row==null)return;
+            string previous=args.RemovedItems.Cast<object>().OfType<string>().FirstOrDefault()??row.ProductGroupDisplay??"";
+            if(string.Equals(previous,QuickAddChoice.Instance.Name,StringComparison.Ordinal))previous="";
+            context.Handling=true;
+            try
+            {
+                QuickAddResult result=QuickAddItems.Show(this,QuickAddEntity.Cargo);
+                var created=result?.Item as CargoType;
+                if(created==null)
+                {
+                    combo.SelectedItem=previous;row.ProductGroupDisplay=previous;
+                    return;
+                }
+                if(!context.GroupChoices.Contains(created.Name,StringComparer.Ordinal))context.GroupChoices.Add(created.Name);
+                context.GroupColumn.ItemsSource=QuickAddItems.WithOption(context.GroupChoices,QuickAddItems.CanAdd(QuickAddEntity.Cargo));
+                combo.ItemsSource=context.GroupColumn.ItemsSource;
+                combo.SelectedItem=created.Name;row.ProductGroupDisplay=created.Name;
+                context.Status.Text="نوع مرکبات افزوده و به‌عنوان گروه این ردیف انتخاب شد: "+created.Name;
+            }
+            catch(Exception ex)
+            {
+                combo.SelectedItem=previous;row.ProductGroupDisplay=previous;
+                context.Status.Text="افزودن نوع مرکبات انجام نشد: "+ex.Message;
+            }
+            finally {context.Handling=false;}
+        }
+
         private static DataGridTextColumn LedgerTextColumn(string header,string property,double width,bool leftToRight=true,BindingMode mode=BindingMode.TwoWay)
         {
             FlowDirection direction=leftToRight?FlowDirection.LeftToRight:FlowDirection.RightToLeft;
@@ -758,7 +928,7 @@ namespace MazandashtInvoiceStudio
         {
             var root=new DockPanel {Margin=new Thickness(8)};
             var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
-            top.Children.Add(Label("هر ردیف باسکول یک رکورد مستقل است و به‌طور خودکار فاکتور یا پرداخت نمی‌سازد. فایل/شیت دلخواه را انتخاب و نگاشت را بازبینی کنید؛ پس از اعتبارسنجی، هر شیت را جداگانه به صف بیفزایید. کل صف با یک پشتیبان و تراکنش ثبت می‌شود. تکرار تاریخ + ساعت بین شیت‌ها خودکار گروه‌بندی نمی‌شود و برای بررسی جداگانه گزارش خواهد شد."));
+            top.Children.Add(Label("هر ردیف باسکول یک رکورد مستقل است و به‌طور خودکار فاکتور یا پرداخت نمی‌سازد. فیلدهای مقصد دفتر ثابت‌اند؛ ستون مبدأ را برای هر فیلد از فهرست انتخاب کنید تا پیش‌نمایش فوراً بازسازی شود. محاسبهٔ فرمول Excel و نگهداری یا نادیده‌گرفتن ستون‌های بدون نگاشت نیز قابل‌کنترل است. کل صف با یک پشتیبان و تراکنش ثبت می‌شود."));
             var fileBar=new WrapPanel();
             var open=new Button {Name="WeighbridgeImportOpenButton",Content="۱ · انتخاب فایل / شیت",MinWidth=170,Margin=new Thickness(3),ToolTip="هر شیت و هر عنوان ستونی قابل انتخاب و نگاشت دستی است."};
             var sheet=new ComboBox {Name="WeighbridgeImportSheet",Visibility=Visibility.Collapsed,MinWidth=180,ToolTip="شیت یا جدول مبدأ",Margin=new Thickness(3)};
@@ -768,8 +938,11 @@ namespace MazandashtInvoiceStudio
             var delimiter=Choice(new[]{"ویرگول ,","نقطه‌ویرگول ;","Tab"});
             var header=Check("ردیف اول عنوان ستون است",true);
             var skip=new TextBox {Text="0",Width=55,ToolTip="تعداد ردیف‌های ابتدایی که نادیده گرفته می‌شوند",FlowDirection=FlowDirection.LeftToRight,Margin=new Thickness(3)};
+            var evaluateFormulas=new CheckBox {Content="محاسبهٔ فرمول Excel",IsChecked=true,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(5),ToolTip="فرمول‌های قابل‌محاسبه به مقدار تبدیل و در پیش‌نمایش نشان داده می‌شوند."};
+            var preserveUnmapped=new CheckBox {Content="حفظ ستون‌های بدون نگاشت",IsChecked=true,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(5),ToolTip="ستون‌هایی که در هیچ فیلد ثابت انتخاب نشده‌اند، به‌صورت فیلد اضافی نگهداری شوند."};
             options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);
-            options.Children.Add(new TextBlock {Text="حذف ردیف آغازین:",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,3,2,3)});options.Children.Add(skip);top.Children.Add(options);
+            options.Children.Add(new TextBlock {Text="حذف ردیف آغازین:",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,3,2,3)});options.Children.Add(skip);
+            options.Children.Add(evaluateFormulas);options.Children.Add(preserveUnmapped);top.Children.Add(options);
             var mapping=new WrapPanel {Name="WeighbridgeImportMapping"};
             var mappingScroll=new ScrollViewer {Content=mapping,MaxHeight=155,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
             top.Children.Add(mappingScroll);
@@ -792,49 +965,64 @@ namespace MazandashtInvoiceStudio
             var preview=new DataGrid {Name="WeighbridgeImportPreviewGrid",AutoGenerateColumns=true,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,Height=340,MinHeight=240,RowHeight=34,HeadersVisibility=DataGridHeadersVisibility.Column,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
             preview.AutoGeneratingColumn+=WeighbridgeImportPreviewColumn;root.Children.Add(preview);
 
-            var maps=new Dictionary<string,ComboBox>(StringComparer.Ordinal);DataTable source=null;WeighbridgeImportPlan plan=null;string file=null;bool reading=false;bool previewNeedsValidation=true;
+            var maps=new Dictionary<string,ComboBox>(StringComparer.Ordinal);DataTable source=null;WeighbridgeImportPlan plan=null;string file=null;string mappingSignature="";bool reading=false;bool previewNeedsValidation=true;bool previewQueued=false;
             Action invalidate=()=>{plan=null;preview.Tag=null;preview.ItemsSource=null;validate.IsEnabled=false;stage.IsEnabled=false;commit.IsEnabled=stagedPlans.Count>0;previewNeedsValidation=true;};
+            Action schedulePreview=()=>
+            {
+                if(source==null||reading)return;
+                invalidate();
+                if(previewQueued)return;
+                previewQueued=true;
+                Dispatcher.BeginInvoke(new Action(()=>
+                {
+                    previewQueued=false;
+                    if(source!=null&&!reading)build.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
+            };
             Action map=()=>
             {
-                invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;
+                invalidate();
+                var previousSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
+                mapping.Children.Clear();maps.Clear();if(source==null){mappingSignature="";return;}
+                string signature=(file??"")+"|"+Convert.ToString(sheet.SelectedItem)+"|"+header.IsChecked+"|"+skip.Text+"|"+string.Join("|",source.Columns.Cast<DataColumn>().Select(column=>column.ColumnName));
+                var destinations=WeighbridgeColumnCatalog.Definitions.Where(definition=>!definition.Hidden&&definition.Key!=WeighbridgeImportWizard.ExtraFieldKey)
+                    .Select(definition=>new KeyValuePair<string,string>(definition.Key,definition.Title+(definition.Computed?" · محاسباتی":""))).ToArray();
+                bool preserveSelections=string.Equals(signature,mappingSignature,StringComparison.Ordinal)&&previousSelections.Count==destinations.Length;
                 var suggested=WeighbridgeImportWizard.SuggestMapping(source);
-                var choices=new List<WeighbridgeImportTarget>
+                var fixedSelections=FixedImportColumnMapping.SuggestDestinations(destinations,suggested,WeighbridgeImportWizard.ExtraFieldKey);
+                var sourceChoices=new List<WeighbridgeImportTarget>{new WeighbridgeImportTarget{Key="",Title="— بدون نگاشت —"}};
+                sourceChoices.AddRange(source.Columns.Cast<DataColumn>().Select(column=>new WeighbridgeImportTarget{Key=column.ColumnName,Title=column.ColumnName}));
+                foreach(var destination in destinations)
                 {
-                    new WeighbridgeImportTarget {Key="",Title="نادیده گرفتن"}
-                };
-                choices.AddRange(WeighbridgeColumnCatalog.Definitions.Where(definition=>!definition.Hidden&&definition.Key!=WeighbridgeImportWizard.ExtraFieldKey)
-                    .Select(definition=>new WeighbridgeImportTarget {Key=definition.Key,Title=definition.Title+(definition.Computed?" · محاسباتی":"")}));
-                choices.Add(new WeighbridgeImportTarget {Key=WeighbridgeImportWizard.ExtraFieldKey,Title="حفظ بهعنوان فیلد اضافی"});
-                foreach(DataColumn column in source.Columns)
-                {
-                    var line=new StackPanel {Width=245,Margin=new Thickness(4)};
-                    line.Children.Add(new TextBlock {Text=column.ColumnName,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=column.ColumnName});
-                    var box=new ComboBox {ItemsSource=choices,SelectedValuePath="Key",MinWidth=225};
-                    box.SelectedValue=suggested.ContainsKey(column.ColumnName)?suggested[column.ColumnName]:"";
-                    box.SelectionChanged+=(sender,args)=>{if(source!=null)invalidate();};
-                    line.Children.Add(box);mapping.Children.Add(line);maps[column.ColumnName]=box;
+                    var line=new StackPanel {Width=315,Margin=new Thickness(4)};
+                    line.Children.Add(new TextBlock {Text=destination.Value,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=destination.Value});
+                    var box=new ComboBox {ItemsSource=sourceChoices,SelectedValuePath="Key",MinWidth=290,ToolTip="ستون مبدأ برای فیلد ثابت «"+destination.Value+"»"};
+                    box.SelectedValue=preserveSelections&&previousSelections.ContainsKey(destination.Key)?previousSelections[destination.Key]:fixedSelections[destination.Key];
+                    box.SelectionChanged+=(sender,args)=>schedulePreview();
+                    line.Children.Add(box);mapping.Children.Add(line);maps[destination.Key]=box;
                 }
-                message.Text="ستونهای شناختهشده بهطور خودکار نگاشت شدند؛ موارد ناشناخته جداگانه بهعنوان فیلد اضافه حفظ میشوند. نگاشت را پیش از ساخت پیشنمایش بازبینی کنید.";
+                mappingSignature=signature;
+                message.Text="ساختار مقصد ثابت است؛ ستون‌های شناخته‌شده به‌طور پیشنهادی انتخاب شدند. هر نگاشت را می‌توانید با فهرست کشویی عوض کنید و نتیجه فوراً در پیش‌نمایش دیده می‌شود.";
             };
             Func<Dictionary<string,string>> currentMapping=()=>
             {
-                var result=new Dictionary<string,string>(StringComparer.Ordinal);
-                foreach(var item in maps)result[item.Key]=item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue);
-                return result;
+                var destinationSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
+                return FixedImportColumnMapping.ToSourceDestinations(source,destinationSelections,
+                    preserveUnmapped.IsChecked==true?WeighbridgeImportWizard.ExtraFieldKey:"");
             };
             Func<Task> read=async()=>
             {
-                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
-                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
+                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Tag=null;message.Text="در حال خواندن جدول…";
+                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;bool formulas=evaluateFormulas.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));
+                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped,formulas));
                     if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
                     map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
-                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
-                finally{reading=false;root.IsEnabled=true;}
+                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Tag=ex.ToString();message.Text=ex.Message;}
+                finally{reading=false;root.IsEnabled=true;if(source!=null)schedulePreview();}
             };
             Func<string,Task> selectFile=async path=>
             {
@@ -847,7 +1035,7 @@ namespace MazandashtInvoiceStudio
                     sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
                     reading=false;root.IsEnabled=true;await read();
                 }
-                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;}
+                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Tag=ex.ToString();message.Text=ex.Message;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
@@ -858,6 +1046,8 @@ namespace MazandashtInvoiceStudio
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};
             delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();
             header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();
+            evaluateFormulas.Checked+=async(sender,args)=>await read();evaluateFormulas.Unchecked+=async(sender,args)=>await read();
+            preserveUnmapped.Checked+=(sender,args)=>schedulePreview();preserveUnmapped.Unchecked+=(sender,args)=>schedulePreview();
             skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
             preview.CellEditEnding+=(sender,args)=>{previewNeedsValidation=true;stage.IsEnabled=false;commit.IsEnabled=stagedPlans.Count>0;};
             build.Click+=async(sender,args)=>
@@ -1016,12 +1206,13 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement TransferTableEditor(bool financial)
         {
             var root=new StackPanel {Margin=new Thickness(8)};
-            root.Children.Add(Label(financial?"فقط با انتخاب صریح مقصد «فاکتور خرید/فروش» و نگاشت شماره فاکتور، هر ردیف یک پیش‌نویس مستقل و تک‌قلم می‌سازد؛ ردیف‌های هم‌شماره هرگز گروه‌بندی نمی‌شوند و خطا می‌گیرند. برای مقصدهای مستقل دفتر باسکول/بانک، از واردسازی چندشیتی دفاتر استفاده کنید. پرداخت به شماره فاکتور و شناسه یکتای مبدأ نیاز دارد.":"فایل، شیت یا جدول را آزادانه انتخاب کنید؛ نام و ترتیب شیت و ستون‌ها ثابت نیست. ستون‌ها را دستی به مقصد نسبت دهید و به صف بیفزایید؛ سپس پیش‌نمایش همه ردیف‌ها را بررسی و ادغام کنید."));
+            root.Children.Add(Label(financial?"فیلدهای مقصد ثابت‌اند؛ برای هر فیلد ستون مبدأ را از فهرست انتخاب کنید و پیش‌نمایش نگاشت فوراً تازه می‌شود. فقط با انتخاب صریح مقصد «فاکتور خرید/فروش» و نگاشت شماره فاکتور، هر ردیف یک پیش‌نویس مستقل و تک‌قلم می‌سازد؛ ردیف‌های هم‌شماره خطا می‌گیرند.":"فیلدهای مقصد گروه انتخابی ثابت‌اند؛ ستون مبدأ را برای هر فیلد از فهرست انتخاب کنید و پیش‌نمایش نگاشت همان لحظه به‌روز می‌شود. فایل و شیت دلخواه را می‌توان به صف امن افزود؛ ستون‌های بدون نگاشت وارد نمی‌شوند."));
             var group=new ComboBox {Name=financial?"FinancialImportGroup":"CatalogImportGroup",ItemsSource=financial?FinancialImport.Schemas:CatalogTransfer.Schemas,SelectedIndex=0};root.Children.Add(group);
             var policy=Choice(new[]{"ادغام فیلدهای پُر","جایگزینی فیلدهای انتخاب‌شده","فقط افزودن جدید"});policy.Visibility=financial?Visibility.Collapsed:Visibility.Visible;root.Children.Add(policy);
             var currency=Choice(new[]{"تومان","ریال"});currency.Visibility=financial?Visibility.Visible:Visibility.Collapsed;root.Children.Add(currency);
             var options=new WrapPanel();var encoding=Choice(new[]{"UTF-8 / Unicode","Windows-1256"});var delimiter=Choice(new[]{"ویرگول ,","نقطه‌ویرگول ;","Tab"});var header=Check("ردیف اول پس از حذف، عنوان ستون است",true);var skip=new TextBox {Text="0",Width=65,ToolTip="تعداد ردیف‌های ابتدایی که خوانده نمی‌شوند",FlowDirection=FlowDirection.LeftToRight};
-            options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);options.Children.Add(new TextBlock{Text="حذف ردیف ابتدایی:",VerticalAlignment=VerticalAlignment.Center});options.Children.Add(skip);root.Children.Add(options);
+            var evaluateFormulas=new CheckBox {Content="محاسبهٔ فرمول Excel",IsChecked=true,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(5),ToolTip="در حالت فعال، نتیجهٔ فرمول‌های قابل‌محاسبه در پیش‌نمایش وارد می‌شود."};
+            options.Children.Add(encoding);options.Children.Add(delimiter);options.Children.Add(header);options.Children.Add(new TextBlock{Text="حذف ردیف ابتدایی:",VerticalAlignment=VerticalAlignment.Center});options.Children.Add(skip);options.Children.Add(evaluateFormulas);root.Children.Add(options);
             var bar=new WrapPanel();var open=new Button {Content="۱ · انتخاب فایل و شیت",ToolTip="هر فایل و هر شیت را انتخاب کنید؛ سپس سرستون‌ها را دستی نگاشت کنید."};var package=new Button {Content="ورود بستهٔ قالب استاندارد",ToolTip="میانبر فایل‌های خروجی قالب مازندشت؛ برای شیت‌ها یا ستون‌های دلخواه از «انتخاب فایل و شیت» استفاده کنید.",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var template=new Button {Content="دریافت قالب Excel"};var export=new Button {Content="خروجی گروه انتخابی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var all=new Button {Content="خروجی همه اطلاعات پایه",Visibility=financial?Visibility.Collapsed:Visibility.Visible};foreach(var button in new[]{open,package,template,export,all})bar.Children.Add(button);root.Children.Add(bar);
             var sheet=new ComboBox {Name=financial?"FinancialImportSheet":"CatalogImportSheet",Visibility=Visibility.Collapsed,ToolTip="شیت یا جدول مبدأ"};root.Children.Add(sheet);
             var mapping=new WrapPanel();var mappingScroll=new ScrollViewer{Content=mapping,MaxHeight=220,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};root.Children.Add(mappingScroll);
@@ -1030,40 +1221,84 @@ namespace MazandashtInvoiceStudio
             var queue=new System.Collections.ObjectModel.ObservableCollection<StagedImport>();var queued=new ListBox {Name=financial?"FinancialImportQueue":"CatalogImportQueue",ItemsSource=queue,MinHeight=48,MaxHeight=140};root.Children.Add(queued);
             var run=new Button {Name=financial?"FinancialImportPreview":"CatalogImportPreview",Content="۳ · بررسی و پیش‌نمایش کل صف"};var apply=new Button {Name=financial?"FinancialImportCommit":"CatalogImportCommit",Content="۴ · ادغام و ثبت نهایی",IsEnabled=false};var row=new WrapPanel();row.Children.Add(run);row.Children.Add(apply);root.Children.Add(row);
             var message=Label("");root.Children.Add(message);var result=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=220,CanUserAddRows=false};result.AutoGeneratingColumn+=ReadableTableColumn;root.Children.Add(result);
-            var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;FinancialImportPlan financialPlan=null;string file=null;bool reading=false;
+            var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;FinancialImportPlan financialPlan=null;string file=null;string mappingSignature="";bool reading=false;
             Func<string> mode=()=>policy.SelectedIndex==1?"replace":policy.SelectedIndex==2?"new":"merge";
             Action invalidate=()=>{plan=null;financialPlan=null;apply.IsEnabled=false;result.ItemsSource=null;};
+            Action updateMappedPreview=()=>
+            {
+                if(source==null)return;
+                try
+                {
+                    var schema=(CatalogSchema)group.SelectedItem;
+                    var destinationSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
+                    Dictionary<string,string> sourceMapping=FixedImportColumnMapping.ToSourceDestinations(source,destinationSelections,"");
+                    DataTable previewSource=CatalogWorkbook.MappedData(source,sourceMapping);
+                    var mappedPreview=new DataTable("CurrentMappingPreview");
+                    foreach(var field in schema.Fields)mappedPreview.Columns.Add(field.Title,typeof(string));
+                    foreach(DataRow sourceRow in previewSource.Rows)
+                    {
+                        DataRow previewRow=mappedPreview.NewRow();
+                        foreach(var field in schema.Fields)
+                        {
+                            string sourceHeader=destinationSelections[field.Key];
+                            previewRow[field.Title]=sourceHeader.Length==0?"":Convert.ToString(sourceRow[sourceHeader],CultureInfo.InvariantCulture);
+                        }
+                        mappedPreview.Rows.Add(previewRow);
+                    }
+                    result.ItemsSource=mappedPreview.DefaultView;
+                    message.Text="پیش‌نمایش نگاشت فوراً به‌روز شد؛ "+source.Rows.Count+" ردیف. فیلدهای الزامی: "+string.Join("، ",schema.Fields.Where(f=>f.Required).Select(f=>f.Title));
+                }
+                catch(Exception ex){result.ItemsSource=null;message.Text=ex.Message;}
+            };
             Action map=()=>
             {
-                invalidate();mapping.Children.Clear();maps.Clear();if(source==null)return;var schema=(CatalogSchema)group.SelectedItem;
-                foreach(DataColumn col in source.Columns)
+                invalidate();
+                var previousSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
+                mapping.Children.Clear();maps.Clear();if(source==null){mappingSignature="";return;}var schema=(CatalogSchema)group.SelectedItem;
+                string signature=(file??"")+"|"+Convert.ToString(sheet.SelectedItem)+"|"+schema.Key+"|"+header.IsChecked+"|"+skip.Text+"|"+string.Join("|",source.Columns.Cast<DataColumn>().Select(column=>column.ColumnName));
+                bool preserveSelections=string.Equals(signature,mappingSignature,StringComparison.Ordinal)&&previousSelections.Count==schema.Fields.Length;
+                var destinations=schema.Fields.Select(field=>new KeyValuePair<string,string>(field.Key,field.Title)).ToArray();
+                var suggestedMapping=new Dictionary<string,string>(StringComparer.Ordinal);var suggestedTargets=new HashSet<string>(StringComparer.Ordinal);
+                foreach(DataColumn column in source.Columns)
                 {
-                    var line=new StackPanel {Width=240,Margin=new Thickness(4)};line.Children.Add(new TextBlock {Text=col.ColumnName,TextTrimming=TextTrimming.CharacterEllipsis});
-                    var choices=new List<CatalogField>{new CatalogField("","— نادیده گرفتن —")};choices.AddRange(schema.Fields);
-                    var box=new ComboBox {ItemsSource=choices,SelectedIndex=0};
-                    var match=schema.Fields.FirstOrDefault(f=>CatalogImportNames.Matches(col.ColumnName,f.Key,f.Title)) ?? (financial?null:schema.Fields.FirstOrDefault(f=>f.Key==CatalogImportNames.Field(schema.Key,col.ColumnName)));
-                    if(match!=null)box.SelectedItem=match;box.SelectionChanged+=(sender,args)=>invalidate();line.Children.Add(box);mapping.Children.Add(line);maps[col.ColumnName]=box;
+                    CatalogField match=schema.Fields.FirstOrDefault(field=>CatalogImportNames.Matches(column.ColumnName,field.Key,field.Title)) ??
+                        (financial?null:schema.Fields.FirstOrDefault(field=>field.Key==CatalogImportNames.Field(schema.Key,column.ColumnName)));
+                    if(match!=null&&suggestedTargets.Add(match.Key))suggestedMapping[column.ColumnName]=match.Key;
                 }
+                Dictionary<string,string> fixedSelections=FixedImportColumnMapping.SuggestDestinations(destinations,suggestedMapping,"");
+                var sourceChoices=new List<CatalogField>{new CatalogField("","— بدون نگاشت —")};
+                sourceChoices.AddRange(source.Columns.Cast<DataColumn>().Select(column=>new CatalogField(column.ColumnName,column.ColumnName)));
+                foreach(CatalogField field in schema.Fields)
+                {
+                    var line=new StackPanel {Width=260,Margin=new Thickness(4)};
+                    line.Children.Add(new TextBlock {Text=field.Title+(field.Required?" · الزامی":""),TextTrimming=TextTrimming.CharacterEllipsis});
+                    string selectedSource=preserveSelections&&previousSelections.ContainsKey(field.Key)?previousSelections[field.Key]:fixedSelections[field.Key];
+                    var box=new ComboBox {ItemsSource=sourceChoices,DisplayMemberPath=nameof(CatalogField.Title),SelectedValuePath=nameof(CatalogField.Key),SelectedValue=selectedSource,MinWidth=235};
+                    box.SelectionChanged+=(sender,args)=>{if(source!=null){invalidate();updateMappedPreview();}};
+                    line.Children.Add(box);mapping.Children.Add(line);maps[field.Key]=box;
+                }
+                mappingSignature=signature;
                 raw.ItemsSource=source.DefaultView;raw.Visibility=Visibility.Visible;
-                message.Text="ستون‌های الزامی: "+string.Join("، ",schema.Fields.Where(f=>f.Required).Select(f=>f.Title));
+                updateMappedPreview();
             };
             Func<ImportRequest> current=()=>
             {
                 if(source==null)throw new InvalidOperationException("ابتدا فایل را بخوانید.");
                 var schema=(CatalogSchema)group.SelectedItem;var request=new ImportRequest {Entity=schema.Key,Policy=mode()};
-                foreach(var m in maps)if(m.Value.SelectedItem is CatalogField field && field.Key.Length>0)request.Mapping[m.Key]=field.Key;
-                if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count)throw new FormatException("هر ستون مقصد فقط یک‌بار نگاشت شود.");
+                var destinationSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
+                Dictionary<string,string> sourceMapping=FixedImportColumnMapping.ToSourceDestinations(source,destinationSelections,"");
+                foreach(var field in sourceMapping.Where(pair=>pair.Value.Length>0))request.Mapping[field.Key]=field.Value;
                 foreach(var f in schema.Fields.Where(f=>f.Required))if(!request.Mapping.Values.Contains(f.Key))throw new FormatException("ستون الزامی نگاشت نشده: "+f.Title);
                 request.Data=CatalogWorkbook.MappedData(source,request.Mapping);return request;
             };
             Func<Task> read=async()=>
             {
                 if(file==null || reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
-                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
+                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;bool formulas=evaluateFormulas.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped));map();
+                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped,formulas));map();
                     message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
                 catch(Exception ex){source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
@@ -1080,8 +1315,10 @@ namespace MazandashtInvoiceStudio
             {
                 var dialog=new OpenFileDialog {Filter="جدول داده|*.xlsx;*.csv;*.html;*.htm"};if(dialog.ShowDialog(this)==true)await selectFile(dialog.FileName);
             };
-            delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
-            sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();policy.SelectionChanged+=(sender,args)=>invalidate();currency.SelectionChanged+=(sender,args)=>invalidate();
+            delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();
+            evaluateFormulas.Checked+=async(sender,args)=>await read();evaluateFormulas.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
+            sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();
+            policy.SelectionChanged+=(sender,args)=>{invalidate();updateMappedPreview();};currency.SelectionChanged+=(sender,args)=>{invalidate();updateMappedPreview();};
             stage.Click+=(sender,args)=>
             {
                 try{var request=current();string identity=StagedImport.Identity(file,Convert.ToString(sheet.SelectedItem),request);if(queue.Any(q=>q.Fingerprint==identity))throw new InvalidOperationException("همین شیت و نگاشت در صف وجود دارد؛ برای اصلاح، مورد قبلی را حذف کنید.");queue.Add(new StagedImport {Fingerprint=identity,Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";}
@@ -1116,7 +1353,7 @@ namespace MazandashtInvoiceStudio
             package.Click+=async(sender,args)=>
             {
                 var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx"};if(dialog.ShowDialog(this)!=true)return;invalidate();root.IsEnabled=false;
-                try{string path=dialog.FileName,selectedPolicy=mode();var batch=await Task.Run(()=>CatalogTransfer.ReadPackage(path,selectedPolicy));foreach(var request in batch)queue.Add(new StagedImport{Request=request,Description=Path.GetFileName(path)+" → "+CatalogTransfer.Schema(request.Entity).Title+" · "+request.Data.Rows.Count+" ردیف"});message.Text="شیت‌های بسته به صف اضافه شدند؛ پیش‌نمایش را بسازید.";}
+                try{string path=dialog.FileName,selectedPolicy=mode();bool formulas=evaluateFormulas.IsChecked==true;var batch=await Task.Run(()=>CatalogTransfer.ReadPackage(path,selectedPolicy,formulas));foreach(var request in batch)queue.Add(new StagedImport{Request=request,Description=Path.GetFileName(path)+" → "+CatalogTransfer.Schema(request.Entity).Title+" · "+request.Data.Rows.Count+" ردیف"});message.Text="شیت‌های بسته به صف اضافه شدند؛ پیش‌نمایش را بسازید.";}
                 catch(Exception ex){message.Text=ex.Message;}finally{root.IsEnabled=true;}
             };
             template.Click+=(sender,args)=>
@@ -1128,14 +1365,25 @@ namespace MazandashtInvoiceStudio
             all.Click+=(sender,args)=>{var dialog=new SaveFileDialog {Filter="Excel|*.xlsx",FileName="Mazan-Catalogs.xlsx"};if(dialog.ShowDialog(this)!=true)return;try{CatalogTransfer.Export(dialog.FileName);message.Text="بسته همه اطلاعات پایه ذخیره شد.";}catch(Exception ex){message.Text=ex.Message;}};
             root.Children.Add(Label(financial?"اطلاعات پایه را پیش از اسناد مالی وارد کنید. انتخاب شیت فاکتور و نگاشت شماره آن به‌معنای درخواست صریح ساخت فاکتور است؛ هر ردیف یک فاکتور مستقل می‌سازد و شماره‌های تکراری خطا می‌گیرند. ورود دوبارهٔ شناسه و محتوای یکسان ثبت جدید ایجاد نمی‌کند؛ تغییر محتوای شناسه قبلی رد می‌شود. پرداخت‌های در انتظار در مانده منظور نمی‌شوند.":"وزن سبد را با واحد کیلوگرم نگاشت کنید. ستون‌های انتخاب‌نشده وارد نمی‌شوند. هر مورد صف، نسخه ثابت نگاشت و سیاست ادغام زمان افزودن را نگه می‌دارد. ثبت کل صف با پشتیبان و در یک تراکنش است."));return root;
         }
+        private sealed class WeighbridgeQuickAddContext
+        {
+            internal DataGridComboBoxColumn AccountColumn,ProductColumn,GroupColumn;
+            internal List<Customer> AccountChoices;
+            internal List<CatalogProduct> ProductChoices;
+            internal List<string> GroupChoices;
+            internal TextBlock Status;
+            internal bool Handling;
+        }
+
         private sealed class WeighbridgeLedgerUiRow : INotifyPropertyChanged
         {
-            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
+            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",amount="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
             public bool IsDraft {get;set;}
             public bool IsDirty {get;private set;}
             public bool HasSettlementImage {get;set;}
+            public bool CanEnterAmount=>IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
             public bool CanManageSettlement=>!IsDraft&&OperationDisplay=="فروش";
             public string SettlementEvidenceLabel=>HasSettlementImage?"صافی + عکس":"صافی";
             public string StatusDisplay=>IsDraft?"آمادهٔ ورود":WorkflowStatus;
@@ -1147,7 +1395,16 @@ namespace MazandashtInvoiceStudio
             }
             public string EventDateFA {get=>eventDateFA;set=>Set(ref eventDateFA,value,nameof(EventDateFA));}
             public string EventTime {get=>eventTime;set=>Set(ref eventTime,value,nameof(EventTime));}
-            public string OperationDisplay {get=>operationDisplay;set=>Set(ref operationDisplay,value,nameof(OperationDisplay));}
+            public string OperationDisplay
+            {
+                get=>operationDisplay;
+                set
+                {
+                    Set(ref operationDisplay,value,nameof(OperationDisplay));
+                    Changed(nameof(CanEnterAmount));
+                    if(IsDraft&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(operationDisplay)&&!string.IsNullOrWhiteSpace(amount))Amount="";
+                }
+            }
             public string AccountCode {get=>accountCode;set=>Set(ref accountCode,value,nameof(AccountCode));}
             public string AccountDisplay {get=>accountDisplay;set=>Set(ref accountDisplay,value,nameof(AccountDisplay));}
             public string ProductGroupDisplay {get=>productGroupDisplay;set=>Set(ref productGroupDisplay,value,nameof(ProductGroupDisplay));}
@@ -1155,6 +1412,7 @@ namespace MazandashtInvoiceStudio
             public string ProductDisplay {get=>productDisplay;set=>Set(ref productDisplay,value,nameof(ProductDisplay));}
             public string BasketCount {get=>basketCount;set=>Set(ref basketCount,value,nameof(BasketCount));}
             public string GrossWeight {get=>grossWeight;set=>Set(ref grossWeight,value,nameof(GrossWeight));}
+            public string Amount {get=>amount;set=>Set(ref amount,value,nameof(Amount));}
             public string VehiclePlate {get=>vehiclePlate;set=>Set(ref vehiclePlate,value,nameof(VehiclePlate));}
             public string TransportCost {get=>transportCost;set=>Set(ref transportCost,value,nameof(TransportCost));}
             public string CumulativeOutboundWeight {get=>cumulativeOutboundWeight;set=>Set(ref cumulativeOutboundWeight,value,nameof(CumulativeOutboundWeight));}

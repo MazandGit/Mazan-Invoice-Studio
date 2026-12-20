@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Data;
 using System.Globalization;
 using System.IO;
@@ -14,10 +15,23 @@ using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio
 {
-    public sealed class BankTransactionColumnMapping
+    public sealed class BankTransactionColumnMapping : INotifyPropertyChanged
     {
-        public string SourceHeader { get; set; } = "";
-        public string TargetKey { get; set; } = BankTransactionImportWizard.ExtraFieldKey;
+        private string sourceHeader = "";
+        public string TargetKey { get; set; } = "";
+        public string TargetLabel { get; set; } = "";
+        public string SourceHeader
+        {
+            get => sourceHeader;
+            set
+            {
+                string next = value ?? "";
+                if (sourceHeader == next) return;
+                sourceHeader = next;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SourceHeader)));
+            }
+        }
+        public event PropertyChangedEventHandler PropertyChanged;
     }
 
     public sealed class BankTransactionMappingTarget
@@ -27,7 +41,7 @@ namespace MazandashtInvoiceStudio
     }
 
     /// <summary>A two-step, review-first importer for ordinary bank statement files.</summary>
-    public sealed class BankTransactionImportWindow : Window
+    public sealed class BankTransactionImportWindow : WorkspaceView
     {
         private readonly string filePath;
         private readonly ComboBox sheetBox;
@@ -36,6 +50,7 @@ namespace MazandashtInvoiceStudio
         private readonly ComboBox delimiterBox;
         private readonly ComboBox encodingBox;
         private readonly ComboBox numberFormatBox;
+        private readonly CheckBox evaluateFormulasBox;
         private readonly DataGrid mappingGrid;
         private readonly DataGrid previewGrid;
         private readonly TextBlock statusText;
@@ -51,6 +66,7 @@ namespace MazandashtInvoiceStudio
         private readonly TabControl tabs;
         private List<BankTransactionColumnMapping> mappingRows = new List<BankTransactionColumnMapping>();
         private string mappingSignature = "";
+        private bool previewQueued;
         private BankTransactionImportPlan plan;
         private BankTransactionImportPlan batchPlan;
 
@@ -71,6 +87,7 @@ namespace MazandashtInvoiceStudio
         }
 
         public BankTransactionImportResult Result { get; private set; }
+        internal event Action<BankTransactionImportResult> ImportCompleted;
 
         public BankTransactionImportWindow(string sourcePath)
         {
@@ -78,12 +95,9 @@ namespace MazandashtInvoiceStudio
             filePath = Path.GetFullPath(sourcePath);
             if (!File.Exists(filePath)) throw new FileNotFoundException("فایل انتخاب‌شده پیدا نشد.", filePath);
 
-            Title = "واردسازی تراکنش بانکی · پیش‌نمایش و تأیید";
-            Width = 1180;
-            Height = 800;
-            MinWidth = 900;
-            MinHeight = 620;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Caption = "واردسازی تراکنش بانکی · پیش‌نمایش و تأیید";
+            MinWidth = 760;
+            MinHeight = 460;
             FlowDirection = FlowDirection.RightToLeft;
             Background = new SolidColorBrush(Color.FromRgb(247, 249, 248));
 
@@ -158,13 +172,22 @@ namespace MazandashtInvoiceStudio
             numberFormatBox.Items.Add("اروپایی · 1.234,56");
             numberFormatBox.SelectedIndex = 0;
             options.Children.Add(numberFormatBox);
+            evaluateFormulasBox = new CheckBox
+            {
+                Content = "محاسبهٔ نتیجهٔ فرمول‌های Excel",
+                IsChecked = true,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(5),
+                ToolTip = "در حالت فعال، نتیجهٔ قابل‌محاسبهٔ فرمول‌ها خوانده می‌شود؛ فرمول خطادار در پیش‌نمایش مشخص خواهد شد."
+            };
+            options.Children.Add(evaluateFormulasBox);
             previewButton = new Button { Content = "خواندن و ساخت پیش‌نمایش", MinWidth = 170, Margin = new Thickness(4) };
             options.Children.Add(previewButton);
             settings.Children.Add(options);
 
             var info = new TextBlock
             {
-                Text = "برای فایل متنی CSV/TSV/TXT جداکنندهٔ کاما، نقطه‌ویرگول یا تب و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ فایل XLSX ستون‌های واقعی دارد و جداکننده برای آن کاربرد ندارد. قالب اعداد اروپایی (1.234,56) نیز قابل انتخاب است. ردیف‌های ناقص هم وارد دفتر مستقل می‌شوند؛ مقدار نامعلوم خالی می‌ماند و «ناقص» از وضعیت تأیید جداست. ستون‌های بدون مقصد در شرح نگهداری می‌شوند. هیچ پرداخت فاکتوری ساخته نمی‌شود.",
+                Text = "برای CSV/TSV/TXT، جداکننده و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ در Excel می‌توانید محاسبهٔ فرمول را روشن یا خاموش کنید. مقصدهای دفتر ثابت‌اند و نگاشت هر فیلد با فهرست کشویی انجام می‌شود؛ پیش‌نمایش خودکار به‌روز می‌شود. ماندهٔ صورت‌حساب فقط در «ماندهٔ مبدأ» می‌ماند؛ ماندهٔ محاسباتی را خود دفتر می‌سازد و وارد نمی‌کنیم. اعداد فارسی و قالب اروپایی خوانده می‌شوند؛ ستون‌های بدون نگاشت در شرح حفظ می‌شوند.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(65, 87, 78)),
                 Margin = new Thickness(3, 4, 3, 0)
@@ -188,8 +211,8 @@ namespace MazandashtInvoiceStudio
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
-            tabs.Items.Add(new TabItem { Header = "نگاشت ستون‌های فایل", Content = mappingGrid });
-            tabs.Items.Add(new TabItem { Header = "پیش‌نمایش ردیف‌ها", Content = previewGrid });
+            tabs.Items.Add(new TabItem { Header = "نگاشت ستون‌های فایل", Content = mappingGrid, Tag = "imports" });
+            tabs.Items.Add(new TabItem { Header = "پیش‌نمایش ردیف‌ها", Content = previewGrid, Tag = "imports" });
             Grid.SetRow(tabs, 1);
             root.Children.Add(tabs);
 
@@ -223,7 +246,7 @@ namespace MazandashtInvoiceStudio
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             importButton = new Button { Content = "ثبت امن کل صف در دفتر", MinWidth = 180, Margin = new Thickness(3), IsEnabled = false };
-            var closeButton = new Button { Content = "بستن", MinWidth = 90, Margin = new Thickness(3), IsCancel = true };
+            var closeButton = new Button { Content = "بازگشت", MinWidth = 90, Margin = new Thickness(3) };
             buttons.Children.Add(importButton);
             buttons.Children.Add(closeButton);
             Grid.SetRow(buttons, 4);
@@ -243,23 +266,24 @@ namespace MazandashtInvoiceStudio
                     plan = null;
                     stageButton.IsEnabled = false;
                     importButton.IsEnabled = batchPlan != null && batchPlan.NewRows > 0;
+                    SchedulePreviewRebuild();
                 }
                 catch (Exception ex) { statusText.Text = "تشخیص سرستون انجام نشد؛ ردیف را دستی وارد کنید. " + ex.Message; }
             };
-            Action invalidatePreview = () =>
+            Action invalidatePreview = InvalidateCurrentPreview;
+            Action schedulePreview = () =>
             {
-                plan = null;
-                previewGrid.ItemsSource = null;
-                stageButton.IsEnabled = false;
-                importButton.IsEnabled = batchPlan != null && batchPlan.NewRows > 0;
-                statusText.Text = "تنظیمات یا نگاشت شیت جاری تغییر کرد؛ برای افزودن آن به صف، پیش‌نمایش تازه بسازید.";
+                invalidatePreview();
+                SchedulePreviewRebuild();
             };
-            headerRowBox.TextChanged += (sender, args) => invalidatePreview();
-            currencyBox.SelectionChanged += (sender, args) => invalidatePreview();
-            delimiterBox.SelectionChanged += (sender, args) => invalidatePreview();
-            encodingBox.SelectionChanged += (sender, args) => invalidatePreview();
-            numberFormatBox.SelectionChanged += (sender, args) => invalidatePreview();
-            mappingGrid.CellEditEnding += (sender, args) => invalidatePreview();
+            headerRowBox.TextChanged += (sender, args) => schedulePreview();
+            currencyBox.SelectionChanged += (sender, args) => schedulePreview();
+            delimiterBox.SelectionChanged += (sender, args) => schedulePreview();
+            encodingBox.SelectionChanged += (sender, args) => schedulePreview();
+            numberFormatBox.SelectionChanged += (sender, args) => schedulePreview();
+            evaluateFormulasBox.Checked += (sender, args) => schedulePreview();
+            evaluateFormulasBox.Unchecked += (sender, args) => schedulePreview();
+            mappingGrid.CellEditEnding += (sender, args) => schedulePreview();
             previewButton.Click += (sender, args) => BuildPreview();
             stageButton.Click += (sender, args) => StageCurrentSheet();
             batchPreviewButton.Click += (sender, args) => BuildBatchPreview();
@@ -267,6 +291,15 @@ namespace MazandashtInvoiceStudio
             clearStagesButton.Click += (sender, args) => ClearStagedSheets();
             stagedSheets.SelectionChanged += (sender, args) => removeStageButton.IsEnabled = stagedSheets.SelectedIndex >= 0;
             importButton.Click += (sender, args) => ImportRows();
+            closeButton.Click += (sender, args) => CloseImportView();
+            BuildPreview();
+        }
+
+        private void CloseImportView()
+        {
+            var host = Application.Current?.MainWindow as MainWindow;
+            if (host != null) host.CloseInlineSubpage();
+            else Close();
         }
 
         private static TextBlock FieldLabel(string text)
@@ -291,21 +324,19 @@ namespace MazandashtInvoiceStudio
             };
             grid.Columns.Add(new DataGridTextColumn
             {
-                Header = "سرستون مبدأ",
-                Binding = new Binding(nameof(BankTransactionColumnMapping.SourceHeader)),
+                Header = "فیلد ثابت دفتر بانکی",
+                Binding = new Binding(nameof(BankTransactionColumnMapping.TargetLabel)),
                 IsReadOnly = true,
                 Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = 220
+                MinWidth = 230
             });
-            var targets = BankTransactionImportWizard.MappingTargets
-                .Select(pair => new BankTransactionMappingTarget { Key = pair.Key, Label = pair.Value }).ToArray();
             grid.Columns.Add(new DataGridComboBoxColumn
             {
-                Header = "مقصد / نگهداری در توضیحات",
-                ItemsSource = targets,
+                Header = "انتخاب ستون مبدأ",
+                ItemsSource = new[] { new BankTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" } },
                 DisplayMemberPath = nameof(BankTransactionMappingTarget.Label),
                 SelectedValuePath = nameof(BankTransactionMappingTarget.Key),
-                SelectedValueBinding = new Binding(nameof(BankTransactionColumnMapping.TargetKey))
+                SelectedValueBinding = new Binding(nameof(BankTransactionColumnMapping.SourceHeader))
                 {
                     Mode = BindingMode.TwoWay,
                     UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
@@ -321,6 +352,33 @@ namespace MazandashtInvoiceStudio
             return sheetBox?.IsEnabled == true ? Convert.ToString(sheetBox.SelectedItem, CultureInfo.InvariantCulture) : null;
         }
 
+        private void InvalidateCurrentPreview()
+        {
+            plan = null;
+            if (previewGrid != null) previewGrid.ItemsSource = null;
+            if (stageButton != null) stageButton.IsEnabled = false;
+            if (importButton != null) importButton.IsEnabled = batchPlan != null && batchPlan.NewRows > 0;
+            if (statusText != null) statusText.Text = "تنظیمات یا نگاشت شیت جاری تغییر کرد؛ پیش‌نمایش تازه را بررسی کنید.";
+        }
+
+        private void SchedulePreviewRebuild()
+        {
+            if (previewQueued) return;
+            previewQueued = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                previewQueued = false;
+                BuildPreview();
+            }));
+        }
+
+        private void MappingRow_PropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName != nameof(BankTransactionColumnMapping.SourceHeader)) return;
+            InvalidateCurrentPreview();
+            SchedulePreviewRebuild();
+        }
+
         private void BuildPreview()
         {
             stageButton.IsEnabled = false;
@@ -334,21 +392,52 @@ namespace MazandashtInvoiceStudio
                 char delimiter = (delimiterBox.SelectedItem as DelimiterChoice)?.Character ?? ',';
                 string encoding = (encodingBox.SelectedItem as EncodingChoice)?.Name ?? "utf-8";
                 DataTable source = CatalogWorkbook.Read(filePath, sheet, delimiter: delimiter, encoding: encoding,
-                    header: true, skipRows: headerRow - 1, evaluateFormulas: true);
+                    header: true, skipRows: headerRow - 1, evaluateFormulas: evaluateFormulasBox.IsChecked == true);
                 if (source.Rows.Count == 0) throw new FormatException("در فایل، ردیف داده‌ای پس از سرستون پیدا نشد.");
 
                 string signature = filePath + "|" + (sheet ?? "") + "|" + headerRow.ToString(CultureInfo.InvariantCulture) + "|" +
                     string.Join("|", source.Columns.Cast<DataColumn>().Select(column => column.ColumnName));
+                var targetLabels = BankTransactionImportWizard.MappingTargets
+                    .Where(pair => pair.Key != BankTransactionImportWizard.ExtraFieldKey)
+                    .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+                string[] targetOrder =
+                {
+                    BankTransactionImportWizard.DateKey, BankTransactionImportWizard.TimeKey,
+                    BankTransactionImportWizard.OperationKey, BankTransactionImportWizard.AccountNameKey,
+                    BankTransactionImportWizard.GroupKey, BankTransactionImportWizard.SubgroupKey,
+                    BankTransactionImportWizard.WithdrawalKey, BankTransactionImportWizard.DepositKey,
+                    BankTransactionImportWizard.BalanceKey, BankTransactionImportWizard.AccountCodeKey,
+                    BankTransactionImportWizard.BankKey, BankTransactionImportWizard.CurrencyKey,
+                    BankTransactionImportWizard.ConfirmationStateKey, BankTransactionImportWizard.SourceRowKey,
+                    BankTransactionImportWizard.ReferenceKey, BankTransactionImportWizard.ExternalIdKey,
+                    BankTransactionImportWizard.DirectAmountKey, BankTransactionImportWizard.DirectDirectionKey,
+                    BankTransactionImportWizard.DescriptionKey
+                };
+                KeyValuePair<string, string>[] destinations = targetOrder
+                    .Select(key => new KeyValuePair<string, string>(key, targetLabels[key])).ToArray();
+                var sourceChoices = new List<BankTransactionMappingTarget>
+                {
+                    new BankTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" }
+                };
+                sourceChoices.AddRange(source.Columns.Cast<DataColumn>().Select(column =>
+                    new BankTransactionMappingTarget { Key = column.ColumnName, Label = column.ColumnName }));
+                ((DataGridComboBoxColumn)mappingGrid.Columns[1]).ItemsSource = sourceChoices;
+
                 bool sameMappingSource = string.Equals(signature, mappingSignature, StringComparison.Ordinal) &&
-                    mappingRows.Count == source.Columns.Count && mappingRows.Select((row, index) => row.SourceHeader == source.Columns[index].ColumnName).All(value => value);
+                    mappingRows.Count == destinations.Length;
                 if (!sameMappingSource)
                 {
                     Dictionary<string, string> suggested = BankTransactionImportWizard.SuggestMapping(source);
-                    mappingRows = source.Columns.Cast<DataColumn>().Select(column => new BankTransactionColumnMapping
+                    Dictionary<string, string> fixedSelections = FixedImportColumnMapping.SuggestDestinations(
+                        destinations, suggested, BankTransactionImportWizard.ExtraFieldKey);
+                    mappingRows = destinations.Select(destination => new BankTransactionColumnMapping
                     {
-                        SourceHeader = column.ColumnName,
-                        TargetKey = suggested.TryGetValue(column.ColumnName, out string key) ? key : BankTransactionImportWizard.ExtraFieldKey
+                        TargetKey = destination.Key,
+                        TargetLabel = destination.Value,
+                        SourceHeader = fixedSelections[destination.Key]
                     }).ToList();
+                    foreach (BankTransactionColumnMapping row in mappingRows)
+                        row.PropertyChanged += MappingRow_PropertyChanged;
                     mappingGrid.ItemsSource = mappingRows;
                     mappingSignature = signature;
                     tabs.SelectedIndex = 0;
@@ -361,7 +450,9 @@ namespace MazandashtInvoiceStudio
 
                 string currency = Convert.ToString(currencyBox.SelectedItem, CultureInfo.InvariantCulture);
                 if (currency == "نامشخص") currency = "";
-                Dictionary<string, string> mapping = mappingRows.ToDictionary(row => row.SourceHeader, row => row.TargetKey, StringComparer.Ordinal);
+                var destinationSelections = mappingRows.ToDictionary(row => row.TargetKey, row => row.SourceHeader, StringComparer.Ordinal);
+                Dictionary<string, string> mapping = FixedImportColumnMapping.ToSourceDestinations(
+                    source, destinationSelections, BankTransactionImportWizard.ExtraFieldKey);
                 string numberFormat = numberFormatBox.SelectedIndex == 1
                     ? BankTransactionImportWizard.NumberFormatEuropean
                     : BankTransactionImportWizard.NumberFormatLocalized;
@@ -487,14 +578,16 @@ namespace MazandashtInvoiceStudio
             string warning = "تعداد ردیف جدید: " + PersianText.Digits(batchPlan.NewRows.ToString(CultureInfo.InvariantCulture)) +
                 "؛ ردیف ناقص: " + PersianText.Digits(batchPlan.IncompleteRows.ToString(CultureInfo.InvariantCulture)) +
                 ". ردیف ناقص با فیلدهای خالی ذخیره می‌شود و قابل تخصیص به فاکتور نیست. تأیید بانکی جداگانه باقی می‌ماند. ادامه می‌دهید؟";
-            if (MessageBox.Show(this, warning, "تأیید واردسازی دفتر بانکی", MessageBoxButton.YesNo,
+            if (UiNotice.Show(warning, "تأیید واردسازی دفتر بانکی", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
             try
             {
                 Result = BankTransactionImportService.SaveImportedRows(batchPlan);
                 statusText.Text = "ثبت امن کل صف کامل شد؛ ردیف‌های همه شیت‌ها مستقل در دفتر بانکی ثبت شدند.";
-                DialogResult = true;
+                try { ImportCompleted?.Invoke(Result); }
+                catch (Exception ex) { statusText.Text += " بازخوانی فهرست اصلی ناموفق بود: " + ex.Message; }
+                CloseImportView();
             }
             catch (Exception ex)
             {
