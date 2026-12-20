@@ -12,12 +12,102 @@
   </Window.Resources>
   <ScrollViewer x:Name="WorkspaceScroll" FlowDirection="LeftToRight" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
     <Grid x:Name="WorkspaceRoot" FlowDirection="RightToLeft" MinWidth="960" MinHeight="650">
-      <Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="126"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="72"/>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="228"/>
       </Grid.ColumnDefinitions>
+      <Menu x:Name="MainMenuBar" Grid.Row="0" Grid.ColumnSpan="3" Height="34" Margin="160,0,130,0" VerticalAlignment="Top" HorizontalAlignment="Stretch"
+            Background="#F5F8F6" Foreground="#214B3B" FontSize="13" Padding="4,1" Panel.ZIndex="60">
+        <MenuItem x:Name="FileMenu" Header="پرونده">
+          <MenuItem x:Name="NewSaleInvoiceMenuItem" Header="فاکتور فروش جدید" Click="NewSaleInvoice_Click"/>
+          <MenuItem x:Name="NewPurchaseInvoiceMenuItem" Header="فاکتور خرید جدید" Click="NewPurchaseInvoice_Click" InputGestureText="Ctrl+N"/>
+          <MenuItem Header="مرکز ثبت و ورود داده" Click="RegistrationHub_Click"/>
+          <Separator/>
+          <MenuItem x:Name="CurrentInvoiceMenuItem" Header="فاکتور جاری" Visibility="Collapsed">
+            <MenuItem Header="ذخیره پیش‌نویس" Click="SaveDraft_Click" InputGestureText="Ctrl+S"/>
+            <MenuItem Header="بازخوانی فاکتور ذخیره‌شده" Click="RefreshInvoice_Click"/>
+            <MenuItem Header="حذف پیش‌نویس جاری" Click="DeleteInvoice_Click"/>
+            <Separator/>
+            <MenuItem Header="پیش‌نمایش مشتری" Click="Preview_Click" InputGestureText="Ctrl+P"/>
+            <MenuItem Header="پیش‌نمایش مدیریتی و جزئیات محاسبه" Click="PreviewManagement_Click"/>
+            <MenuItem Header="صدور نهایی فاکتور" Click="IssueOnly_Click"/>
+            <MenuItem Header="ثبت تسویه" Click="Settlement_Click"/>
+            <MenuItem Header="چاپ نسخهٔ مشتری" Click="PrintCurrent_Click"/>
+            <MenuItem Header="چاپ گزارش مدیریتی" Click="PrintManagement_Click"/>
+            <MenuItem Header="ارسال خلاصهٔ صورتحساب" Click="InvoiceMessage_Click"/>
+          </MenuItem>
+          <Separator/>
+          <MenuItem Header="خروج از برنامه" Click="CloseWindow_Click"/>
+        </MenuItem>
+        <MenuItem x:Name="OperationsMenu" Header="ثبت و عملیات">
+          <MenuItem Header="ثبت روزانه" Click="OpenRegistrationEntries_Click"/>
+          <MenuItem x:Name="ImportDataMenuItem" Header="ورود گروهی و واردسازی فایل" Click="OpenRegistrationImports_Click"/>
+          <MenuItem Header="اطلاعات مرجع" Click="OpenRegistrationReference_Click"/>
+          <Separator/>
+          <MenuItem x:Name="InvoiceOperationsMenu" Header="جزئیات و ریزتراکنش‌های فاکتور">
+            <MenuItem x:Name="AddInvoiceLineMenuItem" Header="افزودن قلم کالا" Click="AddLine_Click"/>
+            <MenuItem x:Name="AddInvoicePaymentMenuItem" Header="افزودن پرداخت یا چک" Click="AddPayment_Click"/>
+            <MenuItem Header="نمایش پرداخت‌ها و چک‌ها" Click="OpenInvoicePayments_Click"/>
+            <MenuItem Header="تخصیص تراکنش از دفتر بانک" Click="OpenInvoiceBankTransactions_Click"/>
+            <MenuItem Header="پیوند ردیف‌های باسکول" Click="OpenInvoiceWeighbridge_Click"/>
+            <MenuItem Header="بازکردن پنل ابزار فاکتور" Click="InvoiceToolsToggle_Click"/>
+          </MenuItem>
+          <MenuItem Header="یادآورها و پیگیری موعد" Click="OpenReminders_Click"/>
+        </MenuItem>
+        <MenuItem x:Name="BooksMenu" Header="دفاتر">
+          <MenuItem Header="دفتر فاکتورها">
+            <MenuItem Header="فهرست فاکتورها و پیش‌نویس‌ها" Click="InvoiceBook_Click"/>
+            <MenuItem x:Name="InvoiceAnalysisMenuItem" Header="گزارش و تحلیل فاکتورها" Click="InvoiceAnalysisMenu_Click"/>
+          </MenuItem>
+          <MenuItem Header="دفتر خرید">
+            <MenuItem Header="فاکتورهای خرید" Click="PurchaseBook_Click"/>
+            <MenuItem x:Name="MiscPurchaseMenuItem" Header="خریدهای متفرقه" Click="MiscPurchaseLedger_Click"/>
+            <MenuItem x:Name="BasketLedgerMenuItem" Header="گردش سبد و فروشندگان" Click="BasketLedger_Click"/>
+            <MenuItem x:Name="PurchaseAnalysisMenuItem" Header="تحلیل خرید" Click="PurchaseAnalysisMenu_Click"/>
+          </MenuItem>
+          <MenuItem Header="دفتر مالی و بانک">
+            <MenuItem x:Name="JournalMenuItem" Header="دفتر روزنامه و پرداخت‌ها" Click="OpenJournalMenu_Click"/>
+            <MenuItem x:Name="BankTransactionsMenuItem" Header="تراکنش‌های بانکی" Click="OpenBankTransactionsMenu_Click"/>
+            <MenuItem x:Name="FinancialAnalysisMenuItem" Header="تحلیل مالی و مانده‌ها" Click="OpenFinancialAnalysisMenu_Click"/>
+            <MenuItem x:Name="BankAnalysisMenuItem" Header="تحلیل گردش بانک" Click="OpenBankAnalysisMenu_Click"/>
+          </MenuItem>
+          <MenuItem x:Name="EmployeeBookMenuItem" Header="دفتر کارکنان" Click="EmployeeBook_Click"/>
+        </MenuItem>
+        <MenuItem x:Name="DataMenu" Header="اطلاعات پایه">
+          <MenuItem Header="حساب اشخاص و طرف‌حساب‌ها" Tag="0" Click="OpenCatalogMenuSection_Click"/>
+          <MenuItem Header="تعریف سبدها و وزن خالی" Tag="1" Click="OpenCatalogMenuSection_Click"/>
+          <MenuItem Header="انواع بار، افت و فی پایه" Tag="2" Click="OpenCatalogMenuSection_Click"/>
+          <MenuItem Header="محصولات و ترکیب بار و سبد" Tag="3" Click="OpenCatalogMenuSection_Click"/>
+          <MenuItem Header="بانک‌ها" Tag="4" Click="OpenCatalogMenuSection_Click"/>
+          <MenuItem Header="روش‌های پرداخت" Tag="5" Click="OpenCatalogMenuSection_Click"/>
+          <Separator/>
+          <MenuItem Header="دفترچه تماس" Tag="6" Click="OpenSettingsMenuSection_Click"/>
+          <MenuItem x:Name="UserManagementMenuItem" Header="کاربران و مجوزها" Click="UserManagement_Click"/>
+        </MenuItem>
+        <MenuItem x:Name="SettingsMenu" Header="تنظیمات">
+          <MenuItem Header="الگوی مالیات و محاسبات" Tag="1" Click="OpenSettingsMenuSection_Click"/>
+          <MenuItem Header="سربرگ، چاپ و پشتیبان" Tag="2" Click="OpenSettingsMenuSection_Click"/>
+          <MenuItem Header="ظاهر و اندازهٔ نمایش" Tag="3" Click="OpenSettingsMenuSection_Click"/>
+          <MenuItem Header="ورود و خروج گروهی" Tag="4" Click="OpenSettingsMenuSection_Click"/>
+          <MenuItem Header="ارتباطات و ارسال" Tag="5" Click="OpenSettingsMenuSection_Click"/>
+          <Separator/>
+          <MenuItem Header="دفتر کامل تنظیمات" Click="Settings_Click"/>
+        </MenuItem>
+        <MenuItem x:Name="ViewMenu" Header="نمایش">
+          <MenuItem Header="میزکار و داشبورد" Click="InvoiceWorkspace_Click"/>
+          <MenuItem Header="داشبورد آماری نمایشگر دوم" Click="ShowStatisticsDashboard_Click"/>
+          <Separator/>
+          <MenuItem x:Name="InvoiceToolsMenuItem" Header="ابزار فاکتور؛ باز یا پنهان‌کردن" Click="InvoiceToolsToggle_Click" Visibility="Collapsed"/>
+          <MenuItem Header="یادآورها" Click="OpenReminders_Click"/>
+          <MenuItem Header="ماشین‌حساب مستقل" Click="OpenCalculator_Click"/>
+          <MenuItem Header="نمایش تمام‌صفحه" Click="FullScreen_Click" InputGestureText="F11"/>
+        </MenuItem>
+        <MenuItem x:Name="HelpMenu" Header="راهنما">
+          <MenuItem Header="راهنما، معرفی و اطلاعات نرم‌افزار" Click="About_Click"/>
+        </MenuItem>
+      </Menu>
       <Border x:Name="NavigationRail" Grid.Column="0" Grid.RowSpan="2" Width="72" Background="#103F35" BorderBrush="#253C48" BorderThickness="1,0,0,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="4,7">
           <Border DockPanel.Dock="Top" Height="112" IsHitTestVisible="False"/>
@@ -52,20 +142,40 @@
           </ScrollViewer>
         </DockPanel>
       </Border>
-      <Grid Grid.Column="1" Grid.ColumnSpan="2" Margin="90,12,330,12" FlowDirection="RightToLeft">
+      <Grid Grid.Column="1" Margin="8,38,8,7" FlowDirection="RightToLeft" VerticalAlignment="Bottom">
         <DockPanel VerticalAlignment="Center">
           <Border DockPanel.Dock="Left" Background="#E0EBE4" CornerRadius="14" Padding="14,7" VerticalAlignment="Center"><TextBlock x:Name="PageCaption" Text="میزکار" Foreground="#315A47" FontWeight="SemiBold"/></Border>
           <StackPanel><TextBlock x:Name="BrandTitle" Text="MindMazan" FontSize="26" FontWeight="Bold" Foreground="#164633"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#62786A" Margin="0,4,0,0"/></StackPanel>
         </DockPanel>
       </Grid>
-      <ScrollViewer x:Name="DashboardScroll" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ContentControl x:Name="DashboardHost" FlowDirection="RightToLeft"/></ScrollViewer>
+      <ScrollViewer x:Name="DashboardScroll" Grid.Row="1" Grid.Column="1" FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ContentControl x:Name="DashboardHost" FlowDirection="RightToLeft"/></ScrollViewer>
+      <Border x:Name="WorkspaceUtilities" Grid.Row="1" Grid.Column="2" Background="#F2F7F4" CornerRadius="18" Padding="10" Margin="10,10,0,10" BorderBrush="#D1E1D7" BorderThickness="1" FlowDirection="RightToLeft" Panel.ZIndex="12">
+        <ScrollViewer FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel FlowDirection="RightToLeft">
+            <Border x:Name="ClockWidget" Background="#174B3D" BorderBrush="#174B3D" BorderThickness="1" CornerRadius="13" Padding="12" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="ساعت و تقویم شمسی" FontWeight="Bold" FontSize="13" Foreground="White" Margin="0,0,0,5"/>
+                <TextBlock x:Name="ClockDateText" Text="—" FontSize="12" Foreground="#E4F2E8"/>
+                <TextBlock x:Name="ClockTimeText" Text="—" FontSize="21" FontWeight="Bold" Foreground="White" Margin="0,1,0,5"/>
+                <TextBlock x:Name="ReminderSummaryText" Text="یادآوری تنظیم نشده" TextWrapping="Wrap" FontSize="10" Foreground="#D3E9DC" Margin="0,0,0,2"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="دسترسی سریع" FontSize="12" FontWeight="Bold" Foreground="#345B49" Margin="3,0,3,5"/>
+            <Button x:Name="ReminderManagerButton" Content="یادآورها و پیگیری موعد" Click="OpenReminders_Click" MinHeight="38" Padding="8,5" Margin="0,0,0,5" Background="#E4F2E8" Foreground="#174B3D" ToolTip="ثبت یادآور با تاریخ شمسی و ساعت محلی"/>
+            <Button x:Name="CalculatorLauncherButton" Content="ماشین‌حساب مستقل" Click="OpenCalculator_Click" MinHeight="38" Padding="8,5" Margin="0,0,0,8" Background="#D9E8DF" Foreground="#174B3D" ToolTip="اجرای ماشین‌حساب در فایل اجرایی جداگانه"/>
+            <Separator Margin="0,4"/>
+            <Button x:Name="InvoiceToolsToggleButton" Content="بازکردن ابزار فاکتور" Click="InvoiceToolsToggle_Click" Visibility="Collapsed" MinHeight="42" Padding="8,6" Margin="0,5,0,0" Background="#176B5B" BorderBrush="#176B5B" Foreground="White" FontWeight="SemiBold" ToolTip="ابزار فی، افت، گردکردن وزن و هزینه؛ در گوشهٔ فضای کاری باز می‌شود"/>
+            <TextBlock x:Name="InvoiceToolsHintText" Text="ابزارهای فی، افت، گردکردن و هزینه هنگام ویرایش فاکتور، به‌صورت پنل شناور باز می‌شوند." TextWrapping="Wrap" FontSize="10" Foreground="#617568" Margin="4,7,4,0" Visibility="Collapsed"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
       <Grid Grid.ColumnSpan="3" Grid.RowSpan="2" FlowDirection="LeftToRight" Panel.ZIndex="30" IsHitTestVisible="False">
         <Border x:Name="BrandBadge" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0">
           <Image Source="Assets/MindMazanIcon.png" Width="76" Height="76" Stretch="Uniform"/>
         </Border>
       </Grid>
       <Grid Grid.Row="0" Grid.ColumnSpan="3" FlowDirection="LeftToRight" Panel.ZIndex="40" IsHitTestVisible="True">
-        <StackPanel x:Name="WindowCommands" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="130,14,0,0">
+        <StackPanel x:Name="WindowCommands" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,3,0,0">
           <Button x:Name="StatisticsDashboardButton" AutomationProperties.Name="نمایش داشبورد روی نمایشگر دوم" ToolTip="نمایش تمام‌صفحهٔ داشبورد روی نمایشگر دوم؛ اگر متصل نباشد، پیش‌نمایش داخل همین پنجره باز می‌شود" Click="ShowStatisticsDashboard_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMonitor}" Width="20" Height="20"/></Button>
           <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن نرم‌افزار" Click="MinimizeWindow_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Button>
           <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource WindowControlButton}" Background="#A63E4B" BorderBrush="#A63E4B"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Button>
@@ -530,7 +640,7 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-      <Border x:Name="InlinePanel" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Background="#FAFFFFFF" BorderBrush="#176B5B" BorderThickness="2" Padding="14" Margin="8" Panel.ZIndex="20" Grid.ColumnSpan="2" FlowDirection="RightToLeft">
+      <Border x:Name="InlinePanel" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Background="#FAFFFFFF" BorderBrush="#176B5B" BorderThickness="2" Padding="14" Margin="8" Panel.ZIndex="20" FlowDirection="RightToLeft">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top">
             <Button Content="بستن پنل" DockPanel.Dock="Left" Click="InlineClose_Click"/>
@@ -550,22 +660,13 @@
           </StackPanel>
         </Border>
       </Grid>
-      <Border x:Name="InvoiceControls" Grid.Row="1" Grid.Column="2" Background="#F2F7F4" CornerRadius="18" Padding="7" Margin="10,10,0,10" BorderBrush="#D1E1D7" BorderThickness="1" FlowDirection="RightToLeft">
+      <Popup x:Name="InvoiceToolsPopup" Grid.Row="1" Grid.Column="2" Placement="Custom" AllowsTransparency="True" StaysOpen="True" PopupAnimation="Fade" Panel.ZIndex="50">
+      <Border x:Name="InvoiceControls" Width="292" MaxHeight="720" Visibility="Collapsed" Background="#F2F7F4" CornerRadius="18" Padding="7" BorderBrush="#D1E1D7" BorderThickness="1" FlowDirection="RightToLeft" Language="fa-IR">
         <ScrollViewer FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="ControlFields" FlowDirection="RightToLeft" Margin="3">
-            <Border Background="#174B3D" BorderBrush="#174B3D" BorderThickness="1" CornerRadius="13" Padding="11" Margin="0,0,0,8">
-              <StackPanel>
-                <TextBlock Text="ساعت و تقویم شمسی" FontWeight="Bold" FontSize="13" Foreground="White" Margin="0,0,0,5"/>
-                <TextBlock x:Name="ClockDateText" Text="—" FontSize="12" Foreground="#E4F2E8"/>
-                <TextBlock x:Name="ClockTimeText" Text="—" FontSize="21" FontWeight="Bold" Foreground="White" Margin="0,1,0,5"/>
-                <TextBlock x:Name="ReminderSummaryText" Text="یادآوری تنظیم نشده" TextWrapping="Wrap" FontSize="10" Foreground="#D3E9DC" Margin="0,0,0,5"/>
-                <Button x:Name="ReminderManagerButton" Content="مدیریت و ثبت یادآور" Click="OpenReminders_Click" MinHeight="34" Padding="6,4" Background="#E4F2E8" Foreground="#174B3D" ToolTip="ثبت یادآور با تاریخ شمسی و ساعت محلی"/>
-                <Button x:Name="CalculatorLauncherButton" Content="ماشین‌حساب مستقل" Click="OpenCalculator_Click" MinHeight="34" Padding="6,4" Margin="0,5,0,0" Background="#D9E8DF" Foreground="#174B3D" ToolTip="اجرای ماشین‌حساب در فایل اجرایی جداگانه"/>
-              </StackPanel>
-            </Border>
-
             <Border Background="#174B3D" BorderBrush="#174B3D" BorderThickness="1" CornerRadius="14" Padding="12" Margin="0,0,0,9">
               <DockPanel LastChildFill="True">
+                <Button x:Name="InvoiceToolsCloseButton" DockPanel.Dock="Left" Content="×" Click="CloseInvoiceTools_Click" MinWidth="34" MinHeight="34" Padding="4" Margin="4,0,0,0" Background="#276450" Foreground="White" BorderBrush="#6AA28A" ToolTip="بستن پنل ابزار و برگشت به گوشه"/>
                 <Border DockPanel.Dock="Right" Width="38" Height="38" CornerRadius="12" Background="#276450" Margin="0,0,0,0" VerticalAlignment="Center">
                   <Image Source="{StaticResource IconInvoice}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
@@ -643,6 +744,7 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
+      </Popup>
     </Grid>
   </ScrollViewer>
 </Window>

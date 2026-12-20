@@ -39,7 +39,7 @@ namespace MazandashtInvoiceStudio
         {
             QuickPanel.Visibility=Visibility.Collapsed;
             EnsureDashboard();dashboardActive=true;returnToDashboard=true;dashboardSlideTimer?.Start();
-            InvoiceScroll.Visibility=Visibility.Collapsed;InvoiceControls.Visibility=Visibility.Collapsed;InvoiceWorkspace.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
+            InvoiceScroll.Visibility=Visibility.Collapsed;SetInvoiceToolsAvailable(false);InvoiceWorkspace.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
             DashboardScroll.Visibility=Visibility.Visible;DashboardHost.Visibility=Visibility.Visible;PageCaption.Text="میزکار";RefreshBrand();
             if(IsLoaded){dashboardLoading=RefreshDashboard();dashboardFeedsLoading=RefreshDashboardFeedsAsync();}
         }
@@ -53,7 +53,7 @@ namespace MazandashtInvoiceStudio
         {
             if(returnToDashboard){ShowDashboardCore();return;}
             dashboardActive=false;DashboardScroll.Visibility=Visibility.Collapsed;DashboardHost.Visibility=Visibility.Collapsed;InlinePanel.Visibility=Visibility.Collapsed;
-            InvoiceScroll.Visibility=Visibility.Visible;InvoiceWorkspace.Visibility=Visibility.Visible;InvoiceControls.Visibility=Visibility.Visible;
+            InvoiceScroll.Visibility=Visibility.Visible;InvoiceWorkspace.Visibility=Visibility.Visible;SetInvoiceToolsAvailable(true);
             PageCaption.Text=invoice?.Options.Kind=="sale"?"فروش":"خرید";RefreshBrand();
         }
         private void RefreshBrand()

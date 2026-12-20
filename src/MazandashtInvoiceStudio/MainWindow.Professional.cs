@@ -120,6 +120,8 @@ namespace MazandashtInvoiceStudio
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
             if(e.Key==Key.Escape && navigationFlyout?.IsOpen==true){CloseNavigation();e.Handled=true;return;}
+            if(e.Key==Key.Escape && InvoiceToolsPopup?.IsOpen==true && !(Keyboard.FocusedElement is ComboBox openCombo && openCombo.IsDropDownOpen))
+            {CloseInvoiceTools_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
             if(invoice==null)return;
@@ -242,6 +244,7 @@ namespace MazandashtInvoiceStudio
         private void OpenQuick(string mode)
         {
             if(mode!="customer" && mode!="cargo" && mode!="basket")throw new ArgumentOutOfRangeException(nameof(mode));
+            if(InvoiceToolsPopup?.IsOpen==true)CloseInvoiceTools_Click(this,new RoutedEventArgs());
             QuickRole.SelectedIndex=2;
             QuickLastName.Text="";QuickNational.Text="";QuickNameLabel.Text=mode=="customer"?"نام *":"نام تعریف";
             quickMode=mode;editingCatalogId=null;

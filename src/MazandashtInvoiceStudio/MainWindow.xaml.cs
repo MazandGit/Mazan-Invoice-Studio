@@ -27,6 +27,7 @@ namespace MazandashtInvoiceStudio
         public MainWindow()
         {
             InitializeComponent();
+            ConfigureMenuPermissions();
             EmployeeBookNavButton.Visibility = UserSecurityService.HasPermission(AppPermission.ViewEmployees)
                 ? Visibility.Visible : Visibility.Collapsed;
             QuickCustomerButton.Visibility = QuickAddItems.CanAdd(QuickAddEntity.Account) ? Visibility.Visible : Visibility.Collapsed;

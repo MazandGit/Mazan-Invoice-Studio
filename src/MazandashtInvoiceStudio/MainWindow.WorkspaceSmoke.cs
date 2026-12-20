@@ -14,10 +14,31 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private static bool ContainsMenuHeader(ItemsControl items, string header)
+        {
+            foreach (object child in items.Items)
+            {
+                if (child is MenuItem menuItem)
+                {
+                    if (string.Equals(Convert.ToString(menuItem.Header), header, StringComparison.Ordinal) || ContainsMenuHeader(menuItem, header))
+                        return true;
+                }
+            }
+            return false;
+        }
+
         internal void RunWorkspaceSmoke()
         {
             SettingsNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();var tabs=InlineContent.Content as TabControl;
             if(tabs==null || tabs.Items.Count!=8 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("The settings book did not open its product, data, security and software-preference sections.");
+            string[] topMenus={"پرونده","ثبت و عملیات","دفاتر","اطلاعات پایه","تنظیمات","نمایش","راهنما"};
+            if(MainMenuBar.Items.Count!=topMenus.Length || topMenus.Any(title=>!ContainsMenuHeader(MainMenuBar,title)) ||
+                !ContainsMenuHeader(MainMenuBar,"گزارش و تحلیل فاکتورها") || !ContainsMenuHeader(MainMenuBar,"تخصیص تراکنش از دفتر بانک") ||
+                !ContainsMenuHeader(MainMenuBar,"روش‌های پرداخت") || !ContainsMenuHeader(MainMenuBar,"تحلیل گردش بانک"))
+                throw new InvalidOperationException("The standard top menu omitted a workspace, report, settings detail or transaction-level route.");
+            if(!ClockWidget.IsVisible || string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) ||
+                InvoiceToolsPopup.IsOpen || InvoiceToolsToggleButton.Visibility!=Visibility.Collapsed || CurrentInvoiceMenuItem.Visibility!=Visibility.Collapsed || InvoiceOperationsMenu.Visibility!=Visibility.Collapsed || InvoiceToolsMenuItem.Visibility!=Visibility.Collapsed)
+                throw new InvalidOperationException("The independent clock disappeared or the contextual invoice tools remained open in another workspace.");
             string[] tabIdentities=tabs.Items.OfType<TabItem>().Select(tab=>Convert.ToString(tab.Tag)).ToArray();
             Style tabStyle=Application.Current.Resources[typeof(TabItem)] as Style;
             if(tabIdentities.Any(string.IsNullOrWhiteSpace)||!tabIdentities.Contains("settings")||!tabIdentities.Contains("imports")||!tabIdentities.Contains("people")||
@@ -153,6 +174,14 @@ namespace MazandashtInvoiceStudio
                 imports.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("دفتر باسکول")))
                 throw new InvalidOperationException("The registration hub does not expose daily entry and batch-import actions in its tabbed workflow.");
             InlineClose_Click(this,new RoutedEventArgs());
+            ImportDataMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            if(!(InlineContent.Content is TabControl importedRegistration) || importedRegistration.SelectedIndex!=1)
+                throw new InvalidOperationException("The top-menu file-import route did not open the matching registration tab.");
+            InlineClose_Click(this,new RoutedEventArgs());
+            OpenRegistrationReference_Click(this,new RoutedEventArgs());Pump();
+            if(!(InlineContent.Content is TabControl referenceRegistration) || referenceRegistration.SelectedIndex!=2)
+                throw new InvalidOperationException("The registration-reference route did not select its matching tab.");
+            InlineClose_Click(this,new RoutedEventArgs());
 
             InvoiceBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             var invoiceBook=InlineContent.Content as TabControl;
@@ -162,6 +191,10 @@ namespace MazandashtInvoiceStudio
             if(invoiceBook==null||invoiceBook.Items.Count!=2||invoiceGrid?.ItemsSource==null||invoiceAnalysis?.Items.Count!=2||
                 !invoiceGrid.Name.Equals("InvoiceBookGrid",StringComparison.Ordinal))
                 throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly/product analysis tabs.");
+            InlineClose_Click(this,new RoutedEventArgs());
+            InvoiceAnalysisMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            if(!(InlineContent.Content is TabControl analyzedInvoiceBook) || analyzedInvoiceBook.SelectedIndex!=1)
+                throw new InvalidOperationException("The top-menu invoice-analysis route did not select the analysis tab.");
             InlineClose_Click(this,new RoutedEventArgs());
 
             FinanceBankBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
@@ -182,6 +215,11 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Bank transaction table must start with date, time, operation, counterparty, group, subgroup, withdrawal, deposit and calculated balance.");
             WaitForImport(()=>journalLoading!=null&&journalLoading.IsCompleted);
             InlineClose_Click(this,new RoutedEventArgs());
+            BankTransactionsMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            if(!(InlineContent.Content is TabControl bankTransactionsRoute) || bankTransactionsRoute.SelectedIndex!=1)
+                throw new InvalidOperationException("The top-menu bank-transaction route did not select the transaction manager tab.");
+            WaitForImport(()=>journalLoading!=null&&journalLoading.IsCompleted);
+            InlineClose_Click(this,new RoutedEventArgs());
 
             PurchaseBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             var purchaseBook=InlineContent.Content as TabControl;
@@ -189,6 +227,10 @@ namespace MazandashtInvoiceStudio
                 !(((TabItem)purchaseBook.Items[1]).Content is MiscellaneousPurchaseView)||!(((TabItem)purchaseBook.Items[2]).Content is BasketLedgerWindow)||
                 !(((TabItem)purchaseBook.Items[3]).Content is TabControl))
                 throw new InvalidOperationException("The purchase book did not combine invoice, miscellaneous-purchase, basket and analysis views.");
+            InlineClose_Click(this,new RoutedEventArgs());
+            PurchaseAnalysisMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            if(!(InlineContent.Content is TabControl analyzedPurchaseBook) || analyzedPurchaseBook.SelectedIndex!=3)
+                throw new InvalidOperationException("The top-menu purchase-analysis route did not select its matching tab.");
             InlineClose_Click(this,new RoutedEventArgs());
 
             EmployeeBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();

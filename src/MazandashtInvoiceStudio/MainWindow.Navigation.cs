@@ -13,7 +13,11 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private void NavigationInvoked(object sender, RoutedEventArgs e) => CloseNavigation();
-        private void NavigationWindow_Deactivated(object sender, EventArgs e) => CloseNavigation();
+        private void NavigationWindow_Deactivated(object sender, EventArgs e)
+        {
+            CloseNavigation();
+            if (InvoiceToolsPopup?.IsOpen == true) CloseInvoiceTools_Click(this, new RoutedEventArgs());
+        }
         private Popup navigationFlyout;
         private Button navigationOwner;
         private Button navigationAction;
