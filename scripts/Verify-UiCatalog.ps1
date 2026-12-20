@@ -1,4 +1,9 @@
 $ErrorActionPreference = 'Stop'
+trap {
+    $detail = ($_.Exception.Message -replace '[\r\n]+', ' ') -replace '%', '%25' -replace ':', '%3A' -replace ',', '%2C'
+    Write-Output "::error title=UI catalog validation failed::$detail"
+    exit 1
+}
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $appXamlPath = Join-Path $repoRoot 'src/MazandashtInvoiceStudio/App.xaml'
@@ -14,10 +19,10 @@ foreach ($path in @($appXamlPath, $mainWindowXamlPath, $catalogPath, $imagePath,
 if ((Get-Item $imagePath).Length -lt 10000) { throw 'The UI catalog image is unexpectedly small or empty.' }
 
 function New-XamlNamespaceManager([xml]$Document) {
-    $manager = New-Object System.Xml.XmlNamespaceManager -ArgumentList $Document.NameTable
+    $manager = [System.Xml.XmlNamespaceManager]::new($Document.NameTable)
     $manager.AddNamespace('p', 'http://schemas.microsoft.com/winfx/2006/xaml/presentation')
     $manager.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
-    return $manager
+    return ,$manager
 }
 
 $xNamespace = 'http://schemas.microsoft.com/winfx/2006/xaml'
