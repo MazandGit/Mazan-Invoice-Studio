@@ -32,7 +32,7 @@ namespace MazandashtInvoiceStudio
                     {
                         App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" verifying static rail");
                         SettingsNavButton.Focus();Pump();
-                        if(SettingsNavButton.ActualWidth!=50||NavigationRail.ActualWidth!=72||SettingsNavButton.HasAnimatedProperties)
+                        if(SettingsNavButton.ActualWidth!=56||NavigationRail.ActualWidth!=72||SettingsNavButton.HasAnimatedProperties)
                             throw new InvalidOperationException("Navigation rail expanded or animated under a visual profile.");
                         if(i==0)
                         {

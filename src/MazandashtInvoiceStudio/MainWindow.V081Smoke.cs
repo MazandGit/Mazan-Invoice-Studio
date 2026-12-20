@@ -87,7 +87,7 @@ namespace MazandashtInvoiceStudio
             var invoiceOther=InvoiceWorkspace.PointToScreen(new Point(InvoiceWorkspace.ActualWidth,0));
             var workspaceOrigin=WorkspaceRoot.PointToScreen(new Point(0,0));
             var workspaceOther=WorkspaceRoot.PointToScreen(new Point(WorkspaceRoot.ActualWidth,WorkspaceRoot.ActualHeight));
-            var menuBottom=WorkspaceRoot.PointToScreen(new Point(0,WorkspaceRoot.RowDefinitions[0].ActualHeight));
+            var clockBottom=ClockWidget.PointToScreen(new Point(0,ClockWidget.ActualHeight));
             double controlsLeft=Math.Min(controlsOrigin.X,controlsOther.X);
             double controlsRight=Math.Max(controlsOrigin.X,controlsOther.X);
             double controlsTop=Math.Min(controlsOrigin.Y,controlsOther.Y);
@@ -98,8 +98,10 @@ namespace MazandashtInvoiceStudio
             double workspaceBottom=Math.Max(workspaceOrigin.Y,workspaceOther.Y);
             double controlsCenter=(controlsLeft+controlsRight)/2;
             double invoiceCenter=(Math.Min(invoiceOrigin.X,invoiceOther.X)+Math.Max(invoiceOrigin.X,invoiceOther.X))/2;
-            if(controlsLeft<workspaceLeft-2 || controlsRight>workspaceRight+2 || controlsTop<workspaceTop-2 || controlsTop<menuBottom.Y-2 || controlsBottom>workspaceBottom+2 || controlsCenter>=invoiceCenter || InvoiceControls.ActualWidth<=0 || InvoiceControls.ActualHeight<=0)
-                throw new InvalidOperationException("Invoice tools popup must stay fully inside the workspace below the menu and to the physical left of the invoice editor.");
+            if(!ReferenceEquals(InvoiceToolsPopup.PlacementTarget,ClockWidget) || InvoiceToolsPopup.PopupAnimation!=System.Windows.Controls.Primitives.PopupAnimation.None ||
+                controlsLeft<workspaceLeft-2 || controlsRight>workspaceRight+2 || controlsTop<workspaceTop-2 || controlsTop<clockBottom.Y+3 ||
+                controlsBottom>workspaceBottom+2 || controlsCenter>=invoiceCenter || InvoiceControls.ActualWidth<=0 || InvoiceControls.ActualHeight<=0)
+                throw new InvalidOperationException("Invoice tools must open without animation as a dropdown beneath the clock, contained by the workspace and to the physical left of the invoice editor.");
             line.GrossWeight=100m;line.BasketCount=0;line.LossPercent=2.75m;
             if(line.LossWeight!=2.75m)throw new InvalidOperationException("Percent-to-loss UI calculation failed.");
             FocusLine(0,9);Pump();var weightEditor=FindChild<TextBox>(LinesGrid.Columns[9].GetCellContent(line));weightEditor.SelectAll();InputCharacter('1');InputDecimalKey();foreach(char digit in "234")InputCharacter(digit);RaiseKey(Key.Enter);Pump();

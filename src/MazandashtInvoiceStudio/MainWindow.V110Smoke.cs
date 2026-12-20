@@ -47,11 +47,11 @@ namespace MazandashtInvoiceStudio
                 double workspaceWidth=InvoiceScroll.ActualWidth;
                 SettingsNavButton.Focus();Pump();
                 var navigationStyle=(Style)FindResource("NavigationRailButton");
-                if(NavigationRail.ActualWidth!=72||SettingsNavButton.ActualWidth!=50||InvoiceScroll.ActualWidth!=workspaceWidth||
+                if(NavigationRail.ActualWidth!=72||SettingsNavButton.ActualWidth!=56||InvoiceScroll.ActualWidth!=workspaceWidth||
                     SettingsNavButton.ToolTip==null||!navigationStyle.Triggers.OfType<Trigger>().Any(trigger=>trigger.Property==UIElement.IsMouseOverProperty&&
                         trigger.Setters.OfType<Setter>().Any(setter=>setter.Property==UIElement.EffectProperty)))
                     throw new InvalidOperationException("Navigation must stay compact, preserve the workspace and expose a static hover highlight with a native tooltip.");
-                var image=new RenderTargetBitmap(50,50,96,96,PixelFormats.Pbgra32);image.Render(SettingsNavButton);
+                var image=new RenderTargetBitmap(56,54,96,96,PixelFormats.Pbgra32);image.Render(SettingsNavButton);
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"v110-navigation-rail.png"))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));png.Save(output);}
                 SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=0)throw new InvalidOperationException("Direct navigation rail activation did not route to the base-data hub.");

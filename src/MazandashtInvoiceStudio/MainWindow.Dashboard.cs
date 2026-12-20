@@ -66,20 +66,25 @@ namespace MazandashtInvoiceStudio
         private void EnsureDashboard()
         {
             if(DashboardHost.Content!=null)return;
-            var root=new StackPanel {Margin=new Thickness(22,14,22,28)};
+            var root=new StackPanel {Margin=new Thickness(20,14,20,28)};
             System.Windows.Documents.TextElement.SetFontSize(root,14);
 
-            var hero=new Grid();
+            var hero=new Grid {MinHeight=112,FlowDirection=FlowDirection.RightToLeft};
             hero.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
             hero.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-            var heroTitle=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
-            heroTitle.Children.Add(new TextBlock {Text="میزکار",FontSize=30,FontWeight=FontWeights.Bold,Foreground=Brush("#173F33")});
-            heroTitle.Children.Add(new TextBlock {Text="مرور فعالیت، پیگیری پرداخت و ادامهٔ اسناد",FontSize=14,Foreground=Brush("#526C5D"),Margin=new Thickness(0,4,0,0)});
+            var heroTitle=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,4,0)};
+            heroTitle.Children.Add(new TextBlock {Text="نمای کلی کسب‌وکار",FontSize=11,FontWeight=FontWeights.Bold,Foreground=Brush("#A9D7BC"),Margin=new Thickness(0,0,0,3)});
+            heroTitle.Children.Add(new TextBlock {Text="میزکار",FontSize=30,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
+            heroTitle.Children.Add(new TextBlock {Text="فعالیت روزانه، پیگیری مانده‌ها و ادامهٔ اسناد در یک نگاه",FontSize=14,Foreground=Brush("#E0F0E5"),Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap});
             hero.Children.Add(heroTitle);
-            var heroTag=new Border {Background=Brush("#D7EADF"),BorderBrush=Brush("#BCD5C4"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(14,8,14,8),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,0,0)};
-            heroTag.Child=new TextBlock {Text="نمای کلی کسب‌وکار",FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=Brush("#315B46")};
+            var heroTag=new Border {Background=Brush("#255B45"),BorderBrush=Brush("#73A88A"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15),Padding=new Thickness(15,11,15,11),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0)};
+            var heroTagText=new StackPanel();
+            heroTagText.Children.Add(new TextBlock {Text="میزکار مازندشت",FontSize=13,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
+            heroTagText.Children.Add(new TextBlock {Text="آمار اسناد قطعی · دادهٔ محلی",FontSize=11,Foreground=Brush("#D3EADB"),Margin=new Thickness(0,4,0,0)});
+            heroTag.Child=heroTagText;
             Grid.SetColumn(heroTag,1);hero.Children.Add(heroTag);
-            root.Children.Add(new Border {Child=hero,Padding=new Thickness(20,15,20,15),Margin=new Thickness(0,0,0,10),Background=Brush("#EAF4EE"),BorderBrush=Brush("#D1E3D7"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(18)});
+            var heroBackground=new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#153F32"),(Color)ColorConverter.ConvertFromString("#24654C"),32);
+            root.Children.Add(new Border {Child=hero,Padding=new Thickness(22,16,22,16),Margin=new Thickness(0,0,0,12),Background=heroBackground,BorderBrush=Brush("#3C775C"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(20),Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=18,ShadowDepth=3,Opacity=0.12}});
 
             var tools=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};
             dashboardCurrency=Choice(new[]{"تومان","ریال"});dashboardPeriod=Choice(new[]{"امروز","ماه جاری","همهٔ تاریخ‌ها"},1);
@@ -102,8 +107,8 @@ namespace MazandashtInvoiceStudio
             Grid.SetColumn(dashboardCharts,0);analytics.Children.Add(dashboardCharts);
             var slides=DashboardSlideCard();Grid.SetColumn(slides,1);analytics.Children.Add(slides);root.Children.Add(analytics);
             var feeds=new UniformGrid {Columns=2,Margin=new Thickness(0,0,0,8)};
-            feeds.Children.Add(DashboardFeedCard("☼","آب‌وهوا","دادهٔ زنده در این نسخه وصل نیست.","برای نمایش واقعی، شهر و منبع هواشناسی باید انتخاب شود.",out dashboardWeatherSummary,out dashboardWeatherStatus));
-            feeds.Children.Add(DashboardFeedCard("▤","اخبار","فید زنده تنظیم نشده است.","منبع خبر هنوز انتخاب نشده؛ خبری بدون منبع نمایش داده نمی‌شود.",out dashboardNewsSummary,out dashboardNewsStatus));
+            feeds.Children.Add(DashboardFeedCard("IconWeather","آب‌وهوا","دادهٔ زنده در این نسخه وصل نیست.","برای نمایش واقعی، شهر و منبع هواشناسی باید انتخاب شود.",out dashboardWeatherSummary,out dashboardWeatherStatus));
+            feeds.Children.Add(DashboardFeedCard("IconNews","اخبار","فید زنده تنظیم نشده است.","منبع خبر هنوز انتخاب نشده؛ خبری بدون منبع نمایش داده نمی‌شود.",out dashboardNewsSummary,out dashboardNewsStatus));
             root.Children.Add(feeds);
             dashboardMessage=Label("در حال خواندن اطلاعات…");dashboardMessage.FontSize=13;dashboardMessage.TextWrapping=TextWrapping.Wrap;
             root.Children.Add(new Border {Child=dashboardMessage,Padding=new Thickness(14,10,14,10),Margin=new Thickness(0,0,0,7),Background=Brush("#EDF4EF"),BorderBrush=Brush("#D9E6DD"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)});
@@ -131,10 +136,25 @@ namespace MazandashtInvoiceStudio
         }
         private Border DashboardSection(string title,DataGrid grid,bool canOpen)
         {
-            var panel=new DockPanel();var head=new DockPanel {Margin=new Thickness(0,0,0,10)};
-            if(canOpen){var open=new Button {Content="بازکردن سند",MinHeight=36,Padding=new Thickness(11,5,11,5),Background=Brush("#EAF3ED"),Foreground=Brush("#315A46"),BorderBrush=Brush("#C9DED0")};DockPanel.SetDock(open,Dock.Left);head.Children.Add(open);open.Click+=(s,e)=>OpenDashboardInvoice(grid);}
-            head.Children.Add(new TextBlock {Text=title,FontSize=18,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Foreground=Brush("#24483A")});DockPanel.SetDock(head,Dock.Top);panel.Children.Add(head);panel.Children.Add(grid);
-            return new Border {Child=panel,Padding=new Thickness(18),Margin=new Thickness(0,7,0,7),Background=Brushes.White,BorderBrush=Brush("#D8E5DC"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16)};
+            var panel=new DockPanel {FlowDirection=FlowDirection.RightToLeft};
+            var heading=new Grid {FlowDirection=FlowDirection.RightToLeft};
+            heading.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(4)});
+            heading.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
+            heading.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
+            var accent=new Border {Background=Brush("#2E8A63"),CornerRadius=new CornerRadius(2),Height=28,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,11,0)};
+            heading.Children.Add(accent);
+            var titleStack=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
+            titleStack.Children.Add(new TextBlock {Text=title,FontSize=17,FontWeight=FontWeights.Bold,VerticalAlignment=VerticalAlignment.Center,Foreground=Brush("#1E4938"),TextWrapping=TextWrapping.Wrap});
+            titleStack.Children.Add(new TextBlock {Text="فهرست زنده از دفترهای محلی",FontSize=10.5,Foreground=Brush("#77887D"),Margin=new Thickness(0,2,0,0)});
+            Grid.SetColumn(titleStack,1);heading.Children.Add(titleStack);
+            if(canOpen)
+            {
+                var open=new Button {Content="بازکردن سند",MinHeight=36,Padding=new Thickness(12,5,12,5),Background=Brush("#E4F2E9"),Foreground=Brush("#205C42"),BorderBrush=Brush("#B7D6C1"),ToolTip="پس از انتخاب یک ردیف، سند را در میزکار باز می‌کند"};
+                Grid.SetColumn(open,2);heading.Children.Add(open);open.Click+=(s,e)=>OpenDashboardInvoice(grid);
+            }
+            var headerSurface=new Border {Child=heading,Padding=new Thickness(12,9,12,9),Margin=new Thickness(0,0,0,11),Background=Brush("#F3F8F4"),BorderBrush=Brush("#E1EBE4"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)};
+            DockPanel.SetDock(headerSurface,Dock.Top);panel.Children.Add(headerSurface);panel.Children.Add(grid);
+            return new Border {Child=panel,Padding=new Thickness(15),Margin=new Thickness(0,7,0,7),Background=Brushes.White,BorderBrush=Brush("#D3E2D8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(18),Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=15,ShadowDepth=2,Opacity=0.06}};
         }
         private bool HasPendingInvoiceContent()=>invoice!=null&&invoice.Status=="پیش‌نویس"&&(invoice.Lines.Any(l=>!string.IsNullOrWhiteSpace(l.ProductName)||l.GrossWeight!=0||l.BasketCount!=0||l.Price!=0)||invoice.Payments.Count>0||!string.IsNullOrWhiteSpace(CustomerCombo.Text)||!string.IsNullOrWhiteSpace(NotesBox.Text));
         private bool OpenStoredInvoice(string uid)
@@ -171,22 +191,30 @@ namespace MazandashtInvoiceStudio
                 finally{dashboardReadGate.Release();}
                 if(dashboardClosed||version!=dashboardGeneration)return;
                 dashboardData=result;RenderDashboardAnalytics(result,currency);dashboardCards.Children.Clear();
-                foreach(var card in new[]{
-                    new[]{"خرید کل ثبت‌شده",JournalMoney(result.Purchases)+" "+currency,"#24775B"},
-                    new[]{"خرید متفرقه",JournalMoney(result.MiscPurchases)+" "+currency,"#B17A28"},
-                    new[]{"فروش ثبت‌شده",JournalMoney(result.Sales)+" "+currency,"#4B83B4"},
-                    new[]{"وزن خالص خرید",JournalMoney(result.NetPurchased)+" کیلوگرم","#327B70"},
-                    new[]{"سبد خرید",JournalMoney(result.Baskets)+" عدد","#6674A2"},
-                    new[]{"پرداخت ثبت‌شده",JournalMoney(result.Paid)+" "+currency,"#387C66"},
-                    new[]{"دریافت ثبت‌شده",JournalMoney(result.Received)+" "+currency,"#3D82A0"},
-                    new[]{"مطالبات این اسناد",JournalMoney(result.Receivables)+" "+currency,"#C18423"},
-                    new[]{"بدهی این اسناد",JournalMoney(result.Payables)+" "+currency,"#A9535C"}})
+                var metricCards=new[]{
+                    new {Title="خرید کل ثبت‌شده",Value=JournalMoney(result.Purchases)+" "+currency,Accent="#24775B",IconKey="IconBasket",Detail="فاکتور خرید و خرید متفرقه"},
+                    new {Title="خرید متفرقه",Value=JournalMoney(result.MiscPurchases)+" "+currency,Accent="#B17A28",IconKey="IconArchive",Detail="ثبت جداگانه در دفاتر"},
+                    new {Title="فروش ثبت‌شده",Value=JournalMoney(result.Sales)+" "+currency,Accent="#4B83B4",IconKey="IconInvoice",Detail="فاکتورهای صادرشده"},
+                    new {Title="وزن خالص خرید",Value=JournalMoney(result.NetPurchased)+" کیلوگرم",Accent="#327B70",IconKey="IconProduct",Detail="پس از کسر افت"},
+                    new {Title="سبد خرید",Value=JournalMoney(result.Baskets)+" عدد",Accent="#6674A2",IconKey="IconBasket",Detail="سبدهای ثبت‌شده"},
+                    new {Title="پرداخت ثبت‌شده",Value=JournalMoney(result.Paid)+" "+currency,Accent="#387C66",IconKey="IconMoney",Detail="پرداخت‌های منظورشده"},
+                    new {Title="دریافت ثبت‌شده",Value=JournalMoney(result.Received)+" "+currency,Accent="#3D82A0",IconKey="IconMoney",Detail="وجه دریافت‌شده"},
+                    new {Title="مطالبات این اسناد",Value=JournalMoney(result.Receivables)+" "+currency,Accent="#C18423",IconKey="IconReport",Detail="ماندهٔ دریافتنی"},
+                    new {Title="بدهی این اسناد",Value=JournalMoney(result.Payables)+" "+currency,Accent="#A9535C",IconKey="IconBank",Detail="ماندهٔ پرداختنی"}};
+                foreach(var card in metricCards)
                 {
+                    var cardGrid=new Grid {FlowDirection=FlowDirection.RightToLeft};
+                    cardGrid.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
+                    cardGrid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
+                    var iconBadge=new Border {Width=44,Height=44,CornerRadius=new CornerRadius(15),Background=Brush(card.Accent),VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,0,12,0)};
+                    iconBadge.Child=new Image {Source=TryFindResource(card.IconKey) as ImageSource,Width=25,Height=25,Stretch=Stretch.Uniform};
+                    cardGrid.Children.Add(iconBadge);
                     var text=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
-                    text.Children.Add(new Border {Width=42,Height=4,CornerRadius=new CornerRadius(2),Background=Brush(card[2]),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,0,0,9)});
-                    text.Children.Add(new TextBlock {Text=card[0],Foreground=Brush("#5C7165"),FontSize=13,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.Wrap});
-                    text.Children.Add(new TextBlock {Text=card[1],Foreground=Brush("#174B38"),FontSize=23,FontWeight=FontWeights.Bold,Margin=new Thickness(0,8,0,0),TextWrapping=TextWrapping.Wrap});
-                    dashboardCards.Children.Add(new Border {Child=text,MinHeight=104,Padding=new Thickness(17,15,17,15),Margin=new Thickness(0,0,10,10),Background=Brushes.White,BorderBrush=Brush("#D9E6DE"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),ToolTip=card[0]});
+                    text.Children.Add(new TextBlock {Text=card.Title,Foreground=Brush("#536B5E"),FontSize=12,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+                    text.Children.Add(new TextBlock {Text=card.Value,Foreground=Brush("#183F32"),FontSize=21,FontWeight=FontWeights.Bold,Margin=new Thickness(0,6,0,0),TextWrapping=TextWrapping.Wrap});
+                    text.Children.Add(new TextBlock {Text=card.Detail,Foreground=Brush("#75867B"),FontSize=10.5,Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap});
+                    Grid.SetColumn(text,1);cardGrid.Children.Add(text);
+                    dashboardCards.Children.Add(new Border {Child=cardGrid,MinHeight=102,Padding=new Thickness(14,13,14,13),Margin=new Thickness(0,0,9,9),Background=Brushes.White,BorderBrush=Brush("#D5E4DA"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(17),Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=12,ShadowDepth=2,Opacity=0.08},ToolTip=card.Title+" · "+card.Detail});
                 }
                 dashboardRecent.ItemsSource=result.Recent.DefaultView;dashboardDrafts.ItemsSource=result.Drafts.DefaultView;dashboardPending.ItemsSource=result.Pending.DefaultView;dashboardProducts.ItemsSource=result.Products.DefaultView;
                 dashboardMessage.Text=(result.Recent.Rows.Count==0?"در این بازه سندی ثبت نشده است. ":"")+"خرید کل شامل فاکتور خرید و سند خرید متفرقه است؛ مبلغ خرید متفرقه جداگانه نیز نمایش داده می‌شود. آمار فقط اسناد صادرشدهٔ بازه و واحد پول انتخابی را شامل می‌شود؛ پیش‌نویس‌ها جدا هستند."+(result.UnknownCount>0?" نوع "+result.UnknownCount+" سند قدیمی مشخص نیست و از آمار خارج است.":"")+(result.LegacyCount>0?" پرداخت‌های ثبت قدیمی مطابق سوابق محاسبه شده‌اند و نیازمند تطبیق‌اند.":"");

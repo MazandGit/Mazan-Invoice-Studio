@@ -16,45 +16,50 @@ namespace MazandashtInvoiceStudio
         private Border DashboardSlideCard()
         {
             var panel = new StackPanel();
-            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var next = new Button { Content = "اسلاید بعدی", MinWidth = 94, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(2), Background = Brush("#FFFFFF"), BorderBrush = Brush("#D1E2D7"), Foreground = Brush("#315A46") };
+            panel.Children.Add(new TextBlock { Text = "خلاصهٔ تحلیلی زنده", FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Brush("#CDEAD7"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 2, 6) });
+            var controls = new WrapPanel { Margin = new Thickness(0, 0, 0, 5), FlowDirection = FlowDirection.RightToLeft };
+            var next = new Button { Content = "اسلاید بعدی", MinWidth = 96, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(2), Background = Brush("#2C674F"), BorderBrush = Brush("#77AA8D"), Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
             next.Click += (sender, args) => AdvanceDashboardSlide();
-            DockPanel.SetDock(next, Dock.Left);
-            header.Children.Add(next);
-            dashboardSlideCountdown = new TextBlock { Text = "اسلاید بعدی: ۰۰:۱۲", FontSize = 12, Foreground = Brush("#526C5D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) };
-            DockPanel.SetDock(dashboardSlideCountdown, Dock.Right);
-            header.Children.Add(dashboardSlideCountdown);
-            header.Children.Add(new TextBlock { Text = "نمایش تحلیلی زنده", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brush("#174B38"), VerticalAlignment = VerticalAlignment.Center });
-            panel.Children.Add(header);
-            dashboardSlideTitle = new TextBlock { Text = "در حال آماده‌سازی…", FontSize = 23, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3, 8, 3, 5) };
-            dashboardSlideBody = new TextBlock { Text = "پس از بازخوانی اطلاعات، خلاصه‌ها به‌صورت خودکار جابه‌جا می‌شوند.", FontSize = 15, Foreground = Brush("#354F43"), TextWrapping = TextWrapping.Wrap, MinHeight = 72, Margin = new Thickness(3, 4, 3, 8) };
+            dashboardSlideCountdown = new TextBlock { Text = "بعدی: ۰۰:۱۲", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush("#E5F4E9"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 5, 9, 5) };
+            var countdownPill = new Border { Child = dashboardSlideCountdown, Background = Brush("#21553F"), BorderBrush = Brush("#5A8A6D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Margin = new Thickness(2) };
+            controls.Children.Add(countdownPill);
+            controls.Children.Add(next);
+            panel.Children.Add(controls);
+            dashboardSlideTitle = new TextBlock { Text = "در حال آماده‌سازی…", FontSize = 23, FontWeight = FontWeights.Bold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3, 9, 3, 5) };
+            dashboardSlideBody = new TextBlock { Text = "پس از بازخوانی اطلاعات، خلاصه‌ها به‌صورت خودکار جابه‌جا می‌شوند.", FontSize = 15, Foreground = Brush("#E4F1E8"), TextWrapping = TextWrapping.Wrap, MinHeight = 72, Margin = new Thickness(3, 4, 3, 8) };
             panel.Children.Add(dashboardSlideTitle);
             panel.Children.Add(dashboardSlideBody);
             dashboardSlideTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             dashboardSlideTimer.Tick += DashboardSlideTimer_Tick;
-            return new Border { Child = panel, Padding = new Thickness(18), Margin = new Thickness(6, 0, 0, 8), Background = Brush("#F1F7F3"), BorderBrush = Brush("#C4DACB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), MinHeight = 184 };
+            var gradient = new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#173F32"), (Color)ColorConverter.ConvertFromString("#286347"), 28);
+            return new Border { Child = panel, Padding = new Thickness(19), Margin = new Thickness(6, 0, 0, 8), Background = gradient, BorderBrush = Brush("#477E5F"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18), MinHeight = 190, Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 16, ShadowDepth = 3, Opacity = 0.13 } };
         }
 
-        private Border DashboardFeedCard(string icon, string title, string summary, string detail, out TextBlock summaryText, out TextBlock status)
+        private Border DashboardFeedCard(string iconKey, string title, string summary, string detail, out TextBlock summaryText, out TextBlock status)
         {
-            var panel = new Grid();
-            panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+            var panel = new Grid { FlowDirection = FlowDirection.RightToLeft };
+            panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(54) });
             panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var badge = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Background = Brush("#E4F0E8"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
-            badge.Child = new TextBlock { Text = icon, FontSize = 21, Foreground = Brush("#176B55"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            string accent = title == "آب‌وهوا" ? "#2F8164" : "#4A7090";
+            var badge = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(15), Background = Brush(accent), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, BorderBrush = Brush("#D6EFE0"), BorderThickness = new Thickness(1) };
+            badge.Child = new Image { Source = Application.Current.TryFindResource(iconKey) as ImageSource, Width = 25, Height = 25, Stretch = Stretch.Uniform };
             panel.Children.Add(badge);
             var content = new StackPanel();
             Grid.SetColumn(content, 1);
-            content.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A") });
-            summaryText = new TextBlock { Text = summary, FontSize = 14, Margin = new Thickness(0, 5, 0, 3), Foreground = Brush("#354F43"), TextWrapping = TextWrapping.Wrap };
+            var titleRow = new DockPanel { FlowDirection = FlowDirection.RightToLeft };
+            titleRow.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#214638"), VerticalAlignment = VerticalAlignment.Center });
+            var feedLabel = new Border { Child = new TextBlock { Text = "فید", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Brush(accent) }, Background = Brush("#EDF5F0"), BorderBrush = Brush("#D8E6DC"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 3, 9, 3), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(feedLabel, Dock.Left); titleRow.Children.Add(feedLabel);
+            content.Children.Add(titleRow);
+            summaryText = new TextBlock { Text = summary, FontSize = 14, Margin = new Thickness(0, 6, 0, 4), Foreground = Brush("#354F43"), TextWrapping = TextWrapping.Wrap };
             content.Children.Add(summaryText);
-            status = new TextBlock { Text = detail, FontSize = 12, Foreground = Brush("#725E32"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
-            content.Children.Add(status);
-            var configure = new Button { Content = "تنظیم منبع", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 8, 0, 0), Tag = title, Background = Brush("#F1F7F3"), Foreground = Brush("#315A46"), BorderBrush = Brush("#D3E2D8") };
+            status = new TextBlock { Text = detail, FontSize = 11, Foreground = Brush("#68552E"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 2, 1, 0) };
+            content.Children.Add(new Border { Child = status, Background = Brush("#FAF5E9"), BorderBrush = Brush("#EDE2C9"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 6, 9, 6), Margin = new Thickness(0, 4, 0, 0) });
+            var configure = new Button { Content = "تنظیم منبع", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(11, 5, 11, 5), Margin = new Thickness(0, 9, 0, 0), Tag = title, Background = Brush("#F0F6F2"), Foreground = Brush("#315A46"), BorderBrush = Brush("#CADFD1"), MinHeight = 34 };
             configure.Click += (sender, args) => OpenDashboardFeedSettings(title);
             content.Children.Add(configure);
             panel.Children.Add(content);
-            return new Border { Child = panel, Padding = new Thickness(17), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#D6E4DB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), MinHeight = 152 };
+            return new Border { Child = panel, Padding = new Thickness(17), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#D3E2D8"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(17), MinHeight = 162, Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 12, ShadowDepth = 2, Opacity = 0.07 } };
         }
 
         private void OpenDashboardFeedSettings(string title)
@@ -250,7 +255,7 @@ namespace MazandashtInvoiceStudio
             var slide = dashboardSlides[dashboardSlideIndex];
             dashboardSlideTitle.Text = PersianTypography.Digits(slide.Item1);
             dashboardSlideBody.Text = PersianTypography.Digits(slide.Item2);
-            dashboardSlideCountdown.Text = "اسلاید بعدی: " + PersianText.Digits("00:" + dashboardSecondsToNextSlide.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+            dashboardSlideCountdown.Text = "بعدی: " + PersianText.Digits("00:" + dashboardSecondsToNextSlide.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
             int level = AnimationLevel;
             if (level > 0) StartVisualAnimation(dashboardSlideBody, UIElement.OpacityProperty, 0, 1, level);
         }
@@ -260,7 +265,7 @@ namespace MazandashtInvoiceStudio
             if (!dashboardActive || dashboardSlides.Count == 0) return;
             if (dashboardSecondsToNextSlide <= 1) { AdvanceDashboardSlide(); return; }
             dashboardSecondsToNextSlide--;
-            dashboardSlideCountdown.Text = "اسلاید بعدی: " + PersianText.Digits("00:" + dashboardSecondsToNextSlide.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+            dashboardSlideCountdown.Text = "بعدی: " + PersianText.Digits("00:" + dashboardSecondsToNextSlide.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         private void AdvanceDashboardSlide()
