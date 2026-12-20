@@ -1012,7 +1012,7 @@ namespace MazandashtInvoiceStudio
             };
             Func<Task> read=async()=>
             {
-                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
+                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Tag=null;message.Text="در حال خواندن جدول…";
                 string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
@@ -1021,7 +1021,7 @@ namespace MazandashtInvoiceStudio
                     if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
                     map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
-                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
+                catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Tag=ex.ToString();message.Text=ex.Message;}
                 finally{reading=false;root.IsEnabled=true;if(source!=null)schedulePreview();}
             };
             Func<string,Task> selectFile=async path=>
@@ -1035,7 +1035,7 @@ namespace MazandashtInvoiceStudio
                     sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
                     reading=false;root.IsEnabled=true;await read();
                 }
-                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Text=ex.Message;}
+                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Tag=ex.ToString();message.Text=ex.Message;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>

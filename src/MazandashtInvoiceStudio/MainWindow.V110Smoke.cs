@@ -119,7 +119,9 @@ namespace MazandashtInvoiceStudio
                     ()=>"Weighbridge read task="+weighReading.Status+"; dispatcher shutdown="+weighbridgeImport.Dispatcher.HasShutdownStarted+
                         "; panel enabled="+weighbridgeImport.IsEnabled+
                         "; messages="+string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text)),60);
-                string weighReadStatus=string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text));
+                var weighReadMessage=importTop.Children.OfType<TextBlock>().LastOrDefault();
+                string weighReadStatus=string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text))+
+                    "; Details="+Convert.ToString(weighReadMessage?.Tag);
                 App.SetSmokeProgress("v1.1: weighbridge table read completed");
                 if(weighReading.IsFaulted)throw weighReading.Exception;
                 buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
