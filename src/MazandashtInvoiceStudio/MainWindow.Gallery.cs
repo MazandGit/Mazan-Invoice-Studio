@@ -52,7 +52,7 @@ namespace MazandashtInvoiceStudio
         }
         private void CaptureGallery(string key,string title,ScrollViewer scroll=null)
         {
-            StopInlineAnimation();CloseNavigation();
+            StopInlineAnimation();
             if(scroll!=null)scroll.ScrollToTop();Pump();UpdateLayout();
             int page=0;double offset=0;
             while(true)
@@ -199,7 +199,7 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Illustrated guide is missing provenance, sample-data disclosure or required screenshots.");
                 if(gallery.Images.Count<25||!gallery.Images.Any(i=>i.Kind=="print"))throw new InvalidOperationException("Screenshot gallery is incomplete.");
             }
-            finally{foreach(var pair in oldPrint)Database.SetSetting(pair.Key,pair.Value);Database.SetSetting("UiScale",oldScale);Database.SetSetting("AnimationLevel",oldLevel);ApplyAppearance();CloseNavigation();}
+            finally{foreach(var pair in oldPrint)Database.SetSetting(pair.Key,pair.Value);Database.SetSetting("UiScale",oldScale);Database.SetSetting("AnimationLevel",oldLevel);ApplyAppearance();}
         }
         private void CapturePrintGallery()
         {

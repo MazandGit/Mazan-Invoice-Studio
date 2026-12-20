@@ -12,7 +12,7 @@ namespace MazandashtInvoiceStudio
         {
             WaitForImport(()=>dashboardLoading.IsCompleted&&dashboardFeedsLoading.IsCompleted);Pump();
             if(!dashboardActive||DashboardScroll.Visibility!=Visibility.Visible||InvoiceScroll.Visibility!=Visibility.Collapsed||InvoiceControls.Visibility!=Visibility.Collapsed||!ClockWidget.IsVisible||InvoiceToolsToggleButton.Visibility!=Visibility.Collapsed||CurrentInvoiceMenuItem.Visibility!=Visibility.Collapsed||InvoiceToolsMenuItem.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Startup is not the independent dashboard with its persistent clock and collapsed invoice tools.");
-            if(dashboardCharts==null||dashboardCharts.Children.Count!=3||dashboardSlides.Count<2||dashboardSlideTimer==null||dashboardWeatherStatus==null||dashboardNewsStatus==null||dashboardPending.RowStyle!=(Style)FindResource("PendingListRowStyle"))throw new InvalidOperationException("Dashboard analytics, rotating slides, feed widgets, or pending-row contrast are missing.");
+            if(dashboardCharts==null||dashboardCharts.Children.Count!=3||dashboardSlides.Count<2||dashboardSlideTimer==null||dashboardWeatherStatus==null||dashboardNewsStatus==null||dashboardPending.RowStyle!=(Style)FindResource("PendingListRowStyle")||dashboardCards==null||dashboardCards.Columns!=3||dashboardSlideTitle.FontSize<22||dashboardSlideBody.FontSize<15||dashboardRecent.FontSize<13)throw new InvalidOperationException("Dashboard analytics, readable rotating slides, metric cards, feed widgets, or pending-row contrast are missing.");
             if(!DashboardFeedService.IsValidEndpoint("https://example.com/feed.json")||DashboardFeedService.IsValidEndpoint("http://example.com/feed.json")||DashboardFeedService.IsValidEndpoint("https://localhost/feed.json")||DashboardFeedService.IsValidEndpoint("https://example.com/feed.json?api_key=secret"))throw new InvalidOperationException("Dashboard feed validation accepted an insecure or credential-bearing endpoint.");
             string weather=DashboardFeedService.FormatWeather("{\"current\":{\"temperature_2m\":18.5,\"weather_code\":0},\"current_units\":{\"temperature_2m\":\"°C\"}}","ساری");
             if(!weather.Contains("ساری")||!weather.Contains("۱۸.۵")||!weather.Contains("آسمان صاف")||!DashboardFeedService.FormatNews("{\"articles\":[{\"title\":\"خبر آزمایشی\",\"summary\":\"شرح کوتاه\"}]}").Contains("خبر آزمایشی"))throw new InvalidOperationException("Configured dashboard JSON feeds did not parse the supported weather/news fields.");
@@ -26,13 +26,18 @@ namespace MazandashtInvoiceStudio
             var railPoint=NavigationRail.PointToScreen(new Point(0,0));var railOther=NavigationRail.PointToScreen(new Point(NavigationRail.ActualWidth,0));var badge=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth/2,BrandBadge.ActualHeight/2));
             var commandStart=WindowCommands.PointToScreen(new Point(0,0));var commandEnd=WindowCommands.PointToScreen(new Point(WindowCommands.ActualWidth,0));
             var badgeStart=BrandBadge.PointToScreen(new Point(0,0));var badgeEnd=BrandBadge.PointToScreen(new Point(BrandBadge.ActualWidth,0));
+            var menuStart=MainMenuBar.PointToScreen(new Point(0,0));var menuEnd=MainMenuBar.PointToScreen(new Point(MainMenuBar.ActualWidth,0));
+            var brandStart=BrandHeader.PointToScreen(new Point(0,0));var brandEnd=BrandHeader.PointToScreen(new Point(BrandHeader.ActualWidth,0));
             double commandsRight=Math.Max(commandStart.X,commandEnd.X);double badgeLeft=Math.Min(badgeStart.X,badgeEnd.X);
+            double menuLeft=Math.Min(menuStart.X,menuEnd.X);double menuRight=Math.Max(menuStart.X,menuEnd.X);
+            double brandRight=Math.Max(brandStart.X,brandEnd.X);
             double railInnerBoundary=Math.Min(railPoint.X,railOther.X);
             var windowPoint=PointToScreen(new Point(0,0));var windowOther=PointToScreen(new Point(ActualWidth,0));
             double windowCenter=(Math.Min(windowPoint.X,windowOther.X)+Math.Max(windowPoint.X,windowOther.X))/2;
             double railCenter=(railPoint.X+railOther.X)/2;
             if(System.Windows.Controls.Grid.GetColumn(NavigationRail)!=0||railCenter<=windowCenter||NavigationRail.ActualWidth<68||NavigationRail.ActualWidth>76||BrandBadge.ActualWidth!=96||BrandBadge.ActualHeight!=96||Math.Abs(badge.X-railInnerBoundary)>3)throw new InvalidOperationException("The compact right navigation rail or its centered brand badge is misplaced.");
             if(WindowCommands.ActualWidth<=0||WindowCommands.ActualHeight>60||commandsRight>=badgeLeft-3||StatisticsDashboardButton.ToolTip==null||MinimizeWindowButton.ToolTip==null||CloseWindowButton.ToolTip==null)throw new InvalidOperationException("Window controls and the statistics-dashboard shortcut are not visible and separated from the brand badge at the upper-left frame.");
+            if(menuLeft<commandsRight+4||menuRight>=badgeLeft-4||brandRight>=badgeLeft-4)throw new InvalidOperationException("The branded header lanes overlap: menuLeft="+menuLeft+", commandsRight="+commandsRight+", menuRight="+menuRight+", badgeLeft="+badgeLeft+", brandRight="+brandRight+".");
             if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
             if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
                 System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)
@@ -65,7 +70,7 @@ namespace MazandashtInvoiceStudio
             StatisticsDashboardButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));Pump();
             if(hasSecondDisplay)
             {
-                if(statisticsDashboardWindow==null||!statisticsDashboardWindow.IsVisible||statisticsDashboardView==null||statisticsDashboardView.IsDevelopmentFallback||
+                if(statisticsDashboardWindow==null||!statisticsDashboardWindow.IsVisible||statisticsDashboardView==null||statisticsDashboardView.IsDevelopmentFallback||!statisticsDashboardView.HasReadableTypography||
                     !statisticsDashboardView.DisplayNoticeText.Contains("روی نمایشگر دوم باز شد")||InlinePanel.Visibility==Visibility.Visible||Application.Current.Windows.Count!=2)
                     throw new InvalidOperationException("The statistics dashboard did not open on the connected second display.");
                 statisticsDashboardWindow.Close();Pump();
@@ -73,7 +78,7 @@ namespace MazandashtInvoiceStudio
             else
             {
                 if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="میزکار آماری"||InlineContent.Content==null||Application.Current.Windows.Count!=1||
-                    statisticsDashboardView==null||!statisticsDashboardView.IsDevelopmentFallback||
+                    statisticsDashboardView==null||!statisticsDashboardView.IsDevelopmentFallback||!statisticsDashboardView.HasReadableTypography||
                     !statisticsDashboardView.DisplayNoticeText.Contains("نمایشگر دوم متصل نیست"))
                     throw new InvalidOperationException("Without a second display, the development dashboard preview and notice did not open in the main window.");
                 InlineClose_Click(this,new RoutedEventArgs());Pump();

@@ -30,28 +30,16 @@ namespace MazandashtInvoiceStudio
                     long peak=baseline;var clock=Stopwatch.StartNew();
                     for(int i=0;i<15;i++)
                     {
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" opening flyout");
-                        SettingsNavButton.Focus();OpenNavigation(SettingsNavButton);Pump();
-                        var action=navigationAction;
-                        if(action==null||action.HasAnimatedProperties!=(level>0)||(navigationIconMotion!=null)!=(level==2))throw new InvalidOperationException("Navigation animation budget disagrees with profile.");
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" verifying static rail");
+                        SettingsNavButton.Focus();Pump();
+                        if(SettingsNavButton.ActualWidth!=50||NavigationRail.ActualWidth!=72||SettingsNavButton.HasAnimatedProperties)
+                            throw new InvalidOperationException("Navigation rail expanded or animated under a visual profile.");
                         if(i==0)
                         {
-                            // Finish the bounded interaction before capturing its stable appearance.
-                            var deadline=DateTime.UtcNow.AddMilliseconds(300);while(DateTime.UtcNow<deadline){Pump();System.Threading.Thread.Sleep(10);}Pump();
-                            var bitmap=new RenderTargetBitmap(216,48,96,96,PixelFormats.Pbgra32);bitmap.Render(action);
+                            var bitmap=new RenderTargetBitmap(50,50,96,96,PixelFormats.Pbgra32);bitmap.Render(SettingsNavButton);
                             using(var output=File.Create(Path.Combine(Database.DataDirectory,"v120-profile-"+level+".png"))){var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));encoder.Save(output);}
                         }
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" before CloseNavigation");
-                        CloseNavigation();
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after CloseNavigation");
-                        Pump();
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" after close pump; checking animation clocks");
-                        bool retainedAnimation=action.HasAnimatedProperties;
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" animation-clock check complete; checking popup child");
-                        bool retainedVisual=navigationFlyout.Child!=null;
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" popup-child check complete");
-                        if(retainedAnimation||retainedVisual)throw new InvalidOperationException("Closed navigation retained animation clocks or visual trees.");
-                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" sampling working set");
+                        App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" static-rail check complete");
                         long currentWorkingSet;using(var process=Process.GetCurrentProcess())currentWorkingSet=process.WorkingSet64;
                         peak=Math.Max(peak,currentWorkingSet);
                         App.SetSmokeProgress("visual profiles: level "+level+", interaction "+i+" complete");
@@ -65,7 +53,7 @@ namespace MazandashtInvoiceStudio
                     InlineClose_Click(this,new RoutedEventArgs());
                     App.SetSmokeProgress("visual profiles: level "+level+" inline-panel close returned; checking clock release");
                     if(InlinePanel.HasAnimatedProperties)throw new InvalidOperationException("Panel animation did not release its clock.");
-                    clock.Stop();records.Add("{\"level\":"+level+",\"fps_limit\":"+VisualProfilePolicy.FramesPerSecond(level)+",\"baseline_working_set_bytes\":"+baseline+",\"peak_working_set_bytes\":"+peak+",\"interaction_ms\":"+clock.ElapsedMilliseconds+",\"closed_popup_released\":true}");
+                    clock.Stop();records.Add("{\"level\":"+level+",\"fps_limit\":"+VisualProfilePolicy.FramesPerSecond(level)+",\"baseline_working_set_bytes\":"+baseline+",\"peak_working_set_bytes\":"+peak+",\"interaction_ms\":"+clock.ElapsedMilliseconds+",\"navigation_rail_static\":true}");
                 }
                 Appearance_Click(this,new RoutedEventArgs());Pump();var panel=InlineContent.Content as StackPanel;
                 var choice=panel.Children.OfType<ComboBox>().Single(c=>Equals(c.Tag,"AnimationLevel"));
@@ -78,7 +66,7 @@ namespace MazandashtInvoiceStudio
                 var reopened=new MainWindow();if(reopened.AnimationLevel!=0||reopened.appliedVisualLevel!=0)throw new InvalidOperationException("Saved visual profile was not restored by a new workspace.");reopened.Close();
                 File.WriteAllText(Path.Combine(Database.DataDirectory,"visual-profiles-evidence.json"),"{\"render_tier\":"+Hardware.RenderTier+",\"total_memory_bytes\":"+Hardware.TotalMemory+",\"available_memory_bytes\":"+Hardware.AvailableMemory+",\"samples\":["+string.Join(",",records)+"]}");
             }
-            finally{Database.SetSetting("AnimationLevel",previous);ApplyVisualProfile();CloseNavigation();}
+            finally{Database.SetSetting("AnimationLevel",previous);ApplyVisualProfile();}
         }
     }
 }

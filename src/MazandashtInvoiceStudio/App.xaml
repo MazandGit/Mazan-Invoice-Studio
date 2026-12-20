@@ -47,8 +47,8 @@
 <DrawingImage x:Key="IconClose"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M6,6 L18,18 M18,6 L6,18"><GeometryDrawing.Pen><Pen Brush="#FFE7E8" Thickness="2" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="IconHome"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z" Brush="#334FD3A7"><GeometryDrawing.Pen><Pen Brush="#8CE2BE" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <Style x:Key="NavigationIconPlate" TargetType="Border">
-  <Setter Property="Width" Value="38"/><Setter Property="Height" Value="38"/><Setter Property="CornerRadius" Value="19"/>
-  <Setter Property="Background" Value="{DynamicResource VisualIconBackground}"/><Setter Property="BorderBrush" Value="#557C8A"/><Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/><Setter Property="CornerRadius" Value="20"/>
+  <Setter Property="Background" Value="{DynamicResource VisualIconBackground}"/><Setter Property="BorderBrush" Value="#628A7B"/><Setter Property="BorderThickness" Value="1"/>
   <Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/>
 </Style>
 <Style x:Key="IconActionButton" TargetType="Button">
@@ -83,30 +83,29 @@
     </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
 </Style>
-<Style x:Key="NavigationExpandedButton" TargetType="Button">
-  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="Surface" CornerRadius="24" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" ClipToBounds="True">
-      <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-    </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.8"/></Trigger></ControlTemplate.Triggers>
-  </ControlTemplate></Setter.Value></Setter>
-</Style>
 <Style x:Key="NavigationRailButton" TargetType="Button">
-  <Setter Property="Width" Value="48"/><Setter Property="Height" Value="48"/><Setter Property="MinHeight" Value="48"/>
+  <Setter Property="Width" Value="50"/><Setter Property="Height" Value="50"/><Setter Property="MinHeight" Value="50"/>
   <Setter Property="Margin" Value="2,3"/><Setter Property="Padding" Value="0"/><Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="Background" Value="#1B303A"/><Setter Property="BorderBrush" Value="#36505D"/><Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Background" Value="#19383A"/><Setter Property="BorderBrush" Value="#456963"/><Setter Property="BorderThickness" Value="1"/>
   <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+  <Setter Property="ToolTipService.InitialShowDelay" Value="350"/><Setter Property="ToolTipService.ShowDuration" Value="10000"/><Setter Property="ToolTipService.Placement" Value="Left"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="NavButtonRoot" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="24">
+    <Border x:Name="NavButtonRoot" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18" SnapsToDevicePixels="True">
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
     </Border>
     <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavButtonRoot" Property="Background" Value="#294651"/><Setter TargetName="NavButtonRoot" Property="BorderBrush" Value="#58C4A5"/></Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavButtonRoot" Property="BorderBrush" Value="#8CE5CA"/><Setter TargetName="NavButtonRoot" Property="BorderThickness" Value="2"/></Trigger>
-      <Trigger Property="IsPressed" Value="True"><Setter TargetName="NavButtonRoot" Property="Opacity" Value="0.75"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="NavButtonRoot" Property="Opacity" Value="0.78"/></Trigger>
       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="NavButtonRoot" Property="Opacity" Value="0.45"/></Trigger>
     </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
+  <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True">
+      <Setter Property="Background" Value="#285153"/><Setter Property="BorderBrush" Value="#B6F1D5"/><Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#76E5BD" BlurRadius="13" ShadowDepth="0" Opacity="0.7"/></Setter.Value></Setter>
+    </Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#A8EED3"/><Setter Property="BorderThickness" Value="2"/></Trigger>
+    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+  </Style.Triggers>
 </Style>
     <Style TargetType="{x:Type TabControl}">
       <Setter Property="Background" Value="White"/>
