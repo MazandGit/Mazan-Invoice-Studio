@@ -333,8 +333,15 @@ namespace MazandashtInvoiceStudio
                 WaitForImport(()=>reading.IsCompleted);if(reading.IsFaulted)throw reading.Exception;
                 var stage=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="StageFinancialImportButton");
                 var queued=finance.Children.OfType<ListBox>().Single(b=>b.Name=="FinancialImportQueue");
-                stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
-                if(queued.Items.Count!=1)throw new InvalidOperationException("Import staging duplicated the same source sheet or failed to stage it.");
+                stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));int stagedAfterFirstClick=queued.Items.Count;
+                stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+                if(stagedAfterFirstClick!=1||queued.Items.Count!=1)
+                {
+                    string details="AfterFirst="+stagedAfterFirstClick+"; AfterSecond="+queued.Items.Count+"; StageEnabled="+stage.IsEnabled+
+                        "; FinanceEnabled="+finance.IsEnabled+"; Schema="+Convert.ToString(schema.SelectedItem)+"; Sheet="+Convert.ToString(((ComboBox)finance.Children.OfType<ComboBox>().Single(c=>c.Name=="FinancialImportSheet")).SelectedItem)+
+                        "; Messages="+string.Join(" | ",finance.Children.OfType<TextBlock>().Select(text=>text.Text));
+                    throw new InvalidOperationException("Import staging duplicated the same source sheet or failed to stage it. "+details);
+                }
                 var financeSheet=finance.Children.OfType<ComboBox>().Single(c=>c.Name=="FinancialImportSheet");
                 financeSheet.SelectedIndex=1;WaitForImport(()=>finance.IsEnabled);stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(queued.Items.Count!=2)throw new InvalidOperationException("A second invoice sheet could not be staged independently.");
