@@ -11,6 +11,7 @@ on:
       - 'scripts/**'
       - 'README.md'
       - 'docs/**'
+      - 'ui-catalog/**'
       - 'src/**'
       - 'tests/**'
       - 'installer/**'
@@ -24,6 +25,7 @@ on:
       - 'scripts/**'
       - 'README.md'
       - 'docs/**'
+      - 'ui-catalog/**'
       - 'src/**'
       - 'tests/**'
       - 'installer/**'
@@ -78,6 +80,10 @@ jobs:
           if (!(Test-Path $calculatorPath)) { throw "Standalone calculator was not copied beside the application." }
           $calculatorVersionInfo = (Get-Item $calculatorPath).VersionInfo
           if ($calculatorVersionInfo.ProductVersion.Split('+')[0] -ne $expectedVersion -or $calculatorVersionInfo.FileVersion -ne ($expectedVersion + '.0')) { throw "Calculator version does not match version.props." }
+
+      - name: Verify MindMazan UI catalog against WPF resources
+        shell: pwsh
+        run: ./scripts/Verify-UiCatalog.ps1
 
       - name: Smoke-test standalone calculator arithmetic and window
         shell: pwsh
