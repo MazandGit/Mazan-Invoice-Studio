@@ -1,4 +1,5 @@
 using System;
+using System.Data;
 using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
@@ -45,6 +46,43 @@ namespace MazandashtInvoiceStudio.Services
                 WeighbridgeLedgerService.SaveManual(Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5"));
                 WeighbridgeLedgerEntry saleDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "sale", time.AddSeconds(2));
                 WeighbridgeLedgerService.SaveManual(Entry(saleDefaults, "لیمو آزمایشی", "1", "25"));
+                WeighbridgeLedgerEntry invalidSaleAmount = Entry(saleDefaults, "فروش با مبلغ نامعتبر", "1", "25");
+                invalidSaleAmount.Amount = "10000";
+                int rowsBeforeInvalidAmount = WeighbridgeLedgerService.LoadRows().Count;
+                bool invalidSaleAmountRejected = false;
+                try { WeighbridgeLedgerService.SaveManual(invalidSaleAmount); }
+                catch (InvalidOperationException ex) { invalidSaleAmountRejected = ex.Message.Contains("فقط برای عملیات"); }
+                Assert(invalidSaleAmountRejected && WeighbridgeLedgerService.LoadRows().Count == rowsBeforeInvalidAmount,
+                    "The manual persistence boundary accepted an amount for a sale operation or left a row behind.");
+
+                WeighbridgeLedgerEntry incomeDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "purchase", time.AddSeconds(3));
+                WeighbridgeLedgerEntry incomeEntry = Entry(incomeDefaults, "درآمد آزمایشی", "1", "25");
+                incomeEntry.OperationDisplay = "درآمد";
+                incomeEntry.Amount = "۱۲۵۰۰۰";
+                WeighbridgeLedgerService.SaveManual(incomeEntry, out string incomeRecordId);
+                WeighbridgeLedgerRecord storedIncome = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == incomeRecordId);
+                Assert(storedIncome.OperationDisplay == "درآمد" && storedIncome.Amount == "125000",
+                    "A permitted manual income amount did not survive persistence and reload.");
+
+                var importSource = new DataTable();
+                foreach (string header in new[] { "Date", "Time", "Operation", "Account Code", "Account Name", "Citrus Type", "Basket Count", "Scale Weight" })
+                    importSource.Columns.Add(header);
+                importSource.Rows.Add(incomeDefaults.EventDateFA, time.AddSeconds(4).ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+                    "فروش", accountCode, accountName, "محصول وارداتی", "1", "25");
+                WeighbridgeImportPlan tamperedImport = WeighbridgeImportWizard.BuildPreview(importSource,
+                    WeighbridgeImportWizard.SuggestMapping(importSource));
+                Assert(!tamperedImport.HasErrors, "A valid amount-free batch import could not be prepared for the persistence-boundary smoke test.");
+                tamperedImport = WeighbridgeImportService.Analyze(tamperedImport);
+                Assert(tamperedImport.CanCommit && tamperedImport.PersistenceOperations.Count == 1,
+                    "A valid batch import did not produce one persistence operation.");
+                tamperedImport.PersistenceOperations[0].Payload["WEIGH.AMOUNT_IRR"] = "10000";
+                int rowsBeforeTamperedImport = WeighbridgeLedgerService.LoadRows().Count;
+                bool tamperedImportRejected = false;
+                try { WeighbridgeImportService.Commit(tamperedImport); }
+                catch (InvalidOperationException ex) { tamperedImportRejected = ex.Message.Contains("فقط برای عملیات"); }
+                Assert(tamperedImportRejected && WeighbridgeLedgerService.LoadRows().Count == rowsBeforeTamperedImport,
+                    "The batch commit boundary accepted a sale amount or persisted the tampered row.");
+
                 Assert(Count("Invoices") == invoicesBeforeManual && Count("InvoiceLines") == linesBeforeManual &&
                     Count("Payments") == paymentsBeforeManual && Count("Customers") == customersBeforeManual &&
                     Count("FinancialImportKeys") == keysBeforeManual,

@@ -142,11 +142,16 @@ namespace MazandashtInvoiceStudio
         {
             RegistrationNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             var registration=InlineContent.Content as TabControl;
-            var registrations=registration?.Items.Count>0?((TabItem)registration.Items[0]).Content as UniformGrid:null;
-            if(registration==null||registration.Name!="RegistrationWorkflowTabs"||registration.Items.Count!=3||registrations==null||registrations.Children.Count<7||
+            var registrationPage=registration?.Items.Count>0?((TabItem)registration.Items[0]).Content as DockPanel:null;
+            var registrations=registrationPage?.Children.OfType<UniformGrid>().FirstOrDefault();
+            var importPage=registration?.Items.Count>1?((TabItem)registration.Items[1]).Content as DockPanel:null;
+            var imports=importPage?.Children.OfType<UniformGrid>().FirstOrDefault();
+            if(registration==null||registration.Name!="RegistrationWorkflowTabs"||registration.Items.Count!=3||registrations==null||registrations.Children.Count<7||imports==null||
                 registrations.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("فاکتور فروش"))||
-                registrations.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("باسکول")))
-                throw new InvalidOperationException("The single registration navigation entry does not centralize daily entry actions and batch imports.");
+                registrations.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("باسکول"))||
+                imports.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("فاکتور و پرداخت"))||
+                imports.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("دفتر باسکول")))
+                throw new InvalidOperationException("The registration hub does not expose daily entry and batch-import actions in its tabbed workflow.");
             InlineClose_Click(this,new RoutedEventArgs());
 
             InvoiceBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();

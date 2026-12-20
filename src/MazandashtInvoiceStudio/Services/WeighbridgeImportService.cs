@@ -186,6 +186,7 @@ namespace MazandashtInvoiceStudio.Services
         {
             recordId = null;
             if (entry == null) throw new ArgumentNullException(nameof(entry));
+            ValidateAmountPolicy(entry.OperationDisplay, entry.Amount);
             if (string.IsNullOrWhiteSpace(entry.VehiclePlate))
                 throw new InvalidOperationException("شماره پلاک ایرانی برای ثبت دستی باسکول الزامی است.");
             var values = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -262,6 +263,9 @@ namespace MazandashtInvoiceStudio.Services
 
                 foreach (WeighbridgeImportOperation operation in plan.PersistenceOperations)
                 {
+                    if (operation.Action != WeighbridgeImportAction.Reject)
+                        ValidateAmountPolicy(Value(operation.Payload, "WEIGH.OPERATION_DISPLAY"),
+                            Value(operation.Payload, "WEIGH.AMOUNT_IRR"));
                     string naturalKey = operation.EventDate + "\u001f" + operation.EventTime;
                     if (!naturalKeys.Add(naturalKey))
                         throw new InvalidOperationException("چند شیت ردیف باسکول یکسان با کلید تاریخ + ساعت دارند؛ ادغام خودکار بین شیت‌ها انجام نمی‌شود. ردیف‌ها را جداگانه بازبینی کنید.");
@@ -694,6 +698,13 @@ VALUES(@created,@type,'Weighbridge','WeighbridgeRow',@reference,@actor,@descript
             if (!string.Equals(HashPayload(payload), expectedHash, StringComparison.Ordinal))
                 throw new InvalidDataException("روند داده باسکول با هش ثبت‌شده یکسان نیست؛ دفتر باسکول بارگذاری نشد.");
             return payload;
+        }
+
+        private static void ValidateAmountPolicy(string operationDisplay, string amount)
+        {
+            if (!string.IsNullOrWhiteSpace(amount) &&
+                !WeighbridgeColumnCatalog.AllowsAmountForOperation(operationDisplay))
+                throw new InvalidOperationException("ثبت مبلغ فقط برای عملیات «درآمد» و «انعام» مجاز است.");
         }
 
         private static string Value(IDictionary<string, string> payload, string key)
