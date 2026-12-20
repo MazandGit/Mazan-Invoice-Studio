@@ -42,6 +42,10 @@ namespace MazandashtInvoiceStudio
                 System.Windows.Controls.Panel.GetZIndex(WindowCommands.Parent as UIElement)<=System.Windows.Controls.Panel.GetZIndex(MainMenuBar.Parent as UIElement)||
                 System.Windows.Controls.Panel.GetZIndex(BrandBadge.Parent as UIElement)<=System.Windows.Controls.Panel.GetZIndex(MainMenuBar.Parent as UIElement))
                 throw new InvalidOperationException("The top menu must stay right-to-left in its compact branded lane below the window controls and logo.");
+            if(HeaderLayout.FlowDirection!=FlowDirection.LeftToRight||HeaderLayout.ColumnDefinitions.Count!=3||
+                HeaderLayout.ColumnDefinitions[0].Width.GridUnitType!=GridUnitType.Auto||HeaderLayout.ColumnDefinitions[1].Width.GridUnitType!=GridUnitType.Star||HeaderLayout.ColumnDefinitions[2].Width.GridUnitType!=GridUnitType.Auto||
+                System.Windows.Controls.Grid.GetColumn(WindowCommands)!=0||System.Windows.Controls.Grid.GetColumn(MainMenuBar.Parent as UIElement)!=1||System.Windows.Controls.Grid.GetColumn(BrandBadge)!=2)
+                throw new InvalidOperationException("The branded header must reserve separate control and logo columns around a responsive menu lane.");
             if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
             if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
                 System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)

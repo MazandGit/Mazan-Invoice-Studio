@@ -58,8 +58,15 @@
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="228"/>
       </Grid.ColumnDefinitions>
-      <Border Grid.Row="0" Grid.ColumnSpan="3" Height="40" Margin="168,2,148,0" VerticalAlignment="Top"
-              Background="#153F35" BorderBrush="#3C7960" BorderThickness="1" CornerRadius="15" Padding="4,3" Panel.ZIndex="60">
+      <Grid x:Name="HeaderLayout" Grid.Row="0" Grid.ColumnSpan="3" FlowDirection="LeftToRight" Panel.ZIndex="80">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel x:Name="WindowCommands" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,3,0,0" Panel.ZIndex="80">
+          <Button x:Name="StatisticsDashboardButton" AutomationProperties.Name="نمایش داشبورد روی نمایشگر دوم" ToolTip="نمایش تمام‌صفحهٔ داشبورد روی نمایشگر دوم؛ اگر متصل نباشد، پیش‌نمایش داخل همین پنجره باز می‌شود" Click="ShowStatisticsDashboard_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMonitor}" Width="20" Height="20"/></Button>
+          <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن نرم‌افزار" Click="MinimizeWindow_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Button>
+          <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource WindowControlButton}" Background="#A63E4B" BorderBrush="#A63E4B"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Button>
+        </StackPanel>
+        <Border Grid.Column="1" Height="40" Margin="8,2,8,0" VerticalAlignment="Top"
+                Background="#153F35" BorderBrush="#3C7960" BorderThickness="1" CornerRadius="15" Padding="4,3" Panel.ZIndex="60">
       <Border.Effect><DropShadowEffect Color="#1B4132" BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.22"/></Border.Effect>
       <Menu x:Name="MainMenuBar" Height="34" VerticalAlignment="Center" HorizontalAlignment="Stretch" FlowDirection="RightToLeft"
             Background="Transparent" Foreground="#F1FBF5" FontSize="14" Padding="4,1" ItemContainerStyle="{StaticResource MainMenuTopItemStyle}">
@@ -151,7 +158,11 @@
           <MenuItem Header="راهنما، معرفی و اطلاعات نرم‌افزار" Click="About_Click"/>
         </MenuItem>
       </Menu>
-      </Border>
+        </Border>
+        <Border x:Name="BrandBadge" Grid.Column="2" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Panel.ZIndex="80" IsHitTestVisible="False">
+          <Image Source="Assets/MindMazanIcon.png" Width="76" Height="76" Stretch="Uniform"/>
+        </Border>
+      </Grid>
       <Border x:Name="NavigationRail" Grid.Column="0" Grid.RowSpan="2" Width="72" Background="#103F35" BorderBrush="#253C48" BorderThickness="1,0,0,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="4,7">
           <Border DockPanel.Dock="Top" Height="112" IsHitTestVisible="False"/>
@@ -213,18 +224,6 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-      <Grid Grid.ColumnSpan="3" Grid.RowSpan="2" FlowDirection="LeftToRight" Panel.ZIndex="70" IsHitTestVisible="False">
-        <Border x:Name="BrandBadge" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0">
-          <Image Source="Assets/MindMazanIcon.png" Width="76" Height="76" Stretch="Uniform"/>
-        </Border>
-      </Grid>
-      <Grid Grid.Row="0" Grid.ColumnSpan="3" FlowDirection="LeftToRight" Panel.ZIndex="80" IsHitTestVisible="True">
-        <StackPanel x:Name="WindowCommands" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,3,0,0">
-          <Button x:Name="StatisticsDashboardButton" AutomationProperties.Name="نمایش داشبورد روی نمایشگر دوم" ToolTip="نمایش تمام‌صفحهٔ داشبورد روی نمایشگر دوم؛ اگر متصل نباشد، پیش‌نمایش داخل همین پنجره باز می‌شود" Click="ShowStatisticsDashboard_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMonitor}" Width="20" Height="20"/></Button>
-          <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن نرم‌افزار" Click="MinimizeWindow_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Button>
-          <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource WindowControlButton}" Background="#A63E4B" BorderBrush="#A63E4B"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Button>
-        </StackPanel>
-      </Grid>
       <Grid Grid.Row="1" Grid.Column="1">
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
