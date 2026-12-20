@@ -1013,11 +1013,11 @@ namespace MazandashtInvoiceStudio
             Func<Task> read=async()=>
             {
                 if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Tag=null;message.Text="در حال خواندن جدول…";
-                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
+                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;bool formulas=evaluateFormulas.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped,evaluateFormulas.IsChecked==true));
+                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped,formulas));
                     if(source.Rows.Count==0)throw new FormatException("شیت/جدول انتخاب‌شده ردیف داده ندارد.");
                     map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
@@ -1294,11 +1294,11 @@ namespace MazandashtInvoiceStudio
             Func<Task> read=async()=>
             {
                 if(file==null || reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
-                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
+                string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;bool formulas=evaluateFormulas.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
                     if(!int.TryParse(skip.Text,out int skipped)||skipped<0)throw new FormatException("تعداد ردیف ابتدایی باید عدد صحیح نامنفی باشد.");
-                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped,evaluateFormulas.IsChecked==true));map();
+                    source=await Task.Run(()=>CatalogTransfer.Read(file,string.IsNullOrWhiteSpace(selectedSheet)?null:selectedSheet,sep,enc,hasHeader,skipped,formulas));map();
                     message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
                 catch(Exception ex){source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
