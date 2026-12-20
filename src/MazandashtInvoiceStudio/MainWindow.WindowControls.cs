@@ -35,13 +35,11 @@ namespace MazandashtInvoiceStudio
 
         private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
         {
-            CloseNavigation();
             WindowState = WindowState.Minimized;
         }
 
         private void CloseWindow_Click(object sender, RoutedEventArgs e)
         {
-            CloseNavigation();
             if (HasPendingInvoiceContent() && UiNotice.Show(
                     "این پیش‌نویس تغییرات ذخیره‌نشده دارد. با بستن نرم‌افزار، این تغییرات کنار گذاشته می‌شوند. با وجود این ببندم؟",
                     "بستن نرم‌افزار", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;

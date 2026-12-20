@@ -124,6 +124,9 @@ namespace MazandashtInvoiceStudio
         internal event EventHandler CloseRequested;
         internal bool IsDevelopmentFallback => developmentFallback;
         internal string DisplayNoticeText => displayNoticeText;
+        internal bool HasReadableTypography => metricValues != null && metricValues.All(value => value.FontSize >= 26) &&
+            recentGrid != null && pendingGrid != null && recentGrid.FontSize >= 14 && pendingGrid.FontSize >= 14 &&
+            recentGrid.RowHeight >= 44 && pendingGrid.RowHeight >= 44;
 
         internal StatisticsDashboardView(Func<string, int, Task<DashboardData>> loadDashboard, bool isDevelopmentFallback)
         {
@@ -136,46 +139,49 @@ namespace MazandashtInvoiceStudio
             Caption = "میزکار آماری";
             MinWidth = 760;
             MinHeight = 480;
+            FontSize = 14;
             Background = Brush("#F1F6F3");
             FlowDirection = FlowDirection.RightToLeft;
             FontFamily = Application.Current.TryFindResource("AppFont") as FontFamily;
             SnapsToDevicePixels = true;
 
-            var root = new Grid { Margin = new Thickness(24), FlowDirection = FlowDirection.RightToLeft };
+            var root = new Grid { Margin = new Thickness(28), FlowDirection = FlowDirection.RightToLeft };
+            System.Windows.Documents.TextElement.SetFontSize(root, 14);
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(174) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(236) });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
 
-            var header = new Grid { Margin = new Thickness(2, 0, 2, 12) };
+            var header = new Grid { Margin = new Thickness(3, 0, 3, 15) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var titleBlock = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            titleBlock.Children.Add(new TextBlock { Text = "میزکار مازندشت", FontSize = 27, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38") });
-            titleBlock.Children.Add(new TextBlock { Text = "نمای زندهٔ گزارش‌ها · فقط خواندنی", FontSize = 13, Foreground = Brush("#62766D"), Margin = new Thickness(1, 3, 1, 0) });
+            titleBlock.Children.Add(new TextBlock { Text = "میزکار مازندشت", FontSize = 32, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38"), TextWrapping = TextWrapping.Wrap });
+            titleBlock.Children.Add(new TextBlock { Text = "نمای زندهٔ گزارش‌ها · فقط خواندنی", FontSize = 15, Foreground = Brush("#526C5D"), Margin = new Thickness(1, 4, 1, 0) });
             titleBlock.Children.Add(new Border
             {
                 Background = Brush(developmentFallback ? "#FFF0CC" : "#DDEFE5"),
                 BorderBrush = Brush(developmentFallback ? "#E5C36A" : "#B8D8C4"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(10, 6, 10, 6),
-                Margin = new Thickness(1, 7, 1, 0),
+                Padding = new Thickness(12, 8, 12, 8),
+                Margin = new Thickness(1, 9, 1, 0),
                 Child = new TextBlock
                 {
                     Text = displayNoticeText,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
-                    Foreground = Brush("#40594D")
+                    FontSize = 14,
+                    Foreground = Brush("#344E42")
                 }
             });
             header.Children.Add(titleBlock);
 
             var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
-            currencyChoice = new ComboBox { ItemsSource = new[] { "تومان", "ریال" }, SelectedIndex = 0, MinWidth = 100, ToolTip = "واحد پول آمار" };
-            periodChoice = new ComboBox { ItemsSource = new[] { "امروز", "ماه جاری", "همهٔ تاریخ‌ها" }, SelectedIndex = 1, MinWidth = 130, ToolTip = "بازهٔ زمانی گزارش" };
-            refreshButton = new Button { Content = "بازخوانی", MinWidth = 86, Margin = new Thickness(4), Padding = new Thickness(10, 5, 10, 5) };
-            var closeButton = new Button { Content = "بستن میزکار آماری  ×", MinWidth = 160, Margin = new Thickness(4), Padding = new Thickness(10, 5, 10, 5), ToolTip = "بستن این نمای آماری و بازگشت به بخش قبلی" };
+            System.Windows.Documents.TextElement.SetFontSize(controls, 14);
+            currencyChoice = new ComboBox { ItemsSource = new[] { "تومان", "ریال" }, SelectedIndex = 0, MinWidth = 112, FontSize = 14, ToolTip = "واحد پول آمار" };
+            periodChoice = new ComboBox { ItemsSource = new[] { "امروز", "ماه جاری", "همهٔ تاریخ‌ها" }, SelectedIndex = 1, MinWidth = 146, FontSize = 14, ToolTip = "بازهٔ زمانی گزارش" };
+            refreshButton = new Button { Content = "بازخوانی", MinWidth = 102, FontSize = 14, Margin = new Thickness(4), Padding = new Thickness(12, 7, 12, 7) };
+            var closeButton = new Button { Content = "بستن میزکار آماری  ×", MinWidth = 178, FontSize = 14, Margin = new Thickness(4), Padding = new Thickness(12, 7, 12, 7), ToolTip = "بستن این نمای آماری و بازگشت به بخش قبلی" };
             controls.Children.Add(currencyChoice);
             controls.Children.Add(periodChoice);
             controls.Children.Add(refreshButton);
@@ -184,30 +190,32 @@ namespace MazandashtInvoiceStudio
             header.Children.Add(controls);
             root.Children.Add(header);
 
-            var metrics = new UniformGrid { Columns = 5, Rows = 2, Margin = new Thickness(0, 0, 0, 14) };
+            var metrics = new UniformGrid { Columns = 5, Rows = 2, Margin = new Thickness(0, 0, 0, 10) };
             string[] metricTitles = { "خرید کل ثبت‌شده", "خرید متفرقه", "فروش ثبت‌شده", "مطالبات", "بدهی", "پرداخت ثبت‌شده", "دریافت ثبت‌شده", "وزن خالص خرید", "سبد خرید" };
+            string[] metricColors = { "#24775B", "#B17A28", "#4B83B4", "#C18423", "#A9535C", "#387C66", "#3D82A0", "#327B70", "#6674A2" };
             metricValues = new TextBlock[metricTitles.Length];
             for (int index = 0; index < metricTitles.Length; index++)
             {
                 var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                panel.Children.Add(new TextBlock { Text = metricTitles[index], FontSize = 12, Foreground = Brush("#617568") });
-                metricValues[index] = new TextBlock { Text = "—", FontSize = 21, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
+                panel.Children.Add(new Border { Width = 38, Height = 4, CornerRadius = new CornerRadius(2), Background = Brush(metricColors[index]), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 7) });
+                panel.Children.Add(new TextBlock { Text = metricTitles[index], FontSize = 14, FontWeight = FontWeights.Medium, Foreground = Brush("#566D60"), TextWrapping = TextWrapping.Wrap });
+                metricValues[index] = new TextBlock { Text = "—", FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
                 panel.Children.Add(metricValues[index]);
                 metrics.Children.Add(new Border
                 {
                     Child = panel,
-                    Padding = new Thickness(18, 12, 18, 12),
-                    Margin = new Thickness(5),
+                    Padding = new Thickness(17, 13, 17, 13),
+                    Margin = new Thickness(6),
                     Background = Brushes.White,
-                    BorderBrush = Brush("#D8E5DC"),
+                    BorderBrush = Brush("#D5E3DA"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(14)
+                    CornerRadius = new CornerRadius(16)
                 });
             }
             Grid.SetRow(metrics, 1);
             root.Children.Add(metrics);
 
-            var lists = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            var lists = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             lists.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -226,7 +234,7 @@ namespace MazandashtInvoiceStudio
             Grid.SetRow(lists, 2);
             root.Children.Add(lists);
 
-            statusText = new TextBlock { Text = "در حال خواندن آمار…", FontSize = 11, Foreground = Brush("#62766D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
+            statusText = new TextBlock { Text = "در حال خواندن آمار…", FontSize = 13, Foreground = Brush("#526C5D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 5, 0) };
             Grid.SetRow(statusText, 3);
             root.Children.Add(statusText);
             Content = root;
@@ -283,18 +291,20 @@ namespace MazandashtInvoiceStudio
                 CanUserDeleteRows = false,
                 CanUserReorderColumns = false,
                 SelectionMode = DataGridSelectionMode.Single,
-                RowHeight = 38,
+                RowHeight = 46,
+                FontSize = 14,
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 Background = Brushes.White,
                 BorderBrush = Brush("#D8E5DC"),
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(5),
+                AlternatingRowBackground = Brush("#F5F8F6"),
                 FlowDirection = FlowDirection.RightToLeft
             };
             grid.AutoGeneratingColumn += (sender, args) =>
             {
                 if (args.PropertyName == "شناسه" || args.PropertyName == "تاریخ مرتب‌سازی") args.Cancel = true;
-                else args.Column.MinWidth = 90;
+                else args.Column.MinWidth = 105;
             };
             return grid;
         }
@@ -302,10 +312,10 @@ namespace MazandashtInvoiceStudio
         private static TextBlock SectionTitle(string text) => new TextBlock
         {
             Text = text,
-            FontSize = 16,
+            FontSize = 19,
             FontWeight = FontWeights.SemiBold,
             Foreground = Brush("#24483A"),
-            Margin = new Thickness(8, 3, 8, 7),
+            Margin = new Thickness(9, 4, 9, 9),
             VerticalAlignment = VerticalAlignment.Center
         };
 

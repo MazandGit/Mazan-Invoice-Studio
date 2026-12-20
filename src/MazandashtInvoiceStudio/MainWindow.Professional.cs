@@ -119,7 +119,6 @@ namespace MazandashtInvoiceStudio
         }
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
-            if(e.Key==Key.Escape && navigationFlyout?.IsOpen==true){CloseNavigation();e.Handled=true;return;}
             if(e.Key==Key.Escape && InvoiceToolsPopup?.IsOpen==true && !(Keyboard.FocusedElement is ComboBox openCombo && openCombo.IsDropDownOpen))
             {CloseInvoiceTools_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}

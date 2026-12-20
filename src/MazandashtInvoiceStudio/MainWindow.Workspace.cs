@@ -44,11 +44,8 @@ namespace MazandashtInvoiceStudio
                 StartVisualAnimation(slide,TranslateTransform.YProperty,14,0,level);
             }
         }
-        private void NavigationButton_MouseEnter(object sender,MouseEventArgs e)=>OpenNavigation(sender as Button);
-        private void NavigationButton_MouseLeave(object sender,MouseEventArgs e)=>QueueNavigationClose();
         private void FullScreen_Click(object sender,RoutedEventArgs e)
         {
-            CloseNavigation();
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;
             WindowState=WindowState.Maximized;

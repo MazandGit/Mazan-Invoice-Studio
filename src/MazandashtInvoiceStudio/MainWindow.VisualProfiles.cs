@@ -20,15 +20,11 @@ namespace MazandashtInvoiceStudio
             FrozenBrush(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#507367"),(Color)ColorConverter.ConvertFromString("#23483F"),45)),
             FrozenBrush(new LinearGradientBrush(new GradientStopCollection {new GradientStop((Color)ColorConverter.ConvertFromString("#94B6A8"),0),new GradientStop((Color)ColorConverter.ConvertFromString("#466F61"),0.42),new GradientStop((Color)ColorConverter.ConvertFromString("#153D33"),1)},45))
         };
-        private static readonly Brush[] VisualFlyoutBrushes={
-            Solid("#25483F"),Solid("#2E5549"),
-            FrozenBrush(new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#557E6D"),(Color)ColorConverter.ConvertFromString("#163E33"),90))
-        };
         private void ApplyVisualProfile()
         {
             int level=AnimationLevel;
             if(appliedVisualLevel==level)return;
-            CloseNavigation();StopInlineAnimation();
+            StopInlineAnimation();
             appliedVisualLevel=level;
             Application.Current.Resources["VisualIconBackground"]=VisualIconBrushes[level];
             QuickPanel.Effect=level==2 && Hardware.RenderTier>0?new DropShadowEffect {BlurRadius=12,ShadowDepth=2,Opacity=0.22}:null;

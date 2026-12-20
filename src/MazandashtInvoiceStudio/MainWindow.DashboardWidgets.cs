@@ -17,22 +17,22 @@ namespace MazandashtInvoiceStudio
         {
             var panel = new StackPanel();
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var next = new Button { Content = "اسلاید بعدی", MinWidth = 82, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(2) };
+            var next = new Button { Content = "اسلاید بعدی", MinWidth = 94, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(2), Background = Brush("#FFFFFF"), BorderBrush = Brush("#D1E2D7"), Foreground = Brush("#315A46") };
             next.Click += (sender, args) => AdvanceDashboardSlide();
             DockPanel.SetDock(next, Dock.Left);
             header.Children.Add(next);
-            dashboardSlideCountdown = new TextBlock { Text = "اسلاید بعدی: ۰۰:۱۲", Foreground = Brush("#62766D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) };
+            dashboardSlideCountdown = new TextBlock { Text = "اسلاید بعدی: ۰۰:۱۲", FontSize = 12, Foreground = Brush("#526C5D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) };
             DockPanel.SetDock(dashboardSlideCountdown, Dock.Right);
             header.Children.Add(dashboardSlideCountdown);
-            header.Children.Add(new TextBlock { Text = "نمایش تحلیلی زنده", FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brush("#174B38"), VerticalAlignment = VerticalAlignment.Center });
+            header.Children.Add(new TextBlock { Text = "نمایش تحلیلی زنده", FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brush("#174B38"), VerticalAlignment = VerticalAlignment.Center });
             panel.Children.Add(header);
-            dashboardSlideTitle = new TextBlock { Text = "در حال آماده‌سازی…", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38"), Margin = new Thickness(3, 7, 3, 4) };
-            dashboardSlideBody = new TextBlock { Text = "پس از بازخوانی اطلاعات، خلاصه‌ها به‌صورت خودکار جابه‌جا می‌شوند.", FontSize = 13, Foreground = Brush("#405C50"), TextWrapping = TextWrapping.Wrap, MinHeight = 54, Margin = new Thickness(3, 3, 3, 8) };
+            dashboardSlideTitle = new TextBlock { Text = "در حال آماده‌سازی…", FontSize = 23, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3, 8, 3, 5) };
+            dashboardSlideBody = new TextBlock { Text = "پس از بازخوانی اطلاعات، خلاصه‌ها به‌صورت خودکار جابه‌جا می‌شوند.", FontSize = 15, Foreground = Brush("#354F43"), TextWrapping = TextWrapping.Wrap, MinHeight = 72, Margin = new Thickness(3, 4, 3, 8) };
             panel.Children.Add(dashboardSlideTitle);
             panel.Children.Add(dashboardSlideBody);
             dashboardSlideTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             dashboardSlideTimer.Tick += DashboardSlideTimer_Tick;
-            return new Border { Child = panel, Padding = new Thickness(15), Margin = new Thickness(6, 0, 0, 8), Background = Brush("#F2F8F4"), BorderBrush = Brush("#C8DCD0"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), MinHeight = 150 };
+            return new Border { Child = panel, Padding = new Thickness(18), Margin = new Thickness(6, 0, 0, 8), Background = Brush("#F1F7F3"), BorderBrush = Brush("#C4DACB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), MinHeight = 184 };
         }
 
         private Border DashboardFeedCard(string icon, string title, string summary, string detail, out TextBlock summaryText, out TextBlock status)
@@ -45,16 +45,16 @@ namespace MazandashtInvoiceStudio
             panel.Children.Add(badge);
             var content = new StackPanel();
             Grid.SetColumn(content, 1);
-            content.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A") });
-            summaryText = new TextBlock { Text = summary, Margin = new Thickness(0, 4, 0, 2), Foreground = Brush("#415B50"), TextWrapping = TextWrapping.Wrap };
+            content.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A") });
+            summaryText = new TextBlock { Text = summary, FontSize = 14, Margin = new Thickness(0, 5, 0, 3), Foreground = Brush("#354F43"), TextWrapping = TextWrapping.Wrap };
             content.Children.Add(summaryText);
-            status = new TextBlock { Text = detail, FontSize = 11, Foreground = Brush("#7A6A42"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            status = new TextBlock { Text = detail, FontSize = 12, Foreground = Brush("#725E32"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
             content.Children.Add(status);
-            var configure = new Button { Content = "تنظیم منبع", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 7, 0, 0), Tag = title };
+            var configure = new Button { Content = "تنظیم منبع", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 8, 0, 0), Tag = title, Background = Brush("#F1F7F3"), Foreground = Brush("#315A46"), BorderBrush = Brush("#D3E2D8") };
             configure.Click += (sender, args) => OpenDashboardFeedSettings(title);
             content.Children.Add(configure);
             panel.Children.Add(content);
-            return new Border { Child = panel, Padding = new Thickness(14), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#DCE7DF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), MinHeight = 128 };
+            return new Border { Child = panel, Padding = new Thickness(17), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#D6E4DB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), MinHeight = 152 };
         }
 
         private void OpenDashboardFeedSettings(string title)
@@ -202,20 +202,20 @@ namespace MazandashtInvoiceStudio
         private Border DashboardChart(string title, params Tuple<string, string, decimal, string>[] values)
         {
             var panel = new StackPanel();
-            panel.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A"), Margin = new Thickness(0, 0, 0, 9) });
+            panel.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 11) });
             decimal maximum = values.Length == 0 ? 1m : Math.Max(1m, values.Max(item => Math.Abs(item.Item3)));
             foreach (var item in values)
             {
                 var line = new DockPanel { Margin = new Thickness(0, 1, 0, 0) };
-                var amount = new TextBlock { Text = item.Item2, FontSize = 11, Foreground = Brush("#465E53"), VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Left };
+                var amount = new TextBlock { Text = item.Item2, FontSize = 12, Foreground = Brush("#344E42"), VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Left, TextWrapping = TextWrapping.Wrap };
                 DockPanel.SetDock(amount, Dock.Left);
                 line.Children.Add(amount);
-                line.Children.Add(new TextBlock { Text = item.Item1, FontSize = 11, Foreground = Brush("#465E53"), VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(new TextBlock { Text = item.Item1, FontSize = 12, Foreground = Brush("#344E42"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
                 panel.Children.Add(line);
                 double ratio = (double)(Math.Abs(item.Item3) / maximum) * 100d;
-                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = Math.Max(0, Math.Min(100, ratio)), Height = 9, Foreground = Brush(item.Item4), Background = Brush("#E7EFEA"), BorderThickness = new Thickness(0), Margin = new Thickness(0, 3, 0, 7) });
+                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = Math.Max(0, Math.Min(100, ratio)), Height = 11, Foreground = Brush(item.Item4), Background = Brush("#E7EFEA"), BorderThickness = new Thickness(0), Margin = new Thickness(0, 3, 0, 7) });
             }
-            return new Border { Child = panel, Padding = new Thickness(13), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#DCE7DF"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), MinHeight = 118 };
+            return new Border { Child = panel, Padding = new Thickness(16), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#D6E4DB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), MinHeight = 140 };
         }
 
         private void RenderDashboardAnalytics(DashboardData data, string currency)
