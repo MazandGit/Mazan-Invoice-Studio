@@ -90,19 +90,6 @@ namespace MazandashtInvoiceStudio
 
         private void OpenReminders_Click(object sender, RoutedEventArgs e)
         {
-            var window = new Window
-            {
-                Owner = this,
-                Title = "مدیریت یادآورها · تاریخ شمسی",
-                Width = 780,
-                Height = 600,
-                MinWidth = 620,
-                MinHeight = 500,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                FlowDirection = FlowDirection.RightToLeft,
-                Background = Brush("#F4F7F5"),
-                FontFamily = FontFamily
-            };
             var root = new Grid { Margin = new Thickness(16) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -195,16 +182,15 @@ namespace MazandashtInvoiceStudio
             delete.Click += (sender, args) =>
             {
                 if (!(grid.SelectedItem is AppReminder selected)) { status.Text = "ابتدا یک یادآور را انتخاب کنید."; return; }
-                if (MessageBox.Show(window, "یادآور «" + selected.Title + "» حذف شود؟", "تأیید حذف یادآور",
+                if (UiNotice.Show("یادآور «" + selected.Title + "» حذف شود؟", "تأیید حذف یادآور",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 try { ReminderService.Delete(selected.Id); status.Text = "یادآور حذف شد."; refresh(); }
                 catch (Exception ex) { status.Text = "یادآور حذف نشد: " + ex.Message; }
             };
-            close.Click += (sender, args) => window.Close();
+            close.Click += InlineClose_Click;
 
-            window.Content = root;
             refresh();
-            window.ShowDialog();
+            ShowInline(root, "مدیریت یادآورها · تاریخ شمسی");
         }
 
         private static bool TryParseReminderTime(string value, out int hour, out int minute)

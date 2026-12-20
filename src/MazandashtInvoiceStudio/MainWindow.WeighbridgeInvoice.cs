@@ -164,20 +164,8 @@ namespace MazandashtInvoiceStudio
             if (invoice == null || !CanEditInvoice()) return;
             LoadInvoiceWeighbridgeRows();
 
-            var window = new Window
-            {
-                Title = "انتخاب از دفتر باسکول و پرداخت‌های در انتظار",
-                Width = 1040,
-                Height = 690,
-                MinWidth = 840,
-                MinHeight = 520,
-                Owner = this,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                FlowDirection = FlowDirection.RightToLeft,
-                Background = new SolidColorBrush(Color.FromRgb(247, 249, 248)),
-                FontFamily = FontFamily
-            };
-            var root = new Grid { Margin = new Thickness(14) };
+            var root = new Grid { Margin = new Thickness(8), MinHeight = 460, FlowDirection = FlowDirection.RightToLeft };
+            Action finishPicker = null;
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -302,10 +290,10 @@ namespace MazandashtInvoiceStudio
             Grid.SetRow(tabs, 1);
             root.Children.Add(tabs);
 
-            var close = new Button { Content = "بستن", IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3) };
+            var close = new Button { Content = "بستن پنل", MinWidth = 110, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(3) };
+            close.Click += (sender,args) => finishPicker?.Invoke();
             Grid.SetRow(close, 2);
             root.Children.Add(close);
-            window.Content = root;
 
             Action refreshWeighRows = () =>
             {
@@ -325,7 +313,7 @@ namespace MazandashtInvoiceStudio
             {
                 var selected = weighGrid.SelectedItem as WeighbridgeLedgerRecord;
                 InvoiceWeighbridgeRowsCombo.SelectedItem = selected;
-                if (TryAddInvoiceWeighbridgeRecord(selected)) window.Close();
+                if (TryAddInvoiceWeighbridgeRecord(selected)) finishPicker?.Invoke();
                 weighStatus.Text = InvoiceWeighbridgeStatus.Text;
             };
 
@@ -401,7 +389,7 @@ namespace MazandashtInvoiceStudio
                 if (selected == null) return;
                 if (canSelectBankTransaction(selected)) followupBankTransactionId = selected.TransactionId;
                 else openBankLedgerAfter = true;
-                window.Close();
+                finishPicker?.Invoke();
             };
             Action updatePaymentAction = () =>
             {
@@ -460,7 +448,7 @@ namespace MazandashtInvoiceStudio
                         PaymentsGrid.ScrollIntoView(existing);
                     }
                     else PaymentsGrid.Focus();
-                    window.Close();
+                    finishPicker?.Invoke();
                     return;
                 }
                 if (selected.CanTransfer)
@@ -479,46 +467,48 @@ namespace MazandashtInvoiceStudio
                         PaymentsGrid.SelectedItem = result.Payment;
                         PaymentsGrid.ScrollIntoView(result.Payment);
                         ArchiveStatus.Text = "پرداختِ در انتظار از «" + result.SourceInvoiceNumber + "» منتقل شد؛ تا تأیید در پرداخت‌های فاکتور باقی می‌ماند. پشتیبان: " + System.IO.Path.GetFileName(result.BackupPath);
-                        window.Close();
+                        finishPicker?.Invoke();
                     }
                     catch (Exception ex) { paymentStatus.Text = "انتقال انجام نشد؛ هیچ نسخهٔ تکراری ساخته نشد: " + ex.Message; }
                     return;
                 }
                 followupInvoiceUid = selected.SourceInvoiceUid;
                 openSettlementAfter = selected.SourceStatus != "پیش‌نویس";
-                window.Close();
+                finishPicker?.Invoke();
             };
 
             if (pendingPayments.Count == 0 && paymentStatus.Text.StartsWith("پرداخت‌های تأییدنشده", StringComparison.Ordinal))
                 paymentStatus.Text = "پرداخت تأییدنشده یا نیازمند تطبیق پیدا نشد.";
             tabs.SelectedIndex = 0;
             paymentSourceTabs.SelectedIndex = 0;
-            window.ShowDialog();
-            if (!string.IsNullOrWhiteSpace(followupBankTransactionId))
+            finishPicker = () =>
             {
-                BankTransactionsExpander.IsExpanded = true;
-                LoadInvoiceBankTransactions();
-                var eligible = BankTransactionsGrid.ItemsSource as IEnumerable<BankTransaction>;
-                BankTransaction selected = eligible?.FirstOrDefault(transaction =>
-                    string.Equals(transaction.TransactionId, followupBankTransactionId, StringComparison.Ordinal));
-                if (selected != null)
+                InlineClose_Click(this, new RoutedEventArgs());
+                if (!string.IsNullOrWhiteSpace(followupBankTransactionId))
                 {
-                    BankTransactionsGrid.SelectedItem = selected;
-                    BankTransactionsGrid.ScrollIntoView(selected);
-                    BankAllocationAmountBox.Text = PersianText.Digits(selected.AvailableAmount.ToString("0.############################", CultureInfo.InvariantCulture));
+                    BankTransactionsExpander.IsExpanded = true;
+                    LoadInvoiceBankTransactions();
+                    var eligible = BankTransactionsGrid.ItemsSource as IEnumerable<BankTransaction>;
+                    BankTransaction selected = eligible?.FirstOrDefault(transaction =>
+                        string.Equals(transaction.TransactionId, followupBankTransactionId, StringComparison.Ordinal));
+                    if (selected != null)
+                    {
+                        BankTransactionsGrid.SelectedItem = selected;
+                        BankTransactionsGrid.ScrollIntoView(selected);
+                        BankAllocationAmountBox.Text = PersianText.Digits(selected.AvailableAmount.ToString("0.############################", CultureInfo.InvariantCulture));
+                    }
+                    else BankTransactionsStatus.Text = "تراکنش پس از بازخوانی دیگر با فاکتور جاری سازگار نیست؛ هیچ تخصیصی انجام نشد.";
                 }
-                else BankTransactionsStatus.Text = "تراکنش پس از بازخوانی دیگر با فاکتور جاری سازگار نیست؛ هیچ تخصیصی انجام نشد.";
-            }
-            if (openBankLedgerAfter)
-            {
-                ShowInline(BankLedgerManager(), "دفتر تراکنش‌های بانکی · بازبینی وضعیت نامشخص");
-            }
-            if (!string.IsNullOrWhiteSpace(followupInvoiceUid) && OpenStoredInvoice(followupInvoiceUid))
-            {
-                PaymentsExpander.IsExpanded = true;
-                if (openSettlementAfter && invoice.Status != "پیش‌نویس") Settlement_Click(this, new RoutedEventArgs());
-                else PaymentsGrid.Focus();
-            }
+                if (openBankLedgerAfter)
+                    ShowInline(BankLedgerManager(), "دفتر تراکنش‌های بانکی · بازبینی وضعیت نامشخص");
+                if (!string.IsNullOrWhiteSpace(followupInvoiceUid) && OpenStoredInvoice(followupInvoiceUid))
+                {
+                    PaymentsExpander.IsExpanded = true;
+                    if (openSettlementAfter && invoice.Status != "پیش‌نویس") Settlement_Click(this, new RoutedEventArgs());
+                    else PaymentsGrid.Focus();
+                }
+            };
+            ShowInline(root, "انتخاب از دفتر باسکول و پرداخت‌های در انتظار");
         }
 
         private static void AddInvoicePickerColumn(DataGrid grid, string title, string property, double width)
@@ -674,10 +664,15 @@ namespace MazandashtInvoiceStudio
 
             WeighbridgeLedgerEntry entry = WeighbridgeInvoiceLinkService.CreateQuickEntry(
                 account.Code, account.Name, invoice.Options.Kind, DateTime.Now);
-            entry = PromptQuickWeighbridgeEntry(entry);
-            if (entry == null) return;
-            if (!CommitGrid(LinesGrid)) return;
+            PromptQuickWeighbridgeEntry(entry, completed =>
+            {
+                if (completed != null) SaveQuickWeighbridgeEntry(completed, account);
+            });
+        }
 
+        private void SaveQuickWeighbridgeEntry(WeighbridgeLedgerEntry entry, Customer account)
+        {
+            if (!CommitGrid(LinesGrid)) return;
             InvoiceLine attachedLine = null;
             bool invoiceSaved = false;
             try
@@ -723,21 +718,8 @@ namespace MazandashtInvoiceStudio
             }
         }
 
-        private WeighbridgeLedgerEntry PromptQuickWeighbridgeEntry(WeighbridgeLedgerEntry defaults)
+        private void PromptQuickWeighbridgeEntry(WeighbridgeLedgerEntry defaults, Action<WeighbridgeLedgerEntry> completed)
         {
-            var window = new Window
-            {
-                Title = "ثبت سریع ردیف باسکول",
-                Owner = this,
-                Width = 470,
-                Height = 690,
-                MinWidth = 420,
-                MinHeight = 540,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.CanResize,
-                FlowDirection = FlowDirection.RightToLeft,
-                Background = Brushes.White
-            };
             var body = new StackPanel { Margin = new Thickness(14) };
             body.Children.Add(Label("طرف حساب به‌صورت خودکار از فاکتور گرفته می‌شود؛ تاریخ و ساعت جاری آماده شده‌اند. ثبت باسکول به‌تنهایی سند مالی یا پرداخت نمی‌سازد."));
 
@@ -773,13 +755,12 @@ namespace MazandashtInvoiceStudio
 
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
             var save = new Button { Content = "ثبت و پیوند", MinWidth = 115, IsDefault = true, Margin = new Thickness(3) };
-            var cancel = new Button { Content = "انصراف", MinWidth = 90, IsCancel = true, Margin = new Thickness(3) };
+            var cancel = new Button { Content = "بازگشت", MinWidth = 90, Margin = new Thickness(3) };
             buttons.Children.Add(save);
             buttons.Children.Add(cancel);
             body.Children.Add(buttons);
-            window.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var root = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
-            WeighbridgeLedgerEntry result = null;
             save.Click += (sender, args) =>
             {
                 decimal count;
@@ -797,7 +778,7 @@ namespace MazandashtInvoiceStudio
                 else if (!LocalizedNumberParser.TryParseDecimal(transportCost.Text, out transportAmount) || transportAmount < 0m)
                 { error.Text = "هزینهٔ حمل باید صفر یا عدد مثبت باشد."; transportCost.Focus(); return; }
 
-                result = new WeighbridgeLedgerEntry
+                var result = new WeighbridgeLedgerEntry
                 {
                     EventDateFA = defaults.EventDateFA,
                     EventTime = defaults.EventTime,
@@ -813,10 +794,12 @@ namespace MazandashtInvoiceStudio
                     TransportCost = string.IsNullOrWhiteSpace(transportCost.Text) ? "" : transportAmount.ToString("0.############################", CultureInfo.InvariantCulture),
                     Description = description.Text.Trim()
                 };
-                window.DialogResult = true;
+                completed?.Invoke(result);
+                CloseInlineSubpage();
             };
-            window.Loaded += (sender, args) => product.Focus();
-            return window.ShowDialog() == true ? result : null;
+            cancel.Click += (sender, args) => CloseInlineSubpage();
+            root.Loaded += (sender, args) => product.Focus();
+            ShowInlineSubpage(root, "ثبت سریع ردیف باسکول");
         }
 
         private void RunInvoicePickerBankNavigationSmoke(string allocatableTransactionId, string unknownTransactionId)
@@ -824,81 +807,72 @@ namespace MazandashtInvoiceStudio
             Action<string, bool> openPickerAndChooseBankRow = (transactionId, expectLedgerReview) =>
             {
                 Exception failure = null;
-                bool dialogClosed = false;
-                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
-                timer.Tick += (sender, args) =>
+                bool pickerReturned = false;
+                try
                 {
-                    timer.Stop();
-                    Window picker = null;
-                    try
-                    {
-                        picker = Application.Current.Windows.OfType<Window>().FirstOrDefault(window =>
-                            window.Title == "انتخاب از دفتر باسکول و پرداخت‌های در انتظار");
-                        if (picker == null) throw new InvalidOperationException("Invoice source picker did not open.");
-                        var sourceTabs = FindChild<TabControl>(picker);
-                        if (sourceTabs == null || sourceTabs.Items.Count != 2)
-                            throw new InvalidOperationException("Invoice picker did not show the weighbridge and payment sources separately.");
-                        var weighbridgePanel = ((TabItem)sourceTabs.Items[0]).Content as DockPanel;
-                        var weighbridgeGrid = FindChild<DataGrid>(weighbridgePanel);
-                        if (weighbridgeGrid == null || weighbridgeGrid.Items.Count == 0)
-                            throw new InvalidOperationException("Invoice picker did not show its linked/available weighbridge rows.");
+                    OpenInvoiceDataPicker_Click(OpenInvoiceDataPickerButton, new RoutedEventArgs(Button.ClickEvent));
+                    Pump();
+                    if (InlinePanel.Visibility != Visibility.Visible || InlineTitle.Text != "انتخاب از دفتر باسکول و پرداخت‌های در انتظار")
+                        throw new InvalidOperationException("Invoice source picker did not open in the main workspace.");
+                    DependencyObject picker = InlineContent.Content as DependencyObject;
+                    if (picker == null) throw new InvalidOperationException("Invoice source picker content was empty.");
+                    var sourceTabs = FindChild<TabControl>(picker);
+                    if (sourceTabs == null || sourceTabs.Items.Count != 2)
+                        throw new InvalidOperationException("Invoice picker did not show the weighbridge and payment sources separately.");
+                    var weighbridgePanel = ((TabItem)sourceTabs.Items[0]).Content as DockPanel;
+                    var weighbridgeGrid = FindChild<DataGrid>(weighbridgePanel);
+                    if (weighbridgeGrid == null || weighbridgeGrid.Items.Count == 0)
+                        throw new InvalidOperationException("Invoice picker did not show its linked/available weighbridge rows.");
 
-                        sourceTabs.SelectedIndex = 1;
-                        var paymentSourceTabs = ((TabItem)sourceTabs.Items[1]).Content as TabControl;
-                        if (paymentSourceTabs == null || paymentSourceTabs.Items.Count != 2)
-                            throw new InvalidOperationException("Invoice picker did not separate invoice payments from the bank ledger.");
-                        paymentSourceTabs.SelectedIndex = 0;
-                        Pump();
-                        var paymentPanel = ((TabItem)paymentSourceTabs.Items[0]).Content as DockPanel;
-                        var paymentGrid = FindChild<DataGrid>(paymentPanel);
-                        var paymentCandidates = paymentGrid?.ItemsSource as IEnumerable<PendingPaymentCandidate>;
-                        var currentPayments = paymentCandidates == null ? null : paymentCandidates
-                            .Where(candidate => candidate.IsCurrentInvoice && candidate.SourceInvoiceUid == invoice.Uid).ToList();
-                        if (currentPayments == null ||
-                            !currentPayments.Any(candidate => candidate.Payment.ConfirmationState == "pending") ||
-                            !currentPayments.Any(candidate => candidate.Payment.ConfirmationState == "legacy"))
-                            throw new InvalidOperationException("The invoice-payment source omitted pending or legacy/unknown records from the current invoice.");
+                    sourceTabs.SelectedIndex = 1;
+                    var paymentSourceTabs = ((TabItem)sourceTabs.Items[1]).Content as TabControl;
+                    if (paymentSourceTabs == null || paymentSourceTabs.Items.Count != 2)
+                        throw new InvalidOperationException("Invoice picker did not separate invoice payments from the bank ledger.");
+                    paymentSourceTabs.SelectedIndex = 0;
+                    Pump();
+                    var paymentPanel = ((TabItem)paymentSourceTabs.Items[0]).Content as DockPanel;
+                    var paymentGrid = FindChild<DataGrid>(paymentPanel);
+                    var paymentCandidates = paymentGrid?.ItemsSource as IEnumerable<PendingPaymentCandidate>;
+                    var currentPayments = paymentCandidates == null ? null : paymentCandidates
+                        .Where(candidate => candidate.IsCurrentInvoice && candidate.SourceInvoiceUid == invoice.Uid).ToList();
+                    if (currentPayments == null ||
+                        !currentPayments.Any(candidate => candidate.Payment.ConfirmationState == "pending") ||
+                        !currentPayments.Any(candidate => candidate.Payment.ConfirmationState == "legacy"))
+                        throw new InvalidOperationException("The invoice-payment source omitted pending or legacy/unknown records from the current invoice.");
 
-                        paymentSourceTabs.SelectedIndex = 1;
-                        Pump();
-                        var bankPanel = ((TabItem)paymentSourceTabs.Items[1]).Content as DockPanel;
-                        var bankGrid = FindChild<DataGrid>(bankPanel);
-                        var bankRows = bankGrid?.ItemsSource as IEnumerable<BankTransaction>;
-                        BankTransaction selectedBankRow = bankRows?.FirstOrDefault(row => row.TransactionId == transactionId);
-                        if (selectedBankRow == null)
-                            throw new InvalidOperationException("The invoice picker omitted the selected pending/unknown bank-ledger row.");
-                        if (expectLedgerReview ? selectedBankRow.ConfirmationState.Length != 0 || !selectedBankRow.IsIncomplete
-                            : selectedBankRow.ConfirmationState != "pending" || !selectedBankRow.CanAllocate)
-                            throw new InvalidOperationException("The bank row was not classified as allocatable or unknown as expected.");
-                        bankGrid.SelectedItem = selectedBankRow;
-                        Pump();
-                        var bankActions = bankPanel.Children.OfType<WrapPanel>().FirstOrDefault();
-                        string expectedAction = expectLedgerReview ? "بازکردن دفتر برای بازبینی" : "رفتن به تخصیص این تراکنش";
-                        Button action = bankActions?.Children.OfType<Button>()
-                            .FirstOrDefault(button => Convert.ToString(button.Content) == expectedAction);
-                        if (action == null || !action.IsEnabled)
-                            throw new InvalidOperationException("The selected bank row did not offer the expected allocation/ledger navigation action.");
-                        action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        dialogClosed = true;
-                    }
-                    catch (Exception ex)
-                    {
-                        failure = ex;
-                        try
-                        {
-                            if (picker == null)
-                                picker = Application.Current.Windows.OfType<Window>().FirstOrDefault(window =>
-                                    !ReferenceEquals(window, this) && ReferenceEquals(window.Owner, this));
-                            picker?.Close();
-                        }
-                        catch { }
-                    }
-                };
-                timer.Start();
-                OpenInvoiceDataPicker_Click(OpenInvoiceDataPickerButton, new RoutedEventArgs(Button.ClickEvent));
-                timer.Stop();
+                    paymentSourceTabs.SelectedIndex = 1;
+                    Pump();
+                    var bankPanel = ((TabItem)paymentSourceTabs.Items[1]).Content as DockPanel;
+                    var bankGrid = FindChild<DataGrid>(bankPanel);
+                    var bankRows = bankGrid?.ItemsSource as IEnumerable<BankTransaction>;
+                    BankTransaction selectedBankRow = bankRows?.FirstOrDefault(row => row.TransactionId == transactionId);
+                    if (selectedBankRow == null)
+                        throw new InvalidOperationException("The invoice picker omitted the selected pending/unknown bank-ledger row.");
+                    if (expectLedgerReview ? selectedBankRow.ConfirmationState.Length != 0 || !selectedBankRow.IsIncomplete
+                        : selectedBankRow.ConfirmationState != "pending" || !selectedBankRow.CanAllocate)
+                        throw new InvalidOperationException("The bank row was not classified as allocatable or unknown as expected.");
+                    bankGrid.SelectedItem = selectedBankRow;
+                    Pump();
+                    var bankActions = bankPanel.Children.OfType<WrapPanel>().FirstOrDefault();
+                    string expectedAction = expectLedgerReview ? "بازکردن دفتر برای بازبینی" : "رفتن به تخصیص این تراکنش";
+                    Button action = bankActions?.Children.OfType<Button>()
+                        .FirstOrDefault(button => Convert.ToString(button.Content) == expectedAction);
+                    if (action == null || !action.IsEnabled)
+                        throw new InvalidOperationException("The selected bank row did not offer the expected allocation/ledger navigation action.");
+                    action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Pump();
+                    pickerReturned = expectLedgerReview
+                        ? InlinePanel.Visibility == Visibility.Visible && InlineTitle.Text != "انتخاب از دفتر باسکول و پرداخت‌های در انتظار"
+                        : InlinePanel.Visibility != Visibility.Visible;
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                    try { if (InlinePanel.Visibility == Visibility.Visible) InlineClose_Click(this, new RoutedEventArgs()); }
+                    catch { }
+                }
                 if (failure != null) throw new InvalidOperationException("Invoice source picker smoke failed.", failure);
-                if (!dialogClosed) throw new InvalidOperationException("Invoice source picker did not close after selecting the bank row.");
+                if (!pickerReturned) throw new InvalidOperationException("Invoice source picker did not return to the main workspace after selection.");
 
                 if (!expectLedgerReview)
                 {
@@ -912,12 +886,12 @@ namespace MazandashtInvoiceStudio
                 else
                 {
                     if (InlinePanel.Visibility != Visibility.Visible || !InlineTitle.Text.Contains("دفتر تراکنش‌های بانکی"))
-                        throw new InvalidOperationException("An unknown bank transaction did not navigate to the independent bank ledger.");
+                        throw new InvalidOperationException("An unknown bank transaction did not navigate to the embedded bank ledger.");
                     var ledgerGrid = FindChild<DataGrid>(InlineContent.Content as DependencyObject);
                     var ledgerRows = ledgerGrid?.ItemsSource as IEnumerable<BankTransaction>;
                     BankTransaction ledgerRow = ledgerRows?.FirstOrDefault(row => row.TransactionId == transactionId);
                     if (ledgerGrid?.Name != "BankTransactionManagerGrid" || ledgerRow == null || !ledgerRow.IsIncomplete)
-                        throw new InvalidOperationException("The unknown transaction was not available for review in the independent bank ledger.");
+                        throw new InvalidOperationException("The unknown transaction was not available for review in the embedded bank ledger.");
                     InlineClose_Click(this, new RoutedEventArgs());
                     Pump();
                 }

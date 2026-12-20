@@ -11,49 +11,74 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Services;
-using WinFormsScreen = System.Windows.Forms.Screen;
 
 namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
-        private SecondaryDashboardWindow secondaryDashboardWindow;
+        private StatisticsDashboardView statisticsDashboardView;
+        private Window statisticsDashboardWindow;
 
-        private void SecondMonitorDashboard_Click(object sender, RoutedEventArgs e)
+        private void ShowStatisticsDashboard_Click(object sender, RoutedEventArgs e)
         {
-            if (secondaryDashboardWindow != null)
+            if (statisticsDashboardView != null)
             {
-                secondaryDashboardWindow.Close();
-                secondaryDashboardWindow = null;
+                if (statisticsDashboardWindow != null) statisticsDashboardWindow.Close();
+                else InlineClose_Click(sender, e);
                 return;
             }
 
-            WinFormsScreen screen = WinFormsScreen.AllScreens
+            System.Windows.Forms.Screen screen = FindSecondaryDisplay();
+            bool developmentFallback = screen == null;
+            var dashboard = new StatisticsDashboardView(LoadStatisticsDashboardAsync, developmentFallback);
+            dashboard.Closed += (closedSender, closedArgs) =>
+            {
+                if (ReferenceEquals(statisticsDashboardView, dashboard)) statisticsDashboardView = null;
+                statisticsDashboardWindow = null;
+            };
+
+            if (developmentFallback)
+            {
+                dashboard.CloseRequested += (closeSender, closeArgs) => InlineClose_Click(closeSender, new RoutedEventArgs());
+                statisticsDashboardView = dashboard;
+                if (!ShowInlineWindow(dashboard)) statisticsDashboardView = null;
+                return;
+            }
+
+            var bounds = screen.Bounds;
+            var window = new Window
+            {
+                Title = "MindMazan — داشبورد نمایشگر دوم",
+                Width = bounds.Width,
+                Height = bounds.Height,
+                Left = bounds.Left,
+                Top = bounds.Top,
+                WindowStyle = WindowStyle.None,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                ShowInTaskbar = false,
+                Owner = this,
+                Background = Brush("#F1F6F3"),
+                FlowDirection = FlowDirection.RightToLeft,
+                Content = dashboard
+            };
+            dashboard.CloseRequested += (closeSender, closeArgs) => window.Close();
+            window.Closed += (closedSender, closedArgs) => dashboard.Close();
+            statisticsDashboardView = dashboard;
+            statisticsDashboardWindow = window;
+            window.Show();
+            window.Activate();
+        }
+
+        private static System.Windows.Forms.Screen FindSecondaryDisplay()
+        {
+            return System.Windows.Forms.Screen.AllScreens
                 .Where(candidate => !candidate.Primary)
                 .OrderBy(candidate => candidate.Bounds.Left)
                 .FirstOrDefault();
-            if (screen == null)
-            {
-                UiNotice.Show("نمایشگر دومی پیدا نشد. یک نمایشگر دیگر را به ویندوز وصل و فعال کنید؛ میزکار اصلی تغییری نمی‌کند.",
-                    "نمایشگر دوم در دسترس نیست", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            System.Drawing.Rectangle bounds = screen.Bounds;
-            var dashboard = new SecondaryDashboardWindow(
-                new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height), LoadSecondaryDashboardAsync)
-            {
-                Owner = this
-            };
-            secondaryDashboardWindow = dashboard;
-            dashboard.Closed += (closedSender, closedArgs) =>
-            {
-                if (ReferenceEquals(secondaryDashboardWindow, dashboard)) secondaryDashboardWindow = null;
-            };
-            dashboard.Show();
         }
 
-        private async Task<DashboardData> LoadSecondaryDashboardAsync(string currency, int period)
+        private async Task<DashboardData> LoadStatisticsDashboardAsync(string currency, int period)
         {
             DateTime today = DateTime.Today;
             DateTime? start = null;
@@ -82,7 +107,7 @@ namespace MazandashtInvoiceStudio
         }
     }
 
-    internal sealed class SecondaryDashboardWindow : Window
+    internal sealed class StatisticsDashboardView : WorkspaceView
     {
         private readonly Func<string, int, Task<DashboardData>> load;
         private readonly ComboBox currencyChoice;
@@ -93,28 +118,31 @@ namespace MazandashtInvoiceStudio
         private readonly DataGrid pendingGrid;
         private readonly Button refreshButton;
         private readonly DispatcherTimer refreshTimer;
+        private readonly bool developmentFallback;
+        private readonly string displayNoticeText;
         private int generation;
+        internal event EventHandler CloseRequested;
+        internal bool IsDevelopmentFallback => developmentFallback;
+        internal string DisplayNoticeText => displayNoticeText;
 
-        internal SecondaryDashboardWindow(Rect bounds, Func<string, int, Task<DashboardData>> loadDashboard)
+        internal StatisticsDashboardView(Func<string, int, Task<DashboardData>> loadDashboard, bool isDevelopmentFallback)
         {
             if (loadDashboard == null) throw new ArgumentNullException(nameof(loadDashboard));
             load = loadDashboard;
-            Title = "MindMazan — نمایشگر دوم";
-            Width = bounds.Width;
-            Height = bounds.Height;
-            Left = bounds.Left;
-            Top = bounds.Top;
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            ShowInTaskbar = false;
+            developmentFallback = isDevelopmentFallback;
+            displayNoticeText = developmentFallback
+                ? "نمایشگر دوم متصل نیست؛ داشبورد فعلاً داخل پنجرهٔ اصلی به‌صورت پیش‌نمایش توسعه باز شد."
+                : "داشبورد روی نمایشگر دوم باز شد؛ داده‌ها فقط‌خوانی هستند و هر دقیقه تازه می‌شوند.";
+            Caption = "میزکار آماری";
+            MinWidth = 760;
+            MinHeight = 480;
             Background = Brush("#F1F6F3");
             FlowDirection = FlowDirection.RightToLeft;
             FontFamily = Application.Current.TryFindResource("AppFont") as FontFamily;
             SnapsToDevicePixels = true;
 
             var root = new Grid { Margin = new Thickness(24), FlowDirection = FlowDirection.RightToLeft };
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(76) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(174) });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
@@ -125,13 +153,29 @@ namespace MazandashtInvoiceStudio
             var titleBlock = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titleBlock.Children.Add(new TextBlock { Text = "میزکار مازندشت", FontSize = 27, FontWeight = FontWeights.Bold, Foreground = Brush("#174B38") });
             titleBlock.Children.Add(new TextBlock { Text = "نمای زندهٔ گزارش‌ها · فقط خواندنی", FontSize = 13, Foreground = Brush("#62766D"), Margin = new Thickness(1, 3, 1, 0) });
+            titleBlock.Children.Add(new Border
+            {
+                Background = Brush(developmentFallback ? "#FFF0CC" : "#DDEFE5"),
+                BorderBrush = Brush(developmentFallback ? "#E5C36A" : "#B8D8C4"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(1, 7, 1, 0),
+                Child = new TextBlock
+                {
+                    Text = displayNoticeText,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 12,
+                    Foreground = Brush("#40594D")
+                }
+            });
             header.Children.Add(titleBlock);
 
             var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
             currencyChoice = new ComboBox { ItemsSource = new[] { "تومان", "ریال" }, SelectedIndex = 0, MinWidth = 100, ToolTip = "واحد پول آمار" };
             periodChoice = new ComboBox { ItemsSource = new[] { "امروز", "ماه جاری", "همهٔ تاریخ‌ها" }, SelectedIndex = 1, MinWidth = 130, ToolTip = "بازهٔ زمانی گزارش" };
             refreshButton = new Button { Content = "بازخوانی", MinWidth = 86, Margin = new Thickness(4), Padding = new Thickness(10, 5, 10, 5) };
-            var closeButton = new Button { Content = "بستن نمایش دوم  ×", MinWidth = 142, Margin = new Thickness(4), Padding = new Thickness(10, 5, 10, 5), ToolTip = "بستن میزکار نمایشگر دوم · کلید Escape" };
+            var closeButton = new Button { Content = "بستن میزکار آماری  ×", MinWidth = 160, Margin = new Thickness(4), Padding = new Thickness(10, 5, 10, 5), ToolTip = "بستن این نمای آماری و بازگشت به بخش قبلی" };
             controls.Children.Add(currencyChoice);
             controls.Children.Add(periodChoice);
             controls.Children.Add(refreshButton);
@@ -188,15 +232,14 @@ namespace MazandashtInvoiceStudio
             Content = root;
 
             refreshButton.Click += async (sender, args) => await RefreshAsync();
-            closeButton.Click += (sender, args) => Close();
-            currencyChoice.SelectionChanged += async (sender, args) => { if (IsLoaded) await RefreshAsync(); };
-            periodChoice.SelectionChanged += async (sender, args) => { if (IsLoaded) await RefreshAsync(); };
-            PreviewKeyDown += (sender, args) => { if (args.Key == Key.Escape) { Close(); args.Handled = true; } };
-            Loaded += async (sender, args) => await RefreshAsync();
+            closeButton.Click += (sender, args) => CloseRequested?.Invoke(this, EventArgs.Empty);
+            currencyChoice.SelectionChanged += async (sender, args) => { if (root.IsLoaded) await RefreshAsync(); };
+            periodChoice.SelectionChanged += async (sender, args) => { if (root.IsLoaded) await RefreshAsync(); };
+            root.PreviewKeyDown += (sender, args) => { if (args.Key == Key.Escape) { CloseRequested?.Invoke(this, EventArgs.Empty); args.Handled = true; } };
+            root.Loaded += async (sender, args) => { await RefreshAsync(); if (root.IsLoaded) refreshTimer.Start(); };
             Closed += (sender, args) => refreshTimer?.Stop();
             refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
             refreshTimer.Tick += async (sender, args) => await RefreshAsync();
-            refreshTimer.Start();
         }
 
         private async Task RefreshAsync()
@@ -207,7 +250,7 @@ namespace MazandashtInvoiceStudio
             try
             {
                 var data = await load(Convert.ToString(currencyChoice.SelectedItem), periodChoice.SelectedIndex);
-                if (!IsVisible || current != generation) return;
+                if (!statusText.IsVisible || current != generation) return;
                 string currency = Convert.ToString(currencyChoice.SelectedItem);
                 decimal[] values = { data.Purchases, data.MiscPurchases, data.Sales, data.Receivables, data.Payables, data.Paid, data.Received, data.NetPurchased, data.Baskets };
                 for (int index = 0; index < values.Length; index++)
@@ -226,7 +269,7 @@ namespace MazandashtInvoiceStudio
             }
             finally
             {
-                if (current == generation && IsVisible) refreshButton.IsEnabled = true;
+                if (current == generation && statusText.IsVisible) refreshButton.IsEnabled = true;
             }
         }
 

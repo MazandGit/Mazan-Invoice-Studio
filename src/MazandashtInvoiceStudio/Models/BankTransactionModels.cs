@@ -43,12 +43,14 @@ namespace MazandashtInvoiceStudio.Models
         public decimal AllocatedAmount { get; set; }
         public decimal AllocatedToCurrentInvoiceAmount { get; set; }
         public decimal AllocatedToCurrentMiscPurchaseAmount { get; set; }
+        public decimal? CalculatedBalance { get; set; }
         public bool IsImported => !string.IsNullOrWhiteSpace(SourceFileName);
         public string SourceLocation => (string.IsNullOrWhiteSpace(SourceFileName) ? "دفتر دستی" : SourceFileName) +
             (string.IsNullOrWhiteSpace(SourceSheet) ? "" : " / " + SourceSheet) +
             (SourceRowNumber > 0 ? " / ردیف " + PersianText.Digits(SourceRowNumber.ToString(CultureInfo.InvariantCulture)) : "");
         // AmountExact is populated on new writes; Amount remains the compatibility source for older/manual rows.
         public bool HasAmount => Amount > 0m;
+        internal bool HasMovementData => HasAmount || !string.IsNullOrWhiteSpace(DepositExact) || !string.IsNullOrWhiteSpace(WithdrawalExact);
         public decimal AvailableAmount => HasAmount ? Math.Max(0m, Amount - AllocatedAmount) : 0m;
         public bool HasCurrentInvoiceAllocation => AllocatedToCurrentInvoiceAmount > 0m;
         public bool IsConfirmed => ConfirmationState == "confirmed";
@@ -87,13 +89,49 @@ namespace MazandashtInvoiceStudio.Models
         public string ConfirmationLabel => IsConfirmed ? "تأییدشده" : ConfirmationState == "pending" ? "در انتظار تأیید" : "نامشخص";
         public string DateLabel => TransactionDate.HasValue ? PersianText.Digits(JalaliDate.Format(TransactionDate.Value)) : "";
         public string TimeLabel => PersianText.Digits(TransactionTime ?? "");
-        public string AmountLabel => HasAmount ? PersianText.Digits(Amount.ToString("#,0.############################", CultureInfo.InvariantCulture)) : "";
-        public string DepositLabel => FormatExact(DepositExact);
-        public string WithdrawalLabel => FormatExact(WithdrawalExact);
+        public string AmountLabel => HasAmount ? FormatAmount(Amount) : "";
+        public string DepositLabel => MovementAmountLabel(DepositExact, "credit");
+        public string WithdrawalLabel => MovementAmountLabel(WithdrawalExact, "debit");
         public string BalanceLabel => FormatExact(SourceBalanceExact);
-        public string AllocatedAmountLabel => PersianText.Digits(AllocatedAmount.ToString("#,0.############################", CultureInfo.InvariantCulture));
-        public string AvailableAmountLabel => PersianText.Digits(AvailableAmount.ToString("#,0.############################", CultureInfo.InvariantCulture));
-        public string CurrentInvoiceAmountLabel => PersianText.Digits(AllocatedToCurrentInvoiceAmount.ToString("#,0.############################", CultureInfo.InvariantCulture));
+        public string CalculatedBalanceLabel => CalculatedBalance.HasValue ? FormatAmount(CalculatedBalance.Value) : "نامشخص";
+        public string AllocatedAmountLabel => FormatAmount(AllocatedAmount);
+        public string AvailableAmountLabel => FormatAmount(AvailableAmount);
+        public string CurrentInvoiceAmountLabel => FormatAmount(AllocatedToCurrentInvoiceAmount);
+
+        internal bool TryGetNetMovement(out decimal movement)
+        {
+            movement = 0m;
+            bool depositSpecified = !string.IsNullOrWhiteSpace(DepositExact);
+            bool withdrawalSpecified = !string.IsNullOrWhiteSpace(WithdrawalExact);
+            bool depositValid = TryParseExact(DepositExact, out decimal deposit);
+            bool withdrawalValid = TryParseExact(WithdrawalExact, out decimal withdrawal);
+            if ((depositSpecified && !depositValid) || (withdrawalSpecified && !withdrawalValid) || deposit < 0m || withdrawal < 0m)
+                return false;
+            if (deposit > 0m && withdrawal > 0m) return false;
+            if (deposit > 0m || withdrawal > 0m)
+            {
+                movement = deposit - withdrawal;
+                return true;
+            }
+            if (HasAmount)
+            {
+                if (Direction == "credit") movement = Amount;
+                else if (Direction == "debit") movement = -Amount;
+                else return false;
+                return true;
+            }
+            return (depositSpecified || withdrawalSpecified) && deposit == 0m && withdrawal == 0m;
+        }
+
+        private string MovementAmountLabel(string exact, string direction)
+        {
+            if (TryParseExact(exact, out decimal value))
+            {
+                if (value == 0m && HasAmount && Direction == direction) return AmountLabel;
+                return FormatAmount(value);
+            }
+            return HasAmount && Direction == direction ? AmountLabel : FormatExact(exact);
+        }
 
         private static bool IsValidTime(string value)
         {
@@ -104,12 +142,21 @@ namespace MazandashtInvoiceStudio.Models
                 CultureInfo.InvariantCulture, out TimeSpan parsed) && parsed >= TimeSpan.Zero && parsed < TimeSpan.FromDays(1);
         }
 
+        private static bool TryParseExact(string exact, out decimal value)
+        {
+            return decimal.TryParse(exact, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
+
         private static string FormatExact(string exact)
         {
-            if (string.IsNullOrWhiteSpace(exact)) return "";
-            decimal value;
-            if (!decimal.TryParse(exact, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return "";
-            string formatted = value.ToString("#,0.############################", CultureInfo.InvariantCulture).Replace('.', '٫');
+            if (!TryParseExact(exact, out decimal value)) return "";
+            return FormatAmount(value);
+        }
+
+        private static string FormatAmount(decimal value)
+        {
+            string formatted = value.ToString("#,0.############################", CultureInfo.InvariantCulture)
+                .Replace(",", "٬").Replace('.', '٫');
             return PersianText.Digits(formatted);
         }
     }

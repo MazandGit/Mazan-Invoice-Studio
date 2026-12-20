@@ -19,17 +19,18 @@ namespace MazandashtInvoiceStudio
 {
     public sealed class BasketTransactionColumnMapping : INotifyPropertyChanged
     {
-        private string targetKey = BasketTransactionImportWizard.ExtraFieldKey;
-        public string SourceHeader { get; set; } = "";
-        public string TargetKey
+        private string sourceHeader = "";
+        public string TargetKey { get; set; } = "";
+        public string TargetLabel { get; set; } = "";
+        public string SourceHeader
         {
-            get => targetKey;
+            get => sourceHeader;
             set
             {
-                string next = value ?? BasketTransactionImportWizard.ExtraFieldKey;
-                if (targetKey == next) return;
-                targetKey = next;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TargetKey)));
+                string next = value ?? "";
+                if (sourceHeader == next) return;
+                sourceHeader = next;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SourceHeader)));
             }
         }
         public event PropertyChangedEventHandler PropertyChanged;
@@ -42,7 +43,7 @@ namespace MazandashtInvoiceStudio
     }
 
     /// <summary>Review-first importer for one or more sheets from a local CSV/XLSX file.</summary>
-    public sealed class BasketTransactionImportWindow : Window
+    public sealed class BasketTransactionImportWindow : WorkspaceView
     {
         private sealed class ChoiceItem
         {
@@ -86,6 +87,7 @@ namespace MazandashtInvoiceStudio
         private readonly ComboBox delimiterBox;
         private readonly ComboBox encodingBox;
         private readonly ComboBox numberFormatBox;
+        private readonly CheckBox evaluateFormulasBox;
         private readonly DataGrid mappingGrid;
         private readonly DataGrid previewGrid;
         private readonly ObservableCollection<BasketTransactionColumnMapping> mappingRows = new ObservableCollection<BasketTransactionColumnMapping>();
@@ -104,10 +106,12 @@ namespace MazandashtInvoiceStudio
         private BasketTransactionImportPlan plan;
         private string mappingSignature = "";
         private bool loading;
+        private bool previewQueued;
         private bool batchReviewed;
         private string batchAnalysisHash = "";
 
         public BasketTransactionImportResult Result { get; private set; }
+        internal event Action<BasketTransactionImportResult> ImportCompleted;
         internal DataGrid PreviewGrid => previewGrid;
         internal DataGrid MappingGrid => mappingGrid;
         internal ListBox StagedSheets => stagedSheets;
@@ -124,12 +128,9 @@ namespace MazandashtInvoiceStudio
             if (!new[] { ".xlsx", ".csv" }.Contains(extension, StringComparer.OrdinalIgnoreCase))
                 throw new FormatException("فقط فایل‌های XLSX و CSV پشتیبانی می‌شوند.");
 
-            Title = "واردسازی دفتر گردش سبد · نگاشت و بازبینی";
-            Width = 1320;
-            Height = 890;
-            MinWidth = 1000;
-            MinHeight = 700;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Caption = "واردسازی دفتر گردش سبد · نگاشت و بازبینی";
+            MinWidth = 820;
+            MinHeight = 460;
             FlowDirection = FlowDirection.RightToLeft;
             Background = Brush("#F4F7F5");
 
@@ -150,7 +151,7 @@ namespace MazandashtInvoiceStudio
             });
             settings.Children.Add(new TextBlock
             {
-                Text = "دفتر مستقل و خنثی است: مقدار Qty به‌تنهایی تعداد سبد نیست؛ واحد پول، مانده، جهت مالی و حساب از روی نام فایل یا شیت حدس زده نمی‌شوند. ردیف ناقص همراه هشدار و مقادیر خام مبدأ قابل نگهداری است؛ هیچ فاکتور، پرداخت، تراکنش بانکی یا موجودی کاتالوگ ساخته یا تغییر نمی‌شود.",
+                Text = "دفتر مستقل و خنثی است: مقدار Qty به‌تنهایی تعداد سبد نیست؛ واحد پول و جهت مالی حدس زده نمی‌شود. فیلدهای مقصد دفتر ثابت‌اند؛ برای هر فیلد ستون مبدأ را از فهرست انتخاب کنید و پیش‌نمایش همان لحظه بازسازی می‌شود. فرمول‌های Excel، متن فارسی و مقادیر خام در پیش‌نمایش قابل بازبینی‌اند؛ هیچ فاکتور یا پرداخت ساخته نمی‌شود.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = Brush("#405C50"),
                 Margin = new Thickness(3, 0, 3, 5)
@@ -224,6 +225,15 @@ namespace MazandashtInvoiceStudio
             };
             numberFormatBox.SelectedValue = BasketTransactionImportWizard.NumberFormatUnknown;
             rowThree.Children.Add(numberFormatBox);
+            evaluateFormulasBox = new CheckBox
+            {
+                Content = "محاسبهٔ نتیجهٔ فرمول‌های Excel",
+                IsChecked = true,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(5),
+                ToolTip = "در حالت فعال، نتیجهٔ قابل‌محاسبهٔ فرمول‌ها خوانده می‌شود؛ فرمول خطادار در پیش‌نمایش مشخص خواهد شد."
+            };
+            rowThree.Children.Add(evaluateFormulasBox);
             previewButton = new Button { Content = "ساخت پیش‌نمایش شیت", MinWidth = 165, Margin = new Thickness(4) };
             rowThree.Children.Add(previewButton);
             settings.Children.Add(rowThree);
@@ -239,16 +249,14 @@ namespace MazandashtInvoiceStudio
             };
             mappingGrid.Columns.Add(new DataGridTextColumn
             {
-                Header = "سرستون مبدأ", Binding = new Binding(nameof(BasketTransactionColumnMapping.SourceHeader)), IsReadOnly = true,
-                Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 220
+                Header = "فیلد ثابت دفتر سبد", Binding = new Binding(nameof(BasketTransactionColumnMapping.TargetLabel)), IsReadOnly = true,
+                Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 240
             });
-            BasketTransactionMappingTarget[] targets = BasketTransactionImportWizard.MappingTargets
-                .Select(pair => new BasketTransactionMappingTarget { Key = pair.Key, Label = pair.Value }).ToArray();
             mappingGrid.Columns.Add(new DataGridComboBoxColumn
             {
-                Header = "مقصد / نگهداری بدون تفسیر", ItemsSource = targets, DisplayMemberPath = nameof(BasketTransactionMappingTarget.Label),
-                SelectedValuePath = nameof(BasketTransactionMappingTarget.Key),
-                SelectedValueBinding = new Binding(nameof(BasketTransactionColumnMapping.TargetKey)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+                Header = "انتخاب ستون مبدأ", ItemsSource = new[] { new BasketTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" } },
+                DisplayMemberPath = nameof(BasketTransactionMappingTarget.Label), SelectedValuePath = nameof(BasketTransactionMappingTarget.Key),
+                SelectedValueBinding = new Binding(nameof(BasketTransactionColumnMapping.SourceHeader)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
                 Width = new DataGridLength(360), MinWidth = 290
             });
             tabs.Items.Add(new TabItem { Header = "۱ · نگاشت ستون‌ها", Content = mappingGrid });
@@ -280,7 +288,7 @@ namespace MazandashtInvoiceStudio
             Grid.SetRow(statusText, 3); root.Children.Add(statusText);
             var footer = new DockPanel { LastChildFill = false, Margin = new Thickness(2) };
             importButton = new Button { Content = "ثبت اتمیک صف…", MinWidth = 160, Margin = new Thickness(4), IsEnabled = false };
-            var closeButton = new Button { Content = "بستن", MinWidth = 92, Margin = new Thickness(4) };
+            var closeButton = new Button { Content = "بازگشت", MinWidth = 92, Margin = new Thickness(4) };
             DockPanel.SetDock(closeButton, Dock.Left); footer.Children.Add(closeButton); DockPanel.SetDock(importButton, Dock.Right); footer.Children.Add(importButton);
             Grid.SetRow(footer, 4); root.Children.Add(footer);
             Content = root;
@@ -291,18 +299,27 @@ namespace MazandashtInvoiceStudio
             removeStageButton.Click += (sender, args) => RemoveStagedSheet();
             clearStagesButton.Click += (sender, args) => ClearStagedSheets();
             importButton.Click += async (sender, args) => await ImportRowsAsync();
-            closeButton.Click += (sender, args) => Close();
+            closeButton.Click += (sender, args) => CloseImportView();
             stagedSheets.SelectionChanged += (sender, args) => removeStageButton.IsEnabled = stagedSheets.SelectedIndex >= 0;
             headerRowBox.TextChanged += InputChanged;
             foreach (ComboBox combo in new[] { sheetBox, operationBox, accountBox, basketBox, quantityUnitBox, currencyBox, delimiterBox, encodingBox, numberFormatBox })
                 combo.SelectionChanged += InputChanged;
-            mappingGrid.CellEditEnding += (sender, args) => Dispatcher.BeginInvoke(new Action(InvalidateCurrentPreview));
+            evaluateFormulasBox.Checked += InputChanged;
+            evaluateFormulasBox.Unchecked += InputChanged;
+            mappingGrid.CellEditEnding += (sender, args) => ScheduleBuildPreview();
 
             loading = true;
             SetDefaultChoice(quantityUnitBox, "نامشخص");
             SetDefaultChoice(currencyBox, "نامشخص");
             loading = false;
             BuildPreview();
+        }
+
+        private void CloseImportView()
+        {
+            var host = Application.Current?.MainWindow as MainWindow;
+            if (host != null) host.CloseInlineSubpage();
+            else Close();
         }
 
         private void BuildPreview()
@@ -317,23 +334,40 @@ namespace MazandashtInvoiceStudio
                     throw new FormatException("ردیف سرستون باید عددی بین ۱ تا ۲۰۰۰۱ باشد.");
                 char delimiter = (delimiterBox.SelectedItem as DelimiterChoice)?.Character ?? ',';
                 string encoding = (encodingBox.SelectedItem as EncodingChoice)?.Name ?? "utf-8";
-                source = CatalogWorkbook.Read(filePath, SelectedSheet(), delimiter, encoding, true, headerRow - 1);
+                source = CatalogWorkbook.Read(filePath, SelectedSheet(), delimiter, encoding, true, headerRow - 1,
+                    evaluateFormulas: evaluateFormulasBox.IsChecked == true);
                 if (source.Rows.Count == 0) throw new FormatException("پس از سرستون، ردیف داده‌ای پیدا نشد.");
 
                 string signature = filePath + "|" + (SelectedSheet() ?? "") + "|" + headerRow.ToString(CultureInfo.InvariantCulture) + "|" +
                     string.Join("|", source.Columns.Cast<DataColumn>().Select(column => column.ColumnName));
-                bool sameSource = string.Equals(signature, mappingSignature, StringComparison.Ordinal) && mappingRows.Count == source.Columns.Count &&
-                    mappingRows.Select((item, index) => item.SourceHeader == source.Columns[index].ColumnName).All(value => value);
+                KeyValuePair<string, string>[] destinations = BasketTransactionImportWizard.MappingTargets
+                    .Where(pair => pair.Key != BasketTransactionImportWizard.ExtraFieldKey).ToArray();
+                var sourceChoices = new List<BasketTransactionMappingTarget>
+                {
+                    new BasketTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" }
+                };
+                sourceChoices.AddRange(source.Columns.Cast<DataColumn>().Select(column =>
+                    new BasketTransactionMappingTarget { Key = column.ColumnName, Label = column.ColumnName }));
+                ((DataGridComboBoxColumn)mappingGrid.Columns[1]).ItemsSource = sourceChoices;
+
+                bool sameSource = string.Equals(signature, mappingSignature, StringComparison.Ordinal) && mappingRows.Count == destinations.Length;
                 if (!sameSource)
                 {
                     Dictionary<string, string> suggested = BasketTransactionImportWizard.SuggestMapping(source);
+                    Dictionary<string, string> fixedSelections = FixedImportColumnMapping.SuggestDestinations(
+                        destinations, suggested, BasketTransactionImportWizard.ExtraFieldKey);
                     mappingRows.Clear();
-                    foreach (DataColumn column in source.Columns)
-                        mappingRows.Add(new BasketTransactionColumnMapping
+                    foreach (KeyValuePair<string, string> destination in destinations)
+                    {
+                        var row = new BasketTransactionColumnMapping
                         {
-                            SourceHeader = column.ColumnName,
-                            TargetKey = suggested.TryGetValue(column.ColumnName, out string target) ? target : BasketTransactionImportWizard.ExtraFieldKey
-                        });
+                            TargetKey = destination.Key,
+                            TargetLabel = destination.Value,
+                            SourceHeader = fixedSelections[destination.Key]
+                        };
+                        row.PropertyChanged += MappingRow_PropertyChanged;
+                        mappingRows.Add(row);
+                    }
                     mappingSignature = signature;
                     tabs.SelectedIndex = 0;
                 }
@@ -342,7 +376,9 @@ namespace MazandashtInvoiceStudio
                     mappingGrid.CommitEdit(DataGridEditingUnit.Cell, true);
                     mappingGrid.CommitEdit(DataGridEditingUnit.Row, true);
                 }
-                var mapping = mappingRows.ToDictionary(item => item.SourceHeader, item => item.TargetKey, StringComparer.Ordinal);
+                var destinationSelections = mappingRows.ToDictionary(item => item.TargetKey, item => item.SourceHeader, StringComparer.Ordinal);
+                Dictionary<string, string> mapping = FixedImportColumnMapping.ToSourceDestinations(
+                    source, destinationSelections, BasketTransactionImportWizard.ExtraFieldKey);
                 ChoiceItem account = accountBox.SelectedItem as ChoiceItem;
                 ChoiceItem basket = basketBox.SelectedItem as ChoiceItem;
                 string operation = (operationBox.SelectedItem as ChoiceItem)?.Code ?? "";
@@ -443,7 +479,7 @@ namespace MazandashtInvoiceStudio
             string confirmation = "ردیف جدید: " + PersianText.Digits(stagedPlans.Sum(item => item.NewRows).ToString(CultureInfo.InvariantCulture)) +
                 "؛ ردیف ناقص: " + PersianText.Digits(stagedPlans.Sum(item => item.IncompleteRows).ToString(CultureInfo.InvariantCulture)) +
                 ". ردیف ناقص با هشدار و داده خام ثبت می‌شود. هیچ پرداخت یا فاکتوری ساخته نمی‌شود. ادامه می‌دهید؟";
-            if (MessageBox.Show(this, confirmation, "تأیید ثبت دفتر گردش سبد", MessageBoxButton.YesNo,
+            if (UiNotice.Show(confirmation, "تأیید ثبت دفتر گردش سبد", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
             try
@@ -455,7 +491,10 @@ namespace MazandashtInvoiceStudio
                 importButton.IsEnabled = false;
                 statusText.Text = "در حال تهیهٔ پشتیبان و ثبت اتمیک صف…";
                 Result = await Task.Run(() => BasketLedgerService.CommitBatch(batch, expected));
-                DialogResult = true;
+                statusText.Text = "ثبت دفتر با موفقیت انجام شد؛ در حال بازگشت به دفتر گردش سبد…";
+                try { ImportCompleted?.Invoke(Result); }
+                catch (Exception ex) { statusText.Text = "ثبت انجام شد، اما بازخوانی فهرست اصلی ناموفق بود: " + ex.Message; }
+                CloseImportView();
             }
             catch (Exception ex)
             {
@@ -491,7 +530,25 @@ namespace MazandashtInvoiceStudio
         private void InputChanged(object sender, RoutedEventArgs e)
         {
             if (loading) return;
+            if (source == null) InvalidateCurrentPreview();
+            else ScheduleBuildPreview();
+        }
+
+        private void ScheduleBuildPreview()
+        {
+            if (loading || source == null || previewQueued) return;
             InvalidateCurrentPreview();
+            previewQueued = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                previewQueued = false;
+                if (!loading && source != null) BuildPreview();
+            }));
+        }
+
+        private void MappingRow_PropertyChanged(object sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(BasketTransactionColumnMapping.SourceHeader)) ScheduleBuildPreview();
         }
 
         private void InvalidateCurrentPreview()

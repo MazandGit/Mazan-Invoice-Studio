@@ -24,15 +24,15 @@ namespace MazandashtInvoiceStudio
             Catalog.SaveProductCombination(c,alternateBasket,"UI smoke alternate product");
             ReloadCatalog();
             var first=invoice.Lines[0];
-            var primaryProduct=ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            var primaryProduct=ProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
             SetProductComboSelection(primaryProduct);
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             FocusLine(0,0);Pump();
             var rowProductCombo=FindChild<ComboBox>(LinesGrid.Columns[0].GetCellContent(first));
             if(rowProductCombo==null || !rowProductCombo.IsEditable || !rowProductCombo.IsTextSearchEnabled ||
-                !rowProductCombo.Items.Cast<CatalogProduct>().Any(p=>p.CargoId==c && p.BasketId==alternateBasket))
+                !rowProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Any(p=>p.CargoId==c && p.BasketId==alternateBasket))
                 throw new InvalidOperationException("Invoice row product dropdown is not editable or does not list active catalog combinations.");
-            rowProductCombo.SelectedItem=rowProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==alternateBasket);
+            rowProductCombo.SelectedItem=rowProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==alternateBasket);
             Pump();
             if(first.ProductName!="UI smoke alternate product" || first.CargoId!=c || first.BasketId!=alternateBasket ||
                 first.BasketName!="UI smoke alternate basket" || first.TarePerBasket!=0.75m)
@@ -40,7 +40,7 @@ namespace MazandashtInvoiceStudio
             if(!CommitGrid(LinesGrid))throw new InvalidOperationException("Invoice row product dropdown did not commit.");
             FocusLine(0,0);Pump();
             rowProductCombo=FindChild<ComboBox>(LinesGrid.Columns[0].GetCellContent(first));
-            rowProductCombo.SelectedItem=rowProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
+            rowProductCombo.SelectedItem=rowProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
             Pump();
             if(first.ProductName!=primaryProduct.Name || first.BasketId!=b || first.TarePerBasket!=0.5m)
                 throw new InvalidOperationException("Changing the invoice-row product dropdown back did not restore its catalog snapshot.");
@@ -98,7 +98,7 @@ namespace MazandashtInvoiceStudio
             int namedBasket=Catalog.SaveBasket("Named quick-add basket",0.625m);
             Catalog.SaveProductCombination(c,namedBasket,"محصول انتخابی آزمون");ReloadCatalog();
             int beforeAdd=invoice.Lines.Count;
-            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket));
+            SetProductComboSelection(ProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==namedBasket));
             AddSelectedProduct_Click(this,new RoutedEventArgs());Pump();
             var namedLine=invoice.Lines.Last();
             if(invoice.Lines.Count!=beforeAdd+1 || namedLine.ProductName!="محصول انتخابی آزمون" || namedLine.BasketId!=namedBasket || namedLine.TarePerBasket!=0.625m)

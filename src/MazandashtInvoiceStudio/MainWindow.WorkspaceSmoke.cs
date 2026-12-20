@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Services;
+using MazandashtInvoiceStudio.Views;
 namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
@@ -16,21 +17,28 @@ namespace MazandashtInvoiceStudio
         internal void RunWorkspaceSmoke()
         {
             SettingsNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();var tabs=InlineContent.Content as TabControl;
-            if(tabs==null || tabs.Items.Count!=8 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("Base-data navigation did not open the central hub with employee and contact books in its definition section.");
+            if(tabs==null || tabs.Items.Count!=8 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("The settings book did not open its product, data, security and software-preference sections.");
             var navigationButtons=(NavigationScroll.Content as StackPanel)?.Children.OfType<Button>().ToArray();
             string settingsName=System.Windows.Automation.AutomationProperties.GetName(SettingsNavButton);
-            if(navigationButtons==null || navigationButtons.Length!=10 || !navigationButtons.Any(button=>ReferenceEquals(button,SettingsNavButton)) ||
-                navigationButtons.Any(button=>new[]{"ProductNavButton","BasketNavButton","CargoNavButton","TransferNavButton"}.Contains(button.Name)) ||
+            if(navigationButtons==null || navigationButtons.Length!=8 || !navigationButtons.Any(button=>ReferenceEquals(button,SettingsNavButton)) ||
+                navigationButtons.Any(button=>new[]{"ProductNavButton","BasketNavButton","CargoNavButton","TransferNavButton","NewInvoiceNavButton","ArchiveNavButton","JournalNavButton","BankLedgerNavButton","MiscPurchaseLedgerNavButton","UserManagementNavButton","AboutNavButton"}.Contains(button.Name)) ||
+                !navigationButtons.Any(button=>button.Name=="RegistrationNavButton"&&System.Windows.Automation.AutomationProperties.GetName(button).Contains("ثبت")) ||
+                !navigationButtons.Any(button=>button.Name=="InvoiceBookNavButton"&&System.Windows.Automation.AutomationProperties.GetName(button).Contains("دفتر فاکتور")) ||
+                !navigationButtons.Any(button=>button.Name=="FinanceBankBookNavButton"&&System.Windows.Automation.AutomationProperties.GetName(button).Contains("دفتر مالی")) ||
+                !navigationButtons.Any(button=>button.Name=="PurchaseBookNavButton"&&System.Windows.Automation.AutomationProperties.GetName(button).Contains("دفتر خرید")) ||
+                !navigationButtons.Any(button=>button.Name=="EmployeeBookNavButton"&&System.Windows.Automation.AutomationProperties.GetName(button).Contains("دفتر کارکنان")) ||
                 string.IsNullOrWhiteSpace(settingsName) || !settingsName.Contains("اطلاعات پایه"))
-                throw new InvalidOperationException("Catalog shortcuts were not consolidated into the accessible base-data navigation item.");
+                throw new InvalidOperationException("The navigation rail does not consolidate registration or expose the requested books with accessible labels.");
+            RunNavigationBooksSmoke();
+            SettingsNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();tabs=InlineContent.Content as TabControl;
             if(string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) || ReminderManagerButton==null || CalculatorLauncherButton==null)throw new InvalidOperationException("Jalali clock, reminder, or standalone calculator controls did not initialize.");
             if(!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"MazandashtCalculator.exe")))throw new InvalidOperationException("Standalone calculator executable was not bundled beside the invoice workspace.");
             var printSettings=((TabItem)tabs.Items[2]).Content as SettingsWindow;
-            var employeeBook=((TabItem)tabs.Items[6]).Content as EmployeeDirectoryView;
-            var contactBook=((TabItem)tabs.Items[7]).Content as ContactBookView;
-            if(printSettings==null || employeeBook==null || contactBook==null)throw new InvalidOperationException("Print settings, employee registry, and account-backed contact books are missing from the central information hub.");
+            var contactBook=((TabItem)tabs.Items[6]).Content as ContactBookView;
+            var userBook=((TabItem)tabs.Items[7]).Content as UserManagementWindow;
+            if(printSettings==null || contactBook==null || userBook==null)throw new InvalidOperationException("Print settings, account-backed contact book, or managed-user settings are missing from the settings book.");
             printSettings.RunPrintSettingsUiSmoke();
-            employeeBook.RunEmployeeUiSmoke();contactBook.RunContactBookUiSmoke();
+            var employeeBook=new EmployeeDirectoryView();employeeBook.RunEmployeeUiSmoke();contactBook.RunContactBookUiSmoke();
             DependencyObject weighbridgeParent=QuickInvoiceWeighbridgeRowButton;
             while(weighbridgeParent!=null && !ReferenceEquals(weighbridgeParent,ControlFields))weighbridgeParent=System.Windows.LogicalTreeHelper.GetParent(weighbridgeParent);
             if(ReferenceEquals(weighbridgeParent,ControlFields) || !ReferenceEquals(InvoiceWeighbridgePanel.Parent,LinesGrid.Parent))
@@ -125,6 +133,67 @@ namespace MazandashtInvoiceStudio
             if(!AmountWordsSummary.Text.Contains(invoice.Options.Currency))throw new InvalidOperationException("Money in words not displayed.");
             SaveWorkspaceImage("v06-workspace.png");ShowSettingsHub(0);Pump();SaveWorkspaceImage("v06-base-data.png");InlineClose_Click(this,new RoutedEventArgs());
         }
+        private void RunNavigationBooksSmoke()
+        {
+            RegistrationNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            var registration=InlineContent.Content as TabControl;
+            var registrations=registration?.Items.Count>0?((TabItem)registration.Items[0]).Content as UniformGrid:null;
+            if(registration==null||registration.Name!="RegistrationWorkflowTabs"||registration.Items.Count!=3||registrations==null||registrations.Children.Count<7||
+                registrations.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("فاکتور فروش"))||
+                registrations.Children.OfType<Button>().All(button=>!(System.Windows.Automation.AutomationProperties.GetName(button)??"").Contains("باسکول")))
+                throw new InvalidOperationException("The single registration navigation entry does not centralize daily entry actions and batch imports.");
+            InlineClose_Click(this,new RoutedEventArgs());
+
+            InvoiceBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            var invoiceBook=InlineContent.Content as TabControl;
+            var invoiceList=invoiceBook?.Items.Count>0?((TabItem)invoiceBook.Items[0]).Content as DockPanel:null;
+            var invoiceGrid=invoiceList?.Children.OfType<DataGrid>().FirstOrDefault();
+            var invoiceAnalysis=invoiceBook?.Items.Count>1?((TabItem)invoiceBook.Items[1]).Content as TabControl:null;
+            if(invoiceBook==null||invoiceBook.Items.Count!=2||invoiceGrid?.ItemsSource==null||invoiceAnalysis?.Items.Count!=2||
+                !invoiceGrid.Name.Equals("InvoiceBookGrid",StringComparison.Ordinal))
+                throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly/product analysis tabs.");
+            InlineClose_Click(this,new RoutedEventArgs());
+
+            FinanceBankBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            var financeBook=InlineContent.Content as TabControl;
+            if(financeBook==null||financeBook.Items.Count!=4||!(((TabItem)financeBook.Items[0]).Content is DockPanel)||
+                !(((TabItem)financeBook.Items[1]).Content is DockPanel)||!(((TabItem)financeBook.Items[2]).Content is TabControl)||
+                !(((TabItem)financeBook.Items[3]).Content is FrameworkElement))
+                throw new InvalidOperationException("The financial and bank book did not combine its journal, bank ledger and analytical reports.");
+            var bankGrid=((DockPanel)((TabItem)financeBook.Items[1]).Content).Children.OfType<DataGrid>()
+                .SingleOrDefault(grid=>grid.Name=="BankTransactionManagerGrid");
+            string[] bankHeaders={"تاریخ","ساعت","نوع عملیات","طرف حساب","گروه","زیرگروه","مبلغ برداشت","مبلغ واریز","مانده محاسباتی"};
+            string[] bankBindings={"DateLabel","TimeLabel","OperationType","CustomerName","GroupName","SubgroupName","WithdrawalLabel","DepositLabel","CalculatedBalanceLabel"};
+            string[] actualBankHeaders=bankGrid?.Columns.Take(bankHeaders.Length).Select(column=>Convert.ToString(column.Header)).ToArray();
+            string[] actualBankBindings=bankGrid?.Columns.Take(bankBindings.Length).OfType<DataGridTextColumn>()
+                .Select(column=>(column.Binding as System.Windows.Data.Binding)?.Path?.Path).ToArray();
+            if(bankGrid==null||actualBankHeaders==null||actualBankHeaders.Length!=bankHeaders.Length||
+                !bankHeaders.SequenceEqual(actualBankHeaders)||actualBankBindings==null||!bankBindings.SequenceEqual(actualBankBindings))
+                throw new InvalidOperationException("Bank transaction table must start with date, time, operation, counterparty, group, subgroup, withdrawal, deposit and calculated balance.");
+            WaitForImport(()=>journalLoading!=null&&journalLoading.IsCompleted);
+            InlineClose_Click(this,new RoutedEventArgs());
+
+            PurchaseBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            var purchaseBook=InlineContent.Content as TabControl;
+            if(purchaseBook==null||purchaseBook.Items.Count!=4||!(((TabItem)purchaseBook.Items[0]).Content is DockPanel)||
+                !(((TabItem)purchaseBook.Items[1]).Content is MiscellaneousPurchaseView)||!(((TabItem)purchaseBook.Items[2]).Content is BasketLedgerWindow)||
+                !(((TabItem)purchaseBook.Items[3]).Content is TabControl))
+                throw new InvalidOperationException("The purchase book did not combine invoice, miscellaneous-purchase, basket and analysis views.");
+            InlineClose_Click(this,new RoutedEventArgs());
+
+            EmployeeBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="دفتر کارکنان")
+                throw new InvalidOperationException("The employee register is not available as a dedicated navigation book.");
+            InlineClose_Click(this,new RoutedEventArgs());
+
+            HelpNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            var help=InlineContent.Content as TabControl;
+            if(help==null||help.Name!="HelpBrandingTabs"||help.Items.Count!=3||!ReferenceEquals(((TabItem)help.Items[2]).Content,mindMazanAboutView)||
+                !InlineTitle.Text.Contains("راهنما")||!InlineTitle.Text.Contains("MindMazan"))
+                throw new InvalidOperationException("Help, software promotion, branding and developer information were not combined into one book.");
+            InlineClose_Click(this,new RoutedEventArgs());
+        }
+
         private void SaveWorkspaceImage(string name)
         {var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(this);using(var output=File.Create(Path.Combine(Database.DataDirectory,name))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));png.Save(output);}}
     }

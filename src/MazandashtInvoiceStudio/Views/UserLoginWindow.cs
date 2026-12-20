@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio.Views
         private readonly PasswordBox confirmationBox;
         private readonly TextBlock statusText;
         private readonly Button submitButton;
+        private readonly UIElement loginContent;
 
         public UserLoginWindow()
         {
@@ -115,7 +116,8 @@ namespace MazandashtInvoiceStudio.Views
             cancel.Click += (sender, args) => { DialogResult = false; };
             actions.Children.Add(cancel);
             Grid.SetRow(actions, 5); root.Children.Add(actions);
-            Content = root;
+            loginContent = root;
+            Content = loginContent;
 
             Loaded += (sender, args) => { if (firstRun) passwordBox.Focus(); else usernameBox.Focus(); };
             passwordBox.KeyDown += (sender, args) =>
@@ -139,9 +141,9 @@ namespace MazandashtInvoiceStudio.Views
                     if (!string.Equals(passwordBox.Password, confirmationBox.Password, StringComparison.Ordinal))
                         throw new ArgumentException("گذرواژه و تکرار آن یکسان نیست.");
                     UserCredentialResult created = UserSecurityService.CreateFirstAdministrator(usernameBox.Text, displayNameBox.Text, passwordBox.Password);
-                    RecoveryCodeWindow.ShowCode(this, created.RecoveryCode,
-                        "این کد فقط همین‌بار نمایش داده می‌شود. آن را در محل امن خارج از این دستگاه ذخیره کنید.");
-                    DialogResult = true;
+                    ShowRecoveryCode(created.RecoveryCode,
+                        "این کد فقط همین‌بار نمایش داده می‌شود. آن را در محل امن خارج از این دستگاه ذخیره کنید.",
+                        () => DialogResult = true);
                     return;
                 }
 
@@ -155,13 +157,22 @@ namespace MazandashtInvoiceStudio.Views
 
         private void Recover_Click(object sender, RoutedEventArgs e)
         {
-            var recovery = new PasswordRecoveryWindow { Owner = this };
-            if (recovery.ShowDialog() == true)
+            var recovery = new PasswordRecoveryView();
+            recovery.Completed += (succeeded, replacementCode) =>
             {
-                RecoveryCodeWindow.ShowCode(this, recovery.ReplacementRecoveryCode,
-                    "گذرواژه بازنشانی شد. کد بازیابی تازه فقط یک‌بار نمایش داده می‌شود؛ آن را در محل امن ذخیره کنید.");
-                DialogResult = true;
-            }
+                if (!succeeded) { Content = loginContent; usernameBox.Focus(); return; }
+                ShowRecoveryCode(replacementCode,
+                    "گذرواژه بازنشانی شد. کد بازیابی تازه فقط یک‌بار نمایش داده می‌شود؛ آن را در محل امن ذخیره کنید.",
+                    () => DialogResult = true);
+            };
+            Content = recovery;
+        }
+
+        private void ShowRecoveryCode(string code, string message, Action acknowledged)
+        {
+            var view = new RecoveryCodeView(code, message);
+            view.Acknowledged += (sender, args) => acknowledged?.Invoke();
+            Content = view;
         }
 
         private static TextBlock Label(string value) => new TextBlock
@@ -172,7 +183,7 @@ namespace MazandashtInvoiceStudio.Views
         private static Brush Brush(string color) => (Brush)new BrushConverter().ConvertFromString(color);
     }
 
-    internal sealed class PasswordRecoveryWindow : Window
+    internal sealed class PasswordRecoveryView : UserControl
     {
         private readonly TextBox username;
         private readonly TextBox code;
@@ -180,13 +191,15 @@ namespace MazandashtInvoiceStudio.Views
         private readonly PasswordBox confirmation;
         private readonly TextBlock status;
         internal string ReplacementRecoveryCode { get; private set; } = "";
+        internal event Action<bool, string> Completed;
 
-        internal PasswordRecoveryWindow()
+        internal PasswordRecoveryView()
         {
-            Title = "بازیابی گذرواژه با کد یک‌باره";
-            Width = 470; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner; FlowDirection = FlowDirection.RightToLeft; Background = Brush("#F3F7F5");
+            FlowDirection = FlowDirection.RightToLeft;
+            Background = Brush("#F3F7F5");
             var root = new StackPanel { Margin = new Thickness(20) };
+            root.Children.Add(new TextBlock { Text = "بازیابی گذرواژه با کد یک‌باره", FontSize = 20, FontWeight = FontWeights.Bold,
+                Foreground = Brush("#164B3D"), Margin = new Thickness(2, 2, 2, 8) });
             root.Children.Add(new TextBlock { Text = "کد بازیابی، یک‌بارمصرف است و پس از موفقیت تعویض می‌شود.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#506B5D"), Margin = new Thickness(2, 2, 2, 9) });
             username = AddText(root, "نام کاربری", false);
             code = AddText(root, "کد بازیابی", true);
@@ -197,9 +210,10 @@ namespace MazandashtInvoiceStudio.Views
             var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
             var reset = new Button { Content = "بازنشانی گذرواژه", MinWidth = 140, Height = 36, Margin = new Thickness(3) };
             reset.Click += Reset_Click; actions.Children.Add(reset);
-            var close = new Button { Content = "انصراف", MinWidth = 80, Height = 36, Margin = new Thickness(3) };
-            close.Click += (sender, args) => { DialogResult = false; }; actions.Children.Add(close);
-            root.Children.Add(actions); Content = root;
+            var back = new Button { Content = "بازگشت به ورود", MinWidth = 100, Height = 36, Margin = new Thickness(3) };
+            back.Click += (sender, args) => Completed?.Invoke(false, null); actions.Children.Add(back);
+            root.Children.Add(actions);
+            Content = root;
         }
 
         private void Reset_Click(object sender, RoutedEventArgs e)
@@ -211,7 +225,7 @@ namespace MazandashtInvoiceStudio.Views
                 UserCredentialResult result = UserSecurityService.ResetPasswordWithRecovery(username.Text, code.Text, nextPassword.Password);
                 if (result == null) { status.Text = "نام کاربری یا کد بازیابی نادرست است."; return; }
                 ReplacementRecoveryCode = result.RecoveryCode;
-                DialogResult = true;
+                Completed?.Invoke(true, ReplacementRecoveryCode);
             }
             catch (Exception ex) { status.Text = ex.Message; }
         }
@@ -235,13 +249,14 @@ namespace MazandashtInvoiceStudio.Views
         private static Brush Brush(string color) => (Brush)new BrushConverter().ConvertFromString(color);
     }
 
-    internal sealed class RecoveryCodeWindow : Window
+    internal sealed class RecoveryCodeView : UserControl
     {
-        private RecoveryCodeWindow(string code, string message)
+        internal event EventHandler Acknowledged;
+
+        internal RecoveryCodeView(string code, string message)
         {
-            Title = "کد بازیابی یک‌باره"; Width = 580; SizeToContent = SizeToContent.Height;
-            ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FlowDirection = FlowDirection.RightToLeft; Background = Brush("#F3F7F5");
+            FlowDirection = FlowDirection.RightToLeft;
+            Background = Brush("#F3F7F5");
             var root = new StackPanel { Margin = new Thickness(20) };
             root.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#354F43"), Margin = new Thickness(2, 2, 2, 10) });
             var value = new TextBox { Text = code ?? "", IsReadOnly = true, FlowDirection = FlowDirection.LeftToRight,
@@ -252,14 +267,8 @@ namespace MazandashtInvoiceStudio.Views
             copy.Click += (sender, args) => { try { Clipboard.SetText(code ?? ""); } catch { } value.SelectAll(); value.Focus(); };
             actions.Children.Add(copy);
             var acknowledge = new Button { Content = "کد را یادداشت کردم", MinWidth = 150, Height = 36, Margin = new Thickness(3), IsDefault = true };
-            acknowledge.Click += (sender, args) => { DialogResult = true; };
+            acknowledge.Click += (sender, args) => Acknowledged?.Invoke(this, EventArgs.Empty);
             actions.Children.Add(acknowledge); root.Children.Add(actions); Content = root;
-        }
-
-        internal static void ShowCode(Window owner, string code, string message)
-        {
-            var window = new RecoveryCodeWindow(code, message) { Owner = owner };
-            window.ShowDialog();
         }
 
         private static Brush Brush(string color) => (Brush)new BrushConverter().ConvertFromString(color);

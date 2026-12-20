@@ -10,7 +10,7 @@ using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio.Views
 {
     /// <summary>Administrator-only local account and role management.</summary>
-    public sealed class UserManagementWindow : Window
+    public sealed class UserManagementWindow : WorkspaceView
     {
         private sealed class RoleChoice
         {
@@ -27,6 +27,9 @@ namespace MazandashtInvoiceStudio.Views
         private readonly CheckBox activeCheck;
         private readonly TextBlock status;
         private readonly Button saveButton;
+        private TextBox recoveryCodeBox;
+        private Button copyRecoveryCodeButton;
+        private WrapPanel recoveryRow;
         private bool loading;
 
         internal DataGrid UsersGrid => usersGrid;
@@ -34,9 +37,8 @@ namespace MazandashtInvoiceStudio.Views
         public UserManagementWindow()
         {
             UserSecurityService.Demand(AppPermission.ManageUsers);
-            Title = "پنل مدیر · کاربران و درخت دسترسی";
-            Width = 980; Height = 700; MinWidth = 760; MinHeight = 560;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Caption = "پنل مدیر · کاربران و درخت دسترسی";
+            MinWidth = 760; MinHeight = 460;
             FlowDirection = FlowDirection.RightToLeft; Background = Brush("#F3F7F5");
 
             var root = new Grid { Margin = new Thickness(14) };
@@ -109,11 +111,22 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(help, 2); Grid.SetColumnSpan(help, 4); editor.Children.Add(help);
             Grid.SetRow(editor, 1); root.Children.Add(editor);
 
-            var footer = new DockPanel { LastChildFill = true, Margin = new Thickness(2) };
-            var close = new Button { Content = "بستن", MinWidth = 88, Height = 34, Margin = new Thickness(3) };
-            close.Click += (sender, args) => Close(); DockPanel.SetDock(close, Dock.Left); footer.Children.Add(close);
+            var footer = new StackPanel { Margin = new Thickness(2) };
             status = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#3D5D4E"), Margin = new Thickness(5) };
             footer.Children.Add(status);
+            recoveryRow = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2), Visibility = Visibility.Collapsed };
+            recoveryCodeBox = new TextBox { MinWidth = 230, MaxWidth = 360, IsReadOnly = true, FlowDirection = FlowDirection.LeftToRight,
+                FontFamily = new FontFamily("Consolas"), FontSize = 15, Padding = new Thickness(7), Margin = new Thickness(3), IsReadOnlyCaretVisible = true };
+            copyRecoveryCodeButton = new Button { Content = "کپی کد بازیابی", MinWidth = 120, Height = 34, Margin = new Thickness(3) };
+            copyRecoveryCodeButton.Click += (sender, args) =>
+            {
+                try { Clipboard.SetText(recoveryCodeBox.Text ?? ""); status.Text = "کد بازیابی کپی شد؛ آن را امن نگهداری کنید."; }
+                catch (Exception ex) { status.Text = "کپی کد انجام نشد: " + ex.Message; }
+            };
+            recoveryRow.Children.Add(new TextBlock { Text = "کد بازیابی یک‌باره:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4) });
+            recoveryRow.Children.Add(recoveryCodeBox);
+            recoveryRow.Children.Add(copyRecoveryCodeButton);
+            footer.Children.Add(recoveryRow);
             Grid.SetRow(footer, 3); root.Children.Add(footer);
             Content = root;
             usersGrid.SelectionChanged += UsersGrid_SelectionChanged;
@@ -140,10 +153,10 @@ namespace MazandashtInvoiceStudio.Views
                     newRole?.Code ?? "viewer", passwordBox.Password);
                 passwordBox.Clear();
                 LoadUsers();
-                RecoveryCodeWindow.ShowCode(this, created.RecoveryCode,
-                    "کد بازیابی برای این حساب فقط یک‌بار نمایش داده می‌شود. آن را به کاربر در محل امن تحویل دهید.");
-                status.Text = "حساب محلی ساخته شد؛ کد بازیابی را امن و خارج از برنامه نگهداری کنید.";
                 BeginNewUser();
+                recoveryCodeBox.Text = created.RecoveryCode;
+                recoveryRow.Visibility = Visibility.Visible;
+                status.Text = "حساب محلی ساخته شد. کد بازیابی فقط یک‌بار نمایش داده می‌شود؛ آن را امن ثبت کنید.";
             }
             catch (Exception ex) { status.Text = ex.Message; }
         }
@@ -154,6 +167,7 @@ namespace MazandashtInvoiceStudio.Views
             loading = true;
             try
             {
+                HideRecoveryCode();
                 usernameBox.Text = user.Username; usernameBox.IsReadOnly = true;
                 displayNameBox.Text = user.DisplayName; displayNameBox.IsReadOnly = true;
                 passwordBox.Clear(); passwordBox.IsEnabled = false;
@@ -177,6 +191,7 @@ namespace MazandashtInvoiceStudio.Views
             loading = true;
             try
             {
+                HideRecoveryCode();
                 usersGrid.SelectedItem = null;
                 usernameBox.Text = ""; usernameBox.IsReadOnly = false;
                 displayNameBox.Text = ""; displayNameBox.IsReadOnly = false;
@@ -186,6 +201,12 @@ namespace MazandashtInvoiceStudio.Views
                 saveButton.Content = "ایجاد حساب"; saveButton.IsEnabled = true;
             }
             finally { loading = false; }
+        }
+
+        private void HideRecoveryCode()
+        {
+            if (recoveryCodeBox != null) recoveryCodeBox.Clear();
+            if (recoveryRow != null) recoveryRow.Visibility = Visibility.Collapsed;
         }
 
         private void AddColumn(string header, string property, double width)

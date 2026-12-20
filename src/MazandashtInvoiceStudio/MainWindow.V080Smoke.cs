@@ -22,7 +22,7 @@ namespace MazandashtInvoiceStudio
             invoice=new Invoice {InvoiceNumber="LAYOUT-080",CustomerName="طرف حساب آزمایشی",CustomerCode="۰۰۰۷",CustomerPhone="۰۹۱۱۰۰۰۰۰۰۰"};
             int b=Catalog.SaveBasket("سبد آبی صادراتی",.625m,null,"#3478B8");int c=Catalog.SaveCargo("پرتقال تامسون",2.75m,45000m);
             Catalog.SaveProductCombination(c,b,"تامسون ممتاز باغ شمال");ReloadCatalog();LoadDraft(invoice);
-            SetProductComboSelection(ProductCombo.Items.Cast<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b));AddSelectedProduct_Click(this,new RoutedEventArgs());
+            SetProductComboSelection(ProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b));AddSelectedProduct_Click(this,new RoutedEventArgs());
             var line=invoice.Lines.Single();line.BasketCount=24;line.GrossWeight=420.5m;
             FocusLine(0,0);Pump();var name=FindChild<TextBox>(LinesGrid.Columns[0].GetCellContent(line));name.Text="تامسون دست‌چین — نام نمایشی سفارش";
             if(!CommitGrid(LinesGrid))throw new InvalidOperationException("Display name edit failed.");

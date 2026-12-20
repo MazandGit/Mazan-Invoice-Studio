@@ -395,7 +395,7 @@ namespace MazandashtInvoiceStudio.Services
                 case SubgroupKey: return "زیرگروه";
                 case DepositKey: return "واریز";
                 case WithdrawalKey: return "برداشت";
-                case BalanceKey: return "مانده حساب";
+                case BalanceKey: return "ماندهٔ مبدأ صورت‌حساب";
                 case DirectAmountKey: return "مبلغ تراکنش";
                 case DirectDirectionKey: return "جهت تراکنش";
                 case ReferenceKey: return "شماره مرجع";

@@ -14,9 +14,13 @@ namespace MazandashtInvoiceStudio
     {
         private bool loadingPolicy;
         private WorkspaceView inlineSourceWindow;
+        private object inlineSubpageReturnContent;
+        private string inlineSubpageReturnTitle;
+        private bool inlineSubpageActive;
         private bool ShowInline(object content,string title)
         {
             if(inlineSourceWindow!=null && !inlineSourceWindow.CanClose())return false;
+            ClearInlineSubpage();
             if(dashboardActive)CancelDashboardFeedRefresh();
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
             if(InlinePanel.Visibility!=Visibility.Visible)returnToDashboard=dashboardActive;
@@ -35,10 +39,33 @@ namespace MazandashtInvoiceStudio
             inlineSourceWindow=window;
             return true;
         }
+        internal bool ShowInlineSubpage(FrameworkElement content,string title)
+        {
+            if(content==null)throw new ArgumentNullException(nameof(content));
+            if(InlinePanel.Visibility!=Visibility.Visible)return ShowInline(content,title);
+            if(inlineSubpageActive)CloseInlineSubpage();
+            object previous=InlineContent.Content;
+            if(previous==null)return ShowInline(content,title);
+            inlineSubpageReturnContent=previous;inlineSubpageReturnTitle=InlineTitle.Text;inlineSubpageActive=true;
+            var layout=new DockPanel {FlowDirection=FlowDirection.RightToLeft,Margin=new Thickness(2)};
+            var toolbar=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(2,0,2,8)};
+            var back=new Button {Content="بازگشت به بخش قبلی",MinWidth=150,MinHeight=34,Margin=new Thickness(3),Padding=new Thickness(10,4,10,4)};
+            back.Click+=(s,e)=>CloseInlineSubpage();
+            toolbar.Children.Add(back);DockPanel.SetDock(toolbar,Dock.Top);layout.Children.Add(toolbar);layout.Children.Add(content);
+            InlineTitle.Text=title;InlineContent.Content=layout;return true;
+        }
+        internal void CloseInlineSubpage()
+        {
+            if(!inlineSubpageActive){InlineClose_Click(this,new RoutedEventArgs());return;}
+            object previous=inlineSubpageReturnContent;string title=inlineSubpageReturnTitle;ClearInlineSubpage();
+            InlineContent.Content=previous;InlineTitle.Text=title;
+        }
+        private void ClearInlineSubpage()
+        {inlineSubpageReturnContent=null;inlineSubpageReturnTitle=null;inlineSubpageActive=false;}
         private bool TryCloseInline()
         {
             if(inlineSourceWindow!=null && !inlineSourceWindow.CanClose())return false;
-            StopInlineAnimation();InlineContent.Content=null;
+            ClearInlineSubpage();StopInlineAnimation();InlineContent.Content=null;
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
             InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();LoadInvoiceBankTransactions();
             return true;

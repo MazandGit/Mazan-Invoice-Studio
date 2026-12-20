@@ -19,7 +19,9 @@ namespace MazandashtInvoiceStudio
                 var panel=new StackPanel {Margin=new Thickness(12)};
                 panel.Children.Add(Label("ثبت پرداخت، وصول چک و اصلاح وضعیت تسویه؛ اقلام و مبالغ فاکتور صادرشده تغییر نمی‌کنند. تاریخ سررسید تعهد است و تاریخ پرداخت/وصول، تاریخ واقعی انجام آن است."));
                 var grid=new DataGrid {ItemsSource=session.Invoice.Payments,AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,MinHeight=240,RowHeight=48,RowStyle=(Style)FindResource("PendingPaymentRowStyle"),CellStyle=(Style)FindResource("PendingPaymentCellStyle")};
-                grid.Columns.Add(new DataGridComboBoxColumn {Header="روش",ItemsSource=PaymentMethods.Items,SelectedItemBinding=new Binding("Method"),Width=100});
+                var paymentMethodStyle=new Style(typeof(ComboBox));
+                paymentMethodStyle.Setters.Add(new EventSetter(ComboBox.SelectionChangedEvent,new SelectionChangedEventHandler(PaymentMethodQuickAdd_SelectionChanged)));
+                grid.Columns.Add(new DataGridComboBoxColumn {Header="روش",ItemsSource=QuickAddItems.WithOption(PaymentMethods.Items,QuickAddItems.CanAdd(QuickAddEntity.PaymentMethod)),EditingElementStyle=paymentMethodStyle,SelectedItemBinding=new Binding("Method"),Width=100});
                 var amountBinding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true};
                 amountBinding.ValidationRules.Add(new LocalizedNumberValidationRule());
                 grid.Columns.Add(new DataGridTextColumn {Header="مبلغ",Binding=amountBinding,Width=120});
