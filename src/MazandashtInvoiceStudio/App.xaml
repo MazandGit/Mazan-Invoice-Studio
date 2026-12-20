@@ -30,6 +30,14 @@
 <DrawingImage x:Key="IconDelete"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M4,6 H20 M9,6 V3 H15 V6 M7,6 L8,21 H16 L17,6 M10,10 V17 M14,10 V17"><GeometryDrawing.Pen><Pen Brush="#A04445" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <DrawingImage x:Key="IconMonitor"><DrawingImage.Drawing><DrawingGroup><GeometryDrawing Geometry="M2,3 H22 V17 H2 Z M9,21 H15 M12,17 V21 M17,8 H7 M14,5 L17,8 14,11"><GeometryDrawing.Pen><Pen Brush="#D4F5E5" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup></DrawingImage.Drawing></DrawingImage>
 <SolidColorBrush x:Key="VisualIconBackground" Color="#263E49"/>
+<SolidColorBrush x:Key="IconDashboardBackground" Color="#176B55"/>
+<SolidColorBrush x:Key="IconEntryBackground" Color="#1D7A5C"/>
+<SolidColorBrush x:Key="IconInvoiceBackground" Color="#315F91"/>
+<SolidColorBrush x:Key="IconFinanceBackground" Color="#176D78"/>
+<SolidColorBrush x:Key="IconPurchaseBackground" Color="#99631F"/>
+<SolidColorBrush x:Key="IconPeopleBackground" Color="#596B98"/>
+<SolidColorBrush x:Key="IconSettingsBackground" Color="#53665B"/>
+<SolidColorBrush x:Key="IconHelpBackground" Color="#32769F"/>
 <SolidColorBrush x:Key="PendingPaymentBackground" Color="#FFF1B8"/>
 <SolidColorBrush x:Key="PendingPaymentForeground" Color="#3D3004"/>
 <SolidColorBrush x:Key="PendingPaymentBorder" Color="#A67D10"/>
@@ -100,8 +108,60 @@
     </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
 </Style>
-    <Style TargetType="{x:Type TabControl}"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CEDFD7"/><Setter Property="Padding" Value="10"/></Style>
-    <Style TargetType="{x:Type TabItem}"><Setter Property="Background" Value="#EDF4F0"/><Setter Property="Foreground" Value="#183B30"/><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="14,10"/><Setter Property="FontFamily" Value="{StaticResource AppFont}"/><Setter Property="FontSize" Value="13"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type TabItem}"><Border x:Name="TabRoot" Background="{TemplateBinding Background}" BorderBrush="#C6D9CF" BorderThickness="1" CornerRadius="8,8,0,0" Padding="{TemplateBinding Padding}"><ContentPresenter x:Name="HeaderContent" ContentSource="Header" RecognizesAccessKey="True" HorizontalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#176B5B"/><Setter TargetName="HeaderContent" Property="TextElement.Foreground" Value="White"/><Setter TargetName="HeaderContent" Property="TextElement.FontWeight" Value="Bold"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="TabRoot" Property="BorderThickness" Value="2"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="{x:Type TabControl}">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#CEDFD7"/>
+      <Setter Property="Padding" Value="10"/>
+    </Style>
+    <Style TargetType="{x:Type TabItem}">
+      <Setter Property="Background" Value="#EDF4F0"/>
+      <Setter Property="Foreground" Value="#183B30"/>
+      <Setter Property="BorderBrush" Value="#88A293"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Margin" Value="3"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="{x:Type TabItem}">
+            <Border x:Name="TabRoot" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1,1,1,0" CornerRadius="8,8,0,0" Padding="{TemplateBinding Padding}">
+              <DockPanel LastChildFill="True">
+                <Border x:Name="TabIdentityMark" DockPanel.Dock="Right" Width="4" Height="18" CornerRadius="2" Background="{TemplateBinding Foreground}" Margin="0,0,8,0"/>
+                <ContentPresenter x:Name="HeaderContent" ContentSource="Header" RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontWeight="{TemplateBinding FontWeight}"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabRoot" Property="Opacity" Value="0.9"/></Trigger>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="TabRoot" Property="BorderThickness" Value="2,2,2,0"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Tag" Value="operations"><Setter Property="Background" Value="#EAF3ED"/><Setter Property="Foreground" Value="#335944"/><Setter Property="BorderBrush" Value="#54856B"/></Trigger>
+        <Trigger Property="Tag" Value="sales"><Setter Property="Background" Value="#EAF4F8"/><Setter Property="Foreground" Value="#28536D"/><Setter Property="BorderBrush" Value="#5A91B1"/></Trigger>
+        <Trigger Property="Tag" Value="purchase"><Setter Property="Background" Value="#FBF1DF"/><Setter Property="Foreground" Value="#78501B"/><Setter Property="BorderBrush" Value="#C08A32"/></Trigger>
+        <Trigger Property="Tag" Value="finance"><Setter Property="Background" Value="#E8F4F4"/><Setter Property="Foreground" Value="#285C62"/><Setter Property="BorderBrush" Value="#4B959A"/></Trigger>
+        <Trigger Property="Tag" Value="people"><Setter Property="Background" Value="#F0EDF7"/><Setter Property="Foreground" Value="#544A72"/><Setter Property="BorderBrush" Value="#8879A6"/></Trigger>
+        <Trigger Property="Tag" Value="settings"><Setter Property="Background" Value="#EEF2ED"/><Setter Property="Foreground" Value="#4F5F51"/><Setter Property="BorderBrush" Value="#7B8D7B"/></Trigger>
+        <Trigger Property="Tag" Value="weighbridge"><Setter Property="Background" Value="#E7F3F5"/><Setter Property="Foreground" Value="#285A66"/><Setter Property="BorderBrush" Value="#4F9AA4"/></Trigger>
+        <Trigger Property="Tag" Value="imports"><Setter Property="Background" Value="#F2ECF6"/><Setter Property="Foreground" Value="#624776"/><Setter Property="BorderBrush" Value="#9676A8"/></Trigger>
+        <Trigger Property="Tag" Value="reports"><Setter Property="Background" Value="#F3EFF8"/><Setter Property="Foreground" Value="#584B70"/><Setter Property="BorderBrush" Value="#8A78A6"/></Trigger>
+        <Trigger Property="Tag" Value="help"><Setter Property="Background" Value="#EEF2F8"/><Setter Property="Foreground" Value="#485A75"/><Setter Property="BorderBrush" Value="#7889A8"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#176B5B"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#176B5B"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="operations"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#176B5B"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#176B5B"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="sales"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#2E6F8D"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#2E6F8D"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="purchase"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#9C6A1E"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#9C6A1E"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="finance"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#176D78"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#176D78"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="people"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#625386"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#625386"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="settings"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#55685A"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#55685A"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="weighbridge"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#287383"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#287383"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="imports"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#76568B"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#76568B"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="reports"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#6C5788"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#6C5788"/></MultiDataTrigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="help"/><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Background" Value="#4E6384"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#4E6384"/></MultiDataTrigger>
+      </Style.Triggers>
+    </Style>
     <SolidColorBrush x:Key="GlassTop" Color="#00FFFFFF"/>
     <SolidColorBrush x:Key="Ink" Color="#172536"/>
     <SolidColorBrush x:Key="Muted" Color="#68788A"/>

@@ -259,7 +259,7 @@ namespace MazandashtInvoiceStudio
                 SelectedValueBinding = new Binding(nameof(BasketTransactionColumnMapping.SourceHeader)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
                 Width = new DataGridLength(360), MinWidth = 290
             });
-            tabs.Items.Add(new TabItem { Header = "۱ · نگاشت ستون‌ها", Content = mappingGrid });
+            tabs.Items.Add(new TabItem { Header = "۱ · نگاشت ستون‌ها", Content = mappingGrid, Tag = "imports" });
 
             previewGrid = new DataGrid
             {
@@ -268,7 +268,7 @@ namespace MazandashtInvoiceStudio
                 RowHeight = 36, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(2)
             };
             previewGrid.AutoGeneratingColumn += PreviewGrid_AutoGeneratingColumn;
-            tabs.Items.Add(new TabItem { Header = "۲ · پیش‌نمایش و مقادیر خام", Content = previewGrid });
+            tabs.Items.Add(new TabItem { Header = "۲ · پیش‌نمایش و مقادیر خام", Content = previewGrid, Tag = "imports" });
             Grid.SetRow(tabs, 1);
             root.Children.Add(tabs);
 

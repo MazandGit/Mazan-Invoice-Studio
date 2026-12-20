@@ -18,6 +18,11 @@ namespace MazandashtInvoiceStudio
         {
             SettingsNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();var tabs=InlineContent.Content as TabControl;
             if(tabs==null || tabs.Items.Count!=8 || tabs.SelectedIndex!=0 || Application.Current.Windows.Count!=1)throw new InvalidOperationException("The settings book did not open its product, data, security and software-preference sections.");
+            string[] tabIdentities=tabs.Items.OfType<TabItem>().Select(tab=>Convert.ToString(tab.Tag)).ToArray();
+            Style tabStyle=Application.Current.Resources[typeof(TabItem)] as Style;
+            if(tabIdentities.Any(string.IsNullOrWhiteSpace)||!tabIdentities.Contains("settings")||!tabIdentities.Contains("imports")||!tabIdentities.Contains("people")||
+                tabStyle==null||!tabStyle.Triggers.OfType<Trigger>().Any(trigger=>trigger.Property==FrameworkElement.TagProperty)||!tabStyle.Triggers.OfType<MultiDataTrigger>().Any())
+                throw new InvalidOperationException("Tabs must carry semantic identities and use the shared category-colored tab style.");
             var navigationButtons=(NavigationScroll.Content as StackPanel)?.Children.OfType<Button>().ToArray();
             string settingsName=System.Windows.Automation.AutomationProperties.GetName(SettingsNavButton);
             if(navigationButtons==null || navigationButtons.Length!=8 || !navigationButtons.Any(button=>ReferenceEquals(button,SettingsNavButton)) ||

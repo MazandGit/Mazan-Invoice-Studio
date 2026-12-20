@@ -51,7 +51,7 @@ namespace MazandashtInvoiceStudio.Services
             new WeighbridgeColumnDefinition { Key="WEIGH.RECEIPT_NUMBER", Title="شماره سند", DataType="Text", Width=18, PrintOrder=4,
                 Aliases=new[]{"WEIGH.RECEIPT_NUMBER","Doc No.","Doc No","شماره سند","شماره قبض","TicketNumber","ReceiptNumber","قبض باسکول"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.OPERATION_DISPLAY", Title="نوع عملیات", DataType="Code", Required=true, ListCode="BASE.Operations", Width=22, PrintOrder=5,
-                Aliases=new[]{"WEIGH.OPERATION_DISPLAY","Operation","نوع عملیات","عملیات","OperationCode","خرید","فروش","ورودی بار","خروجی بار"} },
+                Aliases=new[]{"WEIGH.OPERATION_DISPLAY","Operation","نوع عملیات","عملیات","OperationCode","خرید","فروش","ورودی بار","خروجی بار","درآمد","انعام","income","revenue","tip","tips","gratuity"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.DIRECTION_DISPLAY", Title="جهت (خودکار)", DataType="Text", Computed=true, Editable=false, Width=18, PrintOrder=6,
                 Aliases=new[]{"WEIGH.DIRECTION_DISPLAY","Direction","جهت","جهت (خودکار)","ورود","خروج"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.PRODUCT_GROUP_DISPLAY", Title="گروه خرید / فروش", DataType="Code", ListCode="BASE.MainGroups", Width=22, PrintOrder=7,
@@ -192,6 +192,14 @@ namespace MazandashtInvoiceStudio.Services
             string normalized = NormalizeHeader(header);
             WeighbridgeColumnDefinition definition;
             return normalized.Length > 0 && ByAlias.TryGetValue(normalized, out definition) ? definition : null;
+        }
+
+        public static bool AllowsAmountForOperation(string operationDisplay)
+        {
+            string operation = NormalizeHeader(operationDisplay);
+            return operation == NormalizeHeader("درآمد") || operation == NormalizeHeader("انعام") ||
+                operation == "income" || operation == "revenue" || operation == "tip" ||
+                operation == "tips" || operation == "gratuity";
         }
 
         public static string NormalizeHeader(string text)

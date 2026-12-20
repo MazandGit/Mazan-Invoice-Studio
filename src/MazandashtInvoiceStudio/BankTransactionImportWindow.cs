@@ -211,8 +211,8 @@ namespace MazandashtInvoiceStudio
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
-            tabs.Items.Add(new TabItem { Header = "نگاشت ستون‌های فایل", Content = mappingGrid });
-            tabs.Items.Add(new TabItem { Header = "پیش‌نمایش ردیف‌ها", Content = previewGrid });
+            tabs.Items.Add(new TabItem { Header = "نگاشت ستون‌های فایل", Content = mappingGrid, Tag = "imports" });
+            tabs.Items.Add(new TabItem { Header = "پیش‌نمایش ردیف‌ها", Content = previewGrid, Tag = "imports" });
             Grid.SetRow(tabs, 1);
             root.Children.Add(tabs);
 

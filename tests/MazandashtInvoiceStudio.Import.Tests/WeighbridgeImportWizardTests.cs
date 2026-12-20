@@ -96,6 +96,40 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void AmountIsAcceptedOnlyForIncomeAndTipOperations()
+        {
+            var income = StandardRows(ValidRow());
+            income.Columns.Add("Amount");
+            income.Rows[0]["Operation"] = "income";
+            income.Rows[0]["Amount"] = "۱۲۵۰۰۰";
+            var incomePlan = WeighbridgeImportWizard.BuildPreview(income, WeighbridgeImportWizard.SuggestMapping(income));
+            Assert.IsFalse(incomePlan.HasErrors, string.Join(" | ", incomePlan.Preview.Rows.Cast<DataRow>().Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn]))));
+            Assert.AreEqual("درآمد", incomePlan.ResolvedRows.Rows[0][Column("WEIGH.OPERATION_DISPLAY")]);
+            Assert.AreEqual("125000", incomePlan.ResolvedRows.Rows[0][Column("WEIGH.AMOUNT_IRR")]);
+
+            var tip = StandardRows(ValidRow());
+            tip.Columns.Add("Amount");
+            tip.Rows[0]["Operation"] = "انعام";
+            tip.Rows[0]["Amount"] = "۵۰۰۰";
+            var tipPlan = WeighbridgeImportWizard.BuildPreview(tip, WeighbridgeImportWizard.SuggestMapping(tip));
+            Assert.IsFalse(tipPlan.HasErrors, string.Join(" | ", tipPlan.Preview.Rows.Cast<DataRow>().Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn]))));
+            Assert.AreEqual("5000", tipPlan.ResolvedRows.Rows[0][Column("WEIGH.AMOUNT_IRR")]);
+
+            var sale = StandardRows(ValidRow());
+            sale.Columns.Add("Amount");
+            sale.Rows[0]["Operation"] = "فروش";
+            sale.Rows[0]["Amount"] = "۱۰۰۰۰";
+            var salePlan = WeighbridgeImportWizard.BuildPreview(sale, WeighbridgeImportWizard.SuggestMapping(sale));
+            Assert.IsTrue(salePlan.HasErrors);
+            StringAssert.Contains(Convert.ToString(salePlan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "فقط برای عملیات");
+
+            Assert.IsTrue(WeighbridgeColumnCatalog.AllowsAmountForOperation("درآمد"));
+            Assert.IsTrue(WeighbridgeColumnCatalog.AllowsAmountForOperation("انعام"));
+            Assert.IsFalse(WeighbridgeColumnCatalog.AllowsAmountForOperation("خرید"));
+            Assert.IsFalse(WeighbridgeColumnCatalog.AllowsAmountForOperation("فروش"));
+        }
+
+        [TestMethod]
         public void InvalidDateTimeOperationAndWeightAreReportedBeforeAnyImportCanProceed()
         {
             string[] invalid = ValidRow();

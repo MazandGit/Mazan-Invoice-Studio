@@ -54,7 +54,23 @@ namespace MazandashtInvoiceStudio
             WindowState=WindowState.Maximized;
         }
         private void InvoiceWorkspace_Click(object sender,RoutedEventArgs e)=>ShowDashboard();
-        private static TabItem Tab(string title,object content)=>new TabItem {Header=title,Content=content,Padding=new Thickness(12,9,12,9)};
+        private static TabItem Tab(string title,object content)=>Tab(title,content,TabIdentity(title));
+        private static TabItem Tab(string title,object content,string identity)=>new TabItem {Header=title,Content=content,Tag=identity,Padding=new Thickness(12,9,12,9)};
+        private static string TabIdentity(string title)
+        {
+            string value=title??"";
+            if(TabTitleContains(value,"باسکول"))return "weighbridge";
+            if(TabTitleContains(value,"راهنما","معرفی","تبلیغات","نرم‌افزار","طراح"))return "help";
+            if(TabTitleContains(value,"تحلیل","گزارش","روند","ماهانه"))return "reports";
+            if(TabTitleContains(value,"واردسازی","وارد","ورود","نگاشت","پیش‌نمایش","فایل","گروهی"))return "imports";
+            if(TabTitleContains(value,"بانک","مالی","پرداخت","روزنامه","مانده"))return "finance";
+            if(TabTitleContains(value,"گردش سبد","خرید"))return "purchase";
+            if(TabTitleContains(value,"فروش","فاکتور"))return "sales";
+            if(TabTitleContains(value,"کارکن","کاربر","تماس","اشخاص"))return "people";
+            if(TabTitleContains(value,"تنظیم","اطلاعات پایه","محصول","سبد","نوع بار","سربرگ","چاپ","ظاهر","محاسبات","ارتباط","شرکت","کاتالوگ","داده"))return "settings";
+            return "operations";
+        }
+        private static bool TabTitleContains(string title,params string[] terms)=>terms.Any(term=>title.IndexOf(term,StringComparison.Ordinal)>=0);
         private void ShowSettingsHub(int selected=0,int catalog=0)
         {
             var tabs=new TabControl();var definitions=new TabControl();foreach(var schema in CatalogTransfer.Schemas)definitions.Items.Add(Tab(schema.Title,schema.Key=="Accounts" ? AccountEditor() : DefinitionEditor(schema)));definitions.SelectedIndex=catalog;
@@ -476,9 +492,9 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement WeighbridgeTemplateEditor()
         {
             var tabs=new TabControl();
-            tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor()));
+            tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor(),"weighbridge"));
             FrameworkElement ledger=WeighbridgeLedgerEditor();
-            tabs.Items.Add(Tab("دفتر عملیاتی",ledger));
+            tabs.Items.Add(Tab("دفتر عملیاتی",ledger,"weighbridge"));
             tabs.SelectionChanged+=(sender,args)=>
             {
                 if(args.Source==tabs&&tabs.SelectedIndex==1&&ledger.Tag is Action reload)reload();
@@ -492,7 +508,7 @@ namespace MazandashtInvoiceStudio
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
-            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
+            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. مبلغ فقط برای عملیات درآمد و انعام قابل ثبت است؛ ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
             var actions=new WrapPanel {Margin=new Thickness(0,3,0,4)};
             var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند."};
             var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید."};
@@ -516,7 +532,7 @@ namespace MazandashtInvoiceStudio
             grid.Columns.Add(LedgerTextColumn("ساعت","EventTime",82));
             var operationColumn=new DataGridComboBoxColumn
             {
-                Header="نوع عملیات",ItemsSource=new[]{"","خرید","فروش"},SelectedItemBinding=new Binding("OperationDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=100
+                Header="نوع عملیات",ItemsSource=new[]{"","خرید","فروش","درآمد","انعام"},SelectedItemBinding=new Binding("OperationDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=100
             };
             grid.Columns.Add(operationColumn);
             var accountColumn=new DataGridComboBoxColumn
@@ -526,6 +542,17 @@ namespace MazandashtInvoiceStudio
             quickAddContext.AccountColumn=accountColumn;
             accountColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeAccountQuickAdd_SelectionChanged);
             grid.Columns.Add(accountColumn);
+            grid.Columns.Add(LedgerTextColumn("تعداد سبد","BasketCount",86));
+            grid.Columns.Add(LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120));
+            var amountColumn=LedgerTextColumn("مبلغ (ریال)","Amount",128);
+            var amountCellStyle=new Style(typeof(DataGridCell));
+            amountCellStyle.Setters.Add(new Setter(Control.ToolTipProperty,"مبلغ فقط برای عملیات «درآمد» و «انعام» قابل ثبت است."));
+            var amountDisabled=new DataTrigger {Binding=new Binding(nameof(WeighbridgeLedgerUiRow.CanEnterAmount)),Value=false};
+            amountDisabled.Setters.Add(new Setter(Control.BackgroundProperty,new SolidColorBrush(Color.FromRgb(242,245,243))));
+            amountDisabled.Setters.Add(new Setter(UIElement.OpacityProperty,0.62));
+            amountCellStyle.Triggers.Add(amountDisabled);
+            amountColumn.CellStyle=amountCellStyle;
+            grid.Columns.Add(amountColumn);
             var groupColumn=new DataGridComboBoxColumn
             {
                 Header="گروه",SelectedItemBinding=new Binding("ProductGroupDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=110
@@ -541,8 +568,6 @@ namespace MazandashtInvoiceStudio
             quickAddContext.ProductColumn=productColumn;
             productColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeProductQuickAdd_SelectionChanged);
             grid.Columns.Add(productColumn);
-            grid.Columns.Add(LedgerTextColumn("تعداد سبد","BasketCount",86));
-            grid.Columns.Add(LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120));
             grid.Columns.Add(LedgerTextColumn("پلاک ایرانی","VehiclePlate",126));
             var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112,true,BindingMode.OneWay);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
             var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135,true,BindingMode.OneWay);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
@@ -574,7 +599,14 @@ namespace MazandashtInvoiceStudio
             grid.BeginningEdit+=(sender,args)=>
             {
                 var row=args.Row.Item as WeighbridgeLedgerUiRow;
-                if(row==null||!row.IsDraft||args.Column==transportColumn||args.Column==cumulativeColumn||args.Column==statusColumn||args.Column==confirmColumn)
+                if(row==null){args.Cancel=true;return;}
+                if(args.Column==amountColumn&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay))
+                {
+                    args.Cancel=true;
+                    message.Text="ثبت مبلغ فقط برای عملیات «درآمد» و «انعام» مجاز است.";
+                    return;
+                }
+                if(!row.IsDraft||args.Column==transportColumn||args.Column==cumulativeColumn||args.Column==statusColumn||args.Column==confirmColumn)
                     args.Cancel=true;
             };
 
@@ -631,7 +663,7 @@ namespace MazandashtInvoiceStudio
                         RecordId=record.RecordId,IsDraft=false,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
                         ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketCount=record.BasketCount,
-                        GrossWeight=record.GrossWeight,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
+                        GrossWeight=record.GrossWeight,Amount=record.Amount,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
                         HasSettlementImage=record.HasSettlementImage
                     });
@@ -698,7 +730,7 @@ namespace MazandashtInvoiceStudio
                     {
                         EventDateFA=row.EventDateFA,EventTime=row.EventTime,OperationDisplay=row.OperationDisplay,AccountCode=selectedAccount.Code,
                         AccountDisplay=selectedAccount.Name,ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
-                        ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,VehiclePlate=row.VehiclePlate,
+                        ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,Amount=row.Amount,VehiclePlate=row.VehiclePlate,
                         TransportCost=row.TransportCost,Description=row.Description
                     }));
                     popupTarget=null;costPopup.IsOpen=false;loadRowsPreservingDrafts(row);message.Text="ردیف باسکول ثبت شد. پشتیبان پیش از ثبت: "+backup;
@@ -1345,12 +1377,13 @@ namespace MazandashtInvoiceStudio
 
         private sealed class WeighbridgeLedgerUiRow : INotifyPropertyChanged
         {
-            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
+            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",amount="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
             public bool IsDraft {get;set;}
             public bool IsDirty {get;private set;}
             public bool HasSettlementImage {get;set;}
+            public bool CanEnterAmount=>IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
             public bool CanManageSettlement=>!IsDraft&&OperationDisplay=="فروش";
             public string SettlementEvidenceLabel=>HasSettlementImage?"صافی + عکس":"صافی";
             public string StatusDisplay=>IsDraft?"آمادهٔ ورود":WorkflowStatus;
@@ -1362,7 +1395,16 @@ namespace MazandashtInvoiceStudio
             }
             public string EventDateFA {get=>eventDateFA;set=>Set(ref eventDateFA,value,nameof(EventDateFA));}
             public string EventTime {get=>eventTime;set=>Set(ref eventTime,value,nameof(EventTime));}
-            public string OperationDisplay {get=>operationDisplay;set=>Set(ref operationDisplay,value,nameof(OperationDisplay));}
+            public string OperationDisplay
+            {
+                get=>operationDisplay;
+                set
+                {
+                    Set(ref operationDisplay,value,nameof(OperationDisplay));
+                    Changed(nameof(CanEnterAmount));
+                    if(IsDraft&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(operationDisplay)&&!string.IsNullOrWhiteSpace(amount))Amount="";
+                }
+            }
             public string AccountCode {get=>accountCode;set=>Set(ref accountCode,value,nameof(AccountCode));}
             public string AccountDisplay {get=>accountDisplay;set=>Set(ref accountDisplay,value,nameof(AccountDisplay));}
             public string ProductGroupDisplay {get=>productGroupDisplay;set=>Set(ref productGroupDisplay,value,nameof(ProductGroupDisplay));}
@@ -1370,6 +1412,7 @@ namespace MazandashtInvoiceStudio
             public string ProductDisplay {get=>productDisplay;set=>Set(ref productDisplay,value,nameof(ProductDisplay));}
             public string BasketCount {get=>basketCount;set=>Set(ref basketCount,value,nameof(BasketCount));}
             public string GrossWeight {get=>grossWeight;set=>Set(ref grossWeight,value,nameof(GrossWeight));}
+            public string Amount {get=>amount;set=>Set(ref amount,value,nameof(Amount));}
             public string VehiclePlate {get=>vehiclePlate;set=>Set(ref vehiclePlate,value,nameof(VehiclePlate));}
             public string TransportCost {get=>transportCost;set=>Set(ref transportCost,value,nameof(TransportCost));}
             public string CumulativeOutboundWeight {get=>cumulativeOutboundWeight;set=>Set(ref cumulativeOutboundWeight,value,nameof(CumulativeOutboundWeight));}

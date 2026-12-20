@@ -268,6 +268,11 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
 
+                string operationDisplay = Value(row, "WEIGH.OPERATION_DISPLAY");
+                string amount = Value(row, "WEIGH.AMOUNT_IRR");
+                if (amount.Length > 0 && !WeighbridgeColumnCatalog.AllowsAmountForOperation(operationDisplay))
+                    issues.Add("ثبت مبلغ فقط برای عملیات «درآمد» و «انعام» مجاز است.");
+
                 string accountCode = Value(row, "WEIGH.ACCOUNT_CODE");
                 string accountName = Value(row, "WEIGH.ACCOUNT_DISPLAY");
                 if (accountCode.Length == 0 && accountName.Length == 0)
@@ -447,7 +452,9 @@ namespace MazandashtInvoiceStudio.Services
             string compact = WeighbridgeColumnCatalog.NormalizeHeader(normalized);
             if (new[] { "خرید", "ورودی", "ورود", "ورودیبار", "purchase", "purchases", "buy", "in", "input", "inbound", "buyinput" }.Contains(compact)) return "خرید";
             if (new[] { "فروش", "خروجی", "خروج", "خروجیبار", "sale", "sales", "sell", "out", "output", "outbound", "saleoutput" }.Contains(compact)) return "فروش";
-            throw new FormatException("نوع عملیات باید خرید/ورودی یا فروش/خروجی باشد.");
+            if (new[] { "درآمد", "income", "revenue" }.Contains(compact)) return "درآمد";
+            if (new[] { "انعام", "tip", "tips", "gratuity" }.Contains(compact)) return "انعام";
+            throw new FormatException("نوع عملیات باید خرید/ورودی، فروش/خروجی، درآمد یا انعام باشد.");
         }
 
         private static bool TryParseDate(string input, out DateTime date)

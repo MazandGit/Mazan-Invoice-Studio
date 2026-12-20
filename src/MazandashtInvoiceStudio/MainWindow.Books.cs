@@ -108,11 +108,34 @@ namespace MazandashtInvoiceStudio
             return root;
         }
 
+        private Brush IconPlateBackground(string iconKey)
+        {
+            string resourceKey;
+            switch (iconKey)
+            {
+                case "IconInvoice": resourceKey = "IconInvoiceBackground"; break;
+                case "IconAdd":
+                case "IconImport":
+                case "IconJournal": resourceKey = "IconEntryBackground"; break;
+                case "IconBank":
+                case "IconMoney":
+                case "IconCurrency": resourceKey = "IconFinanceBackground"; break;
+                case "IconBasket":
+                case "IconProduct":
+                case "IconCitrus": resourceKey = "IconPurchaseBackground"; break;
+                case "IconPeople": resourceKey = "IconPeopleBackground"; break;
+                case "IconSettings": resourceKey = "IconSettingsBackground"; break;
+                case "IconInfo": resourceKey = "IconHelpBackground"; break;
+                default: resourceKey = "IconDashboardBackground"; break;
+            }
+            return (Brush)FindResource(resourceKey);
+        }
+
         private Button RegistrationCard(string title, string description, string iconKey, Action action)
         {
             var icon = new Border
             {
-                Width = 48, Height = 48, CornerRadius = new CornerRadius(14), Background = BookBrush("#174B3D"),
+                Width = 48, Height = 48, CornerRadius = new CornerRadius(14), Background = IconPlateBackground(iconKey),
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0),
                 Child = new Image { Source = FindResource(iconKey) as ImageSource, Width = 25, Height = 25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };

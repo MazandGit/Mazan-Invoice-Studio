@@ -1,4 +1,4 @@
-<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" StateChanged="MainWindow_StateChanged" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="MindMazan | فاکتور ۳٫۰٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/MindMazanIcon.png" WindowStartupLocation="CenterScreen" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
+<Window Button.Click="NavigationInvoked" Deactivated="NavigationWindow_Deactivated" StateChanged="MainWindow_StateChanged" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:MazandashtInvoiceStudio" x:Class="MazandashtInvoiceStudio.MainWindow" Title="MindMazan | فاکتور ۳٫۰٫۰" Height="900" Width="1440" MinHeight="700" MinWidth="980" Icon="Assets/MindMazan.ico" WindowStartupLocation="CenterScreen" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize" Background="#F1F4F8" FlowDirection="RightToLeft" Language="fa-IR" FontFamily="{StaticResource AppFont}" PreviewKeyDown="ProfessionalKeyDown" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <local:LocalizedNumberConverter x:Key="NumberConverter"/>
     <local:JalaliDateConverter x:Key="JalaliConverter"/>
@@ -24,29 +24,29 @@
           <ScrollViewer x:Name="NavigationScroll" FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center" FlowDirection="RightToLeft">
               <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میزکار و داشبورد" ToolTip="میزکار و داشبورد" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconHome}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconDashboardBackground}"><Image Source="{StaticResource IconHome}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="RegistrationNavButton" Click="RegistrationHub_Click" AutomationProperties.Name="ثبت و ورود داده" ToolTip="ثبت و ورود داده · فاکتور، باسکول، خرید، بانک و ورود گروهی" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconAdd}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconEntryBackground}"><Image Source="{StaticResource IconAdd}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="InvoiceBookNavButton" Click="InvoiceBook_Click" AutomationProperties.Name="دفتر فاکتور" ToolTip="دفتر فاکتور · فهرست، گزارش و تحلیل خرید و فروش" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInvoice}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconInvoiceBackground}"><Image Source="{StaticResource IconInvoice}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="FinanceBankBookNavButton" Click="FinancialBankBook_Click" AutomationProperties.Name="دفتر مالی و بانک" ToolTip="دفتر مالی و بانک · روزنامه، تراکنش‌ها و تحلیل مانده‌ها" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBank}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconFinanceBackground}"><Image Source="{StaticResource IconBank}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="PurchaseBookNavButton" Click="PurchaseBook_Click" AutomationProperties.Name="دفتر خرید" ToolTip="دفتر خرید · فاکتور خرید، خرید متفرقه، گردش سبد و تحلیل" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPurchaseBackground}"><Image Source="{StaticResource IconBasket}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="EmployeeBookNavButton" Click="EmployeeBook_Click" AutomationProperties.Name="دفتر کارکنان" ToolTip="دفتر کارکنان · اطلاعات، سمت، استخدام و حقوق پایه" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconPeople}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPeopleBackground}"><Image Source="{StaticResource IconPeople}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Separator Margin="10,5" Background="#435963"/>
               <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="دفتر تنظیمات و اطلاعات پایه" ToolTip="دفتر تنظیمات · محصولات و زیرمجموعه‌ها، حساب‌ها، مالیات، چاپ و پشتیبان" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconSettingsBackground}"><Image Source="{StaticResource IconSettings}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="HelpNavButton" Click="About_Click" AutomationProperties.Name="راهنما، معرفی و برندینگ MindMazan" ToolTip="راهنما و اطلاعات نرم‌افزار · معرفی، تبلیغ، برند و طراح" Style="{StaticResource NavigationRailButton}" MouseEnter="NavigationButton_MouseEnter" MouseLeave="NavigationButton_MouseLeave" GotKeyboardFocus="NavigationFocus" LostKeyboardFocus="NavigationFocus">
-                <Border Style="{StaticResource NavigationIconPlate}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconHelpBackground}"><Image Source="{StaticResource IconInfo}" Width="20" Height="20" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
             </StackPanel>
           </ScrollViewer>
@@ -104,8 +104,8 @@
                 </StackPanel>
               </Button>
               <TabControl x:Name="InvoiceKindTabs" Grid.Column="2" SelectedIndex="0" SelectionChanged="InvoiceKindTabs_SelectionChanged" Margin="0" Padding="0" BorderThickness="0" Background="Transparent">
-                <TabItem Header="فروش و دریافت از خریدار"/>
-                <TabItem Header="خرید و پرداخت به فروشنده"/>
+                <TabItem Header="فروش و دریافت از خریدار" Tag="sales"/>
+                <TabItem Header="خرید و پرداخت به فروشنده" Tag="purchase"/>
               </TabControl>
             </Grid>
           </StackPanel>

@@ -200,6 +200,7 @@ namespace MazandashtInvoiceStudio.Services
                 ["WEIGH.PRODUCT_DISPLAY"] = entry.ProductDisplay ?? "",
                 ["WEIGH.BASKET_COUNT"] = entry.BasketCount ?? "",
                 ["WEIGH.GROSS_WEIGHT_KG"] = entry.GrossWeight ?? "",
+                ["WEIGH.AMOUNT_IRR"] = entry.Amount ?? "",
                 ["WEIGH.VEHICLE_PLATE"] = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(entry.VehiclePlate),
                 ["WEIGH.TRANSPORT_COST_IRR"] = entry.TransportCost ?? "",
                 ["WEIGH.DESCRIPTION"] = entry.Description ?? ""

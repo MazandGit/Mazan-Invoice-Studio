@@ -213,7 +213,7 @@ namespace MazandashtInvoiceStudio
             weighPanel.Children.Add(weighActions);
             weighPanel.Children.Add(weighStatus);
             weighPanel.Children.Add(weighGrid);
-            tabs.Items.Add(new TabItem { Header = "ردیف‌های دفتر باسکول", Content = weighPanel });
+            tabs.Items.Add(Tab("ردیف‌های دفتر باسکول", weighPanel, "weighbridge"));
 
             var paymentGrid = new DataGrid
             {
@@ -284,9 +284,9 @@ namespace MazandashtInvoiceStudio
             bankPanel.Children.Add(bankGrid);
 
             var paymentSourceTabs = new TabControl();
-            paymentSourceTabs.Items.Add(new TabItem { Header = "پرداخت‌های درون فاکتورها", Content = paymentPanel });
-            paymentSourceTabs.Items.Add(new TabItem { Header = "دفتر تراکنش‌های بانکی", Content = bankPanel });
-            tabs.Items.Add(new TabItem { Header = "پرداخت‌های در انتظار / نامشخص", Content = paymentSourceTabs });
+            paymentSourceTabs.Items.Add(Tab("پرداخت‌های درون فاکتورها", paymentPanel, "finance"));
+            paymentSourceTabs.Items.Add(Tab("دفتر تراکنش‌های بانکی", bankPanel, "finance"));
+            tabs.Items.Add(Tab("پرداخت‌های در انتظار / نامشخص", paymentSourceTabs, "finance"));
             Grid.SetRow(tabs, 1);
             root.Children.Add(tabs);
 
