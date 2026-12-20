@@ -119,6 +119,7 @@ namespace MazandashtInvoiceStudio
                     ()=>"Weighbridge read task="+weighReading.Status+"; dispatcher shutdown="+weighbridgeImport.Dispatcher.HasShutdownStarted+
                         "; panel enabled="+weighbridgeImport.IsEnabled+
                         "; messages="+string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text)),60);
+                string weighReadStatus=string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text));
                 App.SetSmokeProgress("v1.1: weighbridge table read completed");
                 if(weighReading.IsFaulted)throw weighReading.Exception;
                 buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
@@ -130,7 +131,7 @@ namespace MazandashtInvoiceStudio
                         "; ErrorRows="+weighPlan.ErrorRows+"; ValidRows="+weighPlan.ValidRows+"; CanCommit="+weighPlan.CanCommit+
                         "; GlobalErrors="+string.Join(" | ",weighPlan.GlobalErrors)+
                         "; RowIssues="+string.Join(" | ",weighPlan.Preview.Rows.Cast<System.Data.DataRow>().Select(row=>Convert.ToString(row[WeighbridgeImportWizard.StatusColumn])+": "+Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])));
-                    details+="; CommitEnabled="+commitWeighbridge.IsEnabled+"; StageEnabled="+stageWeighbridge.IsEnabled+
+                    details+="; ReadStatus="+weighReadStatus+"; CommitEnabled="+commitWeighbridge.IsEnabled+"; StageEnabled="+stageWeighbridge.IsEnabled+
                         "; ValidateEnabled="+validateWeighbridge.IsEnabled+"; Messages="+
                         string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text));
                     throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate. "+details);
