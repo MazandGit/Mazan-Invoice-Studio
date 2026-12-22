@@ -135,7 +135,7 @@ namespace MazandashtInvoiceStudio.Services
                 BasketNameSnapshot = basket.Name, QuantityExact = "5", QuantityUnit = "سبد", UnitPriceExact = "2500"
             };
             BasketLedgerService.SaveEntry(actualBasketPurchase);
-            Assert(actualBasketPurchase.IsCountMovement && actualBasketPurchase.MovementLabel == "+5 سبد" &&
+            Assert(actualBasketPurchase.IsCountMovement && actualBasketPurchase.MovementLabel == "+۵ سبد" &&
                 actualBasketPurchase.UnitPriceExact == "2500",
                 "An explicitly recorded physical basket purchase should increase the basket count; fruit purchased in transport baskets is not this event.");
 
