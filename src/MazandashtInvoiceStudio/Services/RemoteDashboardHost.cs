@@ -753,7 +753,17 @@ namespace MazandashtInvoiceStudio.Services
                 DateTimeOffset notBefore = DateTimeOffset.UtcNow.AddMinutes(-5);
                 DateTimeOffset notAfter = DateTimeOffset.UtcNow.AddYears(2);
                 using (X509Certificate2 publicOnly = request.Create(root, notBefore, notAfter, serial))
-                    return publicOnly.CopyWithPrivateKey(key);
+                using (X509Certificate2 generated = publicOnly.CopyWithPrivateKey(key))
+                {
+                    byte[] pfx = generated.Export(X509ContentType.Pfx, "");
+                    try
+                    {
+                        // Schannel needs a key-store-backed private key to acquire server credentials.
+                        // Import without EphemeralKeySet; disposing the certificate removes this temporary user-key-set.
+                        return new X509Certificate2(pfx, "", X509KeyStorageFlags.UserKeySet);
+                    }
+                    finally { Array.Clear(pfx, 0, pfx.Length); }
+                }
             }
             finally { key.Dispose(); }
         }
