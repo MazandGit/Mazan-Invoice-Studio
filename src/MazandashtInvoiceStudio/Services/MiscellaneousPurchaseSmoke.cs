@@ -297,6 +297,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
             EmployeeDirectoryUpgrade.Migrate();
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion &&
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length == before + 2,
                 "The v17 migration did not recover with a pre-migration backup after the injected rollback.");

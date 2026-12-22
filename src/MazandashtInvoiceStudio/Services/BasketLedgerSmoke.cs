@@ -298,6 +298,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             EmployeeDirectoryUpgrade.Migrate();
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v21 migrations could not recover after the v16 rollback test.");
         }
 
