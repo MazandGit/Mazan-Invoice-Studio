@@ -63,6 +63,7 @@ namespace MazandashtInvoiceStudio
             {
                 if (selfTest)
                 {
+                    SetSmokeProgress("self-test exception: "+ex.GetType().Name+": "+ex.Message);
                     Directory.CreateDirectory(Database.DataDirectory);
                     string failurePath=Path.Combine(Database.DataDirectory,"self-test-failure.txt");
                     if(File.Exists(failurePath))File.AppendAllText(failurePath,Environment.NewLine+"--- Smoke runner failure ---"+Environment.NewLine+ex);

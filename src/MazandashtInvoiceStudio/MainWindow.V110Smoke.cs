@@ -122,7 +122,9 @@ namespace MazandashtInvoiceStudio
                     "; Details="+Convert.ToString(weighReadMessage?.Tag);
                 App.SetSmokeProgress("v1.1: weighbridge table read completed");
                 if(weighReading.IsFaulted)throw weighReading.Exception;
+                App.SetSmokeProgress("v1.1: building first weighbridge preview");
                 buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                App.SetSmokeProgress("v1.1: first weighbridge preview built; checking duplicate detection");
                 var weighPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
                 if(weighPlan==null||weighPlan.Preview.Rows.Count!=2||!weighPlan.HasErrors||weighPlan.DuplicateRows!=1||commitWeighbridge.IsEnabled)
                 {
@@ -136,8 +138,10 @@ namespace MazandashtInvoiceStudio
                         string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text));
                     throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate. "+details);
                 }
+                App.SetSmokeProgress("v1.1: first weighbridge duplicate checks passed; applying merge action");
                 weighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                App.SetSmokeProgress("v1.1: duplicate merge validation returned; checking resolved preview");
                 var resolvedPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
                 if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!stageWeighbridge.IsEnabled)
                 {
