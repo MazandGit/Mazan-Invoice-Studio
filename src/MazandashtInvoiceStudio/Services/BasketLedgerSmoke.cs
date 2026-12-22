@@ -319,8 +319,6 @@ DROP TABLE IF EXISTS EmployeeWorkEvents;
 DROP TABLE IF EXISTS EmployeeEvents;
 DROP TABLE IF EXISTS EmployeeSequence;
 DROP TABLE IF EXISTS Employees;
-ALTER TABLE Customers DROP COLUMN Email;
-ALTER TABLE InvoiceLines DROP COLUMN LineUid;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
@@ -328,6 +326,8 @@ DROP TABLE IF EXISTS BasketTransactions;
 DELETE FROM SchemaMigrations WHERE Version>=16";
                 command.ExecuteNonQuery();
             }
+            DropColumnIfExists("Customers", "Email");
+            DropColumnIfExists("InvoiceLines", "LineUid");
             Assert(SchemaVersion() == 15, "Test fixture could not reproduce a pre-basket v15 database.");
         }
 
@@ -349,6 +349,22 @@ DELETE FROM SchemaMigrations WHERE Version>=16";
                 command.CommandText = "INSERT INTO Customers(Code,Name,Phone,PartyRole) VALUES(@code,@name,'','هر دو')";
                 command.Parameters.AddWithValue("@code", code);
                 command.Parameters.AddWithValue("@name", name);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        private static void DropColumnIfExists(string table, string column)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info(" + table + ")";
+                bool exists = false;
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        exists |= string.Equals(Convert.ToString(reader["name"], CultureInfo.InvariantCulture), column, StringComparison.OrdinalIgnoreCase);
+                if (!exists) return;
+                command.CommandText = "ALTER TABLE " + table + " DROP COLUMN " + column;
                 command.ExecuteNonQuery();
             }
         }
