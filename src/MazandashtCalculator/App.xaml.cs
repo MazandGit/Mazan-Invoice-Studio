@@ -18,13 +18,19 @@ namespace MazandashtCalculator
             bool selfTest = e.Args.Any(argument => string.Equals(argument, "--self-test", StringComparison.OrdinalIgnoreCase));
             if (selfTest)
             {
+                string selfTestStage = "Preparing isolated test directory";
                 try
                 {
                     EnsureIsolatedSelfTestDirectory();
+                    selfTestStage = nameof(CalculatorEngineSmoke);
                     CalculatorEngineSmoke.Run();
+                    selfTestStage = nameof(CalculatorExpressionEngineSmoke);
                     CalculatorExpressionEngineSmoke.Run();
+                    selfTestStage = nameof(CalculatorDataStoreSmoke);
                     CalculatorDataStoreSmoke.Run();
+                    selfTestStage = nameof(CalculatorDataStoreMigrationSmoke);
                     CalculatorDataStoreMigrationSmoke.Run();
+                    selfTestStage = nameof(CalculatorHandoffSmoke);
                     CalculatorHandoffSmoke.Run();
                     Environment.ExitCode = 0;
                 }
@@ -38,7 +44,8 @@ namespace MazandashtCalculator
                         if (!string.IsNullOrWhiteSpace(failureDirectory))
                         {
                             Directory.CreateDirectory(failureDirectory);
-                            File.WriteAllText(Path.Combine(failureDirectory, "calculator-self-test-failure.txt"), ex.ToString());
+                            File.WriteAllText(Path.Combine(failureDirectory, "calculator-self-test-failure.txt"),
+                                selfTestStage + Environment.NewLine + ex);
                         }
                     }
                     catch { }

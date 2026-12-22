@@ -97,7 +97,9 @@ jobs:
           $arithmetic = Start-Process -FilePath $calculatorPath -ArgumentList "--self-test" -PassThru -Wait -WindowStyle Hidden
           if ($arithmetic.ExitCode -ne 0) {
             $failurePath = Join-Path $env:MAZAN_INVOICE_DATA_DIR "calculator-self-test-failure.txt"
-            if (Test-Path $failurePath) { Get-Content $failurePath }
+            $failureText = if (Test-Path $failurePath) { Get-Content $failurePath -Raw } else { "No self-test diagnostic file was written." }
+            $failureText = $failureText.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Calculator self-test failed::$failureText"
             throw "Standalone calculator arithmetic smoke test failed with exit code $($arithmetic.ExitCode)."
           }
           $window = Start-Process -FilePath $calculatorPath -PassThru
