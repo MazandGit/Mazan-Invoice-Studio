@@ -298,7 +298,7 @@ namespace MazandashtInvoiceStudio
             App.SetSmokeProgress("UI smoke: workspace: work-ledger menu click returned; pumping dispatcher");
             Pump();
             App.SetSmokeProgress("UI smoke: workspace: work-ledger dispatcher pumped; retrieving view");
-            var workLedger=InlineContent.Content as EmployeeWorkLedgerView;
+            var workLedger=inlineSourceWindow as EmployeeWorkLedgerView;
             if(workLedger==null || InlinePanel.Visibility!=Visibility.Visible || InlineTitle.Text!="دفتر کارکرد کارکنان")
                 throw new InvalidOperationException("The employee work-ledger menu route did not open its workspace view.");
             App.SetSmokeProgress("UI smoke: workspace: employee ledger administrator smoke");
