@@ -79,7 +79,7 @@ namespace MazandashtInvoiceStudio.Services
             doc.Blocks.Add(parties);
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
-                new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>string.IsNullOrWhiteSpace(l.BasketName)?l.ProductName:(l.ProductName??"")+"\nنوع سبد: "+l.BasketName} };
+                new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>string.IsNullOrWhiteSpace(l.BasketName)?l.ProductName:(l.ProductName??"")+" · نوع سبد: "+l.BasketName} };
             if(Flag("PrintShowBasketCount"))columns.Add(new Column {Title="تعداد سبد",Style=2,Width=65,Value=l=>Money(i,l.BasketCount)});
             if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>ExactWeight(l.GrossWeight)});
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>ExactWeight(l.BillableNetWeight)});
@@ -233,7 +233,7 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
-            CompactSections(doc);
+            CompactSections(doc, i.Lines.Any(line => !string.IsNullOrWhiteSpace(line.BasketName)));
             doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));ResolveLineHeights(doc.Blocks);((DynamicDocumentPaginator)((IDocumentPaginatorSource)doc).DocumentPaginator).IsBackgroundPaginationEnabled=false;return doc;
         }
         private static string SettlementParagraph(Invoice i)
@@ -248,9 +248,12 @@ namespace MazandashtInvoiceStudio.Services
             return summary;
         }
 
-        private static void CompactSections(FlowDocument doc)
+        private static void CompactSections(FlowDocument doc, bool hasSavedBasketType)
         {
-            double gap=Math.Max(0,Math.Min(12,Setting("PrintSectionGapMm",2)))*96/25.4;
+            double gapMillimeters=Math.Max(0,Math.Min(12,Setting("PrintSectionGapMm",2)));
+            // A saved basket label adds detail to the item row; reclaim one millimeter from section gaps on that print.
+            if(hasSavedBasketType)gapMillimeters=Math.Max(0,gapMillimeters-1);
+            double gap=gapMillimeters*96/25.4;
             foreach(var block in doc.Blocks)if(block is Table table)table.Margin=new Thickness(0,gap,0,gap);
         }
         private static void ScaleBlocks(BlockCollection blocks,double scale)
