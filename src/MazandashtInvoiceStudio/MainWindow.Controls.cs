@@ -114,7 +114,7 @@ namespace MazandashtInvoiceStudio
                     return;
                 }
                 ReloadCatalog();
-                CatalogProduct fresh=Catalog.Products().FirstOrDefault(item=>item.CargoId==created.CargoId && item.BasketId==created.BasketId);
+                CatalogProduct fresh=catalogProducts.FirstOrDefault(item=>item.CargoId==created.CargoId && item.BasketId==created.BasketId);
                 if(fresh==null)throw new InvalidOperationException("محصول ذخیره شد اما در فهرست فعال بازخوانی نشد.");
                 ApplyCatalogProduct(line,fresh);
                 selector.SelectedItem=(LinesGrid.Tag as System.Collections.IEnumerable)?.Cast<object>().OfType<CatalogProduct>()
@@ -149,6 +149,8 @@ namespace MazandashtInvoiceStudio
 
         private void ApplyCatalogProduct(InvoiceLine line,CatalogProduct product)
         {
+            if(line.CargoId.HasValue && line.CargoId.Value!=product.CargoId)line.GradeSnapshot="";
+            line.CargoNameSnapshot=product.CargoName;
             line.CargoId=product.CargoId;
             line.BasketId=product.BasketId;
             line.ProductName=product.Name;
@@ -184,7 +186,7 @@ namespace MazandashtInvoiceStudio
             if(updatingCatalogFilters || invoice==null)return;
             int cargo=(CargoFilterChoice.SelectedItem as CargoType)?.Id??0;
             int basket=(BasketFilterChoice.SelectedItem as Basket)?.Id??0;
-            var products=Catalog.Products().Where(p=>(cargo==0 || p.CargoId==cargo) && (basket==0 || p.BasketId==basket)).ToList();
+            var products=catalogProducts.Where(p=>(cargo==0 || p.CargoId==cargo) && (basket==0 || p.BasketId==basket)).ToList();
             SetProductComboItems(products);
             if(products.Count==0)ArchiveStatus.Text="برای این انتخاب، محصول ثبت‌شده‌ای وجود ندارد.";
         }

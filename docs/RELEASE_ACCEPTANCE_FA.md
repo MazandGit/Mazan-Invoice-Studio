@@ -1,5 +1,7 @@
 # معیار پذیرش انتشار
 
+> این ماتریس عمومی/تاریخی است. برای پذیرش نسخهٔ هدف ۳٫۰٫۰، [چک‌لیست جاری انتشار](../src/MazandashtInvoiceStudio/RELEASE_CHECKLIST_FA.md) و وضعیت Windows CI همان SHA را مبنا قرار دهید.
+
 ## Build و نصب
 - [ ] Build Release x64 روی Windows runner موفق باشد.
 - [ ] وابستگی native SQLite همراه برنامه بسته‌بندی شود.

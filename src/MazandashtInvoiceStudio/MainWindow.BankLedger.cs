@@ -135,6 +135,7 @@ namespace MazandashtInvoiceStudio
                 string backup = BankTransactionLedgerService.Allocate(selected.TransactionId, invoice.Uid, amount);
                 LoadInvoiceBankTransactions();
                 RefreshTotals();
+                MarkInvoiceDraftBaseline(true);
                 ArchiveStatus.Text = "مبلغ از دفتر بانکی به پیش‌نویس پیوند خورد؛ باقیماندهٔ آزاد برای تخصیص بعدی محفوظ است. پشتیبان: " + System.IO.Path.GetFileName(backup);
             }
             catch (Exception ex) { BankTransactionsStatus.Text = ex.Message; }
@@ -152,6 +153,7 @@ namespace MazandashtInvoiceStudio
                 string backup = BankTransactionLedgerService.Unlink(selected.AllocationId, invoice.Uid);
                 LoadInvoiceBankTransactions();
                 RefreshTotals();
+                MarkInvoiceDraftBaseline(true);
                 ArchiveStatus.Text = "پیوند از این پیش‌نویس لغو شد؛ مبلغ دوباره در باقیماندهٔ آزاد تراکنش قرار گرفت. پشتیبان: " + System.IO.Path.GetFileName(backup);
             }
             catch (Exception ex) { BankTransactionsStatus.Text = ex.Message; }

@@ -261,6 +261,37 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void WorkbookPreviewRetainsPhysicalSourceRowNumbersAfterSkippedRows()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MazanWeighRows-" + Guid.NewGuid().ToString("N") + ".xlsx");
+            try
+            {
+                using (var workbook = new XLWorkbook())
+                {
+                    var sheet = workbook.AddWorksheet("Baskol");
+                    sheet.Cell(1, 1).Value = "گزارش باسکول";
+                    string[] headers = { "Date", "Time", "Operation", "Account Name", "Citrus Type", "Scale Weight", "Basket Count" };
+                    string[] values = { "۱۴۰۵/۰۱/۰۱", "۰۸:۳۰", "ورودی بار", "نمونه", "پرتقال", "۱۰۰", "۳" };
+                    for (int index = 0; index < headers.Length; index++)
+                    {
+                        sheet.Cell(2, index + 1).Value = headers[index];
+                        sheet.Cell(3, index + 1).Value = values[index];
+                    }
+                    workbook.SaveAs(path);
+                }
+
+                DataTable source = CatalogWorkbook.Read(path, "Baskol", skipRows: 1);
+                var plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+                Assert.AreEqual(3, Convert.ToInt32(plan.Preview.Rows[0][WeighbridgeImportWizard.SourceRowColumn]),
+                    "The preview must report the actual worksheet row so errors beyond the first displayed rows can be found in Excel.");
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
+
+        [TestMethod]
         public void ExcelDateTimeAndFormattedNumericCellsKeepExactImportValues()
         {
             string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MazanWeighImport-" + Guid.NewGuid().ToString("N") + ".xlsx");
@@ -289,8 +320,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
 
                 DataTable source = CatalogWorkbook.Read(path, "Baskol");
                 var mapping = WeighbridgeImportWizard.SuggestMapping(source);
-                DataTable exact = CatalogWorkbook.MappedData(source, mapping);
-                var plan = WeighbridgeImportWizard.BuildPreview(exact, mapping);
+                var plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
                 Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.GlobalErrors.Concat(plan.Preview.Rows.Cast<DataRow>().Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
                 Assert.AreEqual("08:30", plan.ResolvedRows.Rows[0][Column("WEIGH.EVENT_TIME")]);
                 Assert.AreEqual(JalaliDate.Format(new DateTime(2026, 3, 21)), plan.ResolvedRows.Rows[0][Column("WEIGH.EVENT_DATE")]);

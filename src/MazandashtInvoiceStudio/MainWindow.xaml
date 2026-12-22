@@ -123,7 +123,8 @@
             <MenuItem x:Name="FinancialAnalysisMenuItem" Header="تحلیل مالی و مانده‌ها" Click="OpenFinancialAnalysisMenu_Click"/>
             <MenuItem x:Name="BankAnalysisMenuItem" Header="تحلیل گردش بانک" Click="OpenBankAnalysisMenu_Click"/>
           </MenuItem>
-          <MenuItem x:Name="EmployeeBookMenuItem" Header="دفتر کارکنان" Click="EmployeeBook_Click"/>
+          <MenuItem x:Name="EmployeeBookMenuItem" Header="اطلاعات کارکنان" Click="EmployeeBook_Click"/>
+          <MenuItem x:Name="EmployeeWorkLedgerMenuItem" Header="دفتر کارکرد کارکنان" Click="EmployeeWorkLedger_Click"/>
         </MenuItem>
         <MenuItem x:Name="DataMenu" Header="اطلاعات پایه" Style="{StaticResource MainMenuTopItemStyle}">
           <MenuItem Header="حساب اشخاص و طرف‌حساب‌ها" Tag="0" Click="OpenCatalogMenuSection_Click"/>
@@ -183,7 +184,7 @@
               <Button x:Name="PurchaseBookNavButton" Click="PurchaseBook_Click" AutomationProperties.Name="دفتر خرید" ToolTip="دفتر خرید · فاکتور خرید، خرید متفرقه، گردش سبد و تحلیل" Style="{StaticResource NavigationRailButton}">
                 <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPurchaseBackground}"><Image Source="{StaticResource IconBasket}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="EmployeeBookNavButton" Click="EmployeeBook_Click" AutomationProperties.Name="دفتر کارکنان" ToolTip="دفتر کارکنان · اطلاعات، سمت، استخدام و حقوق پایه" Style="{StaticResource NavigationRailButton}">
+              <Button x:Name="EmployeeBookNavButton" Click="EmployeeBook_Click" AutomationProperties.Name="دفتر کارکنان و کارکرد" ToolTip="دفتر کارکنان · اطلاعات استخدام، گروه کار، کارکرد و پرداخت سرپرست" Style="{StaticResource NavigationRailButton}">
                 <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPeopleBackground}"><Image Source="{StaticResource IconPeople}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Separator Margin="10,5" Background="#435963"/>
@@ -448,6 +449,15 @@
                           <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
                         </Binding>
                       </DataGridTextColumn.Binding>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="گرید / درجه (اختیاری)" DisplayIndex="1" Width="1*" MinWidth="85" SortMemberPath="GradeSnapshot"
+                                        Binding="{Binding GradeSnapshot,Mode=TwoWay,UpdateSourceTrigger=LostFocus}">
+                      <DataGridTextColumn.EditingElementStyle>
+                        <Style TargetType="TextBox">
+                          <Setter Property="MaxLength" Value="120"/>
+                          <Setter Property="ToolTip" Value="نام یا درجهٔ واقعی را وارد کنید؛ نام محصول جایگزین گرید نیست."/>
+                        </Style>
+                      </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                   </DataGrid.Columns>
                   <DataGrid.RowDetailsTemplate>
@@ -746,6 +756,8 @@
                   <StackPanel Grid.Column="1" Margin="5,0,3,0">
                     <TextBlock Text="فی هر کیلو" FontSize="11" Foreground="#62766D" Margin="1,0,1,2"/>
                     <TextBox x:Name="PanelPriceBox" Text="0" FlowDirection="LeftToRight" HorizontalContentAlignment="Center" Margin="0" MinHeight="40" ToolTip="قیمت هر کیلو برای قلم منتخب"/>
+                    <Button Content="ماشین‌حساب…" Click="OpenCalculatorForPanelPrice_Click" Margin="0,4,0,0" MinHeight="30"
+                            ToolTip="نتیجه پس از تأیید صریح فقط به این فیلد آماده برمی‌گردد؛ اعمال به ردیف نیازمند کلیک جداگانه است"/>
                   </StackPanel>
                 </Grid>
                 <Border Background="#EFF5F1" BorderBrush="#E0EBE4" BorderThickness="1" CornerRadius="9" Padding="8" Margin="0,8,0,1">

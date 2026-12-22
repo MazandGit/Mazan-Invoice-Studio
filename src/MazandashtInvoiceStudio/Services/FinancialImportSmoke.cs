@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio.Services
             foreach(var row in rows){var data=table.NewRow();for(int i=0;i<row.Length;i++)data[i]=row[i];table.Rows.Add(data);}
             var request=new ImportRequest{Entity=entity,Data=table};foreach(var f in schema.Fields)request.Mapping[f.Key]=f.Key;return request;
         }
-        private static string[] InvoiceRow(string number,string code,string product)=>new[]{number,"1405/01/01",code,product,"100.125","10","1000.25","2.75","","100.50","10","ملاحظات آزمون"};
+        private static string[] InvoiceRow(string number,string code,string product)=>new[]{number,"1405/01/01",code,product,"گرید آزمون","100.125","10","1000.25","2.75","","100.50","10","ملاحظات آزمون"};
         internal static void Run()
         {
             string original=Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
@@ -35,8 +35,15 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(FinancialImport.Prepare(new[]{repeatedNumber},"تومان").HasErrors,"Rows with a repeated invoice number were silently grouped.");
                 string backup=FinancialImport.Commit(plan);Assert(File.Exists(backup),"Financial import omitted backup.");
                 var saved=Database.LoadInvoiceByUid(plan.Invoices.Single(invoice=>invoice.InvoiceNumber=="FI-001").Uid);
-                Assert(saved.Status=="پیش‌نویس"&&saved.Lines.Count==1&&saved.Lines[0].GrossWeight==100.125m&&saved.Lines[0].TarePerBasket==0.625m&&saved.Lines[0].LossPercent==2.75m&&saved.Paid==1000.125m&&saved.DiscountAmount==100.50m&&saved.Options.TaxPercent==10m&&saved.Payments.Count==1&&!string.IsNullOrWhiteSpace(saved.Payments[0].EvidenceKey),"Imported single-row invoice snapshots or the stable payment evidence key were lost.");
+                Assert(saved.Status=="پیش‌نویس"&&saved.Lines.Count==1&&saved.Lines[0].CargoNameSnapshot=="مرکبات آزمون مالی"&&saved.Lines[0].GradeSnapshot=="گرید آزمون"&&saved.Lines[0].GrossWeight==100.125m&&saved.Lines[0].TarePerBasket==0.625m&&saved.Lines[0].LossPercent==2.75m&&saved.Paid==1000.125m&&saved.DiscountAmount==100.50m&&saved.Options.TaxPercent==10m&&saved.Payments.Count==1&&!string.IsNullOrWhiteSpace(saved.Payments[0].EvidenceKey),"Imported single-row invoice snapshots or the stable payment evidence key were lost.");
+                OperationalProductLine reportLine=OperationalLedger.Read(true,true).ProductLines.Single(line=>line.InvoiceUid==saved.Uid);
+                Assert(reportLine.ProductTypeName=="مرکبات آزمون مالی"&&reportLine.GradeSnapshot=="گرید آزمون"&&reportLine.PackagingName=="سبد آزمون مالی"&&reportLine.UnitPrice==1000.25m&&reportLine.BasketCount==10&&reportLine.NetWeightKg==saved.Lines[0].BillableNetWeight,"Operational ledger did not read the persisted product type, explicit grade, packaging or exact sale metrics.");
                 var duplicate=FinancialImport.Prepare(new[]{invoiceRequest,paymentRequest},"تومان");Assert(!duplicate.HasErrors&&duplicate.Keys.Count==0,"Repeat import duplicated financial records.");
+                var changedGrade=Request("PurchaseInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"));changedGrade.Data.Rows[0]["GradeSnapshot"]="گرید متفاوت";
+                Assert(FinancialImport.Prepare(new[]{changedGrade},"تومان").HasErrors,"Changing an imported grade did not change the idempotency payload.");
+                var blankGrade=Request("PurchaseInvoices",InvoiceRow("OPTIONAL-GRADE","0007","محصول آزمون مالی"));blankGrade.Data.Rows[0]["GradeSnapshot"]="";
+                var blankGradePlan=FinancialImport.Prepare(new[]{blankGrade},"تومان");
+                Assert(!blankGradePlan.HasErrors&&blankGradePlan.Invoices.Single().Lines[0].GradeSnapshot==""&&blankGradePlan.Invoices.Single().Lines[0].CargoNameSnapshot=="مرکبات آزمون مالی","An optional blank Grade was inferred from the product name or rejected.");
                 paymentRequest.Data.Rows[0]["Amount"]="1001";Assert(FinancialImport.Prepare(new[]{paymentRequest},"تومان").HasErrors,"Changed existing payment identifier was overwritten.");paymentRequest.Data.Rows[0]["Amount"]="1000.125";
                 var conflict=Request("SaleInvoices",InvoiceRow("FI-001","0007","محصول آزمون مالی"));Assert(FinancialImport.Prepare(new[]{conflict},"تومان").HasErrors,"Existing purchase was rewritten as sale.");
                 Assert(FinancialImport.Prepare(new[]{Request("PurchaseInvoices",InvoiceRow("BAD-ACCOUNT","missing","محصول آزمون مالی"))},"تومان").HasErrors,"Missing account was guessed.");

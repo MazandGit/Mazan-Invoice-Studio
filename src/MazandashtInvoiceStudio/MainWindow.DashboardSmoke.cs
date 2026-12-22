@@ -68,9 +68,27 @@ namespace MazandashtInvoiceStudio
             var sell=new Invoice {InvoiceNumber="DASH-SALE",CustomerName="خریدار آزمایشی",Status="صادرشده"};sell.Lines.Add(new InvoiceLine {ProductName="پرتقال ممتاز",GrossWeight=10m,Price=2000m});sell.Payments.Add(new Payment {Amount=25000m});Database.SaveInvoice(sell);
             var draft=new Invoice {InvoiceNumber="DASH-DRAFT",CustomerName="پیش‌نویس آزمایشی"};draft.Options.Kind="purchase";draft.Lines.Add(new InvoiceLine {ProductName="پیش‌نویس",GrossWeight=500m,Price=500m});Database.SaveInvoice(draft);
             var rial=new Invoice {InvoiceNumber="DASH-RIAL",CustomerName="واحد پول آزمایشی",Status="صادرشده"};rial.Options.Kind="purchase";rial.Options.Currency="ریال";rial.Lines.Add(new InvoiceLine {ProductName="ریال",GrossWeight=200m,Price=10000m});Database.SaveInvoice(rial);
-            var snapshot=OperationalLedger.Read(true,true);var subset=new OperationalSnapshot();subset.Invoices.AddRange(snapshot.Invoices.Where(i=>new[]{buy.Uid,sell.Uid,draft.Uid,rial.Uid}.Contains(i.Uid)));foreach(var volume in snapshot.Volumes)if(subset.Invoices.Any(i=>i.Uid==volume.Value.InvoiceUid))subset.Volumes.Add(volume.Key,volume.Value);
+            var snapshot=OperationalLedger.Read(true,true);var subset=new OperationalSnapshot();subset.Invoices.AddRange(snapshot.Invoices.Where(i=>new[]{buy.Uid,sell.Uid,draft.Uid,rial.Uid}.Contains(i.Uid)));subset.ProductLines.AddRange(snapshot.ProductLines.Where(line=>new[]{buy.Uid,sell.Uid,draft.Uid,rial.Uid}.Contains(line.InvoiceUid)));foreach(var volume in snapshot.Volumes)if(subset.Invoices.Any(i=>i.Uid==volume.Value.InvoiceUid))subset.Volumes.Add(volume.Key,volume.Value);
             var metrics=DashboardData.Build(subset,"تومان",null,null);
-            if(metrics.Purchases!=100250m||metrics.Paid!=20000m||metrics.Sales!=20000m||metrics.Received!=25000m||metrics.NetPurchased!=100.25m||metrics.GrossPurchased!=105.25m||metrics.Baskets!=10||metrics.Payables!=85250m||metrics.Receivables!=0||metrics.DraftCount!=1||metrics.Pending.Rows.Count!=1)throw new InvalidOperationException("Dashboard mixed pending payments, drafts, currencies or counterparty balances.");
+            if(metrics.Purchases!=100250m||metrics.Paid!=20000m||metrics.Sales!=20000m||metrics.Received!=25000m||metrics.NetPurchased!=100.25m||metrics.GrossPurchased!=105.25m||metrics.Baskets!=10||metrics.Payables!=85250m||metrics.Receivables!=0||metrics.DraftCount!=1||metrics.Pending.Rows.Count!=1||metrics.Trend.Rows.Count!=12)throw new InvalidOperationException("Dashboard mixed pending payments, drafts, currencies, trend range or counterparty balances.");
+            var product=metrics.ProductChoices.Single(choice=>choice.ProductName=="تامسون ممتاز");metrics.SelectProduct(product.Key);
+            if(metrics.SelectedGrossPurchased!=105.25m||metrics.SelectedWeightBeforeLossPurchased!=100.25m||metrics.SelectedPurchasedLoss!=0m||
+                metrics.SelectedNetPurchased!=100.25m||metrics.SelectedGrossSold!=0m||metrics.Products.Rows.Count==0||
+                (decimal)metrics.Products.Rows[0]["وزن ناخالص خرید (کیلوگرم)"]!=105.25m||
+                (decimal)metrics.Products.Rows[0]["وزن پیش از افت خرید (کیلوگرم)"]!=100.25m)
+                throw new InvalidOperationException("Dashboard product selection did not report gross, pre-loss, loss and net weights separately for purchase rows.");
+            DataTable purchaseVolumes=BuildProductVolumeTable(subset);
+            DataRow purchaseVolume=purchaseVolumes.Rows.Cast<DataRow>().Single(row=>
+                Convert.ToString(row["محصول"])=="تامسون ممتاز" && Convert.ToString(row["سبد"])=="سبد آزمایشی");
+            if((decimal)purchaseVolume["وزن پیش از افت (کیلوگرم)"]!=100.25m ||
+                (decimal)purchaseVolume["وزن ناخالص ثبت‌شده (کیلوگرم)"]!=105.25m ||
+                (decimal)purchaseVolume["افت محاسبه‌شده (کیلوگرم)"]!=0m ||
+                (decimal)purchaseVolume["وزن خالص (کیلوگرم)"]!=100.25m)
+                throw new InvalidOperationException("The purchase product-volume ledger did not keep gross, pre-loss, computed loss and net weights separate.");
+            var saleProduct=metrics.ProductChoices.Single(choice=>choice.ProductName=="پرتقال ممتاز");metrics.SelectProduct(saleProduct.Key);
+            if(metrics.SelectedGrossSold!=10m||metrics.SelectedWeightBeforeLossSold!=10m||metrics.SelectedSoldLoss!=0m||
+                metrics.SelectedNetSold!=10m||metrics.SelectedGrossPurchased!=0m||metrics.SelectedAverageSalePrice!=2000m)
+                throw new InvalidOperationException("Dashboard product selection did not keep gross, pre-loss, loss and net sale weights separate or miscalculated its weighted price.");
             var archive=Database.LoadInvoices().Rows.Cast<DataRow>().Single(r=>Convert.ToString(r["شناسه یکتا"])==buy.Uid);if((decimal)archive["پرداخت"]!=20000m)throw new InvalidOperationException("Archive still counts unconfirmed cheque as paid.");
             dashboardPeriod.SelectedIndex=2;dashboardLoading=RefreshDashboard();WaitForImport(()=>dashboardLoading.IsCompleted);if(dashboardData==null)throw new InvalidOperationException("Dashboard refresh failed.");
             ShowSettingsHub(3);InlineClose_Click(this,new RoutedEventArgs());if(!dashboardActive)throw new InvalidOperationException("Closing a dashboard tool did not return to the dashboard.");

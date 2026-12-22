@@ -23,6 +23,9 @@ namespace MazandashtInvoiceStudio
             Catalog.AllowBasket(c,alternateBasket);
             Catalog.SaveProductCombination(c,alternateBasket,"UI smoke alternate product");
             ReloadCatalog();
+            if(!CargoItems.Any(item=>item.Id==c) || !catalogProducts.Any(item=>item.CargoId==c && item.BasketId==b) ||
+                !QuickBasketChoice.Items.Cast<object>().OfType<Basket>().Any(item=>item.Id==b))
+                throw new InvalidOperationException("The single active-catalog snapshot did not populate the invoice selectors consistently.");
             var first=invoice.Lines[0];
             var primaryProduct=ProductCombo.Items.Cast<object>().OfType<CatalogProduct>().Single(p=>p.CargoId==c && p.BasketId==b);
             SetProductComboSelection(primaryProduct);
@@ -65,14 +68,17 @@ namespace MazandashtInvoiceStudio
             invoice.Lines.RemoveAt(2);
             var contextItems = LinesGrid.ContextMenu?.Items.OfType<MenuItem>().ToArray();
             if (contextItems == null || contextItems.Length < 3) throw new InvalidOperationException("Invoice row context menu is missing row actions.");
+            first.GradeSnapshot="درجهٔ ممتاز";
             LinesGrid.SelectedItem = first;
             LinesGrid.CurrentCell = new DataGridCellInfo(first, LinesGrid.Columns[0]);
             DuplicateLine_Click(this, new RoutedEventArgs()); Pump();
-            if (invoice.Lines.Count != 3 || invoice.Lines[1].ProductName != first.ProductName)
-                throw new InvalidOperationException("Right-click duplicate did not copy the selected row.");
+            if (invoice.Lines.Count != 3 || invoice.Lines[1].ProductName != first.ProductName ||
+                invoice.Lines[1].CargoNameSnapshot != first.CargoNameSnapshot || invoice.Lines[1].GradeSnapshot != first.GradeSnapshot)
+                throw new InvalidOperationException("Right-click duplicate did not copy the selected row and explicit grade snapshot.");
             ClearLine_Click(this, new RoutedEventArgs()); Pump();
-            if (!string.IsNullOrWhiteSpace(invoice.Lines[1].ProductName) || invoice.Lines[1].GrossWeight != 0m)
-                throw new InvalidOperationException("Right-click clear did not reset the selected row.");
+            if (!string.IsNullOrWhiteSpace(invoice.Lines[1].ProductName) || invoice.Lines[1].GrossWeight != 0m ||
+                !string.IsNullOrWhiteSpace(invoice.Lines[1].CargoNameSnapshot) || !string.IsNullOrWhiteSpace(invoice.Lines[1].GradeSnapshot))
+                throw new InvalidOperationException("Right-click clear did not reset the product-type and grade snapshots.");
             invoice.Lines.RemoveAt(1);
             if (InvoiceRowsCard.FindName("AddProductButton") != null || InvoiceRowsCard.FindName("SimilarButton") != null || InvoiceRowsCard.FindName("RemoveLineButton") != null)
                 throw new InvalidOperationException("Row toolbar still exposes add/remove buttons.");
@@ -82,8 +88,9 @@ namespace MazandashtInvoiceStudio
             if(first.TarePerBasket!=0.5m || copy.TarePerBasket!=0.5m)throw new InvalidOperationException("Catalog edit altered snapshots.");
             Database.SaveInvoice(invoice);
             var stored=Database.LoadInvoiceByUid(invoice.Uid);
-            if(stored.Lines[0].BasketId!=b || stored.Lines[0].TarePerBasket!=0.5m || stored.Lines[0].RoundingStep!=0m)
-                throw new InvalidOperationException("Snapshot roundtrip failed.");
+            if(stored.Lines[0].BasketId!=b || stored.Lines[0].TarePerBasket!=0.5m || stored.Lines[0].RoundingStep!=0m ||
+                stored.Lines[0].CargoNameSnapshot!="UI smoke cargo" || stored.Lines[0].GradeSnapshot!="درجهٔ ممتاز")
+                throw new InvalidOperationException("Catalog, grade or rounding snapshot roundtrip failed.");
             OpenQuick("customer");Pump();
             if(QuickPanel.Visibility!=Visibility.Visible || CustomerFields.Visibility!=Visibility.Visible)throw new InvalidOperationException("Inline quick panel not visible.");
             QuickPanel.Visibility=Visibility.Collapsed;

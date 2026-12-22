@@ -9,6 +9,13 @@ using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services
 {
+    internal sealed class ActiveCatalogSnapshot
+    {
+        internal List<CargoType> Loads { get; } = new List<CargoType>();
+        internal List<Basket> Baskets { get; } = new List<Basket>();
+        internal List<CatalogProduct> Products { get; } = new List<CatalogProduct>();
+    }
+
     public static class Catalog
     {
         public static void Migrate()
@@ -82,47 +89,33 @@ SELECT c.Id,b.Id FROM CargoTypes c,Baskets b WHERE c.Name=@n AND b.Name=@b AND b
 
         public static List<CargoType> Loads()
         {
-            var result = new List<CargoType>();
-            using (var c = Database.Open())
-            using (var q = c.CreateCommand())
-            {
-                q.CommandText = "SELECT Id,Name,LossExact,PriceExact,IsActive FROM CargoTypes WHERE IsActive=1 ORDER BY Name,Id";
-                using (var r = q.ExecuteReader())
-                {
-                    while (r.Read())
-                    {
-                        result.Add(new CargoType
-                        {
-                            Id = r.GetInt32(0),
-                            Name = r.GetString(1),
-                            LossPercent = decimal.Parse(r.GetString(2), CultureInfo.InvariantCulture),
-                            Price = decimal.Parse(r.GetString(3), CultureInfo.InvariantCulture),
-                            IsActive = Convert.ToInt32(r[4], CultureInfo.InvariantCulture) == 1
-                        });
-                    }
-                }
-            }
-            return result;
+            using (var connection = Database.Open()) return ReadLoads(connection, null, false);
         }
 
         public static List<CargoType> LoadsForManagement()
         {
+            using (var connection = Database.Open()) return ReadLoads(connection, null, true);
+        }
+
+        private static List<CargoType> ReadLoads(SQLiteConnection connection, SQLiteTransaction transaction, bool includeInactive)
+        {
             var result = new List<CargoType>();
-            using (var c = Database.Open())
-            using (var q = c.CreateCommand())
+            using (var command = connection.CreateCommand())
             {
-                q.CommandText = "SELECT Id,Name,LossExact,PriceExact,IsActive FROM CargoTypes ORDER BY Name,Id";
-                using (var r = q.ExecuteReader())
+                if (transaction != null) command.Transaction = transaction;
+                command.CommandText = "SELECT Id,Name,LossExact,PriceExact,IsActive FROM CargoTypes" +
+                    (includeInactive ? "" : " WHERE IsActive=1") + " ORDER BY Name,Id";
+                using (var reader = command.ExecuteReader())
                 {
-                    while (r.Read())
+                    while (reader.Read())
                     {
                         result.Add(new CargoType
                         {
-                            Id = r.GetInt32(0),
-                            Name = r.GetString(1),
-                            LossPercent = decimal.Parse(r.GetString(2), CultureInfo.InvariantCulture),
-                            Price = decimal.Parse(r.GetString(3), CultureInfo.InvariantCulture),
-                            IsActive = Convert.ToInt32(r[4], CultureInfo.InvariantCulture) == 1
+                            Id = reader.GetInt32(0),
+                            Name = reader.GetString(1),
+                            LossPercent = decimal.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
+                            Price = decimal.Parse(reader.GetString(3), CultureInfo.InvariantCulture),
+                            IsActive = Convert.ToInt32(reader[4], CultureInfo.InvariantCulture) == 1
                         });
                     }
                 }
@@ -132,57 +125,51 @@ SELECT c.Id,b.Id FROM CargoTypes c,Baskets b WHERE c.Name=@n AND b.Name=@b AND b
 
         public static List<Basket> BasketsForManagement()
         {
-            var result = new List<Basket>();
-            using (var c = Database.Open())
-            using (var q = c.CreateCommand())
-            {
-                q.CommandText = "SELECT Id,Name,TareExact,ColorHex,IsActive FROM Baskets ORDER BY Name,TareExact,Id";
-                using (var r = q.ExecuteReader())
-                {
-                    while (r.Read())
-                    {
-                        result.Add(new Basket
-                        {
-                            Id = r.GetInt32(0),
-                            Name = r.GetString(1),
-                            TareKg = decimal.Parse(r.GetString(2), CultureInfo.InvariantCulture),
-                            ColorHex = r.IsDBNull(3) ? "#D8E1E8" : r.GetString(3),
-                            IsActive = Convert.ToInt32(r[4], CultureInfo.InvariantCulture) == 1
-                        });
-                    }
-                }
-            }
-            return result;
+            using (var connection = Database.Open()) return ReadBaskets(connection, null, null, true);
         }
 
         public static List<Basket> Baskets(int? cargoId = null)
         {
+            using (var connection = Database.Open()) return ReadBaskets(connection, null, cargoId, false);
+        }
+
+        private static List<Basket> ReadBaskets(SQLiteConnection connection, SQLiteTransaction transaction, int? cargoId, bool includeInactive)
+        {
             var result = new List<Basket>();
-            using (var c = Database.Open())
-            using (var q = c.CreateCommand())
+            using (var command = connection.CreateCommand())
             {
-                q.CommandText = cargoId.HasValue
-                    ? @"SELECT b.Id,b.Name,b.TareExact,b.ColorHex,cb.ProductName
+                if (transaction != null) command.Transaction = transaction;
+                if (includeInactive)
+                    command.CommandText = "SELECT Id,Name,TareExact,ColorHex,IsActive FROM Baskets ORDER BY Name,TareExact,Id";
+                else if (cargoId.HasValue)
+                    command.CommandText = @"SELECT b.Id,b.Name,b.TareExact,b.ColorHex,cb.ProductName
 FROM Baskets b JOIN CargoBaskets cb ON cb.BasketId=b.Id
 JOIN CargoTypes ct ON ct.Id=cb.CargoId
 WHERE cb.CargoId=@id AND b.IsActive=1 AND cb.IsActive=1 AND ct.IsActive=1
-ORDER BY cb.ProductName,b.Name,b.Id"
-                    : @"SELECT Id,Name,TareExact,ColorHex,'' AS ProductName
+ORDER BY cb.ProductName,b.Name,b.Id";
+                else
+                    command.CommandText = @"SELECT Id,Name,TareExact,ColorHex,'' AS ProductName
 FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
-                if (cargoId.HasValue) q.Parameters.AddWithValue("@id", cargoId.Value);
-                using (var r = q.ExecuteReader())
+                if (!includeInactive && cargoId.HasValue) command.Parameters.AddWithValue("@id", cargoId.Value);
+                using (var reader = command.ExecuteReader())
                 {
-                    while (r.Read())
+                    while (reader.Read())
                     {
-                        result.Add(new Basket
+                        var basket = new Basket
                         {
-                            Id = r.GetInt32(0),
-                            Name = r.GetString(1),
-                            TareKg = decimal.Parse(r.GetString(2), CultureInfo.InvariantCulture),
-                            ColorHex = r.IsDBNull(3) ? "#D8E1E8" : r.GetString(3),
-                            ProductName = r.IsDBNull(4) ? "" : r.GetString(4),
-                            IsActive = true
-                        });
+                            Id = reader.GetInt32(0),
+                            Name = reader.GetString(1),
+                            TareKg = decimal.Parse(reader.GetString(2), CultureInfo.InvariantCulture),
+                            ColorHex = reader.IsDBNull(3) ? "#D8E1E8" : reader.GetString(3)
+                        };
+                        if (includeInactive)
+                            basket.IsActive = Convert.ToInt32(reader[4], CultureInfo.InvariantCulture) == 1;
+                        else
+                        {
+                            basket.ProductName = reader.IsDBNull(4) ? "" : reader.GetString(4);
+                            basket.IsActive = true;
+                        }
+                        result.Add(basket);
                     }
                 }
             }
@@ -191,26 +178,51 @@ FROM Baskets WHERE IsActive=1 ORDER BY Name,TareExact,Id";
 
         public static List<CatalogProduct> Products()
         {
+            using (var connection = Database.Open()) return ReadProducts(connection, null);
+        }
+
+        private static List<CatalogProduct> ReadProducts(SQLiteConnection connection, SQLiteTransaction transaction)
+        {
             var result = new List<CatalogProduct>();
-            using (var c = Database.Open())
-            using (var q = c.CreateCommand())
+            using (var command = connection.CreateCommand())
             {
-                q.CommandText = @"SELECT ct.Id,b.Id,cb.ProductName,ct.Name,b.Name,b.TareExact,b.ColorHex,ct.LossExact,ct.PriceExact
+                if (transaction != null) command.Transaction = transaction;
+                command.CommandText = @"SELECT ct.Id,b.Id,cb.ProductName,ct.Name,b.Name,b.TareExact,b.ColorHex,ct.LossExact,ct.PriceExact
 FROM CargoBaskets cb JOIN CargoTypes ct ON ct.Id=cb.CargoId JOIN Baskets b ON b.Id=cb.BasketId
 WHERE cb.IsActive=1 AND ct.IsActive=1 AND b.IsActive=1 ORDER BY cb.ProductName,ct.Name,b.Name,b.Id";
-                using (var r = q.ExecuteReader())
+                using (var reader = command.ExecuteReader())
                 {
-                    while (r.Read()) result.Add(new CatalogProduct
+                    while (reader.Read()) result.Add(new CatalogProduct
                     {
-                        CargoId=r.GetInt32(0), BasketId=r.GetInt32(1), Name=r.GetString(2),
-                        CargoName=r.GetString(3), BasketName=r.GetString(4),
-                        TareKg=decimal.Parse(r.GetString(5),CultureInfo.InvariantCulture), ColorHex=r.GetString(6),
-                        LossPercent=decimal.Parse(r.GetString(7),CultureInfo.InvariantCulture),
-                        Price=decimal.Parse(r.GetString(8),CultureInfo.InvariantCulture)
+                        CargoId = reader.GetInt32(0),
+                        BasketId = reader.GetInt32(1),
+                        Name = reader.GetString(2),
+                        CargoName = reader.GetString(3),
+                        BasketName = reader.GetString(4),
+                        TareKg = decimal.Parse(reader.GetString(5), CultureInfo.InvariantCulture),
+                        ColorHex = reader.GetString(6),
+                        LossPercent = decimal.Parse(reader.GetString(7), CultureInfo.InvariantCulture),
+                        Price = decimal.Parse(reader.GetString(8), CultureInfo.InvariantCulture)
                     });
                 }
             }
             return result;
+        }
+
+        // Share one read transaction/connection across the invoice selectors; callers keep this snapshot
+        // until their explicit catalog reload, while save/selection paths still recheck live database state.
+        internal static ActiveCatalogSnapshot ReadActiveSnapshot()
+        {
+            using (var connection = Database.Open())
+            using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+            {
+                var snapshot = new ActiveCatalogSnapshot();
+                snapshot.Loads.AddRange(ReadLoads(connection, transaction, false));
+                snapshot.Baskets.AddRange(ReadBaskets(connection, transaction, null, false));
+                snapshot.Products.AddRange(ReadProducts(connection, transaction));
+                transaction.Commit();
+                return snapshot;
+            }
         }
 
         public static int SaveCargo(string name, decimal loss, decimal price, int? id = null, bool isActive = true)

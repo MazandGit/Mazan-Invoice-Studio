@@ -14,9 +14,28 @@ namespace MazandashtInvoiceStudio.Services
 {
     public sealed class ImportPlan
     {
-        public DataTable Preview {get;}=new DataTable();public bool HasErrors {get;internal set;}public int Added,Updated,Unchanged;internal string Revision;internal List<CatalogChange> Changes=new List<CatalogChange>();
+        internal const int MaximumErrorExamples = 5;
+        public DataTable Preview {get;}=new DataTable();public bool HasErrors {get;internal set;}public int Added,Updated,Unchanged;internal int PreviewRowCount {get;private set;}internal int ErrorRows {get;private set;}internal readonly List<string> ErrorExamples=new List<string>();internal readonly List<string> ErrorExamplesBeyondPreview=new List<string>();internal string Revision;internal List<CatalogChange> Changes=new List<CatalogChange>();
+        internal void AddPreviewRow(params object[] values){PreviewRowCount++;if(Preview.Rows.Count<ImportPreviewRows.MaximumDisplayedRows)Preview.Rows.Add(values);}
+        internal void AddErrorPreviewRow(params object[] values)
+        {
+            ErrorRows++;
+            if(ErrorExamples.Count<MaximumErrorExamples ||
+                (PreviewRowCount>=ImportPreviewRows.MaximumDisplayedRows && ErrorExamplesBeyondPreview.Count<MaximumErrorExamples))
+            {
+                string group=values.Length>0?Convert.ToString(values[0],CultureInfo.InvariantCulture):"";
+                string row=values.Length>1?Convert.ToString(values[1],CultureInfo.InvariantCulture):"";
+                string detail=values.Length>0?Convert.ToString(values[values.Length-1],CultureInfo.InvariantCulture):"";
+                string example=(group.Length==0?"خطا":group)+(row.Length>0&&row!="0"?" · ردیف "+row:"")+" · "+detail;
+                if(example.Length>240)example=example.Substring(0,237)+"…";
+                if(ErrorExamples.Count<MaximumErrorExamples)ErrorExamples.Add(example);
+                if(PreviewRowCount>=ImportPreviewRows.MaximumDisplayedRows && ErrorExamplesBeyondPreview.Count<MaximumErrorExamples)
+                    ErrorExamplesBeyondPreview.Add(example);
+            }
+            AddPreviewRow(values);
+        }
     }
-    internal sealed class CatalogChange {internal CatalogSchema Schema;internal Dictionary<string,string> Values;internal long Id;internal string Action;}
+    internal sealed class CatalogChange {internal CatalogSchema Schema;internal Dictionary<string,string> Values;internal long Id;internal int SourceRowNumber;internal string Action;}
     public static class CatalogTransfer
     {
         public static CatalogSchema[] Schemas => CatalogDefinitions.Schemas;
@@ -85,12 +104,17 @@ namespace MazandashtInvoiceStudio.Services
                         }
                     }
                     if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count || request.Mapping.Values.Any(f=>!schema.Fields.Any(x=>x.Key==f)))throw new ArgumentException("هر ستون مقصد فقط یک‌بار انتخاب شود.");
-                    int rowIndex=0;foreach(DataRow source in request.Data.Rows.Cast<DataRow>().Where(r=>r.RowState!=DataRowState.Deleted))
+                    int rowIndex=0;
+                    int[] sourceRowNumbers=request.Data.ExtendedProperties["SourceRowNumbers"] as int[];
+                    for(int sourceIndex=0;sourceIndex<request.Data.Rows.Count;sourceIndex++)
                     {
+                        DataRow source=request.Data.Rows[sourceIndex];
+                        if(source.RowState==DataRowState.Deleted)continue;
                         rowIndex++;if(source.ItemArray.All(v=>string.IsNullOrWhiteSpace(Text(v))))continue;
+                        int sourceRowNumber=sourceRowNumbers!=null&&sourceIndex<sourceRowNumbers.Length?sourceRowNumbers[sourceIndex]:rowIndex;
                         try
                         {
-                            var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=Text(source[map.Key]);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
+                            var mapped=new Dictionary<string,string>();foreach(var map in request.Mapping){if(!request.Data.Columns.Contains(map.Key))throw new FormatException("ستون ورودی وجود ندارد.");var field=schema.Fields.First(f=>f.Key==map.Value);string value=CatalogWorkbook.MappedText(request.Data,sourceIndex,map.Key,map.Value);mapped[field.Key]=value.Length==0?"":Normalize(field,value);}
                             if(schema.Identity.Any(f=>!mapped.ContainsKey(f) || mapped[f].Length==0))throw new FormatException("ستون‌های کلید شناسایی را کامل نسبت دهید: "+string.Join("، ",schema.Identity.Select(k=>schema.Fields.First(f=>f.Key==k).Title)));
                             string key=Key(schema,mapped);if(!seen.Add(schema.Key+"|"+key))throw new FormatException("کلید تکراری در همین ورودی؛ ابتدا ردیف‌های تکراری را تعیین تکلیف کنید.");
                             DataRow old=null;
@@ -122,15 +146,15 @@ namespace MazandashtInvoiceStudio.Services
                             foreach(var f in schema.Fields)if(new[]{"IsActive","SortOrder","LossExact","PriceExact","ColorHex"}.Contains(f.Key) && values[f.Key].Length==0)throw new FormatException("این مقدار نمی‌تواند خالی باشد: "+f.Title);
                             foreach(var f in schema.Fields)if(values[f.Key].Length>0)values[f.Key]=Normalize(f,values[f.Key]);
                             bool changed=old!=null && schema.Fields.Any(f=>values[f.Key]!=Normalize(f,Text(old[f.Key])));string action=old==null?"جدید":changed?"ادغام":"بدون تغییر";
-                            plan.Changes.Add(new CatalogChange {Schema=schema,Values=values,Id=old==null?0:Convert.ToInt64(old["Id"]),Action=action});
+                            plan.Changes.Add(new CatalogChange {Schema=schema,Values=values,Id=old==null?0:Convert.ToInt64(old["Id"]),SourceRowNumber=sourceRowNumber,Action=action});
                             string details=string.Join(" | ",schema.Fields.Where(f=>old==null || values[f.Key]!=Normalize(f,Text(old[f.Key]))).Select(f=>f.Title+": "+(old==null?"":Text(old[f.Key])+" ← ")+values[f.Key]));
-                            plan.Preview.Rows.Add(schema.Title,rowIndex,action,key.Replace('\u001f','/'),details);if(old==null)plan.Added++;else if(changed)plan.Updated++;else plan.Unchanged++;
-                        }catch(Exception ex) when(ex is FormatException || ex is ArgumentException || ex is OverflowException){plan.HasErrors=true;plan.Preview.Rows.Add(schema.Title,rowIndex,"خطا","",ex.Message);}
+                            plan.AddPreviewRow(schema.Title,sourceRowNumber,action,key.Replace('\u001f','/'),details);if(old==null)plan.Added++;else if(changed)plan.Updated++;else plan.Unchanged++;
+                        }catch(Exception ex) when(ex is FormatException || ex is ArgumentException || ex is OverflowException){plan.HasErrors=true;plan.AddErrorPreviewRow(schema.Title,sourceRowNumber,"خطا","",ex.Message);}
                     }
                 }
                 var cargo=new HashSet<string>(Load(c,null,Schema("Cargo")).Rows.Cast<DataRow>().Select(r=>Text(r["Name"])));var baskets=new HashSet<string>(Load(c,null,Schema("Baskets")).Rows.Cast<DataRow>().Select(r=>Text(r["Name"])+"\u001f"+Normalize(Schema("Baskets").Fields[1],Text(r["TareExact"]))));
                 foreach(var change in plan.Changes){if(change.Schema.Key=="Cargo")cargo.Add(change.Values["Name"]);if(change.Schema.Key=="Baskets")baskets.Add(change.Values["Name"]+"\u001f"+change.Values["TareExact"]);}
-                foreach(var change in plan.Changes.Where(v=>v.Schema.Key=="CargoBaskets"))if(!cargo.Contains(change.Values["CargoName"]) || !baskets.Contains(change.Values["BasketName"]+"\u001f"+change.Values["TareExact"])) {plan.HasErrors=true;plan.Preview.Rows.Add(change.Schema.Title,0,"خطا","","بار یا سبد مرجع تعریف نشده است؛ نام و وزن خالی باید دقیقاً مطابقت داشته باشند.");}
+                foreach(var change in plan.Changes.Where(v=>v.Schema.Key=="CargoBaskets"))if(!cargo.Contains(change.Values["CargoName"]) || !baskets.Contains(change.Values["BasketName"]+"\u001f"+change.Values["TareExact"])) {plan.HasErrors=true;plan.AddErrorPreviewRow(change.Schema.Title,change.SourceRowNumber,"خطا","","بار یا سبد مرجع تعریف نشده است؛ نام و وزن خالی باید دقیقاً مطابقت داشته باشند.");}
             }
             return plan;
         }

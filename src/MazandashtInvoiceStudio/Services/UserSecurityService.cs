@@ -30,6 +30,8 @@ namespace MazandashtInvoiceStudio.Services
         ManageUsers,
         ViewEmployees,
         ManageEmployees,
+        ViewEmployeeLedger,
+        EditEmployeeLedger,
         ViewReports
     }
 
@@ -304,6 +306,7 @@ WHERE ParentUserId IS NULL
             };
         }
 
+        /// <summary>Verifies a local account and returns a candidate session without activating the process-wide desktop session.</summary>
         internal static AuthenticatedUserSession Authenticate(string username, string password, out string error)
         {
             error = "نام کاربری یا گذرواژه نادرست است.";

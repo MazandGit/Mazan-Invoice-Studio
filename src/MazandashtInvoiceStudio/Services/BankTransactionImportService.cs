@@ -86,7 +86,8 @@ namespace MazandashtInvoiceStudio.Services
                 else
                     seenInPlan.Add(key, record.PayloadHash ?? "");
 
-                BankTransactionImportWizard.RefreshPreview(plan, rowIndex);
+                if (rowIndex < plan.Preview.Rows.Count)
+                    BankTransactionImportWizard.RefreshPreview(plan, rowIndex);
             }
             plan.HasErrors = plan.Rows.Exists(record => record.HasConflict);
         }

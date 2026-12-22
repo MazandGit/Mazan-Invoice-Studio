@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>MindMazan · داشبورد راه‌دور</title>
+  <link rel="stylesheet" href="/assets/remote-dashboard.css">
+  <script src="/assets/remote-dashboard.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">م</span>
+        <span><strong>MindMazan</strong><small>داشبورد امن و فقط‌خواندنی</small></span>
+      </div>
+      <div id="signed-in" class="signed-in" hidden>
+        <span id="welcome-name"></span>
+        <button id="logout-button" class="button button-quiet" type="button">خروج امن</button>
+      </div>
+      <span id="connection-label" class="connection-label">اتصال رمزگذاری‌شده · شبکهٔ خصوصی</span>
+    </header>
+
+    <main>
+      <section id="login-view" class="login-layout" aria-labelledby="login-title">
+        <div class="login-card">
+          <div class="eyebrow">دسترسی از راه‌دور</div>
+          <h1 id="login-title">ورود به میزکار</h1>
+          <p class="muted">با حساب محلی MindMazan وارد شوید. برنامه فقط‌خواندنی است و گذرواژه را در فضای مرورگر ذخیره نمی‌کند؛ اگر مرورگر پیشنهاد ذخیره داد، آن را رد کنید.</p>
+          <form id="login-form" autocomplete="off">
+            <label for="username">نام کاربری</label>
+            <input id="username" name="username" type="text" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            <label for="password">گذرواژه</label>
+            <input id="password" name="password" type="password" maxlength="256" autocomplete="off" required>
+            <button id="login-button" class="button button-primary button-wide" type="submit">ورود امن</button>
+            <p id="login-error" class="error-message" role="status" aria-live="polite"></p>
+          </form>
+          <div class="security-note"><span class="status-dot"></span>فقط شبکهٔ خصوصی یا VPN · ارتباط HTTPS</div>
+        </div>
+        <aside class="login-aside">
+          <div class="aside-orb" aria-hidden="true"></div>
+          <div class="eyebrow eyebrow-light">نمایش اطلاعات عملیاتی</div>
+          <h2>همهٔ دفترهای شما،<br>در یک نگاه.</h2>
+          <p>جمع‌های خرید و فروش، اسناد اخیر، پیش‌نویس‌ها و موارد پرداخت در انتظار؛ بدون امکان ویرایش یا صدور سند.</p>
+          <div class="aside-badge">نشست محدود · پایان خودکار پس از بی‌کاری</div>
+        </aside>
+      </section>
+
+      <section id="dashboard-view" class="dashboard-view" hidden>
+        <section class="hero-card">
+          <div>
+            <div class="eyebrow eyebrow-light">نمای زندهٔ دفتر محلی</div>
+            <h1>میزکار کسب‌وکار</h1>
+            <p>اطلاعات فقط برای مرور نمایش داده می‌شوند؛ ثبت و ویرایش از این صفحه ممکن نیست.</p>
+          </div>
+          <div class="hero-badge"><span class="status-dot"></span>فقط‌خواندنی</div>
+        </section>
+
+        <div class="toolbar">
+          <label for="period">بازه</label>
+          <select id="period">
+            <option value="today">امروز</option>
+            <option value="month" selected>ماه جاری</option>
+            <option value="all">همهٔ تاریخ‌ها</option>
+          </select>
+          <label for="currency">واحد پول</label>
+          <select id="currency"><option value="تومان" selected>تومان</option><option value="ریال">ریال</option></select>
+          <button id="refresh-button" class="button button-primary" type="button">بازخوانی</button>
+          <span id="last-updated" class="last-updated"></span>
+        </div>
+
+        <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
+        <section id="metrics" class="metric-grid" aria-label="شاخص‌های مالی"></section>
+        <section class="table-grid">
+          <article class="panel panel-wide"><header class="panel-heading"><div><h2>اسناد اخیر</h2><p>تا ۱۲ سند آخر در بازهٔ انتخاب‌شده</p></div></header><div class="table-wrap"><table id="recent-table"></table></div></article>
+          <article class="panel"><header class="panel-heading"><div><h2>پیش‌نویس‌ها</h2><p>سندهای هنوز صادرنشده</p></div></header><div class="table-wrap"><table id="draft-table"></table></div></article>
+          <article class="panel"><header class="panel-heading"><div><h2>پرداخت‌های در انتظار</h2><p>برای تطبیق با اسناد اصلی</p></div></header><div class="table-wrap"><table id="pending-table"></table></div></article>
+          <article class="panel panel-wide"><header class="panel-heading"><div><h2>حجم خرید کالا</h2><p>تفکیک نوع محصول، گرید و بسته‌بندی؛ ناخالص، پیش از افت، افت و خالص جدا. وزن ناخالص ثبت‌شده لزوماً پیوند باسکول تأییدشده ندارد.</p></div></header><div class="table-wrap"><table id="products-table"></table></div></article>
+        </section>
+        <footer class="page-footer">MindMazan · داده از رایانهٔ میزبان خوانده می‌شود · این داشبورد جایگزین تطبیق اسناد اصلی نیست.</footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -10,6 +10,7 @@ on:
       - 'build-release.bat'
       - 'scripts/**'
       - 'README.md'
+      - 'CHANGELOG_FA.md'
       - 'docs/**'
       - 'ui-catalog/**'
       - 'src/**'
@@ -24,6 +25,7 @@ on:
       - 'build-release.bat'
       - 'scripts/**'
       - 'README.md'
+      - 'CHANGELOG_FA.md'
       - 'docs/**'
       - 'ui-catalog/**'
       - 'src/**'
@@ -89,6 +91,9 @@ jobs:
         shell: pwsh
         run: |
           $calculatorPath = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtCalculator.exe"
+          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Calculator-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT)
+          $env:MAZAN_CALCULATOR_USER_ID = "windows:ci:calculator-smoke"
+          New-Item -ItemType Directory -Force $env:MAZAN_INVOICE_DATA_DIR | Out-Null
           $arithmetic = Start-Process -FilePath $calculatorPath -ArgumentList "--self-test" -PassThru -Wait -WindowStyle Hidden
           if ($arithmetic.ExitCode -ne 0) { throw "Standalone calculator arithmetic smoke test failed with exit code $($arithmetic.ExitCode)." }
           $window = Start-Process -FilePath $calculatorPath -PassThru
@@ -147,7 +152,7 @@ jobs:
       - name: Run application end-to-end smoke test
         shell: pwsh
         run: |
-          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Smoke"
+          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Smoke-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT)
           New-Item -ItemType Directory -Force $env:MAZAN_INVOICE_DATA_DIR | Out-Null
           $exe = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
           if (!(Test-Path $exe)) { throw "Application executable not found: $exe" }
@@ -185,7 +190,8 @@ jobs:
       - name: Package complete screenshot gallery for this exact installer
         shell: pwsh
         run: |
-          $gallery = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Smoke/Screenshots"
+          $smokeDirectory = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Smoke-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT)
+          $gallery = Join-Path $smokeDirectory "Screenshots"
           $manifest = Get-Content (Join-Path $gallery "manifest.json") -Raw | ConvertFrom-Json
           $appVersion = (Get-Item "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe").VersionInfo.ProductVersion.Split('+')[0]
           if (!(Test-Path (Join-Path $gallery "guide.html")) -or !(Test-Path (Join-Path $gallery "index.html"))) { throw "The Persian screenshot guide or complete gallery is missing." }
@@ -210,15 +216,15 @@ jobs:
         with:
           name: MazandashtInvoiceStudio-print-preview
           path: |
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.xps
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/visual-profiles-evidence.json
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/*.xps
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/visual-profiles-evidence.json
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/*.png
           if-no-files-found: warn
 
       - name: Verify five-minute normal idle startup and responsiveness
         shell: pwsh
         run: |
-          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP "MazanInvoiceStudio-Idle"
+          $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Idle-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT)
           $app = Resolve-Path "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
           $idle = Start-Process -FilePath $app -PassThru
           $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -244,6 +250,10 @@ jobs:
         shell: pwsh
         run: choco install innosetup --version=6.7.1 --allow-downgrade --yes --no-progress
 
+      - name: Download and verify the .NET Framework 4.8 offline runtime
+        shell: pwsh
+        run: ./scripts/Download-NetFramework48Offline.ps1
+
       - name: Build x64 installer
         shell: pwsh
         run: |
@@ -263,6 +273,7 @@ jobs:
           "$($galleryHash.Hash)  $(Split-Path $galleryPackage -Leaf)" | Out-File -FilePath "${galleryPackage}.sha256" -Encoding ascii
           Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
           Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
+          Copy-Item CHANGELOG_FA.md artifacts/installer/CHANGELOG_FA.md -Force
           Copy-Item installer/Farsi-LICENSE.txt artifacts/installer/Farsi-LICENSE.txt -Force
           Copy-Item docs/V300_USER_GUIDE_FA.md artifacts/installer/USER_GUIDE_FA.md -Force
           Copy-Item docs/V150_USER_GUIDE_FA.md artifacts/installer/V150_USER_GUIDE_FA.md -Force
@@ -326,7 +337,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Previous installer build failed." }
             $oldSetup = Get-ChildItem (Join-Path $previous "artifacts/installer") -Filter *.exe | Select-Object -First 1
             $app = Join-Path $env:ProgramFiles "Mazan Invoice Studio/MazandashtInvoiceStudio.exe"
-            $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Upgrade-" + $baseline.Name)
+            $env:MAZAN_INVOICE_DATA_DIR = Join-Path $env:RUNNER_TEMP ("MazanInvoiceStudio-Upgrade-" + $baseline.Name + "-" + [Guid]::NewGuid().ToString("N"))
             Run-Checked $oldSetup.FullName @("/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART")
             Run-Checked $app @("--self-test")
             $setup = Get-ChildItem artifacts/installer -Filter *.exe | Select-Object -First 1
@@ -353,15 +364,15 @@ jobs:
         with:
           name: MazandashtInvoiceStudio-smoke-evidence
           path: |
-            ${{ runner.temp }}/MazanInvoiceStudio-Idle/idle-stability.json
-            ${{ runner.temp }}/MazanInvoiceStudio-Idle/Diagnostics/*.log
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.log
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.txt
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.png
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/*.xps
-            ${{ runner.temp }}/MazanInvoiceStudio-Smoke/visual-profiles-evidence.json
+            ${{ runner.temp }}/MazanInvoiceStudio-Idle-${{ github.run_id }}-${{ github.run_attempt }}/idle-stability.json
+            ${{ runner.temp }}/MazanInvoiceStudio-Idle-${{ github.run_id }}-${{ github.run_attempt }}/Diagnostics/*.log
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/*.log
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/*.txt
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/*.png
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/*.xps
+            ${{ runner.temp }}/MazanInvoiceStudio-Smoke-${{ github.run_id }}-${{ github.run_attempt }}/visual-profiles-evidence.json
             ${{ runner.temp }}/MazanInvoiceStudio-Upgrade-*/*.log
-            ${{ runner.temp }}/MazanInvoiceStudio-Upgrade/*failure.txt
+            ${{ runner.temp }}/MazanInvoiceStudio-Upgrade-*/*failure.txt
           if-no-files-found: warn
 
       - name: Upload application build

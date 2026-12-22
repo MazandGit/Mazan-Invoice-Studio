@@ -1,6 +1,7 @@
 using System;
 using System.Data;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -69,7 +70,7 @@ namespace MazandashtInvoiceStudio
             catch (Exception ex) { ContactStatusText.Text = "بازخوانی دفترچه انجام نشد: " + ex.Message; }
         }
 
-        private void ImportContacts_Click(object sender, RoutedEventArgs e)
+        private async void ImportContacts_Click(object sender, RoutedEventArgs e)
         {
             if (!canImport) return;
             var dialog = new OpenFileDialog
@@ -80,26 +81,55 @@ namespace MazandashtInvoiceStudio
                 Multiselect = false
             };
             if (dialog.ShowDialog(Application.Current.MainWindow) != true) return;
+
+            string path = dialog.FileName;
+            ImportContactsButton.IsEnabled = false;
+            CommitContactImportButton.IsEnabled = false;
+            ContactPreviewGrid.ItemsSource = null;
+            ContactPreviewCard.Visibility = Visibility.Collapsed;
+            ContactStatusText.Text = "در حال خواندن و اعتبارسنجی CSV در پس‌زمینه…";
             try
             {
-                importPlan = ContactBookService.PrepareImportCsv(dialog.FileName);
-                ContactPreviewGrid.ItemsSource = importPlan.Preview.DefaultView;
+                ContactImportPlan nextPlan = await Task.Run(() => ContactBookService.PrepareImportCsv(path));
+                if (!IsLoaded) return;
+
+                importPlan = nextPlan;
+                int totalRows = importPlan.PreviewRowCount;
+                ContactPreviewGrid.ItemsSource = ImportPreviewRows.FirstRows(importPlan.Preview).DefaultView;
                 ContactPreviewCard.Visibility = Visibility.Visible;
                 CommitContactImportButton.IsEnabled = canImport && !importPlan.HasErrors && importPlan.Updated > 0;
-                ContactPreviewTitle.Text = importPlan.HasErrors
-                    ? "پیش‌نمایش دارای خطاست؛ تا اصلاح فایل هیچ تغییری ثبت نمی‌شود."
-                    : "پیش‌نمایش معتبر · تغییر: " + importPlan.Updated.ToString() + " · بدون تغییر: " + importPlan.Unchanged.ToString();
+                string previewNote = totalRows > ImportPreviewRows.MaximumDisplayedRows
+                    ? " · فقط " + MazandashtInvoiceStudio.Core.PersianText.Digits(ImportPreviewRows.MaximumDisplayedRows.ToString()) +
+                      " ردیف نخست نمایش داده می‌شود؛ بررسی و آمار کامل " + MazandashtInvoiceStudio.Core.PersianText.Digits(totalRows.ToString()) + " ردیف را پوشش می‌دهد."
+                    : "";
+                string errorExamples = importPlan.ErrorExamples.Count > 0
+                    ? " نمونه خطاها: " + string.Join(" | ", importPlan.ErrorExamples)
+                    : "";
+                string additionalErrors = importPlan.ErrorExamplesBeyondPreview.Count > 0
+                    ? " | خطا پس از محدودهٔ پیش‌نمایش نیز وجود دارد" +
+                      (importPlan.ErrorExamplesBeyondPreview.Except(importPlan.ErrorExamples, StringComparer.Ordinal).Any()
+                        ? ": " + string.Join(" | ", importPlan.ErrorExamplesBeyondPreview.Except(importPlan.ErrorExamples, StringComparer.Ordinal))
+                        : ".")
+                    : "";
+                ContactPreviewTitle.Text = (importPlan.HasErrors
+                    ? "پیش‌نمایش دارای خطاست؛ " + MazandashtInvoiceStudio.Core.PersianText.Digits(importPlan.ErrorRows.ToString()) + " ردیف خطادار است و تا اصلاح فایل هیچ تغییری ثبت نمی‌شود." + errorExamples + additionalErrors
+                    : "پیش‌نمایش معتبر · تغییر: " + importPlan.Updated.ToString() + " · بدون تغییر: " + importPlan.Unchanged.ToString()) + previewNote;
                 ContactStatusText.Text = importPlan.HasErrors
-                    ? "ورود متوقف شد؛ خطاهای هر ردیف را در پیش‌نمایش بررسی کنید."
-                    : importPlan.Updated == 0 ? "فایل معتبر است و همهٔ ردیف‌ها با دفترچه یکسان‌اند؛ نیازی به ثبت نیست."
-                    : "فایل بررسی شد. برای اعمال شماره و ایمیل‌ها، ثبت تغییرات پیش‌نمایش را انتخاب کنید.";
+                    ? "ورود متوقف شد؛ ردیف‌های خطادار را در فایل اصلاح و دوباره بخوانید." + errorExamples + additionalErrors + previewNote
+                    : importPlan.Updated == 0 ? "فایل معتبر است و همهٔ ردیف‌ها با دفترچه یکسان‌اند؛ نیازی به ثبت نیست." + previewNote
+                    : "فایل بررسی شد. برای اعمال شماره و ایمیل‌ها، ثبت تغییرات پیش‌نمایش را انتخاب کنید." + previewNote;
             }
             catch (Exception ex)
             {
+                if (!IsLoaded) return;
                 importPlan = null;
                 ContactPreviewCard.Visibility = Visibility.Collapsed;
                 CommitContactImportButton.IsEnabled = false;
                 ContactStatusText.Text = "فایل CSV خوانده نشد: " + ex.Message;
+            }
+            finally
+            {
+                ImportContactsButton.IsEnabled = canImport;
             }
         }
 

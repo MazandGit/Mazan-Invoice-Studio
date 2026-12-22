@@ -28,6 +28,8 @@ OutputBaseFilename=MindMazan-Setup-x64-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+WizardSizePercent=100
+WizardResizable=yes
 WizardImageFile=assets\WizardSidebar.bmp
 WizardSmallImageFile=assets\WizardSmallLogo.bmp
 SetupLogging=yes
@@ -44,6 +46,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\src\MazandashtInvoiceStudio\bin\Release\net48\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "prerequisites\ndp48-x86-x64-allos-enu.exe"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0
@@ -64,14 +67,45 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  Result := IsNetFramework48Installed;
-  if not Result then
+  Result := True;
+end;
+
+procedure InitializeWizard();
+begin
+  WizardForm.WindowState := wsMaximized;
+  WizardForm.Caption := 'MindMazan — نصب آفلاین و راه‌اندازی';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  RuntimePath: String;
+  ResultCode: Integer;
+begin
+  Result := '';
+  NeedsRestart := False;
+  if IsNetFramework48Installed then Exit;
+
+  ExtractTemporaryFile('ndp48-x86-x64-allos-enu.exe');
+  RuntimePath := ExpandConstant('{tmp}\ndp48-x86-x64-allos-enu.exe');
+  if not Exec(RuntimePath, '/q /norestart', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
   begin
-    MsgBox(
-      'برای نصب این برنامه، .NET Framework 4.8 یا نسخه جدیدتر باید نصب باشد.' + #13#10 +
-      'در Windows 8.1، ابتدا Windows 8.1 Update (KB2919355) و سپس .NET Framework 4.8 را نصب کنید.' + #13#10#13#10 +
-      'نصب‌کننده این پیش‌نیاز را به‌صورت آفلاین همراه خود ندارد.',
-      mbError, MB_OK);
+    Result := 'اجرای نصب آفلاین .NET Framework 4.8 ممکن نشد. کد خطا: ' + IntToStr(GetLastError) +
+      '. فضای دیسک و مجوز مدیر سیستم را بررسی کنید.';
+    Exit;
   end;
+
+  if ResultCode = 3010 then
+  begin
+    NeedsRestart := True;
+    Exit;
+  end;
+  if ResultCode <> 0 then
+  begin
+    Result := 'نصب .NET Framework 4.8 کامل نشد (کد ' + IntToStr(ResultCode) +
+      '). در Windows 8.1 ابتدا Windows 8.1 Update (KB2919355) را نصب کنید.';
+    Exit;
+  end;
+  if not IsNetFramework48Installed then
+    Result := 'نصب‌کننده پس از پایان، .NET Framework 4.8 را تأیید نکرد. سیستم را به‌روز و دوباره نصب را اجرا کنید.';
 end;
 

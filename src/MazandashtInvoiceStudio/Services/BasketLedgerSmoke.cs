@@ -34,7 +34,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     UserId = "basket-ledger-smoke-admin", Username = "basket-smoke", DisplayName = "آزمون دفتر سبد", Role = "administrator", IsTestSession = true
                 });
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current miscellaneous-purchase schema.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current v20 schema.");
                 AddCustomer("BASKET-KEEP", "طرف حساب حفظ مهاجرت");
                 SeedCatalogBasket();
 
@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BasketBackupCount() == beforeMigrationBackups + 1, "A repeat v16 migration created an unnecessary backup.");
 
                 VerifyV16Rollback();
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v18 migrations did not recover after the injected rollback tests.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v20 migrations did not recover after the injected rollback tests.");
                 Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionAmount(bank.TransactionId) > 0m,
                     "The rolled-back and recovered v16 migration damaged existing application or bank records.");
 
@@ -296,7 +296,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             Assert(SchemaVersion() == 16, "v16 migration could not recover after rollback or was not idempotent.");
             MiscellaneousPurchaseUpgrade.Migrate();
             EmployeeDirectoryUpgrade.Migrate();
-            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17/v18 migrations could not recover after the v16 rollback test.");
+            SalesProductReportUpgrade.Migrate();
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v20 migrations could not recover after the v16 rollback test.");
         }
 
         private static void RollBackToV15()

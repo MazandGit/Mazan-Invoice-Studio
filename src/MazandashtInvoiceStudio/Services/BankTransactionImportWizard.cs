@@ -186,8 +186,8 @@ namespace MazandashtInvoiceStudio.Services
             if (duplicateTargets.Length > 0)
                 throw new FormatException("هر مقصد فقط یک ستون مبدأ می‌پذیرد؛ ستون‌های اضافی را به توضیحات بفرستید: " + string.Join("، ", duplicateTargets));
 
-            DataTable exactSource = CatalogWorkbook.MappedData(source, selectedMapping);
-            DataTable rawNumbers = exactSource.ExtendedProperties["RawNumbers"] as DataTable;
+            // Read directly from the source table; copying every cell into MappedData here
+            // doubles peak memory for large statements without changing the parsing result.
             int[] sourceRowNumbers = source.ExtendedProperties["SourceRowNumbers"] as int[];
             string safeFileName = Path.GetFileName(sourceFileName ?? "").Trim();
             if (safeFileName.Length == 0)
@@ -201,9 +201,9 @@ namespace MazandashtInvoiceStudio.Services
                 Currency = selectedCurrency
             };
 
-            for (int rowIndex = 0; rowIndex < exactSource.Rows.Count; rowIndex++)
+            for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
             {
-                DataRow sourceRow = exactSource.Rows[rowIndex];
+                DataRow sourceRow = source.Rows[rowIndex];
                 int sourceRowNumber = sourceRowNumbers != null && rowIndex < sourceRowNumbers.Length
                     ? sourceRowNumbers[rowIndex]
                     : headerRowNumber + rowIndex + 1;
@@ -244,32 +244,32 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
 
-                string rawDate = MappedValue(sourceRow, selectedMapping, DateKey);
+                string rawDate = MappedValue(source, selectedMapping, DateKey, rowIndex);
                 if (!string.IsNullOrWhiteSpace(rawDate))
                 {
                     if (TryParseDate(rawDate, out DateTime parsedDate)) transaction.TransactionDate = parsedDate;
                     else AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, DateKey), rawDate, "تاریخ");
                 }
 
-                string rawTime = MappedValue(sourceRow, selectedMapping, TimeKey);
+                string rawTime = MappedValue(source, selectedMapping, TimeKey, rowIndex);
                 if (!string.IsNullOrWhiteSpace(rawTime))
                 {
                     if (TryParseTime(rawTime, out string parsedTime)) transaction.TransactionTime = parsedTime;
                     else AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, TimeKey), rawTime, "ساعت");
                 }
 
-                string rawDeposit = MappedValue(sourceRow, selectedMapping, DepositKey);
-                string rawWithdrawal = MappedValue(sourceRow, selectedMapping, WithdrawalKey);
+                string rawDeposit = MappedValue(source, selectedMapping, DepositKey, rowIndex);
+                string rawWithdrawal = MappedValue(source, selectedMapping, WithdrawalKey, rowIndex);
                 transaction.DepositExact = NormalizeNumber(rawDeposit, false, HeaderFor(selectedMapping, DepositKey), numberFormat,
-                    IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, DepositKey), descriptionParts, warnings);
+                    IsNumericSourceCell(source, rowIndex, selectedMapping, DepositKey), descriptionParts, warnings);
                 transaction.WithdrawalExact = NormalizeNumber(rawWithdrawal, false, HeaderFor(selectedMapping, WithdrawalKey), numberFormat,
-                    IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, WithdrawalKey), descriptionParts, warnings);
-                string rawDirectAmount = MappedValue(sourceRow, selectedMapping, DirectAmountKey);
+                    IsNumericSourceCell(source, rowIndex, selectedMapping, WithdrawalKey), descriptionParts, warnings);
+                string rawDirectAmount = MappedValue(source, selectedMapping, DirectAmountKey, rowIndex);
                 string directAmount = NormalizeNumber(rawDirectAmount, false, HeaderFor(selectedMapping, DirectAmountKey), numberFormat,
-                    IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, DirectAmountKey), descriptionParts, warnings);
-                string rawBalance = MappedValue(sourceRow, selectedMapping, BalanceKey);
+                    IsNumericSourceCell(source, rowIndex, selectedMapping, DirectAmountKey), descriptionParts, warnings);
+                string rawBalance = MappedValue(source, selectedMapping, BalanceKey, rowIndex);
                 transaction.SourceBalanceExact = NormalizeNumber(rawBalance, true, HeaderFor(selectedMapping, BalanceKey), numberFormat,
-                    IsNumericSourceCell(rawNumbers, rowIndex, selectedMapping, BalanceKey), descriptionParts, warnings);
+                    IsNumericSourceCell(source, rowIndex, selectedMapping, BalanceKey), descriptionParts, warnings);
 
                 string rawDirection = MappedValue(sourceRow, selectedMapping, DirectDirectionKey);
                 string explicitDirection = NormalizeDirection(rawDirection);
@@ -306,9 +306,8 @@ namespace MazandashtInvoiceStudio.Services
                     string target = selectedMapping.TryGetValue(column.ColumnName, out string value) ? value : ExtraFieldKey;
                     string sourceValue = Text(sourceRow[column.ColumnName]);
                     if (sourceValue.Length == 0 || target != ExtraFieldKey) continue;
-                    string rawNumber = rawNumbers != null && rowIndex < rawNumbers.Rows.Count &&
-                        rawNumbers.Columns.Contains(column.ColumnName) && !rawNumbers.Rows[rowIndex].IsNull(column.ColumnName)
-                        ? Text(rawNumbers.Rows[rowIndex][column.ColumnName]) : "";
+                    string rawNumber = CatalogWorkbook.TryGetRawValue(source, rowIndex, column.ColumnName, out string exactValue)
+                        ? exactValue : "";
                     descriptionParts.Add(column.ColumnName.Trim() + ": " + sourceValue +
                         (rawNumber.Length > 0 && !string.Equals(rawNumber, sourceValue, StringComparison.Ordinal)
                             ? " (مقدار دقیق عددی مبدأ: " + rawNumber + ")" : ""));
@@ -341,28 +340,29 @@ namespace MazandashtInvoiceStudio.Services
                     Result = transaction.IsIncomplete ? "جدید · ناقص" : "جدید · کامل"
                 };
                 plan.Rows.Add(record);
-                plan.Preview.Rows.Add(
-                    sourceRowNumber,
-                    transaction.SourceRecordNumber,
-                    transaction.DateLabel,
-                    transaction.TimeLabel,
-                    transaction.OperationType,
-                    transaction.CustomerCode,
-                    transaction.CustomerName,
-                    transaction.GroupName,
-                    transaction.SubgroupName,
-                    transaction.Bank,
-                    transaction.DirectionLabel,
-                    transaction.DepositLabel,
-                    transaction.WithdrawalLabel,
-                    transaction.BalanceLabel,
-                    transaction.Currency,
-                    transaction.Reference,
-                    transaction.Description,
-                    transaction.ImportWarnings,
-                    transaction.ConfirmationLabel,
-                    transaction.CompletionLabel,
-                    record.Result);
+                if (plan.Preview.Rows.Count < ImportPreviewRows.MaximumDisplayedRows)
+                    plan.Preview.Rows.Add(
+                        sourceRowNumber,
+                        transaction.SourceRecordNumber,
+                        transaction.DateLabel,
+                        transaction.TimeLabel,
+                        transaction.OperationType,
+                        transaction.CustomerCode,
+                        transaction.CustomerName,
+                        transaction.GroupName,
+                        transaction.SubgroupName,
+                        transaction.Bank,
+                        transaction.DirectionLabel,
+                        transaction.DepositLabel,
+                        transaction.WithdrawalLabel,
+                        transaction.BalanceLabel,
+                        transaction.Currency,
+                        transaction.Reference,
+                        transaction.Description,
+                        transaction.ImportWarnings,
+                        transaction.ConfirmationLabel,
+                        transaction.CompletionLabel,
+                        record.Result);
             }
             return plan;
         }
@@ -424,6 +424,13 @@ namespace MazandashtInvoiceStudio.Services
             return mapping.FirstOrDefault(pair => pair.Value == target).Key ?? target;
         }
 
+        private static string MappedValue(DataTable source, IDictionary<string, string> mapping, string target, int rowIndex)
+        {
+            string sourceHeader = mapping.FirstOrDefault(pair => pair.Value == target).Key;
+            if (sourceHeader == null || !source.Columns.Contains(sourceHeader)) return "";
+            return CatalogWorkbook.MappedText(source, rowIndex, sourceHeader, target);
+        }
+
         private static string MappedValue(DataRow row, IDictionary<string, string> mapping, string target)
         {
             string source = mapping.FirstOrDefault(pair => pair.Value == target).Key;
@@ -446,13 +453,11 @@ namespace MazandashtInvoiceStudio.Services
             transaction.Direction = movementDirection;
         }
 
-        private static bool IsNumericSourceCell(DataTable rawNumbers, int rowIndex,
+        private static bool IsNumericSourceCell(DataTable source, int rowIndex,
             IDictionary<string, string> mapping, string target)
         {
-            if (rawNumbers == null || rowIndex < 0 || rowIndex >= rawNumbers.Rows.Count) return false;
             string sourceColumn = mapping.FirstOrDefault(pair => pair.Value == target).Key;
-            return sourceColumn != null && rawNumbers.Columns.Contains(sourceColumn) &&
-                !rawNumbers.Rows[rowIndex].IsNull(sourceColumn);
+            return sourceColumn != null && CatalogWorkbook.TryGetRawValue(source, rowIndex, sourceColumn, out _);
         }
 
         private static string NormalizeNumber(string raw, bool allowNegative, string header, string numberFormat,

@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using MazandashtInvoiceStudio.Views;
 
 namespace MazandashtInvoiceStudio.Services
@@ -19,6 +21,7 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("The embedded basket-ledger view did not initialize its RTL read-only ledger grid.");
 
             string csv = Path.Combine(Path.GetTempPath(), "basket-ledger-ui-smoke-" + Guid.NewGuid().ToString("N") + ".csv");
+            string bankCsv = Path.Combine(Path.GetTempPath(), "bank-import-ui-smoke-" + Guid.NewGuid().ToString("N") + ".csv");
             try
             {
                 File.WriteAllText(csv,
@@ -26,10 +29,21 @@ namespace MazandashtInvoiceStudio.Services
                     "1405/02/03,تحویل سبد به شخص,UI-SMOKE,طرف حساب رابط,سبد سبز,2,سبد,125.50,تومان,UI-EXT-1,یادداشت,4500\r\n",
                     new UTF8Encoding(true));
                 var importer = new BasketTransactionImportWindow(csv);
+                WaitForInitialization(importer.InitializationTask, TimeSpan.FromSeconds(30));
                 if (importer.FlowDirection != FlowDirection.RightToLeft || !importer.HasPreview ||
                     !importer.CanStagePreview || importer.MappingGrid.Items.Count != BasketTransactionImportWizard.MappingTargets.Count - 1 || importer.PreviewGrid.ItemsSource == null)
                     throw new InvalidOperationException("The basket file-import preview, column mapping, or RTL layout did not initialize.");
                 importer.Close();
+
+                File.WriteAllText(bankCsv,
+                    "Date,Account Code,Account Name,Deposit,External Id,Description\r\n" +
+                    "2026-03-21,BANK-UI-SMOKE,حساب آزمون رابط,100,UI-BANK-EXT-1,پیش‌نمایش\r\n",
+                    new UTF8Encoding(true));
+                var bankImporter = new BankTransactionImportWindow(bankCsv);
+                WaitForInitialization(bankImporter.InitializationTask, TimeSpan.FromSeconds(30));
+                if (bankImporter.FlowDirection != FlowDirection.RightToLeft || !bankImporter.HasPreview || !bankImporter.CanStagePreview)
+                    throw new InvalidOperationException("The bank file-import preview or asynchronous initialization did not complete.");
+                bankImporter.Close();
 
                 var users = new UserManagementWindow();
                 if (users.FlowDirection != FlowDirection.RightToLeft || users.UsersGrid.Columns.Count != 6 ||
@@ -42,7 +56,28 @@ namespace MazandashtInvoiceStudio.Services
             finally
             {
                 try { if (File.Exists(csv)) File.Delete(csv); } catch { }
+                try { if (File.Exists(bankCsv)) File.Delete(bankCsv); } catch { }
             }
+        }
+
+        private static void WaitForInitialization(Task task, TimeSpan timeout)
+        {
+            DateTime deadline = DateTime.UtcNow.Add(timeout);
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+            timer.Tick += (sender, args) =>
+            {
+                if (task.IsCompleted || DateTime.UtcNow >= deadline)
+                {
+                    timer.Stop();
+                    frame.Continue = false;
+                }
+            };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+            timer.Stop();
+            if (!task.IsCompleted) throw new TimeoutException("The basket-ledger file preview did not complete within the UI smoke timeout.");
+            task.GetAwaiter().GetResult();
         }
     }
 }

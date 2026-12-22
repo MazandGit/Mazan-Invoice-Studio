@@ -17,6 +17,14 @@ namespace MazandashtInvoiceStudio
             column.ElementStyle=style;
             if(e.PropertyType==typeof(decimal)&&column.Binding is Binding binding)binding.Converter=new LocalizedNumberConverter();
         }
+        private static void ImportPreviewColumn(object sender,DataGridAutoGeneratingColumnEventArgs e)
+        {
+            ReadableTableColumn(sender,e);
+            if(!(e.Column is DataGridTextColumn column))return;
+            string name=e.PropertyName??"";
+            column.MinWidth=90;
+            column.Width=new DataGridLength(name.Contains("شرح")||name.Contains("توضیح")||name.Contains("خام")?220:145);
+        }
         private sealed class TableDirectionConverter:IValueConverter
         {
             public object Convert(object value,Type type,object parameter,CultureInfo culture)

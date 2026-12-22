@@ -31,6 +31,7 @@ namespace MazandashtInvoiceStudio
             BasketLedgerMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) ? Visibility.Visible : Visibility.Collapsed;
             MiscPurchaseMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases) ? Visibility.Visible : Visibility.Collapsed;
             EmployeeBookMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewEmployees) ? Visibility.Visible : Visibility.Collapsed;
+            EmployeeWorkLedgerMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) ? Visibility.Visible : Visibility.Collapsed;
             UserManagementMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ManageUsers) ? Visibility.Visible : Visibility.Collapsed;
             ImportDataMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ImportData) || UserSecurityService.HasPermission(AppPermission.ImportBasketLedger)
                 ? Visibility.Visible : Visibility.Collapsed;

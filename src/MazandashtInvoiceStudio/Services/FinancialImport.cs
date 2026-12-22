@@ -17,23 +17,51 @@ namespace MazandashtInvoiceStudio.Services
         internal readonly List<Tuple<string,Payment>> Payments = new List<Tuple<string,Payment>>();
         internal readonly List<Tuple<string,string,string,string>> Keys = new List<Tuple<string,string,string,string>>();
         internal readonly DataTable Preview = new DataTable();
+        internal int PreviewRowCount { get; private set; }
+        internal int ErrorRows { get; private set; }
+        internal readonly List<string> ErrorExamples = new List<string>();
+        internal readonly List<string> ErrorExamplesBeyondPreview = new List<string>();
         internal bool HasErrors;
-        internal FinancialImportPlan(){foreach(var name in new[]{"گروه","ردیف","شماره سند","نتیجه","شرح","وزن باسکول","تعداد سبد","وزن خالی سبد","وزن افت","وزن خالص","فی","مبلغ","واحد پول"})Preview.Columns.Add(name);}
-        internal DataRow Row(string group,int row,string number,string result,string details){var data=Preview.Rows.Add(group,row,number,result,details);if(result=="خطا")HasErrors=true;return data;}
+        internal FinancialImportPlan(){foreach(var name in new[]{"گروه","ردیف","شماره سند","نتیجه","شرح","گرید / درجه","وزن باسکول","تعداد سبد","وزن خالی سبد","وزن افت","وزن خالص","فی","مبلغ","واحد پول"})Preview.Columns.Add(name);}
+        internal DataRow Row(string group,int row,string number,string result,string details)
+        {
+            bool beyondPreview=PreviewRowCount>=ImportPreviewRows.MaximumDisplayedRows;
+            PreviewRowCount++;
+            if(result=="خطا")
+            {
+                HasErrors=true;ErrorRows++;
+                string example=(group??"")+" · ردیف "+row.ToString(CultureInfo.InvariantCulture)+
+                    (string.IsNullOrWhiteSpace(number)?"":" · سند "+number)+" · "+(details??"");
+                if(example.Length>240)example=example.Substring(0,237)+"…";
+                if(ErrorExamples.Count<5)ErrorExamples.Add(example);
+                if(beyondPreview&&ErrorExamplesBeyondPreview.Count<5)ErrorExamplesBeyondPreview.Add(example);
+            }
+            return Preview.Rows.Count<ImportPreviewRows.MaximumDisplayedRows
+                ?Preview.Rows.Add(group,row,number,result,details):null;
+        }
         internal void Details(Invoice invoice)
         {
             foreach(var line in invoice.Lines)
             {
                 var row=Row(invoice.Options.Kind=="purchase"?"خرید":"فروش",line.RowNumber,invoice.InvoiceNumber,"قلم فاکتور",line.ProductName);
-                row["وزن باسکول"]=line.GrossWeight.ToString(CultureInfo.InvariantCulture);row["تعداد سبد"]=line.BasketCount.ToString(CultureInfo.InvariantCulture);row["وزن خالی سبد"]=line.TarePerBasket.ToString(CultureInfo.InvariantCulture);row["وزن افت"]=line.LossWeight.ToString(CultureInfo.InvariantCulture);row["وزن خالص"]=line.BillableNetWeight.ToString(CultureInfo.InvariantCulture);row["فی"]=line.Price.ToString(CultureInfo.InvariantCulture);row["مبلغ"]=line.Amount.ToString(CultureInfo.InvariantCulture);row["واحد پول"]=invoice.Options.Currency;
+                if(row==null)continue;
+                row["گرید / درجه"]=line.GradeSnapshot;
+                row["وزن باسکول"]=line.GrossWeight.ToString(CultureInfo.InvariantCulture);
+                row["تعداد سبد"]=line.BasketCount.ToString(CultureInfo.InvariantCulture);
+                row["وزن خالی سبد"]=line.TarePerBasket.ToString(CultureInfo.InvariantCulture);
+                row["وزن افت"]=line.LossWeight.ToString(CultureInfo.InvariantCulture);
+                row["وزن خالص"]=line.BillableNetWeight.ToString(CultureInfo.InvariantCulture);
+                row["فی"]=line.Price.ToString(CultureInfo.InvariantCulture);
+                row["مبلغ"]=line.Amount.ToString(CultureInfo.InvariantCulture);
+                row["واحد پول"]=invoice.Options.Currency;
             }
         }
     }
     internal static class FinancialImport
     {
         internal static readonly CatalogSchema[] Schemas = {
-            new CatalogSchema("PurchaseInvoices","فاکتور خرید","",new[]{new CatalogField("InvoiceNumber","شماره فاکتور",true),new CatalogField("IssueDate","تاریخ فاکتور",true),new CatalogField("CustomerCode","کد حساب",true),new CatalogField("ProductName","نام نمایشی محصول",true),new CatalogField("GrossWeight","وزن باسکول",true),new CatalogField("BasketCount","تعداد سبد",true),new CatalogField("Price","فی",true),new CatalogField("LossPercent","درصد افت"),new CatalogField("LossWeight","وزن افت"),new CatalogField("Discount","تخفیف کل فاکتور"),new CatalogField("TaxPercent","درصد ارزش افزوده"),new CatalogField("Notes","ملاحظات")},new[]{"InvoiceNumber"}),
-            new CatalogSchema("SaleInvoices","فاکتور فروش","",new[]{new CatalogField("InvoiceNumber","شماره فاکتور",true),new CatalogField("IssueDate","تاریخ فاکتور",true),new CatalogField("CustomerCode","کد حساب",true),new CatalogField("ProductName","نام نمایشی محصول",true),new CatalogField("GrossWeight","وزن باسکول",true),new CatalogField("BasketCount","تعداد سبد",true),new CatalogField("Price","فی",true),new CatalogField("LossPercent","درصد افت"),new CatalogField("LossWeight","وزن افت"),new CatalogField("Discount","تخفیف کل فاکتور"),new CatalogField("TaxPercent","درصد ارزش افزوده"),new CatalogField("Notes","ملاحظات")},new[]{"InvoiceNumber"}),
+            new CatalogSchema("PurchaseInvoices","فاکتور خرید","",new[]{new CatalogField("InvoiceNumber","شماره فاکتور",true),new CatalogField("IssueDate","تاریخ فاکتور",true),new CatalogField("CustomerCode","کد حساب",true),new CatalogField("ProductName","نام نمایشی محصول",true),new CatalogField("GradeSnapshot","گرید / درجه"),new CatalogField("GrossWeight","وزن باسکول",true),new CatalogField("BasketCount","تعداد سبد",true),new CatalogField("Price","فی",true),new CatalogField("LossPercent","درصد افت"),new CatalogField("LossWeight","وزن افت"),new CatalogField("Discount","تخفیف کل فاکتور"),new CatalogField("TaxPercent","درصد ارزش افزوده"),new CatalogField("Notes","ملاحظات")},new[]{"InvoiceNumber"}),
+            new CatalogSchema("SaleInvoices","فاکتور فروش","",new[]{new CatalogField("InvoiceNumber","شماره فاکتور",true),new CatalogField("IssueDate","تاریخ فاکتور",true),new CatalogField("CustomerCode","کد حساب",true),new CatalogField("ProductName","نام نمایشی محصول",true),new CatalogField("GradeSnapshot","گرید / درجه"),new CatalogField("GrossWeight","وزن باسکول",true),new CatalogField("BasketCount","تعداد سبد",true),new CatalogField("Price","فی",true),new CatalogField("LossPercent","درصد افت"),new CatalogField("LossWeight","وزن افت"),new CatalogField("Discount","تخفیف کل فاکتور"),new CatalogField("TaxPercent","درصد ارزش افزوده"),new CatalogField("Notes","ملاحظات")},new[]{"InvoiceNumber"}),
             new CatalogSchema("Payments","پرداخت و دریافت","",new[]{new CatalogField("ExternalKey","شناسه یکتای پرداخت در مبدأ",true),new CatalogField("InvoiceNumber","شماره فاکتور",true),new CatalogField("Method","روش پرداخت",true),new CatalogField("Amount","مبلغ",true),new CatalogField("ConfirmationState","وضعیت: confirmed / pending",true),new CatalogField("PaymentDate","تاریخ پرداخت / وصول"),new CatalogField("DueDate","سررسید چک"),new CatalogField("ChequeNumber","شماره چک"),new CatalogField("Bank","بانک"),new CatalogField("TrackingCode","کد پیگیری"),new CatalogField("Notes","شرح پرداخت")},new[]{"ExternalKey"})
         };
         internal static void Migrate()
@@ -50,7 +78,7 @@ namespace MazandashtInvoiceStudio.Services
             using(var book=new ClosedXML.Excel.XLWorkbook())
             {
                 var guide=book.Worksheets.Add("راهنما");guide.RightToLeft=true;
-                string[] lines={"وقتی مقصد را صریحاً «فاکتور خرید» یا «فاکتور فروش» انتخاب و ستون شماره فاکتور را نگاشت کنید، هر ردیف ورودی یک پیش‌نویس مستقل و تک‌قلم می‌سازد.","ردیف‌های دارای شماره فاکتور تکراری هرگز خودکار گروه‌بندی نمی‌شوند و برای جلوگیری از ابهام خطا می‌گیرند. برای ثبت مستقل در دفتر، از برگهٔ «واردسازی چندشیتی دفاتر» استفاده کنید.","نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد؛ طرف حساب و محصول را ابتدا از اطلاعات پایه وارد کنید.","تخفیف مبلغ کل همان ردیف فاکتور است، نه تخفیف چند قلم. درصد ارزش افزوده می‌تواند صفر باشد. واحد پول هنگام ورود انتخاب می‌شود.","تاریخ کامل شمسی ۱۴۰۵/۰۱/۰۱ یا میلادی 2026-03-21 وارد شود. اعداد بدون جداکننده هزارگان وارد شوند؛ فرمول فقط با گزینهٔ محاسبهٔ Excel و برای فرمول‌های پشتیبانی‌شده ارزیابی می‌شود.","پرداخت: شناسه یکتای مبدأ ثابت و شماره فاکتور الزامی است. وضعیت فقط confirmed یا pending؛ برای confirmed تاریخ پرداخت لازم است.","چک: شماره چک و سررسید لازم است. پرداخت در انتظار بر مانده اثر ندارد. واردکردن مجدد شناسه با محتوای متفاوت رد می‌شود.","همه فاکتورهای ساخته‌شده پیش‌نویس می‌مانند؛ پس از بازبینی در آرشیو صادر کنید. پرداخت به فاکتور موجود یا فاکتورِ صریحاً ساخته‌شده در همین صف متصل می‌شود."};
+                string[] lines={"وقتی مقصد را صریحاً «فاکتور خرید» یا «فاکتور فروش» انتخاب و ستون شماره فاکتور را نگاشت کنید، هر ردیف ورودی یک پیش‌نویس مستقل و تک‌قلم می‌سازد.","ردیف‌های دارای شماره فاکتور تکراری هرگز خودکار گروه‌بندی نمی‌شوند و برای جلوگیری از ابهام خطا می‌گیرند. برای ثبت مستقل در دفتر، از برگهٔ «واردسازی چندشیتی دفاتر» استفاده کنید.","نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد؛ طرف حساب و محصول را ابتدا از اطلاعات پایه وارد کنید. ستون اختیاری «گرید / درجه» فقط با مقدار واقعی پر شود و از نام محصول حدس زده نشود.","تخفیف مبلغ کل همان ردیف فاکتور است، نه تخفیف چند قلم. درصد ارزش افزوده می‌تواند صفر باشد. واحد پول هنگام ورود انتخاب می‌شود.","تاریخ کامل شمسی ۱۴۰۵/۰۱/۰۱ یا میلادی 2026-03-21 وارد شود. اعداد بدون جداکننده هزارگان وارد شوند؛ فرمول فقط با گزینهٔ محاسبهٔ Excel و برای فرمول‌های پشتیبانی‌شده ارزیابی می‌شود.","پرداخت: شناسه یکتای مبدأ ثابت و شماره فاکتور الزامی است. وضعیت فقط confirmed یا pending؛ برای confirmed تاریخ پرداخت لازم است.","چک: شماره چک و سررسید لازم است. پرداخت در انتظار بر مانده اثر ندارد. واردکردن مجدد شناسه با محتوای متفاوت رد می‌شود.","همه فاکتورهای ساخته‌شده پیش‌نویس می‌مانند؛ پس از بازبینی در آرشیو صادر کنید. پرداخت به فاکتور موجود یا فاکتورِ صریحاً ساخته‌شده در همین صف متصل می‌شود."};
                 for(int r=0;r<lines.Length;r++)guide.Cell(r+1,1).Value=lines[r];guide.Column(1).Width=100;guide.Column(1).Style.Alignment.WrapText=true;
                 foreach(var schema in Schemas)
                 {
@@ -107,12 +135,16 @@ namespace MazandashtInvoiceStudio.Services
                 var schema=Schemas.Single(s=>s.Key==request.Entity);
                 if(request.Mapping.Values.Distinct().Count()!=request.Mapping.Count)throw new FormatException("هر ستون مقصد فقط یک‌بار نگاشت شود.");
                 foreach(var f in schema.Fields.Where(f=>f.Required))if(!request.Mapping.Values.Contains(f.Key))throw new FormatException("ستون الزامی نگاشت نشده: "+f.Title);
-                var data=CatalogWorkbook.MappedData(request.Data,request.Mapping);int row=1;
-                foreach(DataRow r in data.Rows)
+                DataTable data=request.Data;int row=1;
+                int[] sourceRowNumbers=data.ExtendedProperties["SourceRowNumbers"] as int[];
+                for(int sourceIndex=0;sourceIndex<data.Rows.Count;sourceIndex++)
                 {
+                    DataRow r=data.Rows[sourceIndex];
+                    if(r.RowState==DataRowState.Deleted)continue;
                     var values=new Dictionary<string,string>();foreach(var field in schema.Fields)values[field.Key]="";
-                    foreach(var map in request.Mapping)values[map.Value]=Convert.ToString(r[map.Key],CultureInfo.InvariantCulture).Trim();
-                    rows.Add(Tuple.Create(request.Entity,++row,values));
+                    foreach(var map in request.Mapping)values[map.Value]=CatalogWorkbook.MappedText(data,sourceIndex,map.Key,map.Value).Trim();
+                    int sourceRowNumber=sourceRowNumbers!=null&&sourceIndex<sourceRowNumbers.Length?sourceRowNumbers[sourceIndex]:++row;
+                    rows.Add(Tuple.Create(request.Entity,sourceRowNumber,values));
                 }
             }
             var staged=new Dictionary<string,Invoice>(StringComparer.Ordinal);
@@ -134,12 +166,24 @@ namespace MazandashtInvoiceStudio.Services
                     if(candidates.Length!=1)throw new FormatException("نام نمایشی محصول باید دقیقاً با یک محصول فعال منطبق باشد: "+values["ProductName"]);
                     var product=candidates[0];decimal count=Number(values["BasketCount"],true);
                     if(count!=decimal.Truncate(count)||count>int.MaxValue)throw new FormatException("تعداد سبد باید عدد صحیح باشد.");
-                    var line=new InvoiceLine{ProductName=product.Name,CargoId=product.CargoId,BasketId=product.BasketId,BasketName=product.BasketName,TarePerBasket=product.TareKg,GrossWeight=Number(values["GrossWeight"],true),BasketCount=(int)count,Price=Number(values["Price"],true),LossPercent=Number(values["LossPercent"])};
+                    string grade = (values["GradeSnapshot"] ?? "").Trim();
+                    if (grade.Length > 120 || grade.Any(char.IsControl))
+                        throw new FormatException("گرید / درجه حداکثر ۱۲۰ نویسه و بدون نویسهٔ کنترلی باشد.");
+                    var line=new InvoiceLine
+                    {
+                        ProductName=product.Name,CargoNameSnapshot=product.CargoName,GradeSnapshot=grade,
+                        CargoId=product.CargoId,BasketId=product.BasketId,BasketName=product.BasketName,
+                        TarePerBasket=product.TareKg,GrossWeight=Number(values["GrossWeight"],true),
+                        BasketCount=(int)count,Price=Number(values["Price"],true),LossPercent=Number(values["LossPercent"])
+                    };
                     if(values["LossWeight"].Length>0){if(values["LossPercent"].Length>0)throw new FormatException("فقط یکی از وزن افت یا درصد افت را نگاشت کنید.");line.LossWeight=Number(values["LossWeight"]);}
                     if(!string.IsNullOrWhiteSpace(line.CalculationError))throw new FormatException(line.CalculationError);
                     invoice.Lines.Add(line);invoice.ApplyRounding();decimal total=invoice.Total;
                     string key="invoice:"+number;
-                    string hash=Hash(Pack(new[]{entity,currency}.Concat(Schemas.Single(s=>s.Key==entity).Fields.Select(f=>values[f.Key]))));
+                    IEnumerable<string> importIdentity=Schemas.Single(s=>s.Key==entity).Fields
+                        .Where(field=>field.Key!="GradeSnapshot" || !string.IsNullOrWhiteSpace(values[field.Key]))
+                        .Select(field=>values[field.Key]);
+                    string hash=Hash(Pack(new[]{entity,currency}.Concat(importIdentity)));
                     if(keys.TryGetValue(key,out var old))
                     {
                         if(old.Item1!=hash || !existing.TryGetValue(number,out var uid)||uid!=old.Item2)throw new FormatException("این شناسه قبلاً با محتوای دیگری وارد شده یا سند آن حذف شده است؛ بازنویسی مجاز نیست.");

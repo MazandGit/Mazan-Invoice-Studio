@@ -237,6 +237,30 @@ namespace MazandashtInvoiceStudio
             if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="دفتر کارکنان")
                 throw new InvalidOperationException("The employee register is not available as a dedicated navigation book.");
             InlineClose_Click(this,new RoutedEventArgs());
+            if(EmployeeWorkLedgerMenuItem.Visibility!=Visibility.Visible || !ContainsMenuHeader(MainMenuBar,"دفتر کارکرد کارکنان"))
+                throw new InvalidOperationException("The protected employee work-ledger route is missing from the books menu.");
+            EmployeeWorkLedgerMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            var workLedger=InlineContent.Content as EmployeeWorkLedgerView;
+            if(workLedger==null || InlinePanel.Visibility!=Visibility.Visible || InlineTitle.Text!="دفتر کارکرد کارکنان")
+                throw new InvalidOperationException("The employee work-ledger menu route did not open its workspace view.");
+            workLedger.RunEmployeeLedgerUiSmoke();
+            AuthenticatedUserSession originalLedgerSmokeSession = UserSecurityService.CurrentSession;
+            try
+            {
+                UserSecurityService.ActivateSession(new AuthenticatedUserSession
+                {
+                    UserId = "employee-work-ledger-ui-accountant", Username = "employee-work-ledger-ui-accountant",
+                    DisplayName = "حسابدار آزمون رابط کارکرد", Role = "accountant", IsTestSession = true
+                });
+                var accountantWorkLedger = new EmployeeWorkLedgerView();
+                accountantWorkLedger.RunEmployeeLedgerUiSmoke();
+            }
+            finally
+            {
+                if (originalLedgerSmokeSession != null) UserSecurityService.ActivateSession(originalLedgerSmokeSession);
+                else UserSecurityService.ClearSession();
+            }
+            InlineClose_Click(this,new RoutedEventArgs());
 
             HelpNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             var help=InlineContent.Content as TabControl;

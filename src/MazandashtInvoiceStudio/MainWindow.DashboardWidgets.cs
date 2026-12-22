@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Data;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -207,46 +208,49 @@ namespace MazandashtInvoiceStudio
         private Border DashboardChart(string title, params Tuple<string, string, decimal, string>[] values)
         {
             var panel = new StackPanel();
-            panel.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 11) });
+            panel.Children.Add(new TextBlock { Text = title, FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = Brush("#24483A"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
             decimal maximum = values.Length == 0 ? 1m : Math.Max(1m, values.Max(item => Math.Abs(item.Item3)));
             foreach (var item in values)
             {
                 var line = new DockPanel { Margin = new Thickness(0, 1, 0, 0) };
-                var amount = new TextBlock { Text = item.Item2, FontSize = 12, Foreground = Brush("#344E42"), VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Left, TextWrapping = TextWrapping.Wrap };
-                DockPanel.SetDock(amount, Dock.Left);
-                line.Children.Add(amount);
-                line.Children.Add(new TextBlock { Text = item.Item1, FontSize = 12, Foreground = Brush("#344E42"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+                var amount = new TextBlock { Text = item.Item2, FontSize = 11, Foreground = Brush("#344E42"), VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Left, TextWrapping = TextWrapping.Wrap };
+                DockPanel.SetDock(amount, Dock.Left);line.Children.Add(amount);
+                line.Children.Add(new TextBlock { Text = item.Item1, FontSize = 11, Foreground = Brush("#344E42"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
                 panel.Children.Add(line);
                 double ratio = (double)(Math.Abs(item.Item3) / maximum) * 100d;
-                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = Math.Max(0, Math.Min(100, ratio)), Height = 11, Foreground = Brush(item.Item4), Background = Brush("#E7EFEA"), BorderThickness = new Thickness(0), Margin = new Thickness(0, 3, 0, 7) });
+                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = Math.Max(0, Math.Min(100, ratio)), Height = 8, Foreground = Brush(item.Item4), Background = Brush("#E7EFEA"), BorderThickness = new Thickness(0), Margin = new Thickness(0, 2, 0, 5) });
             }
-            return new Border { Child = panel, Padding = new Thickness(16), Margin = new Thickness(0, 0, 8, 8), Background = Brushes.White, BorderBrush = Brush("#D6E4DB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), MinHeight = 140 };
+            return new Border { Child = panel, Padding = new Thickness(12), Margin = new Thickness(0, 0, 6, 6), Background = Brushes.White, BorderBrush = Brush("#D6E4DB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), MinHeight = 110 };
         }
 
         private void RenderDashboardAnalytics(DashboardData data, string currency)
         {
             dashboardCharts.Children.Clear();
             decimal invoicePurchases = Math.Max(0m, data.Purchases - data.MiscPurchases);
-            dashboardCharts.Children.Add(DashboardChart("تفکیک خرید و فروش ثبت‌شده",
+            int trendStart = Math.Max(0, data.Trend.Rows.Count - 8);
+            string trendTitle = dashboardPeriod?.SelectedIndex == 0 ? "روند روزانهٔ ۷ روز اخیر" :
+                dashboardPeriod?.SelectedIndex == 1 ? "روند هفتگی ماه شمسی جاری" : "روند ماهانهٔ ۱۲ ماه اخیر";
+            dashboardCharts.Children.Add(DashboardChart(trendTitle,
+                data.Trend.Rows.Cast<DataRow>().Skip(trendStart).Take(8).SelectMany(row => new[] {
+                    Tuple.Create(Convert.ToString(row["بازه"])+" · خرید",JournalMoney((decimal)row["خرید"]),Math.Abs((decimal)row["خرید"]),"#24775B"),
+                    Tuple.Create(Convert.ToString(row["بازه"])+" · فروش",JournalMoney((decimal)row["فروش"]),Math.Abs((decimal)row["فروش"]),"#4B83B4")}).ToArray()));
+            dashboardCharts.Children.Add(DashboardChart("گردش مالی این دوره",
                 Tuple.Create("خرید فاکتوری", JournalMoney(invoicePurchases) + " " + currency, invoicePurchases, "#24775B"),
                 Tuple.Create("خرید متفرقه", JournalMoney(data.MiscPurchases) + " " + currency, data.MiscPurchases, "#6C9F79"),
                 Tuple.Create("فروش", JournalMoney(data.Sales) + " " + currency, data.Sales, "#4B83B4")));
-            dashboardCharts.Children.Add(DashboardChart("مانده‌های حساب",
+            dashboardCharts.Children.Add(DashboardChart("پرداخت، دریافت و ماندهٔ اسناد همین دوره",
+                Tuple.Create("پرداخت خرید منظورشده در مانده", JournalMoney(data.Paid) + " " + currency, data.Paid, "#387C66"),
+                Tuple.Create("دریافت فروش منظورشده در مانده", JournalMoney(data.Received) + " " + currency, data.Received, "#3D82A0"),
                 Tuple.Create("مطالبات", JournalMoney(data.Receivables) + " " + currency, data.Receivables, "#C18423"),
                 Tuple.Create("بدهی", JournalMoney(data.Payables) + " " + currency, data.Payables, "#A9535C")));
-            dashboardCharts.Children.Add(DashboardChart("پرداخت و دریافت ثبت‌شده",
-                Tuple.Create("پرداخت خرید", JournalMoney(data.Paid) + " " + currency, data.Paid, "#387C66"),
-                Tuple.Create("دریافت فروش", JournalMoney(data.Received) + " " + currency, data.Received, "#3D82A0")));
 
             dashboardSlides = new System.Collections.Generic.List<Tuple<string, string>>
             {
-                Tuple.Create("گردش مالی این بازه", "خرید کل: " + JournalMoney(data.Purchases) + " " + currency + " (فاکتوری: " + JournalMoney(invoicePurchases) + "؛ متفرقه: " + JournalMoney(data.MiscPurchases) + ")  |  فروش: " + JournalMoney(data.Sales) + " " + currency + "؛ پیش‌نویس‌ها در آمار قطعی وارد نشده‌اند."),
-                Tuple.Create("پیگیری مانده‌ها", "مطالبات: " + JournalMoney(data.Receivables) + " " + currency + "  |  بدهی: " + JournalMoney(data.Payables) + " " + currency + (data.Pending.Rows.Count > 0 ? "؛ " + PersianText.Digits(data.Pending.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " مورد پرداخت/وصول در انتظار بررسی است." : "؛ مورد پرداخت/وصول در انتظار ثبت نشده است.")),
-                Tuple.Create("عملیات بار و وجوه", "وزن خالص خرید: " + JournalMoney(data.NetPurchased) + " کیلوگرم  |  پرداخت خرید: " + JournalMoney(data.Paid) + " " + currency + "  |  دریافت فروش: " + JournalMoney(data.Received) + " " + currency + ".")
+                Tuple.Create("گردش مالی این بازه", "خرید کل: " + JournalMoney(data.Purchases) + " " + currency + " (فاکتوری: " + JournalMoney(invoicePurchases) + "؛ متفرقه: " + JournalMoney(data.MiscPurchases) + ")  |  فروش: " + JournalMoney(data.Sales) + " " + currency + "; پیش‌نویس‌ها جدا هستند."),
+                Tuple.Create("پیگیری مانده‌ها", "مطالبات: " + JournalMoney(data.Receivables) + " " + currency + "  |  بدهی: " + JournalMoney(data.Payables) + " " + currency + (data.Pending.Rows.Count > 0 ? "؛ " + PersianText.Digits(data.Pending.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " پرداخت/دریافت یا تخصیص بانکی در انتظار بررسی است." : "؛ مورد پرداخت/وصول در انتظار ثبت نشده است.")),
+                Tuple.Create("عملیات بار و وجوه", "وزن خالص خرید: " + JournalMoney(data.NetPurchased) + " کیلوگرم  |  وزن خالص فروش: " + JournalMoney(data.NetSold) + " کیلوگرم  |  پرداخت خرید منظورشده در مانده: " + JournalMoney(data.Paid) + " " + currency + "  |  دریافت فروش منظورشده در مانده: " + JournalMoney(data.Received) + " " + currency + ".")
             };
-            dashboardSlideIndex = 0;
-            dashboardSecondsToNextSlide = 12;
-            RenderDashboardSlide();
+            dashboardSlideIndex = 0;dashboardSecondsToNextSlide = 12;RenderDashboardSlide();
         }
 
         private void RenderDashboardSlide()

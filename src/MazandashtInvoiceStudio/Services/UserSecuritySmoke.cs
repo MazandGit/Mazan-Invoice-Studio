@@ -43,6 +43,18 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(!legacySchemaHasParentColumn,
                     "The isolated database did not retain the pre-hierarchy local-user schema for migration coverage.");
                 UserSecurityService.Initialize();
+                const string rememberedPassword = "RememberSmoke123!";
+                LoginPreference.ApplyRememberedCredentials(true, "  remembered-user  ", rememberedPassword);
+                string protectedRememberedPassword = Database.GetSetting(LoginPreference.ProtectedPasswordSettingKey, "");
+                Assert(LoginPreference.LoadRememberedUsername() == "remembered-user" &&
+                    LoginPreference.LoadRememberedPassword() == rememberedPassword,
+                    "The optional login preference did not round-trip the selected username and password.");
+                Assert(!string.IsNullOrWhiteSpace(protectedRememberedPassword) && protectedRememberedPassword != rememberedPassword &&
+                    !protectedRememberedPassword.Contains(rememberedPassword),
+                    "The optional remembered password was not stored as an opaque protected blob.");
+                LoginPreference.ApplyRememberedCredentials(false, "remembered-user", rememberedPassword);
+                Assert(LoginPreference.LoadRememberedUsername() == "" && LoginPreference.LoadRememberedPassword() == "",
+                    "Opting out did not clear both remembered credentials.");
                 bool parentColumnAdded = false;
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
@@ -76,11 +88,14 @@ namespace MazandashtInvoiceStudio.Services
                     UserSecurityService.HasPermission(AppPermission.ImportBasketLedger), "Administrator permissions are incomplete.");
 
                 string loginError;
-                Assert(UserSecurityService.Authenticate(UserSecurityService.DeveloperAdministratorUsername, "incorrect password", out loginError) == null && !string.IsNullOrWhiteSpace(loginError),
-                    "An incorrect local password authenticated.");
+                AuthenticatedUserSession processSessionBeforeAuthentication = UserSecurityService.CurrentSession;
+                Assert(UserSecurityService.Authenticate(UserSecurityService.DeveloperAdministratorUsername, "incorrect password", out loginError) == null &&
+                    !string.IsNullOrWhiteSpace(loginError) && ReferenceEquals(processSessionBeforeAuthentication, UserSecurityService.CurrentSession),
+                    "An incorrect local password authenticated or changed the process-wide desktop session.");
                 AuthenticatedUserSession verified = UserSecurityService.Authenticate(" MAJIDEISAPOUR ", "SecurePass12345", out loginError);
-                Assert(verified != null && verified.UserId == administrator.Session.UserId && loginError.Length == 0,
-                    "Case-insensitive local username or salted-password verification failed.");
+                Assert(verified != null && verified.UserId == administrator.Session.UserId && loginError.Length == 0 &&
+                    ReferenceEquals(processSessionBeforeAuthentication, UserSecurityService.CurrentSession),
+                    "Case-insensitive local username or salted-password verification failed, or authentication replaced the process-wide session.");
                 UserSecurityService.ActivateSession(verified);
 
                 UserCredentialResult accountant = UserSecurityService.CreateUser("accountant", "حسابدار آزمون", "accountant", "Bookkeep123!");
@@ -159,18 +174,25 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.EditEmployeeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.ManageEmployees) &&
                     !UserSecurityService.HasPermission(AppPermission.ManageUsers),
-                    "Accountant permissions were not least-privilege separated.");
+                    "Accountant permissions were not least-privilege separated, including the employee work ledger.");
                 UserSecurityService.ActivateSession(operatorUser.Session);
                 Assert(UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
-                    !UserSecurityService.HasPermission(AppPermission.ImportBasketLedger),
-                    "Operator could not edit the ledger or was incorrectly allowed to import files.");
+                    !UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.EditEmployeeLedger),
+                    "Operator received an unintended employee work-ledger permission or incorrect basket-ledger access.");
                 UserSecurityService.ActivateSession(viewer.Session);
                 Assert(UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
-                    !UserSecurityService.HasPermission(AppPermission.ImportBasketLedger),
-                    "View-only permissions were not enforced.");
+                    !UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.EditEmployeeLedger),
+                    "View-only permissions were not enforced for basket and employee work ledgers.");
                 bool denied = false;
                 try { UserSecurityService.Demand(AppPermission.EditBasketLedger); }
                 catch (UnauthorizedAccessException) { denied = true; }

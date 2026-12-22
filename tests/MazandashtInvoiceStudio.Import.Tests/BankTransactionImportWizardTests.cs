@@ -70,6 +70,24 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void PreviewIsCappedAtThreeHundredRowsWhilePlanKeepsEveryTransaction()
+        {
+            var rows = new string[ImportPreviewRows.MaximumDisplayedRows + 1][];
+            for (int index = 0; index < rows.Length; index++)
+            {
+                rows[index] = CompleteRow();
+                rows[index][1] = (index + 1).ToString(CultureInfo.InvariantCulture);
+            }
+
+            var plan = BankTransactionImportWizard.BuildPreview(
+                Statement(rows), "large-statement.csv", "", 1, "تومان");
+
+            Assert.AreEqual(rows.Length, plan.Rows.Count, "All records must remain available for analysis and import.");
+            Assert.AreEqual(ImportPreviewRows.MaximumDisplayedRows, plan.Preview.Rows.Count,
+                "Only the display-only preview should be capped.");
+        }
+
+        [TestMethod]
         public void MissingAndInvalidFieldsStayEmptyAndRemainImportableWithSeparateIncompleteLabel()
         {
             string[] row = CompleteRow();

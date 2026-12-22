@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -38,12 +39,24 @@ namespace MazandashtInvoiceStudio
             WindowState = WindowState.Minimized;
         }
 
-        private void CloseWindow_Click(object sender, RoutedEventArgs e)
+        private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+
+        protected override void OnClosing(CancelEventArgs e)
         {
-            if (HasPendingInvoiceContent() && UiNotice.Show(
-                    "این پیش‌نویس تغییرات ذخیره‌نشده دارد. با بستن نرم‌افزار، این تغییرات کنار گذاشته می‌شوند. با وجود این ببندم؟",
-                    "بستن نرم‌افزار", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            Close();
+            base.OnClosing(e);
+            if (e.Cancel) return;
+            if (!ConfirmPendingDraftClose()) e.Cancel = true;
+        }
+
+        internal bool ConfirmPendingDraftClose()
+        {
+            if (!HasPendingInvoiceContent()) return true;
+
+            MessageBoxResult choice = UiNotice.Show(
+                "پیش‌نویس بازشده تغییرات دارد.\n\nبله: ذخیرهٔ پیش‌نویس و خروج\nخیر: خروج بدون ذخیره\nانصراف: ادامهٔ کار",
+                "بستن نرم‌افزار", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+            if (choice == MessageBoxResult.Yes) return TrySaveDraft(showSuccessNotice: false);
+            return choice == MessageBoxResult.No;
         }
     }
 }
