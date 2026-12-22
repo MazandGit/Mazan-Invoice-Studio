@@ -13,6 +13,14 @@ namespace MazandashtCalculator
         internal static CalculatorHandoffRequest HandoffRequest { get; private set; }
         internal static string HandoffRequestPath { get; private set; }
 
+        public App()
+        {
+            AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
+                WriteSelfTestDiagnostic("Unhandled process exception", args.ExceptionObject?.ToString());
+            DispatcherUnhandledException += (sender, args) =>
+                WriteSelfTestDiagnostic("Unhandled WPF dispatcher exception", args.Exception.ToString());
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             bool selfTest = e.Args.Any(argument => string.Equals(argument, "--self-test", StringComparison.OrdinalIgnoreCase));
@@ -80,6 +88,19 @@ namespace MazandashtCalculator
             }
 
             base.OnStartup(e);
+        }
+
+        private static void WriteSelfTestDiagnostic(string title, string details)
+        {
+            try
+            {
+                string directory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+                if (string.IsNullOrWhiteSpace(directory)) return;
+                Directory.CreateDirectory(directory);
+                File.AppendAllText(Path.Combine(directory, "calculator-self-test-failure.txt"),
+                    title + Environment.NewLine + (details ?? "(no exception details)") + Environment.NewLine);
+            }
+            catch { }
         }
 
         private static void EnsureIsolatedSelfTestDirectory()
