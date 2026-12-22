@@ -15,7 +15,7 @@
 | `InvoiceBookNavButton` | دفتر فاکتور | `InvoiceBook_Click` | `IconInvoice` |
 | `FinanceBankBookNavButton` | دفتر مالی و بانک | `FinancialBankBook_Click` | `IconBank` |
 | `PurchaseBookNavButton` | دفتر خرید | `PurchaseBook_Click` | `IconBasket` |
-| `EmployeeBookNavButton` | دفتر کارکنان | `EmployeeBook_Click` | `IconPeople` |
+| `EmployeeBookNavButton` | دفتر کارکنان و کارکرد | `EmployeeBook_Click` | `IconPeople` |
 | `SettingsNavButton` | دفتر تنظیمات و اطلاعات پایه | `Settings_Click` | `IconSettings` |
 | `HelpNavButton` | راهنما، معرفی و برندینگ MindMazan | `About_Click` | `IconInfo` |
 

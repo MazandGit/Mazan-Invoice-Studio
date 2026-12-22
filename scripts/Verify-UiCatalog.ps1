@@ -54,7 +54,7 @@ $expectedNavigation = @(
     [pscustomobject]@{ Name = 'InvoiceBookNavButton'; Label = 'دفتر فاکتور'; Click = 'InvoiceBook_Click'; Icon = 'IconInvoice' },
     [pscustomobject]@{ Name = 'FinanceBankBookNavButton'; Label = 'دفتر مالی و بانک'; Click = 'FinancialBankBook_Click'; Icon = 'IconBank' },
     [pscustomobject]@{ Name = 'PurchaseBookNavButton'; Label = 'دفتر خرید'; Click = 'PurchaseBook_Click'; Icon = 'IconBasket' },
-    [pscustomobject]@{ Name = 'EmployeeBookNavButton'; Label = 'دفتر کارکنان'; Click = 'EmployeeBook_Click'; Icon = 'IconPeople' },
+    [pscustomobject]@{ Name = 'EmployeeBookNavButton'; Label = 'دفتر کارکنان و کارکرد'; Click = 'EmployeeBook_Click'; Icon = 'IconPeople' },
     [pscustomobject]@{ Name = 'SettingsNavButton'; Label = 'دفتر تنظیمات و اطلاعات پایه'; Click = 'Settings_Click'; Icon = 'IconSettings' },
     [pscustomobject]@{ Name = 'HelpNavButton'; Label = 'راهنما، معرفی و برندینگ MindMazan'; Click = 'About_Click'; Icon = 'IconInfo' }
 )
