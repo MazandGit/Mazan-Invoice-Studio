@@ -296,6 +296,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
             MiscellaneousPurchaseUpgrade.Migrate();
             EmployeeDirectoryUpgrade.Migrate();
             SalesProductReportUpgrade.Migrate();
+            BusinessOperationsUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion &&
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length == before + 2,
                 "The v17 migration did not recover with a pre-migration backup after the injected rollback.");
@@ -316,6 +317,20 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
                 command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
+DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
+DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
+DROP TABLE IF EXISTS EmployeeLedgerPayments;
+DROP TABLE IF EXISTS EmployeeWorkEntries;
+DROP TABLE IF EXISTS EmployeeWorkGroups;
+DROP TABLE IF EXISTS EmployeeWorkEvents;
+DROP TABLE IF EXISTS EmployeeEvents;
+DROP TABLE IF EXISTS EmployeeSequence;
+DROP TABLE IF EXISTS Employees;
+ALTER TABLE Customers DROP COLUMN Email;
+ALTER TABLE InvoiceLines DROP COLUMN CargoNameSnapshot;
+ALTER TABLE InvoiceLines DROP COLUMN GradeSnapshot;
+ALTER TABLE InvoiceLines DROP COLUMN LineUid;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
