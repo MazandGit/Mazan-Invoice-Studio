@@ -57,6 +57,11 @@ WHERE (RegisterId='WEIGH.EVENT_DATE' AND CommonFieldId=@date)
     OR (RegisterId='BASKET.EXTERNAL_ID' AND SourceTable='BasketTransactions' AND SourceColumn='ExternalTransactionId')";
                     Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 5,
                         "Import-only bank/basket fields were not mapped to their physical source columns.");
+                    command.CommandText = @"SELECT COUNT(*) FROM RegisterColumns
+WHERE (RegisterId='BANK.AMOUNT' AND SourceTable='BankTransactions' AND SourceColumn='AmountExact')
+   OR (RegisterId='BANK.PHYSICAL_AMOUNT' AND SourceTable='BankTransactions' AND SourceColumn='Amount')";
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
+                        "The exact bank amount and legacy REAL storage column did not receive distinct register identities.");
 
                     var tables = new System.Collections.Generic.List<string>();
                     command.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name";

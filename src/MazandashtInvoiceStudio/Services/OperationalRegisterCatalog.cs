@@ -118,8 +118,28 @@ namespace MazandashtInvoiceStudio.Services
         {
             string registerCode = RegisterCodeForTable(table);
             string fieldKey = ToFieldKey(column);
+            if (HasFieldIdentity(registerCode, fieldKey))
+            {
+                string originalFieldKey = fieldKey;
+                int suffix = 0;
+                do
+                {
+                    fieldKey = "PHYSICAL_" + originalFieldKey +
+                        (suffix == 0 ? "" : "_" + suffix.ToString(CultureInfo.InvariantCulture));
+                    suffix++;
+                }
+                while (HasFieldIdentity(registerCode, fieldKey));
+            }
             return Create(registerCode + "." + fieldKey, registerCode, fieldKey, column, "Text", "",
                 table, column, "", 10000 + ordinal, false, false, new[] { column });
+        }
+
+        private static bool HasFieldIdentity(string registerCode, string fieldKey)
+        {
+            if (byId.ContainsKey(registerCode + "." + fieldKey)) return true;
+            return definitions.Any(definition =>
+                string.Equals(definition.RegisterCode, registerCode, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(definition.FieldKey, fieldKey, StringComparison.OrdinalIgnoreCase));
         }
 
         public static OperationalRegisterRecord FromWeighbridge(WeighbridgeLedgerRecord row)
