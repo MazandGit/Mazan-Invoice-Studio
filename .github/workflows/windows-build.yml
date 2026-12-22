@@ -95,7 +95,11 @@ jobs:
           $env:MAZAN_CALCULATOR_USER_ID = "windows:ci:calculator-smoke"
           New-Item -ItemType Directory -Force $env:MAZAN_INVOICE_DATA_DIR | Out-Null
           $arithmetic = Start-Process -FilePath $calculatorPath -ArgumentList "--self-test" -PassThru -Wait -WindowStyle Hidden
-          if ($arithmetic.ExitCode -ne 0) { throw "Standalone calculator arithmetic smoke test failed with exit code $($arithmetic.ExitCode)." }
+          if ($arithmetic.ExitCode -ne 0) {
+            $failurePath = Join-Path $env:MAZAN_INVOICE_DATA_DIR "calculator-self-test-failure.txt"
+            if (Test-Path $failurePath) { Get-Content $failurePath }
+            throw "Standalone calculator arithmetic smoke test failed with exit code $($arithmetic.ExitCode)."
+          }
           $window = Start-Process -FilePath $calculatorPath -PassThru
           $clock = [Diagnostics.Stopwatch]::StartNew()
           while ($clock.Elapsed.TotalSeconds -lt 20) {

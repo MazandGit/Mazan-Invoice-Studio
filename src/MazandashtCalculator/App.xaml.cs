@@ -32,6 +32,16 @@ namespace MazandashtCalculator
                 {
                     Environment.ExitCode = 1;
                     System.Diagnostics.Trace.WriteLine(ex);
+                    try
+                    {
+                        string failureDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+                        if (!string.IsNullOrWhiteSpace(failureDirectory))
+                        {
+                            Directory.CreateDirectory(failureDirectory);
+                            File.WriteAllText(Path.Combine(failureDirectory, "calculator-self-test-failure.txt"), ex.ToString());
+                        }
+                    }
+                    catch { }
                 }
                 Shutdown(Environment.ExitCode);
                 return;
