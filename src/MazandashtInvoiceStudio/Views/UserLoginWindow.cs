@@ -261,10 +261,10 @@ namespace MazandashtInvoiceStudio.Views
                     if (!string.Equals(passwordBox.Password, confirmationBox.Password, StringComparison.Ordinal))
                         throw new ArgumentException("گذرواژه و تکرار آن یکسان نیست.");
                     UserCredentialResult created = UserSecurityService.CreateFirstAdministrator(usernameBox.Text, displayNameBox.Text, passwordBox.Password);
-                    string preferenceWarning = UpdateRememberedCredentials(
+                    string firstRunPreferenceWarning = UpdateRememberedCredentials(
                         rememberCredentialsCheck?.IsChecked == true, created.Session.Username, passwordBox.Password);
                     string recoveryMessage = "این کد فقط همین‌بار نمایش داده می‌شود. آن را در محل امن خارج از این دستگاه ذخیره کنید.";
-                    if (!string.IsNullOrWhiteSpace(preferenceWarning)) recoveryMessage += "\n\n" + preferenceWarning;
+                    if (!string.IsNullOrWhiteSpace(firstRunPreferenceWarning)) recoveryMessage += "\n\n" + firstRunPreferenceWarning;
                     ShowRecoveryCode(created.RecoveryCode, recoveryMessage, () => DialogResult = true);
                     return;
                 }
