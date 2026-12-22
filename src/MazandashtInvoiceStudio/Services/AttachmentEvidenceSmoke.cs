@@ -234,6 +234,8 @@ UPDATE Invoices SET UpdatedAt=@now WHERE Uid=@uid";
                 {
                     command.CommandText = @"DROP TABLE WeighbridgeSettlementLines;
 DROP TABLE EvidenceAttachments;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
 DELETE FROM SchemaMigrations WHERE Version>=14;

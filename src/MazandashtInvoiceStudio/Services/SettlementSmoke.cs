@@ -83,6 +83,8 @@ DROP TABLE EvidenceAttachments;
 DROP TABLE FinancialImportKeys;
 DROP TABLE WeighbridgeRows;
 DROP TABLE OperationEvents;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=7;";
                     q.ExecuteNonQuery();
                 }

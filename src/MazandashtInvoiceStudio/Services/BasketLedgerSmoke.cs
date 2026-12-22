@@ -325,6 +325,8 @@ DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
 DROP TABLE IF EXISTS BasketTransactions;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=16";
                 command.ExecuteNonQuery();
             }

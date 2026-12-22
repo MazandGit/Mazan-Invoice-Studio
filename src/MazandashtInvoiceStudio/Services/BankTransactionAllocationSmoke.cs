@@ -77,6 +77,8 @@ DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
 DROP TABLE BankTransactionAllocations;
 DROP TABLE BankTransactions;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=13;";
                 command.ExecuteNonQuery();
             }
