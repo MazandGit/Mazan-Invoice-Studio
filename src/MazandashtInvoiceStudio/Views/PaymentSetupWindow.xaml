@@ -8,7 +8,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
             <TextBlock Text="اطلاعات پایه پرداخت" FontSize="23" FontWeight="Bold" Foreground="#172536"/>
-            <TextBlock Text="تعریف روش‌های دریافت و حساب‌های بانکی قابل انتخاب در فاکتور" Foreground="#68788A" Margin="0,4"/>
+            <TextBlock Text="تعریف روش‌های دریافت و حساب‌های بانکی قابل انتخاب در فاکتور" Foreground="#52616E" Margin="0,4"/>
         </StackPanel>
         <TabControl Grid.Row="1">
             <TabItem Header="روش‌های پرداخت" Tag="finance">

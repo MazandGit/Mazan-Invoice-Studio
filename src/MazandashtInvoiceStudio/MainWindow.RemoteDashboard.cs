@@ -80,7 +80,7 @@ namespace MazandashtInvoiceStudio
                 VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 5, Margin = new Thickness(0, 0, 12, 0)
             };
             Grid.SetColumn(portInput, 1); portRow.Children.Add(portInput);
-            var portHint = new TextBlock { Text = "49152–65535", FontSize = 11, Foreground = RemoteBrush("#718178"), VerticalAlignment = VerticalAlignment.Center };
+            var portHint = new TextBlock { Text = "49152–65535", FontSize = 11, Foreground = RemoteBrush("#52665A"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(portHint, 2); portRow.Children.Add(portHint);
             root.Children.Add(portRow);
 
@@ -100,7 +100,7 @@ namespace MazandashtInvoiceStudio
             var statusStack = new StackPanel();
             var stateText = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, Foreground = RemoteBrush("#315A46"), TextWrapping = TextWrapping.Wrap };
             var addressesText = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 12, Foreground = RemoteBrush("#234638"), TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 8, 0, 8), Name = "RemoteDashboardAddresses" };
-            var fingerprintText = new TextBlock { FontSize = 11, Foreground = RemoteBrush("#687A70"), TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight, Name = "RemoteDashboardFingerprint" };
+            var fingerprintText = new TextBlock { FontSize = 11, Foreground = RemoteBrush("#52665A"), TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight, Name = "RemoteDashboardFingerprint" };
             statusStack.Children.Add(stateText); statusStack.Children.Add(addressesText); statusStack.Children.Add(fingerprintText);
             statusPanel.Child = statusStack; root.Children.Add(statusPanel);
 
@@ -112,7 +112,7 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(new TextBlock
             {
                 Text = "گذرواژه فقط هنگام ورود و روی HTTPS ارسال می‌شود؛ برنامه آن را در فضای مرورگر ذخیره نمی‌کند. اگر مرورگر پیشنهاد ذخیره داد، آن را رد کنید. API فقط GET داشبورد و POST ورود/خروج می‌پذیرد؛ هیچ عملیات ویرایش، صدور یا دانلود پایگاه‌داده ارائه نمی‌شود.",
-                TextWrapping = TextWrapping.Wrap, Foreground = RemoteBrush("#718178"), FontSize = 11, LineHeight = 18, Margin = new Thickness(2, 4, 2, 1)
+                TextWrapping = TextWrapping.Wrap, Foreground = RemoteBrush("#52665A"), FontSize = 11, LineHeight = 18, Margin = new Thickness(2, 4, 2, 1)
             });
 
             var scroll = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };

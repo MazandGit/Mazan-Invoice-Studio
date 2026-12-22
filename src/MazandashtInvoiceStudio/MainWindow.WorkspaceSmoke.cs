@@ -37,6 +37,27 @@ namespace MazandashtInvoiceStudio
                 !ContainsMenuHeader(MainMenuBar,"گزارش و تحلیل فاکتورها") || !ContainsMenuHeader(MainMenuBar,"تخصیص تراکنش از دفتر بانک") ||
                 !ContainsMenuHeader(MainMenuBar,"روش‌های پرداخت") || !ContainsMenuHeader(MainMenuBar,"تحلیل گردش بانک"))
                 throw new InvalidOperationException("The standard top menu omitted a workspace, report, settings detail or transaction-level route.");
+            var popupItemText = NewSaleInvoiceMenuItem.Foreground as SolidColorBrush;
+            var topMenuText = FileMenu.Foreground as SolidColorBrush;
+            var topMenuSurface = (MainMenuBar.Parent as Border)?.Background as SolidColorBrush;
+            var contextMenu = LinesGrid.ContextMenu;
+            var contextItemText = contextMenu?.Items.OfType<MenuItem>().FirstOrDefault()?.Foreground as SolidColorBrush;
+            var contextMenuText = contextMenu?.Foreground as SolidColorBrush;
+            var contextMenuSurface = contextMenu?.Background as SolidColorBrush;
+            var sharedMenuStyle = Application.Current.Resources[typeof(MenuItem)] as Style;
+            bool highlightedMenuContrast = sharedMenuStyle?.Triggers.OfType<Trigger>().Any(trigger =>
+                trigger.Property == MenuItem.IsHighlightedProperty &&
+                trigger.Setters.OfType<Setter>().Any(setter => setter.Property == Control.ForegroundProperty &&
+                    setter.Value is SolidColorBrush textBrush && textBrush.Color == Color.FromRgb(20, 61, 46)) &&
+                trigger.Setters.OfType<Setter>().Any(setter => setter.Property == Control.BackgroundProperty &&
+                    setter.Value is SolidColorBrush surfaceBrush && surfaceBrush.Color == Color.FromRgb(229, 241, 233))) == true;
+            if (popupItemText == null || popupItemText.Color != Color.FromRgb(24, 59, 48) ||
+                contextItemText == null || contextItemText.Color != Color.FromRgb(24, 59, 48) ||
+                contextMenuText == null || contextMenuText.Color != Color.FromRgb(24, 59, 48) ||
+                contextMenuSurface == null || contextMenuSurface.Color != Colors.White || !highlightedMenuContrast ||
+                topMenuText == null || topMenuText.Color != Color.FromRgb(241, 251, 245) ||
+                topMenuSurface == null || topMenuSurface.Color != Color.FromRgb(21, 63, 53))
+                throw new InvalidOperationException("Popup and context-menu text must remain dark on light surfaces, while the main menu keeps light text on its dark surface.");
             if(!ClockWidget.IsVisible || string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) ||
                 InvoiceToolsPopup.IsOpen || InvoiceToolsToggleButton.Visibility!=Visibility.Collapsed || CurrentInvoiceMenuItem.Visibility!=Visibility.Collapsed || InvoiceOperationsMenu.Visibility!=Visibility.Collapsed || InvoiceToolsMenuItem.Visibility!=Visibility.Collapsed)
                 throw new InvalidOperationException("The independent clock disappeared or the contextual invoice tools remained open in another workspace.");

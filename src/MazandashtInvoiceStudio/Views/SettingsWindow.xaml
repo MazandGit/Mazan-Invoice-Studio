@@ -8,7 +8,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock Text="تنظیمات نرم‌افزار" FontSize="24" FontWeight="Bold" Foreground="#172536"/>
-            <TextBlock Text="مشخصات صادرکننده، کنترل چیدمان چاپ، آرشیو و حفاظت از داده‌ها" FontSize="12" Foreground="#6B7788" Margin="0,5,0,0"/>
+            <TextBlock Text="مشخصات صادرکننده، کنترل چیدمان چاپ، آرشیو و حفاظت از داده‌ها" FontSize="12" Foreground="#52616E" Margin="0,5,0,0"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -60,7 +60,7 @@
                                    Margin="0,10,0,0" Foreground="#415365"/>
                         <TextBox x:Name="ColumnWidthsBox"/>
                         <TextBlock Text="عرض‌ها نسبی‌اند و مستقل از میز کار، متناسب با پهنای صفحه چاپ می‌شوند؛ نمای A4، A5، A3، Letter و سفارشی جداگانه ذخیره می‌شود (اندازه‌های سفارشی از یک نمای مشترک استفاده می‌کنند). پیش از صدور، پیش‌نمایش همهٔ صفحه‌ها را بررسی کنید."
-                                   FontSize="11" Foreground="#6B7788" TextWrapping="Wrap" Margin="2,3,0,8"/>
+                                   FontSize="11" Foreground="#52616E" TextWrapping="Wrap" Margin="2,3,0,8"/>
                         <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
                         <WrapPanel>
                             <CheckBox x:Name="ShowBasketCountCheck" Content="تعداد سبد" Margin="6"/>
@@ -89,12 +89,12 @@
                     <StackPanel>
                         <TextBlock Text="پشتیبان‌گیری و بازیابی" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,6"/>
                         <TextBlock Text="پشتیبان از پایگاه داده SQLite گرفته می‌شود. بازیابی، اطلاعات پایگاه داده فعلی را جایگزین می‌کند و پیش از آن یک نسخه ایمنی خودکار ساخته می‌شود."
-                                   TextWrapping="Wrap" Foreground="#6B7788" Margin="0,0,0,10"/>
+                                   TextWrapping="Wrap" Foreground="#52616E" Margin="0,0,0,10"/>
                         <WrapPanel>
                             <Button Content="ایجاد نسخه پشتیبان" Background="#176B5B" Foreground="White" Click="Backup_Click"/>
                             <Button Content="بازیابی از نسخه پشتیبان" Background="#FCE8E6" Foreground="#9B2C2C" Click="Restore_Click"/>
                         </WrapPanel>
-                        <TextBlock Text="مسیر پیش‌فرض: %LOCALAPPDATA%\Mazandasht\InvoiceStudio\Backups" FontFamily="Consolas" FontSize="11" Foreground="#6B7788" Margin="0,8,0,0"/>
+                        <TextBlock Text="مسیر پیش‌فرض: %LOCALAPPDATA%\Mazandasht\InvoiceStudio\Backups" FontFamily="Consolas" FontSize="11" Foreground="#52616E" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

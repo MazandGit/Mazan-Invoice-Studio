@@ -173,7 +173,7 @@
     </Style>
     <SolidColorBrush x:Key="GlassTop" Color="#00FFFFFF"/>
     <SolidColorBrush x:Key="Ink" Color="#172536"/>
-    <SolidColorBrush x:Key="Muted" Color="#68788A"/>
+    <SolidColorBrush x:Key="Muted" Color="#52616E"/>
     <SolidColorBrush x:Key="Accent" Color="#52BCA2"/>
     <SolidColorBrush x:Key="AccentSoft" Color="#E7F1EE"/>
     <SolidColorBrush x:Key="Panel" Color="#F4F6F8"/>
@@ -353,6 +353,7 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="{x:Type ComboBoxItem}">
+      <Setter Property="Foreground" Value="#1D3045"/>
       <Setter Property="Padding" Value="10,7"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type ComboBoxItem}">
         <Border x:Name="ItemRoot" CornerRadius="5" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
@@ -470,16 +471,39 @@
       </Style.Triggers>
     </Style>
     <Style TargetType="{x:Type ContextMenu}">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#183B30"/>
+      <Setter Property="BorderBrush" Value="#C8D8CF"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FlowDirection" Value="RightToLeft"/>
       <Setter Property="Padding" Value="4"/>
     </Style>
     <Style TargetType="{x:Type MenuItem}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#183B30"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Padding" Value="10,6"/>
       <Setter Property="FlowDirection" Value="RightToLeft"/>
+      <Style.Triggers>
+        <Trigger Property="IsHighlighted" Value="True">
+          <Setter Property="Background" Value="#E5F1E9"/>
+          <Setter Property="Foreground" Value="#143D2E"/>
+          <Setter Property="BorderBrush" Value="#A7C6B3"/>
+        </Trigger>
+        <Trigger Property="IsSubmenuOpen" Value="True">
+          <Setter Property="Background" Value="#E5F1E9"/>
+          <Setter Property="Foreground" Value="#143D2E"/>
+          <Setter Property="BorderBrush" Value="#A7C6B3"/>
+        </Trigger>
+        <Trigger Property="IsEnabled" Value="False">
+          <Setter Property="Foreground" Value="#596C61"/>
+        </Trigger>
+      </Style.Triggers>
     </Style>
   </Application.Resources>
 </Application>

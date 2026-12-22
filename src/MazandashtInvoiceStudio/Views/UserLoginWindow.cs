@@ -82,7 +82,7 @@ namespace MazandashtInvoiceStudio.Views
                     Children =
                     {
                         new TextBlock { Text = "نام کاربری و گذرواژهٔ من به‌خاطر سپرده شود", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
-                        new TextBlock { Text = "اختیاری · فقط در همین حساب Windows و با رمزگذاری دستگاه؛ ورود خودکار انجام نمی‌شود.", FontSize = 11, Foreground = Brush("#718178"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) }
+                        new TextBlock { Text = "اختیاری · فقط در همین حساب Windows و با رمزگذاری دستگاه؛ ورود خودکار انجام نمی‌شود.", FontSize = 11, Foreground = Brush("#52665A"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) }
                     }
                 },
                 IsChecked = !firstRun && rememberedPasswordWasLoaded,
@@ -119,7 +119,7 @@ namespace MazandashtInvoiceStudio.Views
             {
                 Text = firstRun ? "گذرواژهٔ تازه ۸ تا ۱۶ نویسه است؛ برای امنیت بیشتر ۱۲ نویسه یا بیشتر انتخاب کنید. کد بازیابیِ یک‌باره را پس از ساخت در محل امن یادداشت کنید."
                     : "پس از ۵ تلاش ناموفق، ورود برای ۱۵ دقیقه موقتاً قفل می‌شود. برای نگه‌داری گذرواژه، گزینهٔ اختیاری بالا را فعال کنید.",
-                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#667A71"), FontSize = 12, LineHeight = 18, Margin = new Thickness(2, 1, 2, 11)
+                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#52665A"), FontSize = 12, LineHeight = 18, Margin = new Thickness(2, 1, 2, 11)
             };
             Grid.SetRow(passwordNote, 4); root.Children.Add(passwordNote);
 
@@ -182,14 +182,14 @@ namespace MazandashtInvoiceStudio.Views
             });
             var loginBrandText = new StackPanel { Margin = new Thickness(11, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             loginBrandText.Children.Add(new TextBlock { Text = "MindMazan", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = Brush("#183E30"), FlowDirection = FlowDirection.LeftToRight });
-            loginBrandText.Children.Add(new TextBlock { Text = "DESKTOP · LOCAL WORKSPACE", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = Brush("#75867C"), FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 2, 0, 0) });
+            loginBrandText.Children.Add(new TextBlock { Text = "DESKTOP · LOCAL WORKSPACE", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = Brush("#52665A"), FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 2, 0, 0) });
             loginBrand.Children.Add(loginBrandText);
             Grid.SetRow(loginBrand, 0); loginRegion.Children.Add(loginBrand);
             Grid.SetRow(loginCard, 1); loginRegion.Children.Add(loginCard);
             var loginFooter = new TextBlock
             {
                 Text = "دسترسی آفلاین · اطلاعات دفتر روی همین دستگاه می‌ماند",
-                Foreground = Brush("#718178"), FontSize = 11, TextAlignment = TextAlignment.Center, Margin = new Thickness(8, 14, 8, 0),
+                Foreground = Brush("#52665A"), FontSize = 11, TextAlignment = TextAlignment.Center, Margin = new Thickness(8, 14, 8, 0),
                 TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center
             };
             Grid.SetRow(loginFooter, 2); loginRegion.Children.Add(loginFooter);

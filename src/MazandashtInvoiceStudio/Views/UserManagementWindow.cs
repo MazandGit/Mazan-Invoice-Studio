@@ -106,7 +106,7 @@ namespace MazandashtInvoiceStudio.Views
             var help = new TextBlock
             {
                 Text = "ایجاد حساب، تهیهٔ پشتیبان می‌کند و کد بازیابی یک‌باره را نمایش می‌دهد. هر حساب با مدیر جاری به‌عنوان مدیر مستقیم در درخت ذخیره می‌شود؛ مدیر زیرمجموعه فقط افراد زیرشاخهٔ خودش را می‌بیند و ویرایش می‌کند. نقش و وضعیت در تراکنش ممیزی‌شده ذخیره می‌شود؛ حساب جاری و آخرین مدیر کل فعال محافظت می‌شوند.",
-                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#64786E"), Margin = new Thickness(3, 4, 3, 0)
+                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#52665A"), Margin = new Thickness(3, 4, 3, 0)
             };
             Grid.SetRow(help, 2); Grid.SetColumnSpan(help, 4); editor.Children.Add(help);
             Grid.SetRow(editor, 1); root.Children.Add(editor);

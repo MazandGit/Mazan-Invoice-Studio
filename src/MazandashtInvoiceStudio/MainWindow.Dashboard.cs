@@ -154,7 +154,7 @@ namespace MazandashtInvoiceStudio
             AddDashboardAlertCard("weighbridge-open","باسکول تأییدنشده","ردیف‌های بدون وضعیت فاکتورشده","#4B83B4");
             AddDashboardAlertCard("overdue","پرداخت سررسیدشده","پرداخت تأییدنشده تا امروز","#C18423");
             var operationsContent=new StackPanel();operationsContent.Children.Add(dashboardAlertsPanel);
-            dashboardOperationsStatus=new TextBlock {TextWrapping=TextWrapping.Wrap,Foreground=Brush("#65776B"),FontSize=11.5,Margin=new Thickness(3,4,3,0)};
+            dashboardOperationsStatus=new TextBlock {TextWrapping=TextWrapping.Wrap,Foreground=Brush("#52665A"),FontSize=11.5,Margin=new Thickness(3,4,3,0)};
             operationsContent.Children.Add(dashboardOperationsStatus);
             operationsContent.Children.Add(new Border {Background=Brush("#F6F7F5"),BorderBrush=Brush("#E1E6E1"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(9,6,9,6),Margin=new Thickness(2,7,2,0),Child=new TextBlock {Text="حد اعتبار اشخاص: — · در ساختار حساب‌ها سقف اعتبار ثبت نشده است؛ هشدار عبور از اعتبار قابل محاسبه نیست.",TextWrapping=TextWrapping.Wrap,Foreground=Brush("#5D6A60"),FontSize=11.5}});
             root.Children.Add(DashboardSectionPanel("وضعیت عملیات و هشدارهای قابل پیگیری",operationsContent));
@@ -203,7 +203,7 @@ namespace MazandashtInvoiceStudio
             heading.Children.Add(accent);
             var titleStack=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
             titleStack.Children.Add(new TextBlock {Text=title,FontSize=17,FontWeight=FontWeights.Bold,VerticalAlignment=VerticalAlignment.Center,Foreground=Brush("#1E4938"),TextWrapping=TextWrapping.Wrap});
-            titleStack.Children.Add(new TextBlock {Text="فهرست زنده از دفترهای محلی",FontSize=10.5,Foreground=Brush("#77887D"),Margin=new Thickness(0,2,0,0)});
+            titleStack.Children.Add(new TextBlock {Text="فهرست زنده از دفترهای محلی",FontSize=10.5,Foreground=Brush("#52665A"),Margin=new Thickness(0,2,0,0)});
             Grid.SetColumn(titleStack,1);heading.Children.Add(titleStack);
             if(canOpen)
             {
@@ -223,7 +223,7 @@ namespace MazandashtInvoiceStudio
             heading.Children.Add(new Border {Background=Brush("#2E8A63"),CornerRadius=new CornerRadius(2),Height=28,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,11,0)});
             var titleBlock=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
             titleBlock.Children.Add(new TextBlock {Text=title,FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brush("#1E4938"),TextWrapping=TextWrapping.Wrap});
-            titleBlock.Children.Add(new TextBlock {Text="اطلاعات واقعی از دفترهای محلی؛ مقدار ثبت‌نشده با خط تیره مشخص می‌شود.",FontSize=10.5,Foreground=Brush("#77887D"),Margin=new Thickness(0,2,0,0),TextWrapping=TextWrapping.Wrap});
+            titleBlock.Children.Add(new TextBlock {Text="اطلاعات واقعی از دفترهای محلی؛ مقدار ثبت‌نشده با خط تیره مشخص می‌شود.",FontSize=10.5,Foreground=Brush("#52665A"),Margin=new Thickness(0,2,0,0),TextWrapping=TextWrapping.Wrap});
             Grid.SetColumn(titleBlock,1);heading.Children.Add(titleBlock);
             var header=new Border {Child=heading,Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,0,0,8),Background=Brush("#F3F8F4"),BorderBrush=Brush("#E1EBE4"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)};
             DockPanel.SetDock(header,Dock.Top);panel.Children.Add(header);panel.Children.Add(content);
@@ -233,7 +233,7 @@ namespace MazandashtInvoiceStudio
         {
             var card=new DashboardAlertCard {Title=title,Description=description,Accent=accent};
             card.CountText=new TextBlock {Text="—",FontSize=22,FontWeight=FontWeights.Bold,Foreground=Brush(accent),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
-            card.DetailText=new TextBlock {Text=description,FontSize=10.5,Foreground=Brush("#66776B"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0)};
+            card.DetailText=new TextBlock {Text=description,FontSize=10.5,Foreground=Brush("#52665A"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0)};
             var copy=new StackPanel();
             copy.Children.Add(new TextBlock {Text=title,FontSize=13,FontWeight=FontWeights.Bold,Foreground=Brush("#214638"),TextWrapping=TextWrapping.Wrap});
             copy.Children.Add(card.DetailText);
@@ -310,7 +310,7 @@ namespace MazandashtInvoiceStudio
             var root=new DockPanel {Margin=new Thickness(12),FlowDirection=FlowDirection.RightToLeft};
             var heading=new StackPanel {Margin=new Thickness(3,0,3,8)};
             heading.Children.Add(new TextBlock {Text=title,FontSize=21,FontWeight=FontWeights.Bold,Foreground=Brush("#174B3D"),TextWrapping=TextWrapping.Wrap});
-            heading.Children.Add(new TextBlock {Text=explanation,FontSize=12,Foreground=Brush("#61756A"),Margin=new Thickness(1,4,1,4),TextWrapping=TextWrapping.Wrap});
+            heading.Children.Add(new TextBlock {Text=explanation,FontSize=12,Foreground=Brush("#52665A"),Margin=new Thickness(1,4,1,4),TextWrapping=TextWrapping.Wrap});
             var open=new Button {Content="بازکردن سند یا ردیف منتخب",MinHeight=36,HorizontalAlignment=HorizontalAlignment.Left};
             var grid=DashboardTable();grid.ItemsSource=data.DefaultView;
             open.Click+=(sender,args)=>OpenDashboardAlertSelection(grid);
@@ -539,7 +539,7 @@ namespace MazandashtInvoiceStudio
                     var text=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
                     text.Children.Add(new TextBlock {Text=card.Title,Foreground=Brush("#536B5E"),FontSize=12,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
                     text.Children.Add(new TextBlock {Text=card.Value,Foreground=Brush("#183F32"),FontSize=19,FontWeight=FontWeights.Bold,Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap});
-                    text.Children.Add(new TextBlock {Text=card.Detail,Foreground=Brush("#75867B"),FontSize=10.5,Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap});
+                    text.Children.Add(new TextBlock {Text=card.Detail,Foreground=Brush("#52665A"),FontSize=10.5,Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap});
                     Grid.SetColumn(text,1);cardGrid.Children.Add(text);
                     dashboardCards.Children.Add(new Border {Child=cardGrid,MinHeight=88,Padding=new Thickness(11,10,11,10),Margin=new Thickness(0,0,7,7),Background=Brushes.White,BorderBrush=Brush("#D5E4DA"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(15),Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=10,ShadowDepth=1,Opacity=0.07},ToolTip=card.Title+" · "+card.Detail});
                 }

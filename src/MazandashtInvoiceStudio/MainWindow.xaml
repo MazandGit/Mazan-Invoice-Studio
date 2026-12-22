@@ -221,7 +221,7 @@
             <Button x:Name="CalculatorLauncherButton" Content="ماشین‌حساب مستقل" Click="OpenCalculator_Click" MinHeight="38" Padding="8,5" Margin="0,0,0,8" Background="#D9E8DF" Foreground="#174B3D" ToolTip="اجرای ماشین‌حساب در فایل اجرایی جداگانه"/>
             <Separator Margin="0,4"/>
             <Button x:Name="InvoiceToolsToggleButton" Content="بازکردن ابزار فاکتور" Click="InvoiceToolsToggle_Click" Visibility="Collapsed" MinHeight="42" Padding="8,6" Margin="0,5,0,0" Background="#176B5B" BorderBrush="#176B5B" Foreground="White" FontWeight="SemiBold" ToolTip="ابزار فی، افت، گردکردن وزن و هزینه؛ در گوشهٔ فضای کاری باز می‌شود"/>
-            <TextBlock x:Name="InvoiceToolsHintText" Text="ابزارهای فی، افت، گردکردن و هزینه هنگام ویرایش فاکتور، به‌صورت پنل شناور باز می‌شوند." TextWrapping="Wrap" FontSize="10" Foreground="#617568" Margin="4,7,4,0" Visibility="Collapsed"/>
+            <TextBlock x:Name="InvoiceToolsHintText" Text="ابزارهای فی، افت، گردکردن و هزینه هنگام ویرایش فاکتور، به‌صورت پنل شناور باز می‌شوند." TextWrapping="Wrap" FontSize="10" Foreground="#52665A" Margin="4,7,4,0" Visibility="Collapsed"/>
           </StackPanel>
         </ScrollViewer>
       </Border>
@@ -314,7 +314,7 @@
                   <TextBlock Text="اقلام فاکتور" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   <WrapPanel>
                     <ComboBox x:Name="ProductCombo" Width="280" DisplayMemberPath="DisplayLabel" SelectionChanged="ProductCombo_SelectionChanged" ToolTip="محصول ثبت‌شده را انتخاب کنید؛ ردیف آماده فاکتور از کاتالوگ پر می‌شود"/>
-                    <TextBlock Text="ردیف اول همیشه آماده ثبت است. برای تغییر محصول، سلول «نام نمایشی محصول» را باز کنید و از فهرست انتخاب کنید. راست‌کلیک: تکرار، پاک کردن، حذف یا افزودن ردیف" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#62766D" TextWrapping="Wrap" MaxWidth="430"/>
+                    <TextBlock Text="ردیف اول همیشه آماده ثبت است. برای تغییر محصول، سلول «نام نمایشی محصول» را باز کنید و از فهرست انتخاب کنید. راست‌کلیک: تکرار، پاک کردن، حذف یا افزودن ردیف" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#52665A" TextWrapping="Wrap" MaxWidth="430"/>
                   </WrapPanel>
                 </StackPanel>
                 <Border x:Name="InvoiceWeighbridgePanel" DockPanel.Dock="Top" Background="#F8FBF9" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="10" Padding="7" Margin="0,0,0,8" ToolTip="انتخاب و ثبت ردیف باسکول در کنار اقلام همین فاکتور">
@@ -330,7 +330,7 @@
                       <Button x:Name="UnlinkInvoiceWeighbridgeRowButton" Content="لغو پیوند" Click="InvoiceWeighbridgeUnlink_Click" ToolTip="ردیف را پس از ذخیرهٔ ویرایش‌های جاری از فاکتور جدا می‌کند"/>
                       <Button x:Name="RefreshInvoiceWeighbridgeRowsButton" Visibility="Collapsed" Content="بازخوانی" Click="InvoiceWeighbridgeRefresh_Click"/>
                     </WrapPanel>
-                    <TextBlock x:Name="InvoiceWeighbridgeStatus" Foreground="#62766D" TextWrapping="Wrap" Margin="3,2,3,0"/>
+                    <TextBlock x:Name="InvoiceWeighbridgeStatus" Foreground="#52665A" TextWrapping="Wrap" Margin="3,2,3,0"/>
                   </StackPanel>
                 </Border>
                 <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed" ContextMenuOpening="LinesGrid_ContextMenuOpening" ToolTip="راستکلیک روی هر ردیف: تکرار، پاک کردن، حذف یا افزودن ردیف">
@@ -488,7 +488,7 @@
                       <Button x:Name="LinkBankTransactionButton" Content="پیوند مبلغ انتخابی" Click="BankTransactionLink_Click"/>
                       <Button x:Name="UnlinkBankAllocationButton" Content="لغو پیوند انتخابی" Click="BankAllocationUnlink_Click"/>
                     </WrapPanel>
-                    <TextBlock x:Name="BankTransactionsStatus" Foreground="#62766D" TextWrapping="Wrap" Margin="3,2,3,4"/>
+                    <TextBlock x:Name="BankTransactionsStatus" Foreground="#52665A" TextWrapping="Wrap" Margin="3,2,3,4"/>
                   </StackPanel>
                   <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="145"/><RowDefinition Height="Auto"/><RowDefinition Height="130"/></Grid.RowDefinitions>
@@ -598,7 +598,7 @@
               <Border Grid.Column="1" Background="#F5F9F6" BorderBrush="#CCDCD2" BorderThickness="1" Padding="14" CornerRadius="12" Margin="12,0,0,0">
                 <StackPanel>
                   <WrapPanel>
-                    <TextBlock x:Name="WeightSummary" Foreground="#62766D" Margin="0,0,18,4"/>
+                    <TextBlock x:Name="WeightSummary" Foreground="#52665A" Margin="0,0,18,4"/>
                     <TextBlock x:Name="SubtotalSummary" FontWeight="Bold" FontSize="14" Foreground="#39574A"/>
                   </WrapPanel>
                   <StackPanel x:Name="TotalsAdjustments" Margin="0,8">
@@ -737,9 +737,9 @@
             <Border Background="White" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="13" Padding="11" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="انتخاب بار و سبد" FontWeight="Bold" FontSize="13" Foreground="#24483A" Margin="0,0,0,5"/>
-                <TextBlock Text="مرکبات" FontSize="11" Foreground="#62766D" Margin="1,2,1,0"/>
+                <TextBlock Text="مرکبات" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <ComboBox x:Name="CargoFilterChoice" DisplayMemberPath="Name" SelectionChanged="CatalogFilter_Changed" Margin="0,2,0,5" MinHeight="36" ToolTip="فیلتر ردیف‌های فاکتور بر پایهٔ نوع مرکبات"/>
-                <TextBlock Text="سبد" FontSize="11" Foreground="#62766D" Margin="1,2,1,0"/>
+                <TextBlock Text="سبد" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <ComboBox x:Name="BasketFilterChoice" DisplayMemberPath="Name" SelectionChanged="CatalogFilter_Changed" Margin="0,2,0,0" MinHeight="36" ToolTip="فیلتر محصول‌های دارای این سبد"/>
               </StackPanel>
             </Border>
@@ -750,11 +750,11 @@
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <StackPanel Grid.Column="0" Margin="3,0,5,0">
-                    <TextBlock Text="افت ٪" FontSize="11" Foreground="#62766D" Margin="1,0,1,2"/>
+                    <TextBlock Text="افت ٪" FontSize="11" Foreground="#52665A" Margin="1,0,1,2"/>
                     <TextBox x:Name="PanelLossBox" Text="0" FlowDirection="LeftToRight" HorizontalContentAlignment="Center" Margin="0" MinHeight="40" ToolTip="درصد افت برای قلم منتخب؛ ارقام فارسی، عربی یا لاتین پذیرفته می‌شوند"/>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Margin="5,0,3,0">
-                    <TextBlock Text="فی هر کیلو" FontSize="11" Foreground="#62766D" Margin="1,0,1,2"/>
+                    <TextBlock Text="فی هر کیلو" FontSize="11" Foreground="#52665A" Margin="1,0,1,2"/>
                     <TextBox x:Name="PanelPriceBox" Text="0" FlowDirection="LeftToRight" HorizontalContentAlignment="Center" Margin="0" MinHeight="40" ToolTip="قیمت هر کیلو برای قلم منتخب"/>
                     <Button Content="ماشین‌حساب…" Click="OpenCalculatorForPanelPrice_Click" Margin="0,4,0,0" MinHeight="30"
                             ToolTip="نتیجه پس از تأیید صریح فقط به این فیلد آماده برمی‌گردد؛ اعمال به ردیف نیازمند کلیک جداگانه است"/>
@@ -762,7 +762,7 @@
                 </Grid>
                 <Border Background="#EFF5F1" BorderBrush="#E0EBE4" BorderThickness="1" CornerRadius="9" Padding="8" Margin="0,8,0,1">
                   <DockPanel>
-                    <TextBlock Text="وزن خالی سبد" FontSize="11" Foreground="#617568" VerticalAlignment="Center"/>
+                    <TextBlock Text="وزن خالی سبد" FontSize="11" Foreground="#52665A" VerticalAlignment="Center"/>
                     <TextBlock x:Name="PanelTareText" DockPanel.Dock="Left" Text="—" FontSize="12" FontWeight="SemiBold" Foreground="#174B38" VerticalAlignment="Center"/>
                   </DockPanel>
                 </Border>
@@ -775,24 +775,24 @@
             <Border Background="White" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="13" Padding="11" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="گردکردن و محاسبه" FontWeight="Bold" FontSize="13" Foreground="#24483A" Margin="0,0,0,5"/>
-                <TextBlock Text="گام گردکردن وزن" FontSize="11" Foreground="#62766D" Margin="1,2,1,0"/>
+                <TextBlock Text="گام گردکردن وزن" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <ComboBox x:Name="RoundingCombo" SelectedIndex="0" SelectionChanged="Rounding_Changed" Margin="0,2,0,5" MinHeight="36">
                   <ComboBoxItem Content="بدون گردکردن" Tag="0"/>
                   <ComboBoxItem Content="۱ کیلوگرم" Tag="1"/>
                   <ComboBoxItem Content="۲ کیلوگرم" Tag="2"/>
                   <ComboBoxItem Content="۵ کیلوگرم" Tag="5"/>
                 </ComboBox>
-                <TextBlock Text="جهت گردکردن" FontSize="11" Foreground="#62766D" Margin="1,2,1,0"/>
+                <TextBlock Text="جهت گردکردن" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <ComboBox x:Name="RoundingDirectionCombo" SelectedIndex="0" SelectionChanged="Rounding_Changed" Margin="0,2,0,5" MinHeight="36">
                   <ComboBoxItem Content="معمولی" Tag="nearest"/>
                   <ComboBoxItem Content="رو به بالا" Tag="up"/>
                   <ComboBoxItem Content="رو به پایین" Tag="down"/>
                 </ComboBox>
                 <Separator Margin="0,5"/>
-                <TextBlock Text="هزینهٔ جانبی" FontSize="11" Foreground="#62766D" Margin="1,2,1,0"/>
+                <TextBlock Text="هزینهٔ جانبی" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <TextBox x:Name="ExtraCostBox" Text="0" TextChanged="TotalsInput_Changed" FlowDirection="LeftToRight" Margin="0,2,0,5" MinHeight="38" ToolTip="هزینهٔ جانبی همین فاکتور؛ مبلغ منفی پذیرفته نمی‌شود"/>
                 <Button x:Name="FinanceInvoiceButton" Content="تنظیم مالیات و هزینه‌ها" Click="Finance_Click" Margin="0,3,0,5" MinHeight="38"/>
-                <TextBlock Text="شیوهٔ فروش" FontSize="11" Foreground="#62766D" Margin="1,2,1,0"/>
+                <TextBlock Text="شیوهٔ فروش" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <ComboBox x:Name="SaleModeChoice" SelectedIndex="0" SelectionChanged="SaleMode_SelectionChanged" Margin="0,2,0,0" MinHeight="36">
                   <ComboBoxItem Content="فروش عادی"/>
                   <ComboBoxItem Content="فروش امانی"/>

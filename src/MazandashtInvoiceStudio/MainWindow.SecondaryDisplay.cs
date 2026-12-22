@@ -183,7 +183,7 @@ namespace MazandashtInvoiceStudio
             };
             identity.Children.Add(logoFrame);
             var titleBlock = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
-            titleBlock.Children.Add(new TextBlock { Text = "گزارش‌های زندهٔ کسب‌وکار", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brush("#4A8864"), Margin = new Thickness(0, 0, 0, 2) });
+            titleBlock.Children.Add(new TextBlock { Text = "گزارش‌های زندهٔ کسب‌وکار", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brush("#2F6B4B"), Margin = new Thickness(0, 0, 0, 2) });
             dashboardTitle = new TextBlock { Text = "میزکار مازندشت", FontSize = 32, FontWeight = FontWeights.Bold, Foreground = Brush("#173F33"), TextWrapping = TextWrapping.Wrap };
             titleBlock.Children.Add(dashboardTitle);
             titleBlock.Children.Add(new TextBlock { Text = "نمای خواندنی و فقط‌مشاهدهٔ آمار روی نمایشگر دوم", FontSize = 14, Foreground = Brush("#526C5D"), Margin = new Thickness(1, 3, 1, 0), TextWrapping = TextWrapping.Wrap });
