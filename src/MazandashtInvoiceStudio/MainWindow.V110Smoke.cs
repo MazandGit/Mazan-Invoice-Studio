@@ -335,6 +335,7 @@ namespace MazandashtInvoiceStudio
                 WaitForImport(()=>reading.IsCompleted);if(reading.IsFaulted)throw reading.Exception;
                 var stage=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="StageFinancialImportButton");
                 var queued=finance.Children.OfType<ListBox>().Single(b=>b.Name=="FinancialImportQueue");
+                WaitForImport(()=>finance.IsHitTestVisible&&stage.IsEnabled);
                 stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));int stagedAfterFirstClick=queued.Items.Count;
                 stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(stagedAfterFirstClick!=1||queued.Items.Count!=1)
@@ -345,10 +346,10 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Import staging duplicated the same source sheet or failed to stage it. "+details);
                 }
                 var financeSheet=finance.Children.OfType<ComboBox>().Single(c=>c.Name=="FinancialImportSheet");
-                financeSheet.SelectedIndex=1;WaitForImport(()=>finance.IsEnabled);stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                financeSheet.SelectedIndex=1;WaitForImport(()=>finance.IsHitTestVisible&&stage.IsEnabled);stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(queued.Items.Count!=2)throw new InvalidOperationException("A second invoice sheet could not be staged independently.");
                 schema.SelectedIndex=2;financeSheet.SelectedIndex=2;
-                WaitForImport(()=>finance.IsEnabled);
+                WaitForImport(()=>finance.IsHitTestVisible&&stage.IsEnabled);
                 var sourceGrid=finance.Children.OfType<DataGrid>().First();var numberColumn=sourceGrid.Columns.Single(c=>Convert.ToString(c.Header)=="InvoiceNumber");
                 sourceGrid.ScrollIntoView(sourceGrid.Items[0],numberColumn);Pump();
                 var codeCell=numberColumn.GetCellContent(sourceGrid.Items[0]) as TextBlock;
@@ -357,7 +358,7 @@ namespace MazandashtInvoiceStudio
                 if(queued.Items.Count!=3)throw new InvalidOperationException("Two invoice sheets and one payment sheet did not stage together.");
                 var preview=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportPreview");
                 var commit=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportCommit");
-                preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsEnabled);
+                preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsHitTestVisible);
                 if(!commit.IsEnabled)throw new InvalidOperationException("Mapped financial UI preview rejected valid staged invoice/payment data: "+string.Join(";",finance.Children.OfType<TextBlock>().Select(t=>t.Text)));
                 SaveWorkspaceImage("v110-financial-import.png");commit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsEnabled);
                 var importedRows=Database.LoadInvoices().Rows.Cast<System.Data.DataRow>().ToArray();
