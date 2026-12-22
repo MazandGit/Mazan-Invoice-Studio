@@ -402,9 +402,13 @@ namespace MazandashtInvoiceStudio
             var amountColumn=grid.Columns[6] as DataGridTextColumn;
             var amountBinding=amountColumn?.Binding as System.Windows.Data.Binding;
             var operationColumn=grid.Columns.OfType<DataGridComboBoxColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="نوع عملیات");
+            var basketTypeColumn=grid.Columns.OfType<DataGridComboBoxColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="نوع سبد حمل");
+            var manualTareColumn=grid.Columns.OfType<DataGridTextColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="تارهٔ دستی هر سبد (kg)");
+            var manualTareBinding=manualTareColumn?.Binding as System.Windows.Data.Binding;
             if(amountBinding?.Path?.Path!="Amount"||operationColumn?.ItemsSource==null||
-                !operationColumn.ItemsSource.Cast<string>().Contains("درآمد")||!operationColumn.ItemsSource.Cast<string>().Contains("انعام"))
-                throw new InvalidOperationException("Amount binding or income/tip operation choices are missing from the weighbridge ledger.");
+                !operationColumn.ItemsSource.Cast<string>().Contains("درآمد")||!operationColumn.ItemsSource.Cast<string>().Contains("انعام")||
+                basketTypeColumn?.ItemsSource==null||manualTareBinding?.Path?.Path!="ManualTareKg")
+                throw new InvalidOperationException("Amount, basket-type/manual-tare bindings, or income/tip operation choices are missing from the weighbridge ledger.");
             var initial=grid.Items[0] as WeighbridgeLedgerUiRow;
             if(initial==null||!initial.IsDraft||string.IsNullOrWhiteSpace(initial.EventDateFA)||string.IsNullOrWhiteSpace(initial.EventTime))
                 throw new InvalidOperationException("The first weighbridge ledger row is not prepared for manual entry.");
@@ -429,9 +433,11 @@ namespace MazandashtInvoiceStudio
             Customer account=customers.FirstOrDefault();CatalogProduct product=Catalog.Products().FirstOrDefault();
             if(account==null||product==null)throw new InvalidOperationException("Synthetic ledger smoke needs an existing test account and catalog product.");
             string date=Core.JalaliDate.Format(DateTime.Today),time="23:57:17";
+            string basketType=string.IsNullOrWhiteSpace(product.BasketName)?"سبد آزمون دفتر":product.BasketName;
             addedDraft.EventDateFA=date;addedDraft.EventTime=time;addedDraft.OperationDisplay="فروش";
             addedDraft.AccountCode=account.Code;addedDraft.AccountDisplay=account.Name;addedDraft.ProductGroupDisplay=product.CargoName;
-            addedDraft.ProductSubgroupDisplay="زیرگروه آزمایشی";addedDraft.ProductDisplay=product.Name;addedDraft.BasketCount="3";
+            addedDraft.ProductSubgroupDisplay="زیرگروه آزمایشی";addedDraft.ProductDisplay=product.Name;addedDraft.BasketTypeDisplay=basketType;
+            addedDraft.BasketCount="3";addedDraft.ManualTareKg="0.5";
             addedDraft.GrossWeight="100.125";addedDraft.VehiclePlate="۱۲ ب ۳۴۵ ۶۷";addedDraft.Description="ردیف آزمایشی دفتر";
             grid.SelectedItem=addedDraft;Pump();
             costButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
@@ -465,7 +471,8 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Inbound purchase rows must not be counted in the cumulative outbound total.");
             if(stored.OperationDisplay!="فروش"||stored.AccountCode!=account.Code||stored.ProductDisplay!=product.Name||
                 stored.ProductGroupDisplay!=product.CargoName||stored.ProductSubgroupDisplay!="زیرگروه آزمایشی"||
-                stored.BasketCount!="3"||stored.GrossWeight!="100.125"||stored.Amount.Length!=0||stored.VehiclePlate!="12 ب 345 67"||
+                stored.BasketTypeDisplay!=basketType||stored.BasketCount!="3"||stored.ManualTareKg!="0.5"||
+                stored.GrossWeight!="100.125"||stored.Amount.Length!=0||stored.VehiclePlate!="12 ب 345 67"||
                 stored.TransportCost!="125000"||stored.CumulativeOutboundWeight!="100.125")
                 throw new InvalidOperationException("The synthetic operational ledger did not preserve its reference fields, Iranian plate, transport cost or outbound cumulative weight.");
             using(var connection=Database.Open())using(var command=connection.CreateCommand())
@@ -477,6 +484,7 @@ namespace MazandashtInvoiceStudio
                     if(!reader.Read()||reader.GetString(2)!="محاسبه نشده")throw new InvalidOperationException("Manual ledger row did not retain the initial weighbridge workflow state.");
                     var payload=WeighbridgeImportService.ReadStoredPayload(reader.GetString(0),reader.GetString(1));
                     if(payload["WEIGH.VEHICLE_PLATE"]!="12 ب 345 67"||payload["WEIGH.TRANSPORT_COST_IRR"]!="125000"||
+                        payload["WEIGH.BASKET_TYPE_DISPLAY"]!=basketType||payload["WEIGH.MANUAL_TARE_KG"]!="0.5"||
                         payload["WEIGH.AMOUNT_IRR"]!=""||payload["WEIGH.CUMULATIVE_WEIGHT_KG"]!="100.125")
                         throw new InvalidOperationException("Manual ledger payload hash or exact plate/cost/cumulative values failed round-trip verification.");
                 }
@@ -490,8 +498,8 @@ namespace MazandashtInvoiceStudio
             var duplicate=grid.Items.OfType<WeighbridgeLedgerUiRow>().FirstOrDefault(row=>row.IsDraft);
             if(duplicate==null)throw new InvalidOperationException("A fresh blank entry row was not restored after ledger commit.");
             duplicate.EventDateFA=date;duplicate.EventTime=time;duplicate.OperationDisplay="فروش";duplicate.AccountCode=account.Code;
-            duplicate.ProductDisplay=product.Name;duplicate.ProductGroupDisplay=product.CargoName;duplicate.BasketCount="3";
-            duplicate.GrossWeight="100.125";duplicate.VehiclePlate="12 ب 345 67";
+            duplicate.ProductDisplay=product.Name;duplicate.ProductGroupDisplay=product.CargoName;duplicate.BasketTypeDisplay=basketType;
+            duplicate.BasketCount="3";duplicate.ManualTareKg="0.5";duplicate.GrossWeight="100.125";duplicate.VehiclePlate="12 ب 345 67";
             int backupsBeforeDuplicate=Directory.GetFiles(DatabaseBackupService.BackupDirectory,"InvoiceStudio-*.db").Length;
             clickConfirm(duplicate);
             if(countRows("WeighbridgeRows")!=rowsBefore+1||countRows("OperationEvents")!=eventsBefore+1||
@@ -501,7 +509,8 @@ namespace MazandashtInvoiceStudio
             if(!duplicate.IsDirty||duplicate.VehiclePlate!="12 ب 345 67")
                 throw new InvalidOperationException("Reloading ledger reference data discarded an unsaved draft.");
             duplicate.EventDateFA="";duplicate.EventTime="";duplicate.OperationDisplay="";duplicate.AccountCode="";duplicate.ProductDisplay="";
-            duplicate.ProductGroupDisplay="";duplicate.ProductSubgroupDisplay="";duplicate.BasketCount="";duplicate.GrossWeight="";
+            duplicate.ProductGroupDisplay="";duplicate.ProductSubgroupDisplay="";duplicate.BasketTypeDisplay="";
+            duplicate.BasketCount="";duplicate.ManualTareKg="";duplicate.GrossWeight="";
             duplicate.VehiclePlate="";duplicate.TransportCost="";duplicate.Description="";duplicate.MarkClean();
             if(root.Tag is Action refreshLedger)refreshLedger();
             var fresh=grid.Items[0] as WeighbridgeLedgerUiRow;

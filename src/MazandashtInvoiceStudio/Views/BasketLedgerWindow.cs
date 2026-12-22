@@ -25,6 +25,7 @@ namespace MazandashtInvoiceStudio.Views
         }
 
         private readonly DataGrid ledgerGrid;
+        private FrameworkElement editor;
         private readonly TextBox searchBox;
         private TextBox dateBox;
         private TextBox timeBox;
@@ -33,15 +34,7 @@ namespace MazandashtInvoiceStudio.Views
         private TextBox accountNameBox;
         private ComboBox basketBox;
         private TextBox quantityBox;
-        private ComboBox unitBox;
-        private TextBox amountBox;
         private TextBox unitPriceBox;
-        private TextBox depositBox;
-        private TextBox purchaseBox;
-        private TextBox balanceBox;
-        private ComboBox currencyBox;
-        private TextBox referenceBox;
-        private TextBox descriptionBox;
         private readonly TextBlock statusText;
         private readonly Button saveButton;
         private readonly Button importButton;
@@ -51,11 +44,19 @@ namespace MazandashtInvoiceStudio.Views
         private string lastBasketText = "";
 
         internal DataGrid LedgerGrid => ledgerGrid;
+        internal TextBox BasketEventDateInput => dateBox;
+        internal TextBox BasketEventTimeInput => timeBox;
+        internal ComboBox BasketOperationInput => operationBox;
+        internal TextBox BasketAccountCodeInput => accountCodeBox;
+        internal TextBox BasketAccountNameInput => accountNameBox;
+        internal ComboBox BasketTypeInput => basketBox;
+        internal TextBox BasketCountInput => quantityBox;
+        internal TextBox BasketUnitPriceInput => unitPriceBox;
 
         public BasketLedgerWindow(string selectedTransactionId = null)
         {
             UserSecurityService.Demand(AppPermission.ViewBasketLedger);
-            Caption = "دفتر مستقل گردش سبد و صورت‌حساب فروشندگان";
+            Caption = "دفتر مستقل خرید و جابه‌جایی سبد";
             MinWidth = 1080;
             MinHeight = 600;
             FlowDirection = FlowDirection.RightToLeft;
@@ -71,12 +72,12 @@ namespace MazandashtInvoiceStudio.Views
             var heading = new StackPanel { Margin = new Thickness(3, 0, 3, 6) };
             heading.Children.Add(new TextBlock
             {
-                Text = "دفتر مستقل گردش سبد و صورت‌حساب فروشندگان",
+                Text = "دفتر مستقل خرید و جابه‌جایی سبد",
                 FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brush("#164B3D")
             });
             heading.Children.Add(new TextBlock
             {
-                Text = "این دفتر پرداخت، فاکتور، تراکنش بانکی یا موجودی کاتالوگ را تغییر نمی‌دهد. فقط مقدار صحیح با واحد صریح «سبد» در رویداد تحویل/دریافت در شمارش گردش می‌آید؛ مانده و واحد پول نامعلوم حدس زده نمی‌شوند.",
+                Text = "ثبت دستی فقط برای خرید واقعی، تحویل/دریافت یا جابه‌جایی خودِ سبد است و همین‌جا فقط تعداد، فی، نوع سبد، تاریخ/ساعت، عملیات و طرف حساب ثبت می‌شود. سبد حملِ ردیف خرید باسکول فقط برای محاسبهٔ تاره است و هرگز تراکنش این دفتر نیست؛ اطلاعات خام واردسازی برای ممیزی جداگانه حفظ می‌شود.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#4D675C"), Margin = new Thickness(0, 4, 0, 0)
             });
             Grid.SetRow(heading, 0); root.Children.Add(heading);
@@ -96,7 +97,7 @@ namespace MazandashtInvoiceStudio.Views
                 IsEnabled = UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) };
             importButton.Click += Import_Click;
             filterRow.Children.Add(importButton);
-            var countText = new TextBlock { Name = "CountMovementNote", Text = "شمارش صریح سبد: فقط تحویل/دریافت + واحد «سبد» + عدد صحیح مثبت", VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#526C61"), Margin = new Thickness(8, 2, 2, 2) };
+            var countText = new TextBlock { Name = "CountMovementNote", Text = "تعداد و فی برای هر نوع سبد؛ ثبت خرید/قرض/تحویل/دریافت فقط در این دفتر مستقل", VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#526C61"), Margin = new Thickness(8, 2, 2, 2) };
             filterRow.Children.Add(countText);
             Grid.SetRow(filterRow, 1); root.Children.Add(filterRow);
 
@@ -108,24 +109,17 @@ namespace MazandashtInvoiceStudio.Views
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 EnableRowVirtualization = true, EnableColumnVirtualization = true
             };
-            AddColumn("تاریخ شمسی", nameof(BasketLedgerEntry.DateLabel), 108);
+            AddColumn("تاریخ", nameof(BasketLedgerEntry.DateLabel), 108);
             AddColumn("ساعت", nameof(BasketLedgerEntry.EventTime), 74);
-            AddColumn("نوع رویداد", nameof(BasketLedgerEntry.OperationType), 170);
-            AddColumn("کد حساب", nameof(BasketLedgerEntry.AccountCode), 115);
+            AddColumn("نوع عملیات", nameof(BasketLedgerEntry.OperationType), 170);
+            AddColumn("کد طرف حساب", nameof(BasketLedgerEntry.AccountCode), 115);
             AddColumn("نام طرف حساب", nameof(BasketLedgerEntry.AccountNameSnapshot), 155);
-            AddColumn("سبد", nameof(BasketLedgerEntry.BasketNameSnapshot), 118);
-            AddColumn("مقدار / واحد", nameof(BasketLedgerEntry.QuantityLabel), 105);
-            AddColumn("گردش شمارشی", nameof(BasketLedgerEntry.MovementLabel), 110);
-            AddColumn("مبلغ", nameof(BasketLedgerEntry.AmountLabel), 100);
-            AddColumn("واریز / سپرده", nameof(BasketLedgerEntry.DepositLabel), 110);
-            AddColumn("خرید", nameof(BasketLedgerEntry.PurchaseLabel), 100);
-            AddColumn("مانده مبدأ", nameof(BasketLedgerEntry.BalanceLabel), 100);
-            AddColumn("واحد پول", nameof(BasketLedgerEntry.Currency), 85);
-            AddColumn("تکمیل", nameof(BasketLedgerEntry.CompletionLabel), 210);
-            AddColumn("مبدأ", nameof(BasketLedgerEntry.SourceLocation), 190);
+            AddColumn("نوع سبد", nameof(BasketLedgerEntry.BasketNameSnapshot), 125);
+            AddColumn("تعداد سبد", nameof(BasketLedgerEntry.BasketCountLabel), 105);
+            AddColumn("فی واحد", nameof(BasketLedgerEntry.UnitPriceLabel), 110);
             Grid.SetRow(ledgerGrid, 2); root.Children.Add(ledgerGrid);
 
-            var editor = BuildEditor();
+            editor = BuildEditor();
             editor.IsEnabled = UserSecurityService.HasPermission(AppPermission.EditBasketLedger);
             Grid.SetRow(editor, 3); root.Children.Add(editor);
             var footer = new DockPanel { LastChildFill = true, Margin = new Thickness(2, 4, 2, 0) };
@@ -160,7 +154,7 @@ namespace MazandashtInvoiceStudio.Views
         {
             var border = new Border { Background = Brushes.White, BorderBrush = Brush("#CCDAD3"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(9), Margin = new Thickness(2, 6, 2, 2) };
             var grid = new Grid();
-            for (int i = 0; i < 5; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int i = 0; i < 3; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var row1 = new WrapPanel { Margin = new Thickness(1, 2, 1, 5) };
             dateBox = AddTextField(row1, "تاریخ شمسی / ISO", "1405/01/01", 120);
             timeBox = AddTextField(row1, "ساعت", "", 80);
@@ -170,33 +164,20 @@ namespace MazandashtInvoiceStudio.Views
             Grid.SetRow(row1, 0); grid.Children.Add(row1);
 
             var row2 = new WrapPanel { Margin = new Thickness(1, 2, 1, 5) };
-            row2.Children.Add(Label("نوع / نام سبد"));
+            row2.Children.Add(Label("نوع سبد"));
             basketBox = new ComboBox { Width = 190, IsEditable = true, Margin = new Thickness(2) };
             RefreshBasketChoices();
             row2.Children.Add(basketBox);
-            quantityBox = AddTextField(row2, "مقدار دقیق", "", 105);
-            unitBox = AddChoices(row2, "واحد مقدار", BasketTransactionImportWizard.QuantityUnits, "نامشخص", 125);
-            amountBox = AddTextField(row2, "مبلغ دقیق · خنثی", "", 125);
-            unitPriceBox = AddTextField(row2, "فی دقیق", "", 105);
+            quantityBox = AddTextField(row2, "تعداد سبد", "", 105);
+            unitPriceBox = AddTextField(row2, "فی هر سبد", "", 120);
             Grid.SetRow(row2, 1); grid.Children.Add(row2);
 
-            var row3 = new WrapPanel { Margin = new Thickness(1, 2, 1, 5) };
-            depositBox = AddTextField(row3, "واریز / سپرده", "", 125);
-            purchaseBox = AddTextField(row3, "خرید", "", 115);
-            balanceBox = AddTextField(row3, "مانده مبدأ · تطبیق", "", 140);
-            currencyBox = AddChoices(row3, "واحد پول", BasketTransactionImportWizard.CurrencyUnits, "نامشخص", 120);
-            referenceBox = AddTextField(row3, "مرجع / سند / بانک", "", 200);
-            Grid.SetRow(row3, 2); grid.Children.Add(row3);
-
-            var row4 = new WrapPanel { Margin = new Thickness(1, 2, 1, 3) };
-            descriptionBox = AddTextField(row4, "توضیحات", "", 650);
-            Grid.SetRow(row4, 3); grid.Children.Add(row4);
             var guidance = new TextBlock
             {
-                Text = "ثبت دستی با پشتیبان و رویداد ممیزی انجام می‌شود. ورودی نامعتبر با هشدار حفظ می‌شود؛ برای شمارش سبد، نوع رویداد، واحد و مقدار صحیح را صریح وارد کنید.",
+                Text = "ثبت دستی با پشتیبان و ممیزی انجام می‌شود؛ تعدادِ ثبت دستی همیشه به واحد «سبد» است. فی برای خرید واقعی وارد می‌شود و برای قرض/تحویل می‌تواند خالی بماند. فیلدهای تکمیلی فایل‌های قدیمی برای ردیابی نگهداری می‌شوند، اما در فرم تراکنش جدید نمایش داده نمی‌شوند.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#60796E"), Margin = new Thickness(3, 0, 3, 0)
             };
-            Grid.SetRow(guidance, 4); grid.Children.Add(guidance);
+            Grid.SetRow(guidance, 2); grid.Children.Add(guidance);
             border.Child = grid;
             return border;
         }
@@ -285,7 +266,7 @@ namespace MazandashtInvoiceStudio.Views
                 allRows = BasketLedgerService.LoadRows();
                 ApplySearch();
                 statusText.Text = "تعداد کل ردیف‌ها: " + PersianText.Digits(allRows.Count.ToString(CultureInfo.InvariantCulture)) +
-                    " · موارد ناقص جداگانه مشخص‌اند و ماندهٔ مبدأ فقط برای تطبیق است.";
+                    " · مقدارهای خام واردسازی حفظ می‌شوند؛ واحدهای غیرسبد در شمارش تعداد سبد وارد نمی‌شوند.";
             }
             catch (Exception ex)
             {
@@ -300,8 +281,8 @@ namespace MazandashtInvoiceStudio.Views
             string query = (searchBox?.Text ?? "").Trim();
             IEnumerable<BasketLedgerEntry> rows = allRows;
             if (query.Length > 0)
-                rows = rows.Where(row => new[] { row.EventDateFA, row.OperationType, row.AccountCode, row.AccountNameSnapshot,
-                    row.BasketNameSnapshot, row.QuantityExact, row.QuantityUnit, row.AmountExact, row.Currency, row.Reference,
+                rows = rows.Where(row => new[] { row.EventDateFA, row.EventTime, row.OperationType, row.AccountCode, row.AccountNameSnapshot,
+                    row.BasketNameSnapshot, row.QuantityExact, row.QuantityUnit, row.UnitPriceExact, row.AmountExact, row.Currency, row.Reference,
                     row.Description, row.SourceFileName, row.SourceSheet, row.ImportWarnings }
                     .Any(value => (value ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0));
             ledgerGrid.ItemsSource = rows.ToList();
@@ -312,10 +293,14 @@ namespace MazandashtInvoiceStudio.Views
             if (!(ledgerGrid.SelectedItem is BasketLedgerEntry row)) return;
             selectedEntry = Clone(row);
             FillEditor(selectedEntry);
+            bool basketQuantity = !selectedEntry.IsImported || selectedEntry.QuantityUnit == "سبد";
+            SetEditorWritable(basketQuantity);
             saveButton.Content = selectedEntry.IsImported ? "ثبت ویرایشِ ممیزی‌شده…" : "ثبت ویرایش دستی…";
-            statusText.Text = selectedEntry.IsImported
-                ? "ردیف فایل انتخاب شد؛ شناسه و فرادادهٔ مبدأ ثابت می‌ماند و تغییر محتوای رویداد با ممیزی ثبت می‌شود."
-                : "ردیف دستی انتخاب شد؛ ویرایش هم‌زمان با هش نسخه کنترل می‌شود.";
+            statusText.Text = !basketQuantity
+                ? "واحد مقدار این ردیف واردشده «سبد» نیست؛ برای جلوگیری از تبدیل یا بازنویسی خامِ فایل، فرم محدود تعداد سبد برای آن غیرفعال است."
+                : selectedEntry.IsImported
+                    ? "ردیف فایل انتخاب شد؛ شناسه و فرادادهٔ مبدأ ثابت می‌ماند و تغییر محتوای رویداد با ممیزی ثبت می‌شود."
+                    : "ردیف دستی انتخاب شد؛ ویرایش هم‌زمان با هش نسخه کنترل می‌شود.";
         }
 
         private void BeginNewEntry()
@@ -324,13 +309,29 @@ namespace MazandashtInvoiceStudio.Views
             {
                 EventDateFA = JalaliDate.Format(DateTime.Today),
                 OperationType = BasketTransactionImportWizard.OtherOperation,
-                QuantityUnit = "نامشخص",
+                QuantityUnit = "سبد",
                 Currency = ""
             };
             ledgerGrid.SelectedItem = null;
             FillEditor(selectedEntry);
+            SetEditorWritable(true);
             saveButton.Content = "ثبت ردیف دستی…";
-            statusText.Text = "ردیف دستی تازه؛ دست‌کم یک مقدار واقعی وارد کنید. واحد و ارز پیش‌فرض نمی‌شوند.";
+            statusText.Text = "ردیف مستقل سبد آماده است؛ تاریخ، عملیات، طرف حساب، نوع سبد و تعداد را وارد کنید. برای خرید واقعی فی را هم ثبت کنید.";
+        }
+
+        private void SetEditorWritable(bool isBasketTransaction)
+        {
+            bool enabled = isBasketTransaction && UserSecurityService.HasPermission(AppPermission.EditBasketLedger);
+            editor.IsEnabled = enabled;
+            saveButton.IsEnabled = enabled;
+            dateBox.IsEnabled = enabled;
+            timeBox.IsEnabled = enabled;
+            operationBox.IsEnabled = enabled;
+            accountCodeBox.IsEnabled = enabled;
+            accountNameBox.IsEnabled = enabled;
+            basketBox.IsEnabled = enabled;
+            quantityBox.IsEnabled = enabled;
+            unitPriceBox.IsEnabled = enabled;
         }
 
         private void FillEditor(BasketLedgerEntry entry)
@@ -345,17 +346,7 @@ namespace MazandashtInvoiceStudio.Views
             if (entry.BasketId.HasValue)
                 basketBox.SelectedItem = basketBox.Items.Cast<object>().OfType<ChoiceItem>().FirstOrDefault(item => item.BasketId == entry.BasketId);
             quantityBox.Text = entry.QuantityExact ?? "";
-            unitBox.SelectedItem = BasketTransactionImportWizard.QuantityUnits.Contains(entry.QuantityUnit, StringComparer.Ordinal)
-                ? entry.QuantityUnit : "نامشخص";
-            amountBox.Text = entry.AmountExact ?? "";
             unitPriceBox.Text = entry.UnitPriceExact ?? "";
-            depositBox.Text = entry.DepositExact ?? "";
-            purchaseBox.Text = entry.PurchaseExact ?? "";
-            balanceBox.Text = entry.SourceBalanceExact ?? "";
-            currencyBox.SelectedItem = BasketTransactionImportWizard.CurrencyUnits.Contains(entry.Currency, StringComparer.Ordinal)
-                ? entry.Currency : "نامشخص";
-            referenceBox.Text = entry.Reference ?? "";
-            descriptionBox.Text = entry.Description ?? "";
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
@@ -372,15 +363,12 @@ namespace MazandashtInvoiceStudio.Views
                 ChoiceItem basket = basketBox.SelectedItem as ChoiceItem;
                 draft.BasketId = basket?.BasketId;
                 draft.QuantityExact = quantityBox.Text;
-                draft.QuantityUnit = Convert.ToString(unitBox.SelectedItem, CultureInfo.InvariantCulture) == "نامشخص" ? "" : Convert.ToString(unitBox.SelectedItem, CultureInfo.InvariantCulture);
-                draft.AmountExact = amountBox.Text;
+                bool preserveImportedUnit = selectedEntry != null && selectedEntry.IsImported;
+                draft.QuantityUnit = preserveImportedUnit ? selectedEntry.QuantityUnit : "سبد";
+                if (basket == null && selectedEntry != null && selectedEntry.IsImported &&
+                    string.Equals(basketBox.Text, selectedEntry.BasketNameSnapshot, StringComparison.Ordinal))
+                    draft.BasketId = selectedEntry.BasketId;
                 draft.UnitPriceExact = unitPriceBox.Text;
-                draft.DepositExact = depositBox.Text;
-                draft.PurchaseExact = purchaseBox.Text;
-                draft.SourceBalanceExact = balanceBox.Text;
-                draft.Currency = Convert.ToString(currencyBox.SelectedItem, CultureInfo.InvariantCulture) == "نامشخص" ? "" : Convert.ToString(currencyBox.SelectedItem, CultureInfo.InvariantCulture);
-                draft.Reference = referenceBox.Text;
-                draft.Description = descriptionBox.Text;
                 string backup = BasketLedgerService.SaveEntry(draft);
                 selectedEntry = Clone(draft);
                 RefreshRows();

@@ -161,6 +161,14 @@ namespace MazandashtInvoiceStudio.Import.Tests
             };
             Assert.IsTrue(BasketTransactionImportWizard.IsCountMovement(entry));
             Assert.AreEqual("+۴ سبد", entry.MovementLabel);
+            entry.OperationType = BasketTransactionImportWizard.BuyOperation;
+            entry.UnitPriceExact = "2500";
+            Assert.IsTrue(BasketTransactionImportWizard.IsCountMovement(entry), "An actual basket purchase is a positive basket movement, unlike fruit transported in a weighbridge purchase.");
+            Assert.AreEqual("+۴ سبد", entry.MovementLabel);
+            entry.OperationType = BasketTransactionImportWizard.ReturnOperation;
+            Assert.IsTrue(BasketTransactionImportWizard.IsCountMovement(entry));
+            Assert.AreEqual("−۴ سبد", entry.MovementLabel);
+            entry.OperationType = BasketTransactionImportWizard.DeliverOperation;
             entry.QuantityExact = "4.5";
             Assert.IsFalse(BasketTransactionImportWizard.IsCountMovement(entry));
             entry.QuantityExact = "4";

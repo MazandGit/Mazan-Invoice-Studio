@@ -125,10 +125,14 @@ namespace MazandashtInvoiceStudio.Services
                 WeighbridgeLedgerRecord first = available.Single(row => row.ProductDisplay == "پرتقال آزمایشی");
                 WeighbridgeLedgerRecord second = available.Single(row => row.ProductDisplay == "نارنگی آزمایشی");
                 Assert(first.RecordId == firstManualRecordId, "The returned manual-record ID did not identify the selected ledger row.");
+                Assert(first.BasketTypeDisplay == "سبد حمل آزمایشی" && first.ManualTareKg == "0.5",
+                    "The independent weighbridge row did not retain its transport basket type and tare snapshot.");
+                VerifyBasketTypeResolution();
 
                 Invoice invoice = NewInvoice(accountCode, accountName, "خرید");
                 invoice.Lines.Add(Line(first, 1000m));
                 long invoicesBeforeLink = Count("Invoices");
+                long basketTransactionsBeforeLink = Count("BasketTransactions");
                 AuthenticatedUserSession originalLinkSession = UserSecurityService.CurrentSession;
                 bool viewerInvoiceLinkDenied = false;
                 try
@@ -178,6 +182,8 @@ namespace MazandashtInvoiceStudio.Services
                     !string.IsNullOrWhiteSpace(loaded.Lines[0].WeighbridgePayloadHashSnapshot) &&
                     loaded.Lines[0].WeighbridgeInvoiceUidSnapshot == invoice.Uid,
                     "The one-to-one weighbridge source link or its hash snapshot did not survive an invoice save/load.");
+                Assert(Count("BasketTransactions") == basketTransactionsBeforeLink,
+                    "Linking a purchase weighbridge row created a basket-ledger transaction for transport packaging.");
                 Invoice stale = Database.LoadInvoiceByUid(invoice.Uid);
                 AssertRow(first.RecordId, invoice.Uid, "محاسبه نشده", "پرتقال آزمایشی", "3", "100.125001");
 
@@ -267,7 +273,9 @@ namespace MazandashtInvoiceStudio.Services
                 AccountCode = defaults.AccountCode,
                 AccountDisplay = defaults.AccountDisplay,
                 ProductDisplay = product,
+                BasketTypeDisplay = "سبد حمل آزمایشی",
                 BasketCount = count,
+                ManualTareKg = "0.5",
                 GrossWeight = gross,
                 VehiclePlate = "12 ب 345 67"
             };
@@ -296,10 +304,53 @@ namespace MazandashtInvoiceStudio.Services
                 ProductName = record.ProductDisplay,
                 BasketCount = int.Parse(record.BasketCount, CultureInfo.InvariantCulture),
                 GrossWeight = decimal.Parse(record.GrossWeight, CultureInfo.InvariantCulture),
-                BasketName = "سبد ساختگی",
-                TarePerBasket = .5m,
+                BasketName = record.BasketTypeDisplay,
+                TarePerBasket = decimal.Parse(record.ManualTareKg, CultureInfo.InvariantCulture),
                 Price = price
             };
+        }
+
+        private static void VerifyBasketTypeResolution()
+        {
+            var record = new WeighbridgeLedgerRecord
+            {
+                ProductDisplay = "پرتقال چندسبدی", ProductGroupDisplay = "پرتقال", BasketTypeDisplay = "سبد آبی",
+                BasketCount = "3", GrossWeight = "100", ManualTareKg = ""
+            };
+            var products = new[]
+            {
+                new CatalogProduct { Name = "پرتقال چندسبدی", CargoName = "پرتقال", BasketId = 1, BasketName = "سبد سبز", TareKg = .5m },
+                new CatalogProduct { Name = "پرتقال چندسبدی", CargoName = "پرتقال", BasketId = 2, BasketName = "سبد آبی", TareKg = .75m }
+            };
+            var baskets = new[]
+            {
+                new Basket { Id = 1, Name = "سبد سبز", TareKg = .5m },
+                new Basket { Id = 2, Name = "سبد آبی", TareKg = .75m }
+            };
+            var line = new InvoiceLine();
+            WeighbridgeInvoiceProductResolver.ApplyToLine(line, record, products, baskets, 0m, "nearest", true);
+            Assert(line.BasketName == "سبد آبی" && line.BasketId == 2 && line.BasketCount == 3 &&
+                line.TarePerBasket == .75m && line.BasketTareTotal == 2.25m && line.WeightBeforeLoss == 97.75m,
+                "Weighbridge basket type did not select the matching tare and calculate fruit weight independently of product name.");
+
+            record.ManualTareKg = ".625";
+            var manualTareLine = new InvoiceLine();
+            WeighbridgeInvoiceProductResolver.ApplyToLine(manualTareLine, record, products, baskets, 0m, "nearest", true);
+            Assert(manualTareLine.TarePerBasket == .625m && manualTareLine.BasketTareTotal == 1.875m &&
+                manualTareLine.WeightBeforeLoss == 98.125m,
+                "Explicit weighbridge tare did not take precedence over the catalog basket tare.");
+
+            record.BasketTypeDisplay = "سبد ثبت‌نشده";
+            record.ManualTareKg = "";
+            bool missingTareRejected = false;
+            try { WeighbridgeInvoiceProductResolver.ApplyToLine(new InvoiceLine(), record, products, baskets, 0m, "nearest", true); }
+            catch (InvalidOperationException) { missingTareRejected = true; }
+            Assert(missingTareRejected, "A weighbridge row with an unknown transport basket and no explicit tare was linked with an unverified zero tare.");
+            record.ManualTareKg = "-0.1";
+            bool negativeTareRejected = false;
+            try { WeighbridgeInvoiceProductResolver.ApplyToLine(new InvoiceLine(), record, products, baskets, 0m, "nearest", true); }
+            catch (InvalidOperationException) { negativeTareRejected = true; }
+            Assert(negativeTareRejected, "A negative manual basket tare was accepted for invoice calculation.");
         }
 
         private static void AssertRow(string recordId, string invoiceUid, string status,
@@ -319,9 +370,10 @@ FROM WeighbridgeRows WHERE RecordID=@id";
                         reader.GetString(2) == product && reader.GetString(3) == basketCount && reader.GetString(4) == grossWeight,
                         "Invoice save did not update the expected weighbridge record values or workflow state.");
                     var payload = WeighbridgeImportService.ReadStoredPayload(reader.GetString(5), reader.GetString(6));
-                    Assert(payload["WEIGH.PRODUCT_DISPLAY"] == product && payload["WEIGH.BASKET_COUNT"] == basketCount &&
+                    Assert(payload["WEIGH.PRODUCT_DISPLAY"] == product && payload["WEIGH.BASKET_TYPE_DISPLAY"] == "سبد حمل آزمایشی" &&
+                        payload["WEIGH.MANUAL_TARE_KG"] == "0.5" && payload["WEIGH.BASKET_COUNT"] == basketCount &&
                         payload["WEIGH.GROSS_WEIGHT_KG"] == grossWeight,
-                        "The updated weighbridge payload or integrity hash did not round-trip.");
+                        "The updated weighbridge payload, basket-type/tare snapshot or integrity hash did not round-trip.");
                 }
             }
         }

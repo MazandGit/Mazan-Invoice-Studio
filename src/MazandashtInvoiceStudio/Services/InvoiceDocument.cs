@@ -79,7 +79,7 @@ namespace MazandashtInvoiceStudio.Services
             doc.Blocks.Add(parties);
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
-                new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>l.ProductName} };
+                new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>string.IsNullOrWhiteSpace(l.BasketName)?l.ProductName:(l.ProductName??"")+"\nنوع سبد: "+l.BasketName} };
             if(Flag("PrintShowBasketCount"))columns.Add(new Column {Title="تعداد سبد",Style=2,Width=65,Value=l=>Money(i,l.BasketCount)});
             if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>ExactWeight(l.GrossWeight)});
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>ExactWeight(l.BillableNetWeight)});

@@ -46,6 +46,7 @@ namespace MazandashtInvoiceStudio.Models
         public string DateLabel => string.IsNullOrWhiteSpace(EventDateFA) ? "" : PersianText.Digits(EventDateFA);
         public string QuantityLabel => PersianText.Digits(QuantityExact ?? "") +
             (string.IsNullOrWhiteSpace(QuantityUnit) ? "" : " " + QuantityUnit);
+        public string BasketCountLabel => QuantityUnit == "سبد" ? PersianText.Digits(QuantityExact ?? "") : "";
         public string AmountLabel => PersianText.Digits(AmountExact ?? "");
         public string UnitPriceLabel => PersianText.Digits(UnitPriceExact ?? "");
         public string DepositLabel => PersianText.Digits(DepositExact ?? "");
@@ -55,7 +56,7 @@ namespace MazandashtInvoiceStudio.Models
             "ناقص · " + string.Join("، ", BasketTransactionImportWizard.MissingFields(this));
         public bool IsCountMovement => BasketTransactionImportWizard.IsCountMovement(this);
         public string MovementLabel => !IsCountMovement ? "بدون شمارش" :
-            (OperationType == BasketTransactionImportWizard.DeliverOperation ? "+" : "−") + QuantityLabel;
+            (OperationType == BasketTransactionImportWizard.ReturnOperation ? "−" : "+") + QuantityLabel;
     }
 
     public sealed class BasketTransactionImportRecord

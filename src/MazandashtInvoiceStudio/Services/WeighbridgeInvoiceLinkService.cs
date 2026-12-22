@@ -129,10 +129,14 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("مقادیر ستون‌های ردیف باسکول با payload هش‌شده سازگار نیست؛ ذخیره متوقف شد.");
 
             string product = line.ProductName.Trim();
+            string basketType = (line.BasketName ?? "").Trim();
+            string storedPayloadBasketType = Value(row.Payload, "WEIGH.BASKET_TYPE_DISPLAY");
+            string storedManualTare = Value(row.Payload, "WEIGH.MANUAL_TARE_KG");
             string basketCount = line.BasketCount.ToString(CultureInfo.InvariantCulture);
             string grossWeight = Canonical(line.GrossWeight);
+            bool basketTypeChanged = !string.Equals(storedPayloadBasketType, basketType, StringComparison.Ordinal);
             bool payloadChanged = !string.Equals(storedPayloadProduct, product, StringComparison.Ordinal) ||
-                storedPayloadBasketCount != line.BasketCount || storedPayloadGrossWeight != line.GrossWeight;
+                storedPayloadBasketCount != line.BasketCount || storedPayloadGrossWeight != line.GrossWeight || basketTypeChanged;
             bool invoiceIssued = IsIssued(invoice.Status);
             bool statusChanged = invoiceIssued && row.WorkflowStatus != InvoicedWorkflowStatus;
 
@@ -152,9 +156,13 @@ namespace MazandashtInvoiceStudio.Services
             var payload = new Dictionary<string, string>(row.Payload, StringComparer.Ordinal)
             {
                 ["WEIGH.PRODUCT_DISPLAY"] = product,
+                ["WEIGH.BASKET_TYPE_DISPLAY"] = basketType,
                 ["WEIGH.BASKET_COUNT"] = basketCount,
                 ["WEIGH.GROSS_WEIGHT_KG"] = grossWeight
             };
+            if (basketTypeChanged && !string.IsNullOrWhiteSpace(storedPayloadBasketType) &&
+                !string.IsNullOrWhiteSpace(storedManualTare))
+                payload["WEIGH.MANUAL_TARE_KG"] = "";
             string afterHash = WeighbridgeImportService.HashPayload(payload);
             string payloadJson = WeighbridgeImportService.SerializePayload(payload);
             string nextStatus = invoiceIssued ? InvoicedWorkflowStatus : row.WorkflowStatus;

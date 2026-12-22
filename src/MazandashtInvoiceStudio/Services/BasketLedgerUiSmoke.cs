@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -17,8 +18,14 @@ namespace MazandashtInvoiceStudio.Services
                 throw new InvalidOperationException("The main workspace is not configured for a Persian RTL basket-ledger entry point.");
 
             var ledger = new BasketLedgerWindow();
-            if (ledger.FlowDirection != FlowDirection.RightToLeft || ledger.LedgerGrid.Columns.Count < 14 || !ledger.LedgerGrid.IsReadOnly)
-                throw new InvalidOperationException("The embedded basket-ledger view did not initialize its RTL read-only ledger grid.");
+            string[] basketFields = { "تاریخ", "ساعت", "نوع عملیات", "کد طرف حساب", "نام طرف حساب", "نوع سبد", "تعداد سبد", "فی واحد" };
+            if (ledger.FlowDirection != FlowDirection.RightToLeft || ledger.LedgerGrid.Columns.Count != basketFields.Length ||
+                !basketFields.SequenceEqual(ledger.LedgerGrid.Columns.Select(column => Convert.ToString(column.Header))) || !ledger.LedgerGrid.IsReadOnly ||
+                ledger.BasketEventDateInput == null || ledger.BasketEventTimeInput == null || ledger.BasketOperationInput == null ||
+                ledger.BasketAccountCodeInput == null || ledger.BasketAccountNameInput == null || ledger.BasketTypeInput == null ||
+                ledger.BasketCountInput == null || ledger.BasketUnitPriceInput == null ||
+                !ledger.BasketOperationInput.Items.Contains(BasketTransactionImportWizard.BuyOperation))
+                throw new InvalidOperationException("The embedded basket ledger must show only the requested event fields in its RTL read-only grid and expose matching manual entry controls.");
 
             string csv = Path.Combine(Path.GetTempPath(), "basket-ledger-ui-smoke-" + Guid.NewGuid().ToString("N") + ".csv");
             string bankCsv = Path.Combine(Path.GetTempPath(), "bank-import-ui-smoke-" + Guid.NewGuid().ToString("N") + ".csv");

@@ -104,7 +104,7 @@ namespace MazandashtInvoiceStudio
                 if (linked != null)
                 {
                     InvoiceWeighbridgeStatus.Text = "ردیف پیوندخورده: " + linked.WeighbridgeRecordId +
-                        " · تغییر وزن/تعداد/نام محصول با ذخیرهٔ پیش‌نویس به همان ردیف دفتر منتقل می‌شود.";
+                        " · سبدِ حمل فقط برای کسر تاره از وزن محصول استفاده می‌شود و تراکنش دفتر سبد نمی‌سازد؛ ویرایش نام/نوع سبد، تعداد و وزن با ذخیرهٔ پیش‌نویس به همان ردیف باسکول منتقل می‌شود.";
                 }
                 else if (string.IsNullOrWhiteSpace(accountCode))
                 {
@@ -198,7 +198,9 @@ namespace MazandashtInvoiceStudio
             AddInvoicePickerColumn(weighGrid, "عملیات", nameof(WeighbridgeLedgerRecord.OperationDisplay), 95);
             AddInvoicePickerColumn(weighGrid, "طرف حساب", nameof(WeighbridgeLedgerRecord.AccountDisplay), 150);
             AddInvoicePickerColumn(weighGrid, "محصول", nameof(WeighbridgeLedgerRecord.ProductDisplay), 145);
-            AddInvoicePickerColumn(weighGrid, "سبد", nameof(WeighbridgeLedgerRecord.BasketCount), 75);
+            AddInvoicePickerColumn(weighGrid, "نوع سبد حمل", nameof(WeighbridgeLedgerRecord.BasketTypeDisplay), 120);
+            AddInvoicePickerColumn(weighGrid, "تعداد سبد", nameof(WeighbridgeLedgerRecord.BasketCount), 75);
+            AddInvoicePickerColumn(weighGrid, "تارهٔ دستی هر سبد (kg)", nameof(WeighbridgeLedgerRecord.ManualTareKg), 125);
             AddInvoicePickerColumn(weighGrid, "وزن باسکول", nameof(WeighbridgeLedgerRecord.GrossWeight), 105);
             AddInvoicePickerColumn(weighGrid, "وضعیت دفتر", nameof(WeighbridgeLedgerRecord.WorkflowStatus), 145);
             var weighStatus = new TextBlock { Text = InvoiceWeighbridgeStatus.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 6, 4, 2) };
@@ -581,15 +583,6 @@ namespace MazandashtInvoiceStudio
             if (string.IsNullOrWhiteSpace(record.PayloadHash))
                 throw new InvalidOperationException("مهر یکپارچگی ردیف باسکول در دسترس نیست؛ فهرست را بازخوانی کنید.");
 
-            decimal count;
-            decimal gross;
-            if (!LocalizedNumberParser.TryParseDecimal(record.BasketCount, out count) || count < 0m || count != decimal.Truncate(count) || count > int.MaxValue)
-                throw new InvalidOperationException("تعداد سبد این ردیف عدد صحیح معتبر نیست؛ پیوند انجام نشد.");
-            if (!LocalizedNumberParser.TryParseDecimal(record.GrossWeight, out gross) || gross <= 0m)
-                throw new InvalidOperationException("وزن دقیق این ردیف معتبر نیست؛ پیوند انجام نشد.");
-
-            CatalogProduct product = Catalog.Products().FirstOrDefault(item =>
-                string.Equals(item.Name, record.ProductDisplay, StringComparison.Ordinal));
             InvoiceLine line = invoice.Lines.FirstOrDefault(item => string.IsNullOrWhiteSpace(item.ProductName));
             if (line == null)
             {
@@ -597,22 +590,13 @@ namespace MazandashtInvoiceStudio
                 invoice.Lines.Add(line);
             }
 
-            if (line.CargoId.HasValue && (product == null || line.CargoId.Value != product.CargoId))
-                line.GradeSnapshot = "";
+            int? previousCargoId = line.CargoId;
             line.WeighbridgeRecordId = record.RecordId;
             line.WeighbridgePayloadHashSnapshot = record.PayloadHash;
             line.WeighbridgeInvoiceUidSnapshot = record.InvoiceUid ?? "";
-            line.ProductName = record.ProductDisplay;
-            line.BasketCount = (int)count;
-            line.GrossWeight = gross;
-            line.CargoId = product == null ? (int?)null : product.CargoId;
-            line.CargoNameSnapshot = product == null ? "" : product.CargoName;
-            line.BasketId = product == null ? (int?)null : product.BasketId;
-            line.BasketName = product == null ? "" : product.BasketName;
-            line.TarePerBasket = product == null ? 0m : product.TareKg;
-            line.LossPercent = product == null ? 0m : product.LossPercent;
-            line.Price = product == null ? 0m : product.Price;
-            line.SetRounding(invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
+            WeighbridgeInvoiceProductResolver.ApplyToLine(line, record, Catalog.Products(), Catalog.Baskets(),
+                invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
+            if (previousCargoId.HasValue && previousCargoId != line.CargoId) line.GradeSnapshot = "";
             return line;
         }
 

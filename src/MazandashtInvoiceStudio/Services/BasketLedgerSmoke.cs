@@ -128,6 +128,17 @@ namespace MazandashtInvoiceStudio.Services
             Assert(rejected && BasketLedgerService.LoadRows().Single(row => row.TransactionId == entry.TransactionId).Description == "نسخهٔ نخست ویرایش",
                 "A stale manual edit overwrote the latest ledger row.");
 
+            var actualBasketPurchase = new BasketLedgerEntry
+            {
+                EventDateFA = "1405/02/04", OperationType = BasketTransactionImportWizard.BuyOperation,
+                AccountCode = "BASKET-KEEP", AccountNameSnapshot = "فروشندهٔ سبد", BasketId = basket.Id,
+                BasketNameSnapshot = basket.Name, QuantityExact = "5", QuantityUnit = "سبد", UnitPriceExact = "2500"
+            };
+            BasketLedgerService.SaveEntry(actualBasketPurchase);
+            Assert(actualBasketPurchase.IsCountMovement && actualBasketPurchase.MovementLabel == "+5 سبد" &&
+                actualBasketPurchase.UnitPriceExact == "2500",
+                "An explicitly recorded physical basket purchase should increase the basket count; fruit purchased in transport baskets is not this event.");
+
             BasketLedgerEntry invalid = new BasketLedgerEntry
             {
                 EventDateFA = "1405/02/03", OperationType = BasketTransactionImportWizard.DeliverOperation,

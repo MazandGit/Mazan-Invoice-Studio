@@ -206,8 +206,9 @@ namespace MazandashtInvoiceStudio
 
                 FlowDocument customer = InvoiceDocument.Printable(internalInvoice);
                 string customerText = new TextRange(customer.ContentStart, customer.ContentEnd).Text;
-                if (!customerText.Contains("مغایرت یا شرط متفاوت را پیش از امضا") || customerText.Contains("نسخهٔ داخلی مدیریت") || customerText.Contains("فی مؤثر پس از تسهیم"))
-                    throw new InvalidOperationException("Customer print did not keep its separate customer wording and hide internal-only calculations.");
+                if (!customerText.Contains("مغایرت یا شرط متفاوت را پیش از امضا") || customerText.Contains("نسخهٔ داخلی مدیریت") ||
+                    customerText.Contains("فی مؤثر پس از تسهیم") || !customerText.Contains("نوع سبد: سبد معیار"))
+                    throw new InvalidOperationException("Customer print did not keep its separate wording, show the saved basket type, and hide internal-only calculations.");
                 string signatureSetting = Database.GetSetting("PrintShowSignatures", "True");
                 try
                 {

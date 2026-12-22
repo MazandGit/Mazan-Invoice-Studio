@@ -96,6 +96,28 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void BasketTypeAndManualTareAreMappedAndInvalidTareIsRejected()
+        {
+            var source = StandardRows(ValidRow());
+            source.Columns.Add("Basket Type");
+            source.Columns.Add("ManualTareKg");
+            source.Rows[0]["Basket Type"] = "سبد آبی";
+            source.Rows[0]["ManualTareKg"] = "۰٫۶۲۵";
+            var mapping = WeighbridgeImportWizard.SuggestMapping(source);
+            var plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn]))));
+            Assert.AreEqual("سبد آبی", plan.ResolvedRows.Rows[0][Column("WEIGH.BASKET_TYPE_DISPLAY")]);
+            Assert.AreEqual("0.625", plan.ResolvedRows.Rows[0][Column("WEIGH.MANUAL_TARE_KG")]);
+
+            source.Rows[0]["ManualTareKg"] = "-0.1";
+            plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            Assert.IsTrue(plan.HasErrors, "A negative per-basket tare must never be accepted into a weighbridge record.");
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "منفی");
+        }
+
+        [TestMethod]
         public void AmountIsAcceptedOnlyForIncomeAndTipOperations()
         {
             var income = StandardRows(ValidRow());

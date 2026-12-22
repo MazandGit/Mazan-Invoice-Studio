@@ -329,10 +329,10 @@ namespace MazandashtInvoiceStudio.Services
             return missing.Distinct(StringComparer.Ordinal).ToArray();
         }
 
-        /// <summary>Only explicit, positive, whole-number basket in/out movements count as circulation.</summary>
+        /// <summary>Only explicit, positive whole-basket purchases and hand-offs count as circulation.</summary>
         public static bool IsCountMovement(BasketLedgerEntry entry)
         {
-            return entry != null && (entry.OperationType == DeliverOperation || entry.OperationType == ReturnOperation) &&
+            return entry != null && (entry.OperationType == BuyOperation || entry.OperationType == DeliverOperation || entry.OperationType == ReturnOperation) &&
                 !string.IsNullOrWhiteSpace(entry.EventDateFA) && string.IsNullOrWhiteSpace(entry.ImportWarnings) &&
                 entry.QuantityUnit == "سبد" && !string.IsNullOrWhiteSpace(entry.AccountCode) &&
                 !string.IsNullOrWhiteSpace(entry.BasketNameSnapshot) && TryParseInvariant(entry.QuantityExact, out decimal quantity) &&

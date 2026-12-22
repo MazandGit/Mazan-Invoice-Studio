@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -63,7 +64,7 @@ namespace MazandashtInvoiceStudio
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
                 actions.Children.Add(RegistrationCard("تراکنش مالی و بانکی", "ثبت دستی تراکنش یا ورود گردش بانک؛ پرداخت فاکتور خودکار ساخته نمی‌شود.", "IconBank", () => OpenFinancialBankBook(1)));
             if (UserSecurityService.HasPermission(AppPermission.ViewBasketLedger))
-                actions.Children.Add(RegistrationCard("گردش سبد و فروشنده", "ثبت دستی یا واردسازی صورت‌حساب و گردش سبد.", "IconBasket", () => BasketLedger_Click(this, new RoutedEventArgs())));
+                actions.Children.Add(RegistrationCard("خرید و جابه‌جایی سبد", "ثبت تعداد و فیِ خرید واقعی سبد یا تحویل/دریافت آن؛ سبد حمل میوه جداست.", "IconBasket", () => BasketLedger_Click(this, new RoutedEventArgs())));
             if (UserSecurityService.HasPermission(AppPermission.ViewEmployees))
                 actions.Children.Add(RegistrationCard("اطلاعات کارکنان", "ثبت و به‌روزرسانی مشخصات، سمت، استخدام و حقوق پایه.", "IconPeople", () => EmployeeBook_Click(this, new RoutedEventArgs())));
             if (UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger))
@@ -513,11 +514,12 @@ namespace MazandashtInvoiceStudio
             var packaging = Choice(SalesProductReportChoices(available, "بسته‌بندی", "همهٔ بسته‌بندی‌ها"));
             var apply = new Button { Content = "اعمال فیلتر", Margin = new Thickness(3) };
             var refresh = new Button { Content = "بازخوانی فروش", Margin = new Thickness(3) };
+            var printConsumption = new Button { Content = "چاپ مصرف سبد به تفکیک نوع", Margin = new Thickness(3) };
             foreach (FrameworkElement element in new FrameworkElement[]
             {
                 new TextBlock { Text = "از", VerticalAlignment = VerticalAlignment.Center }, from,
                 new TextBlock { Text = "تا", VerticalAlignment = VerticalAlignment.Center }, to,
-                currency, productType, grade, packaging, apply, refresh
+                currency, productType, grade, packaging, apply, refresh, printConsumption
             }) filters.Children.Add(element);
             top.Children.Add(filters);
             var summary = Label("فقط فروش‌های قطعی در گزارش هستند؛ پیش‌نویس‌ها و خریدها جدا می‌مانند.");
@@ -526,10 +528,20 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(top);
 
             var grid = CreateBookGrid("SalesProductGradePackagingGrid", available.DefaultView);
-            root.Children.Add(grid);
+            var basketGrid = CreateBookGrid("SalesBasketConsumptionByTypeGrid", SalesProductReportBuilder.BuildBasketConsumptionTable(snapshot).DefaultView);
+            var reportTabs = new TabControl { Name = "SalesProductReportTabs" };
+            reportTabs.Items.Add(Tab("جزئیات فروش · نوع محصول / گرید / بسته‌بندی", grid));
+            reportTabs.Items.Add(Tab("مصرف سبد به تفکیک نوع", basketGrid));
+            root.Children.Add(reportTabs);
+            DataTable currentBasketConsumption = SalesProductReportBuilder.BuildBasketConsumptionTable(snapshot);
+            DateTime? currentFromDate = null, currentToDate = null;
+            string currentCurrency = "همهٔ واحدها", currentProductType = "همهٔ انواع محصول";
+            string currentGrade = "همهٔ گریدها", currentPackaging = "همهٔ بسته‌بندی‌ها";
+            bool currentFilterValid = true;
 
             Action load = () =>
             {
+                currentFilterValid = false;
                 try
                 {
                     DateTime? startDate = string.IsNullOrWhiteSpace(from.Text) ? (DateTime?)null : FinancialImport.ParseDate(from.Text);
@@ -538,9 +550,13 @@ namespace MazandashtInvoiceStudio
                         throw new FormatException("تاریخ آغاز بعد از پایان است.");
                     DataTable dated = SalesProductReportBuilder.BuildTable(snapshot, startDate, endDate, Convert.ToString(currency.SelectedItem));
                     var filtered = dated.Clone();
+                    string selectedCurrency = Convert.ToString(currency.SelectedItem);
                     string selectedType = Convert.ToString(productType.SelectedItem);
                     string selectedGrade = Convert.ToString(grade.SelectedItem);
                     string selectedPackaging = Convert.ToString(packaging.SelectedItem);
+                    currentFromDate = startDate; currentToDate = endDate;
+                    currentCurrency = selectedCurrency; currentProductType = selectedType;
+                    currentGrade = selectedGrade; currentPackaging = selectedPackaging;
                     foreach (DataRow row in dated.Rows)
                     {
                         if (selectedType != "همهٔ انواع محصول" && Convert.ToString(row["نوع محصول / بار"]) != selectedType) continue;
@@ -550,6 +566,9 @@ namespace MazandashtInvoiceStudio
                     }
                     filtered.DefaultView.Sort = "[مبلغ فروش اقلام (بدون تخصیص تخفیف/هزینهٔ فاکتور)] DESC, [نوع محصول / بار] ASC, [گرید / درجه] ASC, [بسته‌بندی] ASC";
                     grid.ItemsSource = filtered.DefaultView;
+                    currentBasketConsumption = SalesProductReportBuilder.BuildBasketConsumptionTable(snapshot, startDate, endDate,
+                        selectedCurrency, selectedType, selectedGrade, selectedPackaging);
+                    basketGrid.ItemsSource = currentBasketConsumption.DefaultView;
                     var totals = filtered.Rows.Cast<DataRow>().GroupBy(row => Convert.ToString(row["واحد پول"]))
                         .OrderBy(group => group.Key, StringComparer.CurrentCulture)
                         .Select(group => group.Key + " · ردیف فروش " + PersianText.Digits(group.Sum(row => (int)row["ردیف‌های فروش"]).ToString(CultureInfo.InvariantCulture)) +
@@ -558,7 +577,8 @@ namespace MazandashtInvoiceStudio
                             " · مبلغ اقلام " + JournalMoney(group.Sum(row => (decimal)row["مبلغ فروش اقلام (بدون تخصیص تخفیف/هزینهٔ فاکتور)"])) ).ToArray();
                     summary.Text = PersianText.Digits(filtered.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " ترکیب نوع محصول / گرید / بسته‌بندی" +
                         (totals.Length == 0 ? "؛ در این فیلتر فروش قطعی ثبت نشده است." : " · " + string.Join("   |   ", totals)) +
-                        " · مبالغ واحدهای پول با هم جمع نمی‌شوند.";
+                        " · مبالغ واحدهای پول با هم جمع نمی‌شوند؛ خلاصهٔ تعداد سبد به تفکیک نوع در زبانهٔ دوم است.";
+                    currentFilterValid = true;
                 }
                 catch (Exception ex) { summary.Text = "فیلتر گزارش فروش معتبر نیست: " + ex.Message; }
             };
@@ -575,9 +595,21 @@ namespace MazandashtInvoiceStudio
                     currency.SelectedIndex = productType.SelectedIndex = grade.SelectedIndex = packaging.SelectedIndex = 0;
                     load();
                 }
-                catch (Exception ex) { summary.Text = "بازخوانی گزارش فروش انجام نشد: " + ex.Message; }
+                catch (Exception ex) { currentFilterValid = false; summary.Text = "بازخوانی گزارش فروش انجام نشد: " + ex.Message; }
             };
             apply.Click += (sender, args) => load();
+            printConsumption.Click += (sender, args) =>
+            {
+                try
+                {
+                    load();
+                    if (!currentFilterValid) throw new InvalidOperationException("ابتدا تاریخ و فیلترهای معتبر گزارش را اعمال یا بازخوانی کنید.");
+                    FlowDocument document = SalesBasketConsumptionPrintDocument.Printable(currentBasketConsumption,
+                        currentFromDate, currentToDate, currentCurrency, currentProductType, currentGrade, currentPackaging);
+                    PrintFlowDocument(document, "Sales basket consumption by type");
+                }
+                catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ گزارش مصرف سبد انجام نشد"); }
+            };
             refresh.Click += (sender, args) => refreshData();
             currency.SelectionChanged += (sender, args) => load();
             productType.SelectionChanged += (sender, args) => load();

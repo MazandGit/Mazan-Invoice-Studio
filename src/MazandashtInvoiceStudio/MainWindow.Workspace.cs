@@ -528,7 +528,7 @@ namespace MazandashtInvoiceStudio
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
-            toolbar.Children.Add(Label("دفتر باسکول منبع مستقل داده است؛ ردیف روزنامه و فاکتور فقط به رکورد همین دفتر پیوند می‌خورند و دادهٔ منبع را بازنویسی نمی‌کنند. تاریخ و ساعت ثبت‌شده حفظ می‌شوند؛ ثبت مبلغ فقط برای عملیات درآمد و انعام مجاز است."));
+            toolbar.Children.Add(Label("دفتر باسکول منبع مستقل داده است؛ ردیف روزنامه و فاکتور فقط به رکورد همین دفتر پیوند می‌خورند. در ردیف خرید، سبدِ کنار میوه فقط وسیلهٔ حمل است: نوع سبد/تاره برای کسر وزن به کار می‌رود و هیچ محصول یا تراکنش دفتر سبد نمی‌سازد. تاریخ و ساعت مبدأ حفظ می‌شوند؛ مبلغ فقط برای درآمد و انعام مجاز است."));
             var actions=new WrapPanel {Margin=new Thickness(0,3,0,4)};
             var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند.",Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
             var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید.",Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
@@ -539,6 +539,7 @@ namespace MazandashtInvoiceStudio
             DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
 
             var ledgerRows=new ObservableCollection<WeighbridgeLedgerUiRow>();
+            var basketChoices=new ObservableCollection<string>();
             var grid=new DataGrid
             {
                 AutoGenerateColumns=false,IsReadOnly=!canEdit,CanUserAddRows=false,CanUserDeleteRows=false,
@@ -588,6 +589,12 @@ namespace MazandashtInvoiceStudio
             quickAddContext.ProductColumn=productColumn;
             productColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeProductQuickAdd_SelectionChanged);
             grid.Columns.Add(productColumn);
+            var basketTypeColumn=new DataGridComboBoxColumn
+            {
+                Header="نوع سبد حمل",ItemsSource=basketChoices,SelectedItemBinding=new Binding("BasketTypeDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=130
+            };
+            grid.Columns.Add(basketTypeColumn);
+            grid.Columns.Add(LedgerTextColumn("تارهٔ دستی هر سبد (kg)","ManualTareKg",135));
             grid.Columns.Add(LedgerTextColumn("پلاک ایرانی","VehiclePlate",126));
             var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112,true,BindingMode.OneWay);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
             var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135,true,BindingMode.OneWay);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
@@ -652,7 +659,8 @@ namespace MazandashtInvoiceStudio
             List<Customer> accountChoices=new List<Customer>();
             List<CatalogProduct> productChoices=new List<CatalogProduct>();
             List<string> groupChoices=new List<string>();
-            quickAddContext.AccountChoices=accountChoices;quickAddContext.ProductChoices=productChoices;quickAddContext.GroupChoices=groupChoices;
+            quickAddContext.AccountChoices=accountChoices;quickAddContext.ProductChoices=productChoices;
+            quickAddContext.BasketChoices=basketChoices;quickAddContext.GroupChoices=groupChoices;
             WeighbridgeLedgerUiRow popupTarget=null;bool saving=false;
             Action loadRows=()=>
             {
@@ -665,6 +673,11 @@ namespace MazandashtInvoiceStudio
                 foreach(WeighbridgeLedgerRecord record in records)
                     if(!productChoices.Any(product=>string.Equals(product.Name,record.ProductDisplay,StringComparison.Ordinal)))
                         productChoices.Add(new CatalogProduct {Name=record.ProductDisplay,CargoName=record.ProductGroupDisplay});
+                basketChoices.Clear();
+                foreach(string basketName in Catalog.Baskets().Select(basket=>basket.Name).Where(name=>!string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal).OrderBy(name=>name,StringComparer.CurrentCulture))
+                    basketChoices.Add(basketName);
+                foreach(WeighbridgeLedgerRecord record in records)
+                    if(!string.IsNullOrWhiteSpace(record.BasketTypeDisplay)&&!basketChoices.Contains(record.BasketTypeDisplay))basketChoices.Add(record.BasketTypeDisplay);
                 groupChoices.Clear();groupChoices.AddRange(Catalog.Loads().Select(cargo=>cargo.Name).Distinct(StringComparer.Ordinal));
                 foreach(WeighbridgeLedgerRecord record in records)
                     if(!string.IsNullOrWhiteSpace(record.ProductGroupDisplay)&&!groupChoices.Contains(record.ProductGroupDisplay,StringComparer.Ordinal))groupChoices.Add(record.ProductGroupDisplay);
@@ -686,8 +699,9 @@ namespace MazandashtInvoiceStudio
                     {
                         RecordId=record.RecordId,IsDraft=false,CanEdit=canEdit,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
-                        ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketCount=record.BasketCount,
-                        GrossWeight=record.GrossWeight,Amount=record.Amount,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
+                        ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketTypeDisplay=record.BasketTypeDisplay,
+                        BasketCount=record.BasketCount,ManualTareKg=record.ManualTareKg,GrossWeight=record.GrossWeight,Amount=record.Amount,
+                        VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
                         HasSettlementImage=record.HasSettlementImage
                     });
@@ -759,7 +773,8 @@ namespace MazandashtInvoiceStudio
                     {
                         EventDateFA=row.EventDateFA,EventTime=row.EventTime,OperationDisplay=row.OperationDisplay,AccountCode=selectedAccount.Code,
                         AccountDisplay=selectedAccount.Name,ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
-                        ProductDisplay=row.ProductDisplay,BasketCount=row.BasketCount,GrossWeight=row.GrossWeight,Amount=row.Amount,VehiclePlate=row.VehiclePlate,
+                        ProductDisplay=row.ProductDisplay,BasketTypeDisplay=row.BasketTypeDisplay,BasketCount=row.BasketCount,
+                        ManualTareKg=row.ManualTareKg,GrossWeight=row.GrossWeight,Amount=row.Amount,VehiclePlate=row.VehiclePlate,
                         TransportCost=row.TransportCost,Description=row.Description
                     }));
                     popupTarget=null;costPopup.IsOpen=false;loadRowsPreservingDrafts(row);message.Text="ردیف باسکول ثبت شد. پشتیبان پیش از ثبت: "+backup;
@@ -858,8 +873,11 @@ namespace MazandashtInvoiceStudio
                 combo.ItemsSource=context.ProductColumn.ItemsSource;
                 combo.SelectedValue=created.Name;
                 row.ProductDisplay=created.Name;
+                row.BasketTypeDisplay=created.BasketName??"";
+                if(!string.IsNullOrWhiteSpace(row.BasketTypeDisplay)&&!context.BasketChoices.Contains(row.BasketTypeDisplay))
+                    context.BasketChoices.Add(row.BasketTypeDisplay);
                 if(!string.IsNullOrWhiteSpace(created.CargoName))row.ProductGroupDisplay=created.CargoName;
-                context.Status.Text="محصول افزوده و در ردیف باسکول انتخاب شد: "+created.Name;
+                context.Status.Text="محصول و نوع سبد حمل از کاتالوگ انتخاب شدند: "+created.Name+" · "+(created.BasketName??"ثبت‌نشده");
             }
             catch(Exception ex)
             {
@@ -1487,6 +1505,7 @@ namespace MazandashtInvoiceStudio
             internal DataGridComboBoxColumn AccountColumn,ProductColumn,GroupColumn;
             internal List<Customer> AccountChoices;
             internal List<CatalogProduct> ProductChoices;
+            internal ObservableCollection<string> BasketChoices;
             internal List<string> GroupChoices;
             internal TextBlock Status;
             internal bool Handling;
@@ -1494,7 +1513,7 @@ namespace MazandashtInvoiceStudio
 
         private sealed class WeighbridgeLedgerUiRow : INotifyPropertyChanged
         {
-            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketCount="",grossWeight="",amount="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
+            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketTypeDisplay="",basketCount="",manualTareKg="",grossWeight="",amount="",vehiclePlate="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
             public bool IsDraft {get;set;}
@@ -1528,7 +1547,9 @@ namespace MazandashtInvoiceStudio
             public string ProductGroupDisplay {get=>productGroupDisplay;set=>Set(ref productGroupDisplay,value,nameof(ProductGroupDisplay));}
             public string ProductSubgroupDisplay {get=>productSubgroupDisplay;set=>Set(ref productSubgroupDisplay,value,nameof(ProductSubgroupDisplay));}
             public string ProductDisplay {get=>productDisplay;set=>Set(ref productDisplay,value,nameof(ProductDisplay));}
+            public string BasketTypeDisplay {get=>basketTypeDisplay;set=>Set(ref basketTypeDisplay,value,nameof(BasketTypeDisplay));}
             public string BasketCount {get=>basketCount;set=>Set(ref basketCount,value,nameof(BasketCount));}
+            public string ManualTareKg {get=>manualTareKg;set=>Set(ref manualTareKg,value,nameof(ManualTareKg));}
             public string GrossWeight {get=>grossWeight;set=>Set(ref grossWeight,value,nameof(GrossWeight));}
             public string Amount {get=>amount;set=>Set(ref amount,value,nameof(Amount));}
             public string VehiclePlate {get=>vehiclePlate;set=>Set(ref vehiclePlate,value,nameof(VehiclePlate));}

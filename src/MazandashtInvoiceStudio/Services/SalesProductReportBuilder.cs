@@ -121,6 +121,57 @@ namespace MazandashtInvoiceStudio.Services
             return table;
         }
 
+        internal static DataTable BuildBasketConsumptionTable(OperationalSnapshot snapshot, DateTime? fromDate = null,
+            DateTime? toDate = null, string currency = "همهٔ واحدها", string productType = "همهٔ انواع محصول",
+            string grade = "همهٔ گریدها", string packaging = "همهٔ بسته‌بندی‌ها")
+        {
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+                throw new ArgumentException("تاریخ آغاز بعد از پایان است.");
+
+            var invoices = snapshot.Invoices
+                .Where(invoice => !string.IsNullOrWhiteSpace(invoice.Uid))
+                .GroupBy(invoice => invoice.Uid, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+            var selectedLines = snapshot.ProductLines
+                .Where(line => line != null && invoices.ContainsKey(line.InvoiceUid))
+                .Select(line => new { Line = line, Invoice = invoices[line.InvoiceUid] })
+                .Where(item => IsIssued(item.Invoice.Status) && item.Invoice.Options != null &&
+                    !item.Invoice.Options.KindUnconfirmed && item.Invoice.Options.Kind == "sale")
+                .Where(item => !fromDate.HasValue || item.Invoice.IssueDate.Date >= fromDate.Value.Date)
+                .Where(item => !toDate.HasValue || item.Invoice.IssueDate.Date <= toDate.Value.Date)
+                .Where(item => string.IsNullOrWhiteSpace(currency) || currency == "همهٔ واحدها" ||
+                    string.Equals(string.IsNullOrWhiteSpace(item.Invoice.Options.Currency) ? "نامشخص" : item.Invoice.Options.Currency.Trim(),
+                        currency, StringComparison.Ordinal))
+                .Select(item => new
+                {
+                    item.Line,
+                    ProductType = DisplayValue(item.Line.ProductTypeName),
+                    Grade = DisplayValue(item.Line.GradeSnapshot),
+                    BasketType = DisplayValue(item.Line.PackagingName)
+                })
+                .Where(item => string.IsNullOrWhiteSpace(productType) || productType == "همهٔ انواع محصول" || item.ProductType == productType)
+                .Where(item => string.IsNullOrWhiteSpace(grade) || grade == "همهٔ گریدها" || item.Grade == grade)
+                .Where(item => string.IsNullOrWhiteSpace(packaging) || packaging == "همهٔ بسته‌بندی‌ها" || item.BasketType == packaging)
+                .ToList();
+
+            var table = new DataTable();
+            table.Columns.Add("نوع سبد");
+            table.Columns.Add("فاکتورهای یکتا", typeof(int));
+            table.Columns.Add("ردیف‌های فروش", typeof(int));
+            table.Columns.Add("تعداد سبد فروخته‌شده", typeof(long));
+            table.Columns.Add("وزن خالص محصول (کیلوگرم)", typeof(decimal));
+            foreach (var group in selectedLines.GroupBy(item => item.BasketType, StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.CurrentCulture))
+            {
+                table.Rows.Add(group.Key,
+                    group.Select(item => item.Line.InvoiceUid).Distinct(StringComparer.Ordinal).Count(),
+                    group.Count(), group.Sum(item => (long)item.Line.BasketCount),
+                    group.Sum(item => item.Line.NetWeightKg));
+            }
+            return table;
+        }
+
         private static bool IsIssued(string status) =>
             string.Equals(status, "صادرشده", StringComparison.Ordinal) ||
             string.Equals(status, "ارسال‌شده برای چاپ", StringComparison.Ordinal);

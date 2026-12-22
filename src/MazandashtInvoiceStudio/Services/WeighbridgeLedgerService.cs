@@ -15,7 +15,9 @@ namespace MazandashtInvoiceStudio.Services
         public string ProductGroupDisplay { get; set; }
         public string ProductSubgroupDisplay { get; set; }
         public string ProductDisplay { get; set; }
+        public string BasketTypeDisplay { get; set; }
         public string BasketCount { get; set; }
+        public string ManualTareKg { get; set; }
         public string GrossWeight { get; set; }
         public string Amount { get; set; }
         public string VehiclePlate { get; set; }
@@ -35,7 +37,9 @@ namespace MazandashtInvoiceStudio.Services
         public string ProductGroupDisplay { get; set; }
         public string ProductSubgroupDisplay { get; set; }
         public string ProductDisplay { get; set; }
+        public string BasketTypeDisplay { get; set; }
         public string BasketCount { get; set; }
+        public string ManualTareKg { get; set; }
         public string GrossWeight { get; set; }
         public string Amount { get; set; }
         public string VehiclePlate { get; set; }
@@ -53,7 +57,9 @@ namespace MazandashtInvoiceStudio.Services
             OperationDisplay,
             AccountDisplay,
             ProductDisplay,
-            "سبد " + BasketCount + " · " + GrossWeight + " کیلو",
+            (string.IsNullOrWhiteSpace(BasketTypeDisplay) ? "نوع سبد ثبت‌نشده" : "سبد حمل " + BasketTypeDisplay) +
+                " · تعداد " + BasketCount + " · تارهٔ دستی " + (string.IsNullOrWhiteSpace(ManualTareKg) ? "ثبت‌نشده" : ManualTareKg + " kg") +
+                " · وزن " + GrossWeight + " کیلو",
             string.IsNullOrWhiteSpace(InvoiceUid) ? WorkflowStatus : "پیوند همین فاکتور"
         }.Where(value => !string.IsNullOrWhiteSpace(value)));
     }
@@ -89,7 +95,9 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                             AccountCode = reader.GetString(4),
                             AccountDisplay = reader.GetString(5),
                             ProductDisplay = reader.GetString(6),
+                            BasketTypeDisplay = Value(payload, "WEIGH.BASKET_TYPE_DISPLAY"),
                             BasketCount = reader.GetString(7),
+                            ManualTareKg = Value(payload, "WEIGH.MANUAL_TARE_KG"),
                             GrossWeight = reader.GetString(8),
                             Amount = Value(payload, "WEIGH.AMOUNT_IRR"),
                             ProductGroupDisplay = Value(payload, "WEIGH.PRODUCT_GROUP_DISPLAY"),
