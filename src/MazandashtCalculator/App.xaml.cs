@@ -88,6 +88,8 @@ namespace MazandashtCalculator
             }
 
             base.OnStartup(e);
+            MainWindow = new MainWindow();
+            MainWindow.Show();
         }
 
         private static void WriteSelfTestDiagnostic(string title, string details)
