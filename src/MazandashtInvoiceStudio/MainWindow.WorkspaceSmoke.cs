@@ -209,13 +209,25 @@ namespace MazandashtInvoiceStudio
             InvoiceBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             App.SetSmokeProgress("UI smoke: workspace: invoice book click returned; pumping dispatcher");
             Pump();
-            App.SetSmokeProgress("UI smoke: workspace: invoice book dispatcher pumped; checking tabs");
+            App.SetSmokeProgress("UI smoke: workspace: invoice book dispatcher pumped; retrieving tab control");
             var invoiceBook=InlineContent.Content as TabControl;
-            var invoiceList=invoiceBook?.Items.Count>0?((TabItem)invoiceBook.Items[0]).Content as DockPanel:null;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book tab control retrieved; counting tabs");
+            int invoiceBookItemCount=invoiceBook?.Items.Count??0;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book tab count read ("+invoiceBookItemCount+"); retrieving register page");
+            var invoiceList=invoiceBookItemCount>0?((TabItem)invoiceBook.Items[0]).Content as DockPanel:null;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book register page retrieved; locating grid");
             var invoiceGrid=invoiceList?.Children.OfType<DataGrid>().FirstOrDefault();
-            var invoiceAnalysis=invoiceBook?.Items.Count>1?((TabItem)invoiceBook.Items[1]).Content as TabControl:null;
-            if(invoiceBook==null||invoiceBook.Items.Count!=2||invoiceGrid?.ItemsSource==null||invoiceAnalysis?.Items.Count!=2||
-                !invoiceGrid.Name.Equals("InvoiceBookGrid",StringComparison.Ordinal))
+            App.SetSmokeProgress("UI smoke: workspace: invoice book grid retrieved; retrieving analysis page");
+            var invoiceAnalysis=invoiceBookItemCount>1?((TabItem)invoiceBook.Items[1]).Content as TabControl:null;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book analysis page retrieved; reading grid binding");
+            object invoiceGridSource=invoiceGrid?.ItemsSource;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book grid binding read; reading analysis tabs");
+            int invoiceAnalysisItemCount=invoiceAnalysis?.Items.Count??0;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book analysis tab count read ("+invoiceAnalysisItemCount+"); reading grid name");
+            string invoiceGridName=invoiceGrid?.Name;
+            App.SetSmokeProgress("UI smoke: workspace: invoice book checks ready");
+            if(invoiceBook==null||invoiceBookItemCount!=2||invoiceGridSource==null||invoiceAnalysisItemCount!=2||
+                !string.Equals(invoiceGridName,"InvoiceBookGrid",StringComparison.Ordinal))
                 throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly/product analysis tabs.");
             App.SetSmokeProgress("UI smoke: workspace: invoice book checks passed; closing book");
             InlineClose_Click(this,new RoutedEventArgs());
