@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     public static class Database
     {
-        internal const int CurrentSchemaVersion = BusinessOperationsUpgrade.Version;
+        internal const int CurrentSchemaVersion = OperationalRegisterUpgrade.Version;
 
         public static string DataDirectory
         {
@@ -163,6 +163,7 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             EmployeeDirectoryUpgrade.Migrate();
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -407,6 +408,17 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
         private static void SaveInvoice(Invoice invoice, SQLiteConnection suppliedConnection, SQLiteTransaction suppliedTransaction, bool allowWeighbridgeUnlink)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            UserSecurityService.Demand(AppPermission.EditInvoices);
+            // A linked invoice save or explicit unlink also changes the source weighbridge ledger.
+            bool touchesWeighbridge = allowWeighbridgeUnlink;
+            if (!touchesWeighbridge)
+                foreach (InvoiceLine line in invoice.Lines)
+                    if (line != null && !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId))
+                    {
+                        touchesWeighbridge = true;
+                        break;
+                    }
+            if (touchesWeighbridge) UserSecurityService.Demand(AppPermission.EditWeighbridgeLedger);
             if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
             if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber)) throw new InvalidOperationException("شماره فاکتور الزامی است.");
             // Catalog pair compatibility is deliberately rechecked for every status just below.

@@ -321,6 +321,8 @@ namespace MazandashtInvoiceStudio
                 else UserSecurityService.ClearSession();
             }
             InlineClose_Click(this,new RoutedEventArgs());
+            App.SetSmokeProgress("UI smoke: workspace: weighbridge journal-source access");
+            RunWeighbridgeReadOnlyAccessSmoke();
 
             App.SetSmokeProgress("UI smoke: workspace: help and branding book");
             HelpNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
@@ -329,6 +331,69 @@ namespace MazandashtInvoiceStudio
                 !InlineTitle.Text.Contains("راهنما")||!InlineTitle.Text.Contains("MindMazan"))
                 throw new InvalidOperationException("Help, software promotion, branding and developer information were not combined into one book.");
             InlineClose_Click(this,new RoutedEventArgs());
+        }
+
+        private void RunWeighbridgeReadOnlyAccessSmoke()
+        {
+            AuthenticatedUserSession original = UserSecurityService.CurrentSession;
+            try
+            {
+                UserSecurityService.ActivateSession(new AuthenticatedUserSession
+                {
+                    UserId = "weighbridge-viewer-ui-smoke", Username = "weighbridge-viewer-ui-smoke",
+                    DisplayName = "مشاهده‌گر آزمون باسکول", Role = "viewer", IsTestSession = true
+                });
+                if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices) ||
+                    !UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger) ||
+                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) ||
+                    UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger))
+                    throw new InvalidOperationException("The viewer role does not have the expected dedicated weighbridge permissions.");
+                try { WeighbridgeLedgerService.LoadRows(); }
+                catch (UnauthorizedAccessException ex)
+                {
+                    throw new InvalidOperationException("The viewer role was denied read access to the weighbridge service.", ex);
+                }
+
+                bool manualWriteDenied = false;
+                try { WeighbridgeLedgerService.SaveManual(null); }
+                catch (UnauthorizedAccessException) { manualWriteDenied = true; }
+                bool importReviewDenied = false;
+                try { WeighbridgeImportService.Analyze(null); }
+                catch (UnauthorizedAccessException) { importReviewDenied = true; }
+                bool importWriteDenied = false;
+                try { WeighbridgeImportService.CommitBatch(null); }
+                catch (UnauthorizedAccessException) { importWriteDenied = true; }
+                bool evidenceWriteDenied = false;
+                try { EvidenceAttachmentService.SaveSettlement(null, null, false, "", null, false); }
+                catch (UnauthorizedAccessException) { evidenceWriteDenied = true; }
+                if (!manualWriteDenied || !importReviewDenied || !importWriteDenied || !evidenceWriteDenied)
+                    throw new InvalidOperationException("The view-only role bypassed one or more weighbridge import or write service boundaries.");
+                if (WeighbridgeImportEditor() is DockPanel)
+                    throw new InvalidOperationException("A view-only user opened the batch-import editor.");
+
+                var tabs = WeighbridgeTemplateEditor() as TabControl;
+                var ledger = tabs != null && tabs.Items.Count > 1 ? ((TabItem)tabs.Items[1]).Content as DockPanel : null;
+                var grid = ledger?.Children.OfType<DataGrid>().SingleOrDefault();
+                var actions = ledger?.Children.OfType<StackPanel>().SingleOrDefault()?.Children.OfType<WrapPanel>().SingleOrDefault();
+                var add = actions?.Children.OfType<Button>().SingleOrDefault(button => Convert.ToString(button.Content).Contains("افزودن"));
+                var transport = actions?.Children.OfType<Button>().SingleOrDefault(button => Convert.ToString(button.Content).Contains("هزینهٔ حمل"));
+                var confirm = grid?.Columns.SingleOrDefault(column => Convert.ToString(column.Header) == "ثبت");
+                if (tabs == null || ledger == null || grid == null || !grid.IsReadOnly ||
+                    add == null || add.Visibility != Visibility.Collapsed ||
+                    transport == null || transport.Visibility != Visibility.Collapsed ||
+                    confirm == null || confirm.Visibility != Visibility.Collapsed ||
+                    grid.Items.OfType<WeighbridgeLedgerUiRow>().Any(row => row.IsDraft || row.CanEdit))
+                    throw new InvalidOperationException("A view-only user could edit a weighbridge record through the linked source view.");
+
+                UserSecurityService.ClearSession();
+                if (WeighbridgeTemplateEditor() is TabControl)
+                    throw new InvalidOperationException("A session without weighbridge view permission opened the source-register editor.");
+            }
+            finally
+            {
+                if (original != null) UserSecurityService.ActivateSession(original);
+                else UserSecurityService.ClearSession();
+            }
         }
 
         private void SaveWorkspaceImage(string name)

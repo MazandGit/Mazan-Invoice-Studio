@@ -32,6 +32,9 @@ namespace MazandashtInvoiceStudio.Services
         ManageEmployees,
         ViewEmployeeLedger,
         EditEmployeeLedger,
+        ViewWeighbridgeLedger,
+        EditWeighbridgeLedger,
+        ImportWeighbridgeLedger,
         ViewReports
     }
 
@@ -694,10 +697,12 @@ ORDER BY user.CreatedAtUtc,user.Username";
                 permission != AppPermission.ManageEmployees;
             if (role == "operator") return permission == AppPermission.ViewEmployees ||
                 permission == AppPermission.ViewInvoices || permission == AppPermission.EditInvoices ||
+                permission == AppPermission.ViewWeighbridgeLedger || permission == AppPermission.EditWeighbridgeLedger ||
                 permission == AppPermission.ViewBasketLedger || permission == AppPermission.EditBasketLedger ||
                 permission == AppPermission.ViewMiscPurchases || permission == AppPermission.EditMiscPurchases ||
                 permission == AppPermission.ViewReports;
-            if (role == "viewer") return permission == AppPermission.ViewInvoices || permission == AppPermission.ViewBasketLedger ||
+            if (role == "viewer") return permission == AppPermission.ViewInvoices ||
+                permission == AppPermission.ViewWeighbridgeLedger || permission == AppPermission.ViewBasketLedger ||
                 permission == AppPermission.ViewMiscPurchases || permission == AppPermission.ViewReports;
             return false;
         }

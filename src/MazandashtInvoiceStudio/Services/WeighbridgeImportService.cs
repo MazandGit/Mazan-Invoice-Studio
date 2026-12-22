@@ -47,6 +47,12 @@ namespace MazandashtInvoiceStudio.Services
 
         public static WeighbridgeImportPlan Analyze(WeighbridgeImportPlan plan)
         {
+            UserSecurityService.Demand(AppPermission.ImportWeighbridgeLedger);
+            return AnalyzeCore(plan);
+        }
+
+        private static WeighbridgeImportPlan AnalyzeCore(WeighbridgeImportPlan plan)
+        {
             if (plan == null) throw new ArgumentNullException(nameof(plan));
             if (plan.Preview == null || plan.ResolvedRows == null)
                 throw new InvalidOperationException("پیش‌نمایش معتبر باسکول لازم است.");
@@ -184,6 +190,7 @@ namespace MazandashtInvoiceStudio.Services
 
         public static string SaveManualEntry(WeighbridgeLedgerEntry entry, out string recordId)
         {
+            UserSecurityService.Demand(AppPermission.EditWeighbridgeLedger);
             recordId = null;
             if (entry == null) throw new ArgumentNullException(nameof(entry));
             ValidateAmountPolicy(entry.OperationDisplay, entry.Amount);
@@ -219,7 +226,7 @@ namespace MazandashtInvoiceStudio.Services
                         .Select(row => CellText(row[WeighbridgeImportWizard.IssuesColumn]))
                         .Where(message => message.Length > 0))));
 
-            plan = Analyze(plan);
+            plan = AnalyzeCore(plan);
             if (plan.HasErrors || !plan.CanCommit || plan.PersistenceOperations.Count != 1 ||
                 plan.PersistenceOperations[0].Action != WeighbridgeImportAction.Insert)
             {
@@ -237,7 +244,7 @@ namespace MazandashtInvoiceStudio.Services
             operation.SourceRows = "ثبت دستی";
             operation.CalculateCumulativeOutbound = true;
             string savedRecordId = operation.RecordId;
-            string backupPath = Commit(plan);
+            string backupPath = CommitBatchCore(new[] { plan });
             recordId = savedRecordId;
             return backupPath;
         }
@@ -246,6 +253,12 @@ namespace MazandashtInvoiceStudio.Services
 
         /// <summary>Commits independently reviewed sheets as one all-or-nothing ledger batch.</summary>
         public static string CommitBatch(IEnumerable<WeighbridgeImportPlan> plans)
+        {
+            UserSecurityService.Demand(AppPermission.ImportWeighbridgeLedger);
+            return CommitBatchCore(plans);
+        }
+
+        private static string CommitBatchCore(IEnumerable<WeighbridgeImportPlan> plans)
         {
             if (plans == null) throw new ArgumentNullException(nameof(plans));
             List<WeighbridgeImportPlan> batches = plans.ToList();

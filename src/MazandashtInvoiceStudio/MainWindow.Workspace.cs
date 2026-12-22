@@ -504,9 +504,16 @@ namespace MazandashtInvoiceStudio
         }
         private FrameworkElement WeighbridgeTemplateEditor(string selectedRecordId = null)
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger))
+            {
+                var denied = new StackPanel { Margin = new Thickness(18) };
+                denied.Children.Add(Label("این حساب اجازهٔ مشاهدهٔ دفتر باسکول را ندارد."));
+                return denied;
+            }
+            bool canEdit = UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger);
             var tabs=new TabControl();
             tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor(),"weighbridge"));
-            FrameworkElement ledger=WeighbridgeLedgerEditor(selectedRecordId);
+            FrameworkElement ledger=WeighbridgeLedgerEditor(selectedRecordId, canEdit);
             tabs.Items.Add(Tab("دفتر عملیاتی",ledger,"weighbridge"));
             tabs.SelectionChanged+=(sender,args)=>
             {
@@ -515,26 +522,26 @@ namespace MazandashtInvoiceStudio
             tabs.SelectedIndex=1;
             return tabs;
         }
-        private FrameworkElement WeighbridgeLedgerEditor(string selectedRecordId = null)
+        private FrameworkElement WeighbridgeLedgerEditor(string selectedRecordId, bool canEdit)
         {
             var root=new DockPanel {Margin=new Thickness(8),LastChildFill=true};
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
-            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. مبلغ فقط برای عملیات درآمد و انعام قابل ثبت است؛ ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
+            toolbar.Children.Add(Label("دفتر باسکول منبع مستقل داده است؛ ردیف روزنامه و فاکتور فقط به رکورد همین دفتر پیوند می‌خورند و دادهٔ منبع را بازنویسی نمی‌کنند. تاریخ و ساعت ثبت‌شده حفظ می‌شوند؛ ثبت مبلغ فقط برای عملیات درآمد و انعام مجاز است."));
             var actions=new WrapPanel {Margin=new Thickness(0,3,0,4)};
-            var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند."};
-            var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید."};
-            var refresh=new Button {Content="بارگذاری مجدد",MinWidth=112,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6)};
+            var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند.",Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
+            var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید.",Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
+            var refresh=new Button {Content="بارگذاری مجدد",MinWidth=112,Margin=new Thickness(3)};
             actions.Children.Add(add);actions.Children.Add(transport);actions.Children.Add(refresh);toolbar.Children.Add(actions);
-            var message=Label("برای ثبت، ردیف را کامل و تیک سبز را بزنید. پلاک در قالب پلاک سواری ایران بررسی میشود.");
+            var message=Label(canEdit?"برای ثبت، ردیف را کامل و تیک سبز را بزنید. پلاک در قالب پلاک سواری ایران بررسی میشود.":"این حساب دفتر باسکول را فقط برای مشاهده باز کرده است؛ امکان ثبت یا تغییر داده وجود ندارد.");
             toolbar.Children.Add(message);
             DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
 
             var ledgerRows=new ObservableCollection<WeighbridgeLedgerUiRow>();
             var grid=new DataGrid
             {
-                AutoGenerateColumns=false,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,
+                AutoGenerateColumns=false,IsReadOnly=!canEdit,CanUserAddRows=false,CanUserDeleteRows=false,
                 CanUserSortColumns=false,CanUserReorderColumns=false,SelectionUnit=DataGridSelectionUnit.FullRow,
                 HeadersVisibility=DataGridHeadersVisibility.Column,RowHeight=38,ColumnHeaderHeight=42,MinHeight=300,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
@@ -593,7 +600,7 @@ namespace MazandashtInvoiceStudio
             actionButton.SetValue(Button.PaddingProperty,new Thickness(1));actionButton.SetValue(Button.MarginProperty,new Thickness(1));
             actionButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);actionButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
             actionButton.SetBinding(FrameworkElement.TagProperty,new Binding());actionButton.SetBinding(UIElement.IsEnabledProperty,new Binding("IsDraft"));
-            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44};
+            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44,Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
             actionTemplate.VisualTree=actionButton;
             grid.Columns.Add(confirmColumn);
             var settlementTemplate=new DataTemplate();
@@ -611,6 +618,7 @@ namespace MazandashtInvoiceStudio
             grid.Columns.Add(new DataGridTemplateColumn {Header="صافی / تصویر",CellTemplate=settlementTemplate,Width=110,MinWidth=95});
             grid.BeginningEdit+=(sender,args)=>
             {
+                if(!canEdit){args.Cancel=true;return;}
                 var row=args.Row.Item as WeighbridgeLedgerUiRow;
                 if(row==null){args.Cancel=true;return;}
                 if(args.Column==amountColumn&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay))
@@ -664,16 +672,19 @@ namespace MazandashtInvoiceStudio
                 productColumn.ItemsSource=QuickAddItems.WithOption(productChoices,QuickAddItems.CanAdd(QuickAddEntity.Product));
                 groupColumn.ItemsSource=QuickAddItems.WithOption(groupChoices,QuickAddItems.CanAdd(QuickAddEntity.Cargo));
                 ledgerRows.Clear();
-                var firstDraft=new WeighbridgeLedgerUiRow
+                if(canEdit)
                 {
-                    IsDraft=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
-                    OperationDisplay="",WorkflowStatus="آماده ورود"
-                };
-                firstDraft.MarkClean();ledgerRows.Add(firstDraft);
+                    var firstDraft=new WeighbridgeLedgerUiRow
+                    {
+                        IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
+                        OperationDisplay="",WorkflowStatus="آماده ورود"
+                    };
+                    firstDraft.MarkClean();ledgerRows.Add(firstDraft);
+                }
                 foreach(WeighbridgeLedgerRecord record in records)
                     ledgerRows.Add(new WeighbridgeLedgerUiRow
                     {
-                        RecordId=record.RecordId,IsDraft=false,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
+                        RecordId=record.RecordId,IsDraft=false,CanEdit=canEdit,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
                         ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketCount=record.BasketCount,
                         GrossWeight=record.GrossWeight,Amount=record.Amount,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
@@ -698,9 +709,10 @@ namespace MazandashtInvoiceStudio
             });
             add.Click+=(sender,args)=>
             {
+                if(!canEdit)return;
                 var draft=new WeighbridgeLedgerUiRow
                 {
-                    IsDraft=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
+                    IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
                     OperationDisplay="",WorkflowStatus="آماده ورود"
                 };
                 draft.MarkClean();ledgerRows.Insert(0,draft);grid.SelectedItem=draft;grid.ScrollIntoView(draft);grid.Focus();
@@ -712,6 +724,7 @@ namespace MazandashtInvoiceStudio
             };
             transport.Click+=(sender,args)=>
             {
+                if(!canEdit)return;
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
                 if(selected==null||!selected.IsDraft){message.Text="برای واردکردن هزینه، ابتدا یک ردیف آمادهٔ ورود را انتخاب کنید.";return;}
                 popupTarget=selected;costEditor.Text=selected.TransportCost??"";costPopup.PlacementTarget=transport;costPopup.IsOpen=true;costEditor.Focus();
@@ -730,11 +743,11 @@ namespace MazandashtInvoiceStudio
             grid.SelectionChanged+=(sender,args)=>
             {
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
-                transport.IsEnabled=selected!=null&&selected.IsDraft;
+                transport.IsEnabled=canEdit&&selected!=null&&selected.IsDraft;
             };
             async System.Threading.Tasks.Task saveRowAsync(WeighbridgeLedgerUiRow row)
             {
-                if(saving||row==null||!row.IsDraft)return;
+                if(!canEdit||saving||row==null||!row.IsDraft)return;
                 grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);
                 Customer selectedAccount=accountChoices.FirstOrDefault(account=>string.Equals(account.Code,row.AccountCode,StringComparison.Ordinal));
                 if(selectedAccount==null){message.Text="طرف حساب را از فهرست حسابهای موجود انتخاب کنید.";return;}
@@ -760,7 +773,7 @@ namespace MazandashtInvoiceStudio
                 if(row!=null)_=saveRowAsync(row);
             }));
             loadRows();
-            transport.IsEnabled=true;
+            transport.IsEnabled=canEdit;
             return root;
         }
 
@@ -942,6 +955,12 @@ namespace MazandashtInvoiceStudio
         }
         private FrameworkElement WeighbridgeImportEditor()
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger))
+            {
+                var denied = new StackPanel { Margin = new Thickness(18) };
+                denied.Children.Add(Label("این حساب اجازهٔ واردسازی دفتر باسکول را ندارد."));
+                return denied;
+            }
             var root=new DockPanel {Margin=new Thickness(8)};
             var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
             top.Children.Add(Label("هر ردیف باسکول یک رکورد مستقل است و به‌طور خودکار فاکتور یا پرداخت نمی‌سازد. فیلدهای مقصد دفتر ثابت‌اند؛ ستون مبدأ را برای هر فیلد از فهرست انتخاب کنید تا پیش‌نمایش فوراً بازسازی شود. محاسبهٔ فرمول Excel و نگهداری یا نادیده‌گرفتن ستون‌های بدون نگاشت نیز قابل‌کنترل است. کل صف با یک پشتیبان و تراکنش ثبت می‌شود."));
@@ -1479,10 +1498,11 @@ namespace MazandashtInvoiceStudio
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
             public bool IsDraft {get;set;}
+            public bool CanEdit {get;set;}
             public bool IsDirty {get;private set;}
             public bool HasSettlementImage {get;set;}
-            public bool CanEnterAmount=>IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
-            public bool CanManageSettlement=>!IsDraft&&OperationDisplay=="فروش";
+            public bool CanEnterAmount=>CanEdit&&IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
+            public bool CanManageSettlement=>CanEdit&&!IsDraft&&OperationDisplay=="فروش";
             public string SettlementEvidenceLabel=>HasSettlementImage?"صافی + عکس":"صافی";
             public string StatusDisplay=>IsDraft?"آمادهٔ ورود":WorkflowStatus;
             internal void MarkClean()=>IsDirty=false;

@@ -21,8 +21,8 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", fixture);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
-                Assert(Database.CurrentSchemaVersion == BusinessOperationsUpgrade.Version,
-                    "The isolated employee work-ledger database did not migrate to schema v20.");
+                Assert(Database.CurrentSchemaVersion == OperationalRegisterUpgrade.Version,
+                    "The isolated employee work-ledger database did not migrate to the current schema version.");
                 var identityInvoice = new Invoice
                 {
                     InvoiceNumber = Database.ReserveNextInvoiceNumber(DateTime.Today),

@@ -474,6 +474,11 @@ namespace MazandashtInvoiceStudio
         }
         private bool OpenStoredInvoice(string uid)
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
+            {
+                UiNotice.Show("این حساب اجازهٔ مشاهدهٔ فاکتور را ندارد.", "دسترسی محدود");
+                return false;
+            }
             if(invoice!=null&&invoice.Uid!=uid&&HasPendingInvoiceContent()&&UiNotice.Show("سند انتخابی باز شود؟ تغییرات ذخیره‌نشدهٔ فاکتور باز کنار گذاشته می‌شود.","بازکردن سند",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return false;
             var saved=Database.LoadInvoiceByUid(uid);if(saved==null)throw new InvalidOperationException("سند موردنظر دیگر موجود نیست؛ فهرست را بازخوانی کنید.");ShowInvoiceEditor();LoadDraft(saved);return true;
         }

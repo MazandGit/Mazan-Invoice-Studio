@@ -95,6 +95,7 @@ namespace MazandashtInvoiceStudio.Services
 
         public static bool HasAttachment(EvidenceOwnerType ownerType, string ownerId, EvidenceAttachmentKind kind)
         {
+            DemandWeighbridgeRead(ownerType);
             if (string.IsNullOrWhiteSpace(ownerId)) return false;
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
@@ -109,6 +110,7 @@ namespace MazandashtInvoiceStudio.Services
 
         public static EvidenceAttachment GetAttachment(EvidenceOwnerType ownerType, string ownerId, EvidenceAttachmentKind kind)
         {
+            DemandWeighbridgeRead(ownerType);
             if (string.IsNullOrWhiteSpace(ownerId)) return null;
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
@@ -188,6 +190,7 @@ FROM EvidenceAttachments WHERE OwnerType=@owner AND OwnerId=@id AND AttachmentKi
 
         public static WeighbridgeSettlementSession LoadSettlement(string recordId)
         {
+            UserSecurityService.Demand(AppPermission.ViewWeighbridgeLedger);
             if (string.IsNullOrWhiteSpace(recordId)) throw new ArgumentException("شناسه ردیف باسکول الزامی است.", nameof(recordId));
             string before = Snapshot(recordId);
             var session = new WeighbridgeSettlementSession
@@ -242,6 +245,7 @@ GrossWeightExact,InvoiceUid FROM WeighbridgeRows WHERE RecordID=@id";
         public static string SaveSettlement(WeighbridgeSettlementSession session, IEnumerable<WeighbridgeSettlementLine> lines,
             bool imageChanged, string imageFileName, byte[] imageData, bool removeImage)
         {
+            UserSecurityService.Demand(AppPermission.EditWeighbridgeLedger);
             if (session == null) throw new ArgumentNullException(nameof(session));
             if (string.IsNullOrWhiteSpace(session.RecordId) || string.IsNullOrWhiteSpace(session.Revision))
                 throw new InvalidOperationException("نشست معتبر صافی باسکول در دسترس نیست؛ پنل را دوباره باز کنید.");
@@ -406,6 +410,12 @@ FROM WeighbridgeSettlementLines WHERE RecordID=@id ORDER BY SortOrder,Id";
         {
             try { return DatabaseBackupService.CreateBackup(); }
             catch (Exception ex) { throw new InvalidOperationException("برای تغییر تصویر محلی، تهیه نسخه پشتیبان الزامی است؛ چیزی تغییر نکرد.", ex); }
+        }
+
+        private static void DemandWeighbridgeRead(EvidenceOwnerType ownerType)
+        {
+            if (ownerType == EvidenceOwnerType.Weighbridge)
+                UserSecurityService.Demand(AppPermission.ViewWeighbridgeLedger);
         }
 
         private static string OwnerName(EvidenceOwnerType ownerType)

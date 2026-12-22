@@ -139,7 +139,7 @@ namespace MazandashtInvoiceStudio.Services
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
-                    command.CommandText = "SELECT InvoiceUid,Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,DueDate,ChequeNumber,TrackingCode,Notes,ConfirmationState FROM Payments ORDER BY Id";
+                    command.CommandText = "SELECT InvoiceUid,Method,COALESCE(AmountExact,CAST(Amount AS TEXT)),PaymentDate,DueDate,ChequeNumber,TrackingCode,Notes,ConfirmationState,EvidenceKey FROM Payments ORDER BY Id";
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())
@@ -154,7 +154,8 @@ namespace MazandashtInvoiceStudio.Services
                                 ChequeNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
                                 TrackingCode = reader.IsDBNull(6) ? "" : reader.GetString(6),
                                 Notes = reader.IsDBNull(7) ? "" : reader.GetString(7),
-                                ConfirmationState = reader.IsDBNull(8) ? "" : reader.GetString(8)
+                                ConfirmationState = reader.IsDBNull(8) ? "" : reader.GetString(8),
+                                EvidenceKey = reader.IsDBNull(9) ? "" : reader.GetString(9)
                             });
                         }
                     }

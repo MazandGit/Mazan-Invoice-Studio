@@ -53,7 +53,12 @@ namespace MazandashtInvoiceStudio
             actions.Children.Add(RegistrationCard("فاکتور خرید", "ثبت خرید از فروشنده، پرداخت‌ها و پیوندهای باسکول.", "IconAdd", () => StartInvoiceEntry("purchase")));
             if (UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases))
                 actions.Children.Add(RegistrationCard("خرید متفرقه", "ثبت و صدور سند تک‌شرح برای هزینه‌های خارج از فاکتور کالا.", "IconBasket", () => OpenMiscPurchaseWindow(null)));
-            actions.Children.Add(RegistrationCard("دفتر عملیاتی باسکول", "ثبت ردیف باسکول، بازبینی سابقه و ورود دسته‌ای.", "IconJournal", () => ShowInline(WeighbridgeTemplateEditor(), "دفتر باسکول و ثبت وزن")));
+            if (UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger))
+                actions.Children.Add(RegistrationCard("دفتر عملیاتی باسکول",
+                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger)
+                        ? "مشاهده و ثبت دستی ردیف‌های دفتر مستقل باسکول."
+                        : "مشاهدهٔ فقط‌خواندنی دفتر مستقل باسکول.",
+                    "IconJournal", () => ShowInline(WeighbridgeTemplateEditor(), "دفتر باسکول و ثبت وزن")));
             actions.Children.Add(RegistrationCard("یادآوری و پیگیری", "ثبت موعد شمسی و ساعت محلی برای پیگیری عملیات.", "IconInfo", () => OpenReminders_Click(this, new RoutedEventArgs())));
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
                 actions.Children.Add(RegistrationCard("تراکنش مالی و بانکی", "ثبت دستی تراکنش یا ورود گردش بانک؛ پرداخت فاکتور خودکار ساخته نمی‌شود.", "IconBank", () => OpenFinancialBankBook(1)));
@@ -309,6 +314,12 @@ namespace MazandashtInvoiceStudio
 
         private void OpenFinancialBankBook(int selectedTab)
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ViewReports) &&
+                !UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
+            {
+                UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر مالی و بانک را ندارد.", "دسترسی محدود");
+                return;
+            }
             var tabs = new TabControl { Name = "FinancialBankBookTabs" };
             tabs.Items.Add(Tab("دفتر روزنامه", BuildJournalPage()));
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))

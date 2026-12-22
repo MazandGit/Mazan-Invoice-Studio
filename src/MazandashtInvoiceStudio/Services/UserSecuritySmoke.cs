@@ -85,7 +85,10 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(File.Exists(Directory.GetFiles(DatabaseBackupService.BackupDirectory, "*.db").First()),
                     "Creating the first local administrator did not require a verified backup.");
                 Assert(UserSecurityService.HasPermission(AppPermission.ManageUsers) &&
-                    UserSecurityService.HasPermission(AppPermission.ImportBasketLedger), "Administrator permissions are incomplete.");
+                    UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger), "Administrator permissions are incomplete.");
 
                 string loginError;
                 AuthenticatedUserSession processSessionBeforeAuthentication = UserSecurityService.CurrentSession;
@@ -171,7 +174,12 @@ namespace MazandashtInvoiceStudio.Services
                 UserSecurityService.UpdateUserAccess(leafViewer.Session.UserId, "viewer", true);
 
                 UserSecurityService.ActivateSession(accountant.Session);
-                Assert(UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
+                Assert(UserSecurityService.HasPermission(AppPermission.ViewInvoices) &&
+                    UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
@@ -180,28 +188,47 @@ namespace MazandashtInvoiceStudio.Services
                     !UserSecurityService.HasPermission(AppPermission.ManageUsers),
                     "Accountant permissions were not least-privilege separated, including the employee work ledger.");
                 UserSecurityService.ActivateSession(operatorUser.Session);
-                Assert(UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
+                Assert(UserSecurityService.HasPermission(AppPermission.ViewInvoices) &&
+                    UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.EditEmployeeLedger),
-                    "Operator received an unintended employee work-ledger permission or incorrect basket-ledger access.");
+                    "Operator received an unintended import or employee work-ledger permission, or incorrect ledger access.");
                 UserSecurityService.ActivateSession(viewer.Session);
-                Assert(UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
+                Assert(UserSecurityService.HasPermission(AppPermission.ViewInvoices) &&
+                    !UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
                     !UserSecurityService.HasPermission(AppPermission.EditEmployeeLedger),
-                    "View-only permissions were not enforced for basket and employee work ledgers.");
+                    "View-only permissions were not enforced for the weighbridge, basket and employee work ledgers.");
                 bool denied = false;
                 try { UserSecurityService.Demand(AppPermission.EditBasketLedger); }
                 catch (UnauthorizedAccessException) { denied = true; }
-                Assert(denied, "A view-only user passed a write permission demand.");
+                bool weighbridgeEditDenied = false;
+                try { UserSecurityService.Demand(AppPermission.EditWeighbridgeLedger); }
+                catch (UnauthorizedAccessException) { weighbridgeEditDenied = true; }
+                bool weighbridgeImportDenied = false;
+                try { UserSecurityService.Demand(AppPermission.ImportWeighbridgeLedger); }
+                catch (UnauthorizedAccessException) { weighbridgeImportDenied = true; }
+                Assert(denied && weighbridgeEditDenied && weighbridgeImportDenied,
+                    "A view-only user passed a basket or weighbridge write/import permission demand.");
 
                 UserSecurityService.ActivateSession(administrator.Session);
                 UserSecurityService.UpdateUserAccess(operatorUser.Session.UserId, "viewer", true);
                 UserSecurityService.ActivateSession(operatorUser.Session);
                 Assert(!UserSecurityService.HasPermission(AppPermission.EditBasketLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) &&
+                    !UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger) &&
                     UserSecurityService.CurrentSession.Role == "viewer",
                     "A role change was not enforced immediately by an already-authenticated session.");
                 UserSecurityService.ActivateSession(administrator.Session);

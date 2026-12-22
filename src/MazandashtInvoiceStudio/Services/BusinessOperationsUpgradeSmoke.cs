@@ -130,8 +130,8 @@ INSERT INTO Employees(Id,EmployeeCode,FirstName,LastName,IsActive) VALUES(1,'EMP
 
         private static void AssertMigratedData()
         {
-            Assert(Database.CurrentSchemaVersion == BusinessOperationsUpgrade.Version,
-                "The application current schema version is not the v20 business-operations migration.");
+            Assert(BusinessOperationsUpgrade.Version == 20 && Database.CurrentSchemaVersion == OperationalRegisterUpgrade.Version,
+                "The application schema-version chain does not retain v20 and the current v21 register-catalog migration.");
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
