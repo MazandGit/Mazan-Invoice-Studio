@@ -88,8 +88,7 @@ begin
   RuntimePath := ExpandConstant('{tmp}\ndp48-x86-x64-allos-enu.exe');
   if not Exec(RuntimePath, '/q /norestart', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
   begin
-    Result := 'اجرای نصب آفلاین .NET Framework 4.8 ممکن نشد. کد خطا: ' + IntToStr(GetLastError) +
-      '. فضای دیسک و مجوز مدیر سیستم را بررسی کنید.';
+    Result := 'اجرای نصب آفلاین .NET Framework 4.8 ممکن نشد؛ دسترسی به فایل و مجوز مدیر سیستم را بررسی کنید.';
     Exit;
   end;
 
