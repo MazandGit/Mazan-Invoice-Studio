@@ -83,7 +83,12 @@ namespace MazandashtInvoiceStudio
             App.SetSmokeProgress("UI smoke: close inline: complete");
             return true;
         }
-        private void InlineClose_Click(object sender,RoutedEventArgs e)=>TryCloseInline();
+        private void InlineClose_Click(object sender,RoutedEventArgs e)
+        {
+            App.SetSmokeProgress("UI smoke: inline close handler: starting ("+InlineTitle.Text+")");
+            bool closed=TryCloseInline();
+            App.SetSmokeProgress("UI smoke: inline close handler: returned ("+InlineTitle.Text+", closed="+closed+")");
+        }
         private static TextBlock Label(string text)=>new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,9,4,3)};
         private static TextBox Edit(string value,double height=34)=>new TextBox {Text=value??"",MinHeight=height,AcceptsReturn=height>50,TextWrapping=height>50?TextWrapping.Wrap:TextWrapping.NoWrap};
         private static ComboBox Choice(string[] labels,int index=0)

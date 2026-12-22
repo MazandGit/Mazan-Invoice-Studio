@@ -233,10 +233,15 @@ namespace MazandashtInvoiceStudio
             InlineClose_Click(this,new RoutedEventArgs());
             App.SetSmokeProgress("UI smoke: workspace: invoice book closed");
             App.SetSmokeProgress("UI smoke: workspace: invoice analysis route");
-            InvoiceAnalysisMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            InvoiceAnalysisMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            App.SetSmokeProgress("UI smoke: workspace: invoice analysis click returned; pumping dispatcher");
+            Pump();
+            App.SetSmokeProgress("UI smoke: workspace: invoice analysis dispatcher pumped; checking selection");
             if(!(InlineContent.Content is TabControl analyzedInvoiceBook) || analyzedInvoiceBook.SelectedIndex!=1)
                 throw new InvalidOperationException("The top-menu invoice-analysis route did not select the analysis tab.");
+            App.SetSmokeProgress("UI smoke: workspace: invoice analysis selection passed; closing book");
             InlineClose_Click(this,new RoutedEventArgs());
+            App.SetSmokeProgress("UI smoke: workspace: invoice analysis book closed");
 
             App.SetSmokeProgress("UI smoke: workspace: finance and bank books");
             FinanceBankBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
