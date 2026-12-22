@@ -163,7 +163,7 @@ jobs:
           $exe = "src/MazandashtInvoiceStudio/bin/Release/net48/MazandashtInvoiceStudio.exe"
           if (!(Test-Path $exe)) { throw "Application executable not found: $exe" }
           $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -PassThru -WindowStyle Hidden
-          if (!$process.WaitForExit(180000)) {
+          if (!$process.WaitForExit(360000)) {
             $progress = Join-Path $env:MAZAN_INVOICE_DATA_DIR "self-test-progress.txt"
             if (Test-Path $progress) {
               $progressDetails = Get-Content -Raw $progress

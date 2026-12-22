@@ -28,9 +28,11 @@ namespace MazandashtInvoiceStudio.Services
         {
             var snapshot = new OperationalSnapshot();
             var invoices = new Dictionary<string, Invoice>(StringComparer.Ordinal);
+            MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: opening database transaction");
             using (var connection = Database.Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: reading invoice headers");
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
@@ -57,6 +59,7 @@ namespace MazandashtInvoiceStudio.Services
                         }
                     }
                 }
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: invoice headers loaded (" + invoices.Count + "); reading invoice lines");
 
                 var amounts = new Dictionary<string, decimal>(StringComparer.Ordinal);
                 using (var command = connection.CreateCommand())
@@ -123,6 +126,7 @@ namespace MazandashtInvoiceStudio.Services
                         }
                     }
                 }
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: invoice lines loaded (" + snapshot.ProductLines.Count + " product rows); calculating totals");
 
                 foreach (var amount in amounts)
                 {
@@ -131,6 +135,7 @@ namespace MazandashtInvoiceStudio.Services
                     invoices[amount.Key].Lines.Add(aggregate);
                 }
 
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: reading payments");
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
@@ -155,15 +160,19 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
 
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: payments loaded; reading bank allocations");
                 foreach (BankTransactionAllocation allocation in BankTransactionLedgerService.LoadAllActiveAllocations(connection, transaction))
                     if (invoices.TryGetValue(allocation.InvoiceUid, out Invoice invoice))
                         invoice.BankTransactionAllocations.Add(allocation);
 
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: bank allocations loaded; reading miscellaneous purchases");
                 snapshot.MiscellaneousPurchases.AddRange(MiscellaneousPurchaseService.ReadAll(connection, transaction, includeDrafts));
+                MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: miscellaneous purchases loaded; committing snapshot");
                 transaction.Commit();
             }
 
             snapshot.Invoices.AddRange(invoices.Values);
+            MazandashtInvoiceStudio.App.SetSmokeProgress("Operational ledger: snapshot ready (" + snapshot.Invoices.Count + " invoices, " + snapshot.ProductLines.Count + " product rows)");
             return snapshot;
         }
 

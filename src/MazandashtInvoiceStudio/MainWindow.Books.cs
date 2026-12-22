@@ -237,16 +237,26 @@ namespace MazandashtInvoiceStudio
 
         private void OpenInvoiceBookAt(int selectedTab)
         {
+            App.SetSmokeProgress("UI smoke: invoice book: checking access");
             if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
             {
                 UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر فاکتور را ندارد.", "دسترسی محدود");
                 return;
             }
+            App.SetSmokeProgress("UI smoke: invoice book: loading shared ledger snapshot");
+            OperationalSnapshot snapshot = OperationalLedger.Read(true, true);
+            App.SetSmokeProgress("UI smoke: invoice book: shared snapshot ready; building invoice register");
+            var invoiceRegister = BuildInvoiceRegister(false, snapshot);
+            App.SetSmokeProgress("UI smoke: invoice book: register ready; building analysis");
+            var invoiceAnalysis = BuildOperationsAnalysis(false, false, snapshot);
+            App.SetSmokeProgress("UI smoke: invoice book: analysis ready; assembling tabs");
             var tabs = new TabControl { Name = "InvoiceBookTabs" };
-            tabs.Items.Add(Tab("فهرست فاکتورها", BuildInvoiceRegister(false)));
-            tabs.Items.Add(Tab("گزارش و تحلیل", BuildOperationsAnalysis(false, false)));
+            tabs.Items.Add(Tab("فهرست فاکتورها", invoiceRegister));
+            tabs.Items.Add(Tab("گزارش و تحلیل", invoiceAnalysis));
             tabs.SelectedIndex = Math.Max(0, Math.Min(selectedTab, tabs.Items.Count - 1));
+            App.SetSmokeProgress("UI smoke: invoice book: displaying tabs");
             ShowInline(tabs, "دفتر فاکتور · فهرست، گزارش و تحلیل اسناد");
+            App.SetSmokeProgress("UI smoke: invoice book: display complete");
         }
 
         private void PurchaseBook_Click(object sender, RoutedEventArgs e) => OpenPurchaseBookAt(0);
@@ -303,7 +313,7 @@ namespace MazandashtInvoiceStudio
             ShowInline(tabs, "دفتر مالی و بانک · روزنامه، گردش بانکی و تحلیل مانده");
         }
 
-        private FrameworkElement BuildInvoiceRegister(bool purchaseOnly)
+        private FrameworkElement BuildInvoiceRegister(bool purchaseOnly, OperationalSnapshot snapshot = null)
         {
             var root = new DockPanel { Margin = new Thickness(12) };
             var top = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
@@ -333,7 +343,7 @@ namespace MazandashtInvoiceStudio
             DockPanel.SetDock(top, Dock.Top);
             root.Children.Add(top);
 
-            DataTable source = BuildInvoiceRegisterTable(purchaseOnly);
+            DataTable source = BuildInvoiceRegisterTable(purchaseOnly, snapshot);
             var grid = CreateBookGrid(purchaseOnly ? "PurchaseInvoiceBookGrid" : "InvoiceBookGrid");
             grid.ItemsSource = source.DefaultView;
             root.Children.Add(grid);
@@ -403,28 +413,42 @@ namespace MazandashtInvoiceStudio
             return root;
         }
 
-        private DataTable BuildInvoiceRegisterTable(bool purchaseOnly)
+        private DataTable BuildInvoiceRegisterTable(bool purchaseOnly, OperationalSnapshot snapshot = null)
         {
             var table = new DataTable();
             table.Columns.Add("شماره فاکتور"); table.Columns.Add("تاریخ شمسی"); table.Columns.Add("نوع"); table.Columns.Add("طرف حساب");
             table.Columns.Add("واحد پول"); table.Columns.Add("وزن خالص (کیلوگرم)", typeof(decimal)); table.Columns.Add("مبلغ نهایی", typeof(decimal));
             table.Columns.Add("پرداخت منظورشده در مانده", typeof(decimal)); table.Columns.Add("مانده", typeof(decimal)); table.Columns.Add("وضعیت");
             table.Columns.Add("شناسه یکتا"); table.Columns.Add("تاریخ مرتب‌سازی", typeof(DateTime));
-            foreach (Invoice invoice in OperationalLedger.Read(true, false).Invoices.OrderByDescending(item => item.IssueDate).ThenByDescending(item => item.InvoiceNumber, StringComparer.Ordinal))
+            if (snapshot == null)
+            {
+                App.SetSmokeProgress("UI smoke: invoice register: loading operational ledger");
+                snapshot = OperationalLedger.Read(true, false);
+            }
+            App.SetSmokeProgress("UI smoke: invoice register: ledger loaded (" + snapshot.Invoices.Count + " invoices); building rows");
+            foreach (Invoice invoice in snapshot.Invoices.OrderByDescending(item => item.IssueDate).ThenByDescending(item => item.InvoiceNumber, StringComparer.Ordinal))
             {
                 string kind = !IsKnownBookKind(invoice.Options) ? "نامشخص" : invoice.Options.Kind == "purchase" ? "خرید" : "فروش";
                 if (purchaseOnly && kind != "خرید") continue;
                 table.Rows.Add(invoice.InvoiceNumber, PersianText.Digits(JalaliDate.Format(invoice.IssueDate)), kind, invoice.CustomerName ?? "",
                     invoice.Options.Currency, invoice.NetWeight, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Uid, invoice.IssueDate.Date);
             }
+            App.SetSmokeProgress("UI smoke: invoice register: rows ready (" + table.Rows.Count + ")");
             return table;
         }
 
-        private FrameworkElement BuildOperationsAnalysis(bool purchaseOnly, bool includeMiscellaneous)
+        private FrameworkElement BuildOperationsAnalysis(bool purchaseOnly, bool includeMiscellaneous, OperationalSnapshot snapshot = null)
         {
-            OperationalSnapshot snapshot = OperationalLedger.Read(true, true);
+            if (snapshot == null)
+            {
+                App.SetSmokeProgress("UI smoke: operations analysis: loading operational ledger");
+                snapshot = OperationalLedger.Read(true, true);
+            }
+            App.SetSmokeProgress("UI smoke: operations analysis: ledger ready; building monthly summary");
             DataTable monthly = BuildMonthlyOperationsTable(snapshot, purchaseOnly, includeMiscellaneous);
+            App.SetSmokeProgress("UI smoke: operations analysis: monthly summary ready; building product volume table");
             DataTable products = BuildProductVolumeTable(snapshot);
+            App.SetSmokeProgress("UI smoke: operations analysis: summary tables ready; building report pages");
             var tabs = new TabControl { Name = purchaseOnly ? "PurchaseAnalysisTabs" : "InvoiceAnalysisTabs" };
             var monthlyPage = new DockPanel { Margin = new Thickness(12) };
             var monthlyHeading = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
@@ -444,7 +468,12 @@ namespace MazandashtInvoiceStudio
                 tabs.Items.Add(Tab("محصول و سبد", productPage));
             }
             if (!purchaseOnly)
+            {
+                App.SetSmokeProgress("UI smoke: operations analysis: building sales product report");
                 tabs.Items.Add(Tab("گزارش فروش کالا", BuildSalesProductAnalysis(snapshot)));
+                App.SetSmokeProgress("UI smoke: operations analysis: sales product report ready");
+            }
+            App.SetSmokeProgress("UI smoke: operations analysis: all report pages ready");
             return tabs;
         }
 

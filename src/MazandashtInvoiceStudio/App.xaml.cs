@@ -15,11 +15,14 @@ namespace MazandashtInvoiceStudio
 {
     public partial class App : Application
     {
+        private static bool selfTestProgressEnabled;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             bool upgradeFromV08=e.Args.Any(x=>string.Equals(x,"--upgrade-check-v08",StringComparison.OrdinalIgnoreCase));
             bool upgradeCheck=upgradeFromV08 || e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
             bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
+            selfTestProgressEnabled=selfTest;
             if (selfTest) EnsureIsolatedSelfTestDataDirectory();
             System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
             RuntimeDiagnostics.Install(this,selfTest);
@@ -122,6 +125,7 @@ namespace MazandashtInvoiceStudio
 
         internal static void SetSmokeProgress(string phase)
         {
+            if(!selfTestProgressEnabled)return;
             try{File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-progress.txt"),DateTime.UtcNow.ToString("o")+" "+phase+Environment.NewLine);}catch{}
         }
 
