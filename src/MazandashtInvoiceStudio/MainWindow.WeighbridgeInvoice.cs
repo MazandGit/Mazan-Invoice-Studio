@@ -895,7 +895,10 @@ namespace MazandashtInvoiceStudio
             ShowInvoiceEditor();
             DateTime now = DateTime.Now.AddMinutes(20);
             var entry = WeighbridgeInvoiceLinkService.CreateQuickEntry("WB-UI-SMOKE", "حساب آزمایشی پیوند باسکول", "purchase", now);
+            Basket transportBasket = Catalog.Baskets().FirstOrDefault();
+            if (transportBasket == null) throw new InvalidOperationException("The weighbridge invoice smoke needs a defined transport basket type.");
             entry.ProductDisplay = "محصول پیوند باسکول UI";
+            entry.BasketTypeDisplay = transportBasket.Name;
             entry.BasketCount = "3";
             entry.GrossWeight = "100.125";
             entry.VehiclePlate = "12 ب 345 67";
@@ -938,8 +941,9 @@ namespace MazandashtInvoiceStudio
 
             InvoiceWeighbridgeRowsCombo.SelectedItem = available;
             AddInvoiceWeighbridgeRowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            if (!invoice.Lines.Any(line => line.WeighbridgeRecordId == available.RecordId && line.BasketCount == 3 && line.GrossWeight == 100.125m))
-                throw new InvalidOperationException("The invoice UI did not attach the selected weighbridge row to a line.");
+            if (!invoice.Lines.Any(line => line.WeighbridgeRecordId == available.RecordId && line.BasketCount == 3 &&
+                line.GrossWeight == 100.125m && line.BasketName == transportBasket.Name && line.TarePerBasket == transportBasket.TareKg))
+                throw new InvalidOperationException("The invoice UI did not attach the selected weighbridge row with its saved basket type and catalog tare.");
             PullForm();
             Database.SaveInvoice(invoice);
             Invoice saved = Database.LoadInvoiceByUid(invoice.Uid);
