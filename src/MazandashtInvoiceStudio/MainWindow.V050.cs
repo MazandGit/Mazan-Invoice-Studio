@@ -64,10 +64,23 @@ namespace MazandashtInvoiceStudio
         {inlineSubpageReturnContent=null;inlineSubpageReturnTitle=null;inlineSubpageActive=false;}
         private bool TryCloseInline()
         {
+            App.SetSmokeProgress("UI smoke: close inline: checking active view");
             if(inlineSourceWindow!=null && !inlineSourceWindow.CanClose())return false;
+            App.SetSmokeProgress("UI smoke: close inline: clearing content and animation");
             ClearInlineSubpage();StopInlineAnimation();InlineContent.Content=null;
             if(inlineSourceWindow!=null){var old=inlineSourceWindow;inlineSourceWindow=null;old.Close();}
-            InlinePanel.Visibility=Visibility.Collapsed;RestoreWorkspaceRoute();LoadCustomers();ReloadCatalog();ApplyAppearance();LoadInvoiceBankTransactions();
+            InlinePanel.Visibility=Visibility.Collapsed;
+            App.SetSmokeProgress("UI smoke: close inline: restoring workspace route");
+            RestoreWorkspaceRoute();
+            App.SetSmokeProgress("UI smoke: close inline: loading customers");
+            LoadCustomers();
+            App.SetSmokeProgress("UI smoke: close inline: reloading catalog");
+            ReloadCatalog();
+            App.SetSmokeProgress("UI smoke: close inline: applying appearance");
+            ApplyAppearance();
+            App.SetSmokeProgress("UI smoke: close inline: loading bank transactions");
+            LoadInvoiceBankTransactions();
+            App.SetSmokeProgress("UI smoke: close inline: complete");
             return true;
         }
         private void InlineClose_Click(object sender,RoutedEventArgs e)=>TryCloseInline();

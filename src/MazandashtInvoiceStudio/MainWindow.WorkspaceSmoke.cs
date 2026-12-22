@@ -206,7 +206,10 @@ namespace MazandashtInvoiceStudio
             InlineClose_Click(this,new RoutedEventArgs());
 
             App.SetSmokeProgress("UI smoke: workspace: invoice book");
-            InvoiceBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
+            InvoiceBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            App.SetSmokeProgress("UI smoke: workspace: invoice book click returned; pumping dispatcher");
+            Pump();
+            App.SetSmokeProgress("UI smoke: workspace: invoice book dispatcher pumped; checking tabs");
             var invoiceBook=InlineContent.Content as TabControl;
             var invoiceList=invoiceBook?.Items.Count>0?((TabItem)invoiceBook.Items[0]).Content as DockPanel:null;
             var invoiceGrid=invoiceList?.Children.OfType<DataGrid>().FirstOrDefault();
@@ -214,7 +217,9 @@ namespace MazandashtInvoiceStudio
             if(invoiceBook==null||invoiceBook.Items.Count!=2||invoiceGrid?.ItemsSource==null||invoiceAnalysis?.Items.Count!=2||
                 !invoiceGrid.Name.Equals("InvoiceBookGrid",StringComparison.Ordinal))
                 throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly/product analysis tabs.");
+            App.SetSmokeProgress("UI smoke: workspace: invoice book checks passed; closing book");
             InlineClose_Click(this,new RoutedEventArgs());
+            App.SetSmokeProgress("UI smoke: workspace: invoice book closed");
             App.SetSmokeProgress("UI smoke: workspace: invoice analysis route");
             InvoiceAnalysisMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
             if(!(InlineContent.Content is TabControl analyzedInvoiceBook) || analyzedInvoiceBook.SelectedIndex!=1)
