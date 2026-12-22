@@ -37,7 +37,7 @@ namespace MazandashtCalculator
         public ObservableCollection<CalculationStep> Steps { get; } = new ObservableCollection<CalculationStep>();
         public ObservableCollection<CalculatorHistoryItem> History { get; } = new ObservableCollection<CalculatorHistoryItem>();
         public ObservableCollection<SavedFormula> Formulas { get; } = new ObservableCollection<SavedFormula>();
-        public ObservableCollection<SessionVariable> Variables { get; } = new ObservableCollection<CalculatorVariable>();
+        public ObservableCollection<SessionVariable> Variables { get; } = new ObservableCollection<SessionVariable>();
 
         public string Expression { get => expression; private set { if (expression == value) return; expression = value; OnPropertyChanged(); } }
         public string Answer { get => answer; private set { if (answer == value) return; answer = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayAnswer)); } }

@@ -719,8 +719,8 @@ namespace MazandashtCalculator
         {
             if (decimal.Truncate(exponent) == exponent)
             {
-                if (decimal.Abs(exponent) > 1000m) throw new InvalidOperationException("توان صحیح از سقف ۱۰۰۰ بیشتر است.");
-                int power = (int)decimal.Abs(exponent);
+                if (Math.Abs(exponent) > 1000m) throw new InvalidOperationException("توان صحیح از سقف ۱۰۰۰ بیشتر است.");
+                int power = (int)Math.Abs(exponent);
                 decimal result = 1m;
                 for (int index = 0; index < power; index++) result = checked(result * value);
                 if (exponent < 0m)
@@ -741,9 +741,9 @@ namespace MazandashtCalculator
             double degree = ToDouble(index);
             if (value < 0m)
             {
-                if (decimal.Truncate(index) != index || decimal.Abs(index % 2m) != 1m)
+                if (decimal.Truncate(index) != index || Math.Abs(index % 2m) != 1m)
                     throw new InvalidOperationException("ریشهٔ حقیقی عدد منفی فقط برای درجهٔ صحیح فرد تعریف شده است.");
-                return -FromDouble(Math.Pow(ToDouble(decimal.Abs(value)), 1d / degree));
+                return -FromDouble(Math.Pow(ToDouble(Math.Abs(value)), 1d / degree));
             }
             return FromDouble(Math.Pow(ToDouble(value), 1d / degree));
         }

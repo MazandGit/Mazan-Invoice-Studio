@@ -778,9 +778,9 @@ namespace MazandashtCalculator
             {
                 if (Consume('('))
                 {
-                    decimal value = ParseAdditive();
+                    decimal groupedValue = ParseAdditive();
                     if (!Consume(')')) throw new InvalidOperationException("یک پرانتز باز در فرمول بسته نشده است.");
-                    return value;
+                    return groupedValue;
                 }
 
                 if (position >= text.Length || (!(text[position] >= '0' && text[position] <= '9') && text[position] != '.'))
