@@ -309,6 +309,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
                 command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
 DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
 DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
 DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
