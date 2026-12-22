@@ -226,9 +226,9 @@ namespace MazandashtInvoiceStudio
             App.SetSmokeProgress("UI smoke: workspace: invoice book analysis tab count read ("+invoiceAnalysisItemCount+"); reading grid name");
             string invoiceGridName=invoiceGrid?.Name;
             App.SetSmokeProgress("UI smoke: workspace: invoice book checks ready");
-            if(invoiceBook==null||invoiceBookItemCount!=2||invoiceGridSource==null||invoiceAnalysisItemCount!=2||
+            if(invoiceBook==null||invoiceBookItemCount!=2||invoiceGridSource==null||invoiceAnalysisItemCount!=3||
                 !string.Equals(invoiceGridName,"InvoiceBookGrid",StringComparison.Ordinal))
-                throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly/product analysis tabs.");
+                throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly, product-volume and sales-product analysis tabs.");
             App.SetSmokeProgress("UI smoke: workspace: invoice book checks passed; closing book");
             InlineClose_Click(this,new RoutedEventArgs());
             App.SetSmokeProgress("UI smoke: workspace: invoice book closed");
