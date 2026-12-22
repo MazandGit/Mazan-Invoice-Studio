@@ -29,10 +29,12 @@ namespace MazandashtInvoiceStudio
             // Zero billable weight keeps the calculated amount unchanged when price alone changes.
             fixture.Lines.Add(new InvoiceLine { ProductName = "محصول آزمون بستن", GrossWeight = 0m, Price = 10m });
             Database.SaveInvoice(fixture);
+            App.SetSmokeProgress("UI smoke: window actions: saved draft fixture");
 
             try
             {
                 LoadDraft(Database.LoadInvoiceByUid(fixture.Uid));
+                App.SetSmokeProgress("UI smoke: window actions: loaded draft and checking dirty state");
                 if(HasPendingInvoiceContent())
                     throw new InvalidOperationException("Loading an unchanged saved draft was incorrectly marked as dirty.");
                 string savedCurrency=invoice.Options.Currency;
@@ -58,11 +60,13 @@ namespace MazandashtInvoiceStudio
                 if (!HasPendingInvoiceContent())
                     throw new InvalidOperationException("A price-only line edit was not detected as dirty when the calculated amount stayed unchanged.");
 
+                App.SetSmokeProgress("UI smoke: window actions: testing in-app close cancellation");
                 QueueCloseDecision(2);
                 CloseWindow_Click(this, new RoutedEventArgs());
                 if (!IsVisible || !HasPendingInvoiceContent())
                     throw new InvalidOperationException("The in-app close button did not let the user continue editing the draft.");
 
+                App.SetSmokeProgress("UI smoke: window actions: testing native close cancellation");
                 IntPtr handle = new WindowInteropHelper(this).Handle;
                 if (handle == IntPtr.Zero) throw new InvalidOperationException("The main window has no native handle for the window-close smoke test.");
                 QueueCloseDecision(2);
@@ -70,19 +74,24 @@ namespace MazandashtInvoiceStudio
                 if (!IsVisible || !HasPendingInvoiceContent())
                     throw new InvalidOperationException("The native window-close action did not let the user continue editing the draft.");
 
+                App.SetSmokeProgress("UI smoke: window actions: testing exit without saving");
                 QueueCloseDecision(1);
                 if (!ConfirmPendingDraftClose())
                     throw new InvalidOperationException("Choosing exit without saving did not allow the close decision.");
                 if (Database.LoadInvoiceByUid(fixture.Uid)?.Lines[0].Price != 10m || invoice.Lines[0].Price != 20m)
                     throw new InvalidOperationException("Exit without saving changed the stored draft or discarded the in-memory draft before closing.");
 
+                App.SetSmokeProgress("UI smoke: window actions: testing invalid-date save rejection");
                 IssueDateBox.Text = "تاریخ نامعتبر";
                 QueueCloseDecision(0);
+                QueueNoticeButton(0,1,"ذخیره پیش‌نویس ناموفق بود");
                 if (ConfirmPendingDraftClose() || !IsVisible)
                     throw new InvalidOperationException("An invalid draft was allowed to close after the save-and-exit choice.");
+                App.SetSmokeProgress("UI smoke: window actions: invalid-date rejection completed");
                 if (Database.LoadInvoiceByUid(fixture.Uid)?.Lines[0].Price != 10m)
                     throw new InvalidOperationException("A failed close-time save changed the stored draft.");
 
+                App.SetSmokeProgress("UI smoke: window actions: testing incomplete-draft save");
                 LoadDraft(Database.LoadInvoiceByUid(fixture.Uid));
                 InvoiceLine incompleteLine=invoice.Lines[0];
                 incompleteLine.ProductName="";incompleteLine.BasketName="";incompleteLine.CargoId=null;incompleteLine.BasketId=null;
@@ -104,6 +113,7 @@ namespace MazandashtInvoiceStudio
                 if(HasPendingInvoiceContent())
                     throw new InvalidOperationException("A successfully saved incomplete draft was still marked as dirty.");
 
+                App.SetSmokeProgress("UI smoke: window actions: testing valid save-and-exit choice");
                 LoadDraft(Database.LoadInvoiceByUid(fixture.Uid));
                 invoice.CustomerName="آزمون بستن نرم‌افزار";CustomerCombo.SelectedItem=null;CustomerCombo.Text=invoice.CustomerName;
                 invoice.Lines[0].ProductName="محصول آزمون بستن";invoice.Lines[0].GrossWeight=2m;invoice.Lines[0].Price=20m;
@@ -128,15 +138,20 @@ namespace MazandashtInvoiceStudio
             }
         }
 
-        private void QueueCloseDecision(int buttonIndex)
+        private void QueueCloseDecision(int buttonIndex) =>
+            QueueNoticeButton(buttonIndex,3,"ذخیرهٔ پیش‌نویس");
+
+        private void QueueNoticeButton(int buttonIndex,int expectedButtonCount,string expectedText)
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
             {
-                if (NoticeLayer.Visibility != Visibility.Visible || NoticeButtons.Children.Count != 3 ||
-                    !NoticeText.Text.Contains("ذخیرهٔ پیش‌نویس"))
-                    throw new InvalidOperationException("The three-way close confirmation did not appear as expected.");
+                App.SetSmokeProgress("UI smoke: window action notice opened: "+expectedText);
+                if (NoticeLayer.Visibility != Visibility.Visible || NoticeButtons.Children.Count != expectedButtonCount ||
+                    !NoticeText.Text.Contains(expectedText))
+                    throw new InvalidOperationException("Expected window-action notice did not appear: "+expectedText+"; button count="+NoticeButtons.Children.Count+"; text="+NoticeText.Text);
                 ((Button)NoticeButtons.Children[buttonIndex]).RaiseEvent(
                     new RoutedEventArgs(ButtonBase.ClickEvent));
+                App.SetSmokeProgress("UI smoke: window action notice dismissed: "+expectedText);
             }));
         }
     }
