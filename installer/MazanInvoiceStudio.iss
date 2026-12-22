@@ -72,7 +72,6 @@ end;
 
 procedure InitializeWizard();
 begin
-  WizardForm.WindowState := wsMaximized;
   WizardForm.Caption := 'MindMazan — نصب آفلاین و راه‌اندازی';
 end;
 
