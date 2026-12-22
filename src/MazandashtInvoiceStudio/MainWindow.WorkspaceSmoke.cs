@@ -290,9 +290,14 @@ namespace MazandashtInvoiceStudio
             if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="دفتر کارکنان")
                 throw new InvalidOperationException("The employee register is not available as a dedicated navigation book.");
             InlineClose_Click(this,new RoutedEventArgs());
+            App.SetSmokeProgress("UI smoke: workspace: employee book closed; checking work-ledger route");
             if(EmployeeWorkLedgerMenuItem.Visibility!=Visibility.Visible || !ContainsMenuHeader(MainMenuBar,"دفتر کارکرد کارکنان"))
                 throw new InvalidOperationException("The protected employee work-ledger route is missing from the books menu.");
-            EmployeeWorkLedgerMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Pump();
+            App.SetSmokeProgress("UI smoke: workspace: work-ledger route verified; raising menu click");
+            EmployeeWorkLedgerMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            App.SetSmokeProgress("UI smoke: workspace: work-ledger menu click returned; pumping dispatcher");
+            Pump();
+            App.SetSmokeProgress("UI smoke: workspace: work-ledger dispatcher pumped; retrieving view");
             var workLedger=InlineContent.Content as EmployeeWorkLedgerView;
             if(workLedger==null || InlinePanel.Visibility!=Visibility.Visible || InlineTitle.Text!="دفتر کارکرد کارکنان")
                 throw new InvalidOperationException("The employee work-ledger menu route did not open its workspace view.");

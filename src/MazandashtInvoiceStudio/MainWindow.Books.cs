@@ -195,12 +195,20 @@ namespace MazandashtInvoiceStudio
 
         private void EmployeeWorkLedger_Click(object sender, RoutedEventArgs e)
         {
+            App.SetSmokeProgress("UI smoke: employee ledger menu handler: checking access");
             if (!UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger))
             {
                 UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر کارکرد کارکنان را ندارد.", "دسترسی محدود");
                 return;
             }
-            try { ShowInlineWindow(new EmployeeWorkLedgerView()); }
+            try
+            {
+                App.SetSmokeProgress("UI smoke: employee ledger menu handler: constructing view");
+                var view = new EmployeeWorkLedgerView();
+                App.SetSmokeProgress("UI smoke: employee ledger menu handler: showing view");
+                ShowInlineWindow(view);
+                App.SetSmokeProgress("UI smoke: employee ledger menu handler: show returned");
+            }
             catch (Exception ex) { UiNotice.Show("دفتر کارکرد کارکنان باز نشد: " + ex.Message, "خطای دفتر"); }
         }
 
