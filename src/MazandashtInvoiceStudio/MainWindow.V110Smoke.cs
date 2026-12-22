@@ -226,7 +226,7 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("The database merge fixture did not surface a date/time match.");
                 string dbDetails=Convert.ToString(dbMergePreview.Preview.Rows[0][WeighbridgeImportWizard.DatabaseMatchColumn]);
                 if(!dbDetails.Contains("عملیات: خرید")||!dbDetails.Contains("حساب: نمونه [C001]")||!dbDetails.Contains("محصول: پرتقال")||!dbDetails.Contains("وزن: 100.125001"))
-                    throw new InvalidOperationException("Database duplicate preview did not display the stored operation, account, product and exact weight beside the incoming values.");
+                    throw new InvalidOperationException("Database duplicate preview did not display the stored operation, account, product and exact weight beside the incoming values. Actual match details: "+dbDetails);
                 dbMergePreview.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbMergePlan)||dbMergePlan.HasErrors||dbMergePlan.DatabaseMergedRows!=1||!dbMergePlan.CanCommit)

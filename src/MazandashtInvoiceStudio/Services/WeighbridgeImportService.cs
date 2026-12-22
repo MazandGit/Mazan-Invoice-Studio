@@ -577,9 +577,14 @@ VALUES(@created,@type,'Weighbridge','WeighbridgeRow',@reference,@actor,@descript
         {
             int first;
             string text = (sourceRows ?? "").Split(',').FirstOrDefault();
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out first) || first < 1 || first > plan.Preview.Rows.Count)
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out first) || first < 1)
                 return null;
-            return plan.Preview.Rows[first - 1];
+            return plan.Preview.Rows.Cast<DataRow>().FirstOrDefault(row =>
+            {
+                int sourceRow;
+                return int.TryParse(CellText(row[WeighbridgeImportWizard.SourceRowColumn]), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out sourceRow) && sourceRow == first;
+            });
         }
 
         private static void AddDatabaseError(WeighbridgeImportPlan plan, DataRow resolvedRow, string message)
