@@ -82,8 +82,17 @@ namespace MazandashtInvoiceStudio.Services
                     if (publicRoot.HasPrivateKey || !publicRoot.Extensions.OfType<X509BasicConstraintsExtension>().Any(extension => extension.CertificateAuthority))
                         throw new InvalidOperationException("Remote-dashboard trust export included private key material or was not a public CA certificate.");
 
-                string page = SendRequest(port, host.ServerCertificateThumbprint,
-                    "GET / HTTP/1.1\r\nHost: localhost:" + port.ToString(CultureInfo.InvariantCulture) + "\r\nConnection: close\r\n\r\n");
+                string page;
+                try
+                {
+                    page = SendRequest(port, host.ServerCertificateThumbprint,
+                        "GET / HTTP/1.1\r\nHost: localhost:" + port.ToString(CultureInfo.InvariantCulture) + "\r\nConnection: close\r\n\r\n");
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException("The first remote-dashboard TLS smoke request failed. Server diagnostic: " +
+                        (host.LastClientDiagnostic ?? "none"), ex);
+                }
                 if (!page.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) || !page.Contains("داشبورد امن و فقط‌خواندنی") ||
                     !page.Contains("تفکیک نوع محصول، گرید و بسته‌بندی") || !page.Contains("لزوماً پیوند باسکول تأییدشده ندارد") ||
                     !page.Contains("Cache-Control: no-store") || !page.Contains("Content-Security-Policy: default-src 'none'"))

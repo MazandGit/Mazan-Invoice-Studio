@@ -56,9 +56,11 @@ namespace MazandashtInvoiceStudio.Services
         private readonly HashSet<string> allowedAddresses;
         private readonly Dictionary<string, StaticAsset> assets;
         private readonly Task acceptTask;
+        private string lastClientDiagnostic;
         private bool disposed;
 
         internal int Port { get; }
+        internal string LastClientDiagnostic => Volatile.Read(ref lastClientDiagnostic);
         internal IList<string> EndpointUrls { get; }
         internal string TrustCertificateThumbprint { get; }
         internal string ServerCertificateThumbprint => serverCertificate.Thumbprint;
@@ -150,11 +152,13 @@ namespace MazandashtInvoiceStudio.Services
 
                 if (!TryGetPrivateRemoteAddress(client, out _))
                 {
+                    Volatile.Write(ref lastClientDiagnostic, "Rejected non-private peer " + Convert.ToString(client.Client.RemoteEndPoint, CultureInfo.InvariantCulture));
                     client.Close();
                     continue;
                 }
                 if (!connectionSlots.Wait(0))
                 {
+                    Volatile.Write(ref lastClientDiagnostic, "Rejected connection because the concurrent-client limit was reached.");
                     client.Close();
                     continue;
                 }
@@ -163,7 +167,11 @@ namespace MazandashtInvoiceStudio.Services
                 Task.Run(() =>
                 {
                     try { HandleClient(client); }
-                    catch { try { client.Close(); } catch { } }
+                    catch (Exception ex)
+                    {
+                        Volatile.Write(ref lastClientDiagnostic, "Remote-dashboard client handler failed: " + ex);
+                        try { client.Close(); } catch { }
+                    }
                     finally
                     {
                         activeClients.TryRemove(client, out _);
@@ -177,14 +185,22 @@ namespace MazandashtInvoiceStudio.Services
         {
             using (client)
             {
-                if (!TryGetPrivateRemoteAddress(client, out IPAddress remoteAddress)) return;
+                if (!TryGetPrivateRemoteAddress(client, out IPAddress remoteAddress))
+                {
+                    Volatile.Write(ref lastClientDiagnostic, "Rejected non-private peer during request handling.");
+                    return;
+                }
                 client.NoDelay = true;
                 client.ReceiveTimeout = 12000;
                 client.SendTimeout = 12000;
                 using (var tls = new SslStream(client.GetStream(), false))
                 {
                     try { tls.AuthenticateAsServer(serverCertificate, false, SslProtocols.Tls12, false); }
-                    catch { return; }
+                    catch (Exception ex)
+                    {
+                        Volatile.Write(ref lastClientDiagnostic, "Remote-dashboard TLS server authentication failed: " + ex);
+                        return;
+                    }
 
                     HttpRequest request;
                     try { request = ReadRequest(tls); }
