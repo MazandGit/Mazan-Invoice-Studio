@@ -268,7 +268,7 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
         {
             int before = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length;
             DropV17ObjectsAndMarker();
-            Assert(SchemaVersion() == 16 && Database.LoadInvoiceByUid(invoiceUid) != null,
+            Assert(SchemaVersion() == 16 && InvoiceExists(invoiceUid),
                 "The v17 rollback fixture did not reproduce a v16 database with preserved invoices.");
 
             using (var connection = Database.Open())
@@ -328,8 +328,6 @@ DROP TABLE IF EXISTS EmployeeEvents;
 DROP TABLE IF EXISTS EmployeeSequence;
 DROP TABLE IF EXISTS Employees;
 ALTER TABLE Customers DROP COLUMN Email;
-ALTER TABLE InvoiceLines DROP COLUMN CargoNameSnapshot;
-ALTER TABLE InvoiceLines DROP COLUMN GradeSnapshot;
 ALTER TABLE InvoiceLines DROP COLUMN LineUid;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
@@ -373,6 +371,17 @@ DELETE FROM SchemaMigrations WHERE Version>=17";
                 command.CommandText = "INSERT INTO Customers(Code,Name,Phone,PartyRole) VALUES(@code,@name,'','فروشنده')";
                 command.Parameters.AddWithValue("@code", code); command.Parameters.AddWithValue("@name", name);
                 command.ExecuteNonQuery();
+            }
+        }
+
+        private static bool InvoiceExists(string invoiceUid)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM Invoices WHERE Uid=@uid";
+                command.Parameters.AddWithValue("@uid", invoiceUid);
+                return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 1;
             }
         }
 

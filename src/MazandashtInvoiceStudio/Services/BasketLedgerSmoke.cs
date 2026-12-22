@@ -57,7 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                     "v16 migration did not commit exactly once with a pre-migration backup.");
                 Assert(File.Exists(Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeBasketLedger-v16-*.db").Last()),
                     "The v16 basket-ledger migration backup is missing.");
-                Assert(Database.LoadInvoiceByUid(invoice.Uid)?.Lines.Single().Amount == 30m,
+                Assert(InvoiceLineAmount(invoice.Uid) == 30m,
                     "v16 migration changed a pre-existing invoice.");
                 Assert(BankTransactionAmount(bank.TransactionId) == 75.25m,
                     "v16 migration changed an existing independent bank-ledger row.");
@@ -320,8 +320,6 @@ DROP TABLE IF EXISTS EmployeeEvents;
 DROP TABLE IF EXISTS EmployeeSequence;
 DROP TABLE IF EXISTS Employees;
 ALTER TABLE Customers DROP COLUMN Email;
-ALTER TABLE InvoiceLines DROP COLUMN CargoNameSnapshot;
-ALTER TABLE InvoiceLines DROP COLUMN GradeSnapshot;
 ALTER TABLE InvoiceLines DROP COLUMN LineUid;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
@@ -362,6 +360,18 @@ DELETE FROM SchemaMigrations WHERE Version>=16";
             {
                 command.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                 return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static decimal InvoiceLineAmount(string invoiceUid)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT AmountExact FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder LIMIT 1";
+                command.Parameters.AddWithValue("@uid", invoiceUid);
+                object value = command.ExecuteScalar();
+                return value == null || value == DBNull.Value ? 0m : decimal.Parse(Convert.ToString(value, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             }
         }
 
