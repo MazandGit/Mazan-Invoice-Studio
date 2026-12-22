@@ -10,12 +10,44 @@
       <EventSetter Event="SelectionChanged" Handler="BankQuickAdd_SelectionChanged"/>
     </Style>
     <Style x:Key="MainMenuTopItemStyle" TargetType="{x:Type MenuItem}" BasedOn="{StaticResource {x:Type MenuItem}}">
-      <Setter Property="Padding" Value="11,6"/><Setter Property="Margin" Value="1,0"/>
-      <Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#244B3B"/>
+      <Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="2,0"/>
+      <Setter Property="FontSize" Value="13.5"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#F1FBF5"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
       <Style.Triggers>
-        <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#DCEFE5"/><Setter Property="Foreground" Value="#123D2E"/></Trigger>
-        <Trigger Property="IsSubmenuOpen" Value="True"><Setter Property="Background" Value="#DCEFE5"/><Setter Property="Foreground" Value="#123D2E"/></Trigger>
+        <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#28684F"/><Setter Property="BorderBrush" Value="#70B88F"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+        <Trigger Property="IsSubmenuOpen" Value="True"><Setter Property="Background" Value="#28684F"/><Setter Property="BorderBrush" Value="#70B88F"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
       </Style.Triggers>
+    </Style>
+    <Style x:Key="InvoiceKindTabsStyle" TargetType="{x:Type TabControl}">
+      <Setter Property="Height" Value="56"/><Setter Property="MinHeight" Value="56"/>
+      <Setter Property="Padding" Value="0"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="SnapsToDevicePixels" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type TabControl}">
+        <UniformGrid Rows="1" IsItemsHost="True" FlowDirection="{TemplateBinding FlowDirection}" SnapsToDevicePixels="True"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="InvoiceKindTabItemStyle" TargetType="{x:Type TabItem}" BasedOn="{StaticResource {x:Type TabItem}}">
+      <Setter Property="Height" Value="52"/><Setter Property="MinHeight" Value="52"/>
+      <Setter Property="Margin" Value="4,2"/><Setter Property="Padding" Value="14,7"/>
+      <Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="HeaderTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center"/></DataTemplate></Setter.Value></Setter>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type TabItem}">
+        <Border x:Name="TabRoot" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+          <Grid>
+            <Border x:Name="TabIdentityMark" Width="4" Height="22" CornerRadius="2" Background="{TemplateBinding Foreground}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <ContentPresenter x:Name="HeaderContent" ContentSource="Header" RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,20,0" TextElement.Foreground="{TemplateBinding Foreground}" TextElement.FontWeight="{TemplateBinding FontWeight}"/>
+          </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabRoot" Property="BorderBrush" Value="#78A88F"/><Setter TargetName="TabRoot" Property="Effect"><Setter.Value><DropShadowEffect Color="#398A64" BlurRadius="10" ShadowDepth="0" Opacity="0.22"/></Setter.Value></Setter></Trigger>
+          <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="TabRoot" Property="BorderThickness" Value="2"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="TabRoot" Property="Opacity" Value="0.5"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
     </Style>
   </Window.Resources>
   <ScrollViewer x:Name="WorkspaceScroll" FlowDirection="LeftToRight" SizeChanged="Workspace_SizeChanged" ScrollChanged="Workspace_ScrollChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -26,10 +58,18 @@
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="228"/>
       </Grid.ColumnDefinitions>
-      <Border Grid.Row="0" Grid.ColumnSpan="3" Height="38" Margin="164,2,170,0" VerticalAlignment="Top"
-              Background="#E7F1EB" BorderBrush="#C5D9CC" BorderThickness="1" CornerRadius="19" Padding="3" Panel.ZIndex="60">
-      <Menu x:Name="MainMenuBar" Height="32" VerticalAlignment="Center" HorizontalAlignment="Stretch"
-            Background="Transparent" Foreground="#214B3B" FontSize="14" Padding="4,1" ItemContainerStyle="{StaticResource MainMenuTopItemStyle}">
+      <Grid x:Name="HeaderLayout" Grid.Row="0" Grid.ColumnSpan="3" FlowDirection="LeftToRight" Panel.ZIndex="80">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel x:Name="WindowCommands" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,3,0,0" Panel.ZIndex="80">
+          <Button x:Name="StatisticsDashboardButton" AutomationProperties.Name="نمایش داشبورد روی نمایشگر دوم" ToolTip="نمایش تمام‌صفحهٔ داشبورد روی نمایشگر دوم؛ اگر متصل نباشد، پیش‌نمایش داخل همین پنجره باز می‌شود" Click="ShowStatisticsDashboard_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMonitor}" Width="20" Height="20"/></Button>
+          <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن نرم‌افزار" Click="MinimizeWindow_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Button>
+          <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource WindowControlButton}" Background="#A63E4B" BorderBrush="#A63E4B"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Button>
+        </StackPanel>
+        <Border Grid.Column="1" Height="40" Margin="8,2,8,0" VerticalAlignment="Top"
+                Background="#153F35" BorderBrush="#3C7960" BorderThickness="1" CornerRadius="15" Padding="4,3" Panel.ZIndex="60">
+      <Border.Effect><DropShadowEffect Color="#1B4132" BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.22"/></Border.Effect>
+      <Menu x:Name="MainMenuBar" Height="34" VerticalAlignment="Center" HorizontalAlignment="Stretch" FlowDirection="RightToLeft"
+            Background="Transparent" Foreground="#F1FBF5" FontSize="14" Padding="4,1" ItemContainerStyle="{StaticResource MainMenuTopItemStyle}">
         <MenuItem x:Name="FileMenu" Header="پرونده" Style="{StaticResource MainMenuTopItemStyle}">
           <MenuItem x:Name="NewSaleInvoiceMenuItem" Header="فاکتور فروش جدید" Click="NewSaleInvoice_Click"/>
           <MenuItem x:Name="NewPurchaseInvoiceMenuItem" Header="فاکتور خرید جدید" Click="NewPurchaseInvoice_Click" InputGestureText="Ctrl+N"/>
@@ -83,7 +123,8 @@
             <MenuItem x:Name="FinancialAnalysisMenuItem" Header="تحلیل مالی و مانده‌ها" Click="OpenFinancialAnalysisMenu_Click"/>
             <MenuItem x:Name="BankAnalysisMenuItem" Header="تحلیل گردش بانک" Click="OpenBankAnalysisMenu_Click"/>
           </MenuItem>
-          <MenuItem x:Name="EmployeeBookMenuItem" Header="دفتر کارکنان" Click="EmployeeBook_Click"/>
+          <MenuItem x:Name="EmployeeBookMenuItem" Header="اطلاعات کارکنان" Click="EmployeeBook_Click"/>
+          <MenuItem x:Name="EmployeeWorkLedgerMenuItem" Header="دفتر کارکرد کارکنان" Click="EmployeeWorkLedger_Click"/>
         </MenuItem>
         <MenuItem x:Name="DataMenu" Header="اطلاعات پایه" Style="{StaticResource MainMenuTopItemStyle}">
           <MenuItem Header="حساب اشخاص و طرف‌حساب‌ها" Tag="0" Click="OpenCatalogMenuSection_Click"/>
@@ -118,42 +159,46 @@
           <MenuItem Header="راهنما، معرفی و اطلاعات نرم‌افزار" Click="About_Click"/>
         </MenuItem>
       </Menu>
-      </Border>
+        </Border>
+        <Border x:Name="BrandBadge" Grid.Column="2" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Panel.ZIndex="80" IsHitTestVisible="False">
+          <Image Source="Assets/MindMazanIcon.png" Width="76" Height="76" Stretch="Uniform"/>
+        </Border>
+      </Grid>
       <Border x:Name="NavigationRail" Grid.Column="0" Grid.RowSpan="2" Width="72" Background="#103F35" BorderBrush="#253C48" BorderThickness="1,0,0,0" ClipToBounds="True">
         <DockPanel LastChildFill="True" Margin="4,7">
           <Border DockPanel.Dock="Top" Height="112" IsHitTestVisible="False"/>
           <ScrollViewer x:Name="NavigationScroll" FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel HorizontalAlignment="Center" FlowDirection="RightToLeft">
               <Button x:Name="InvoiceNavButton" Click="InvoiceWorkspace_Click" AutomationProperties.Name="میزکار و داشبورد" ToolTip="میزکار و داشبورد" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconDashboardBackground}"><Image Source="{StaticResource IconHome}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconDashboardBackground}"><Image Source="{StaticResource IconHome}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="RegistrationNavButton" Click="RegistrationHub_Click" AutomationProperties.Name="ثبت و ورود داده" ToolTip="ثبت و ورود داده · فاکتور، باسکول، خرید، بانک و ورود گروهی" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconEntryBackground}"><Image Source="{StaticResource IconAdd}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconEntryBackground}"><Image Source="{StaticResource IconAdd}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="InvoiceBookNavButton" Click="InvoiceBook_Click" AutomationProperties.Name="دفتر فاکتور" ToolTip="دفتر فاکتور · فهرست، گزارش و تحلیل خرید و فروش" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconInvoiceBackground}"><Image Source="{StaticResource IconInvoice}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconInvoiceBackground}"><Image Source="{StaticResource IconInvoice}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="FinanceBankBookNavButton" Click="FinancialBankBook_Click" AutomationProperties.Name="دفتر مالی و بانک" ToolTip="دفتر مالی و بانک · روزنامه، تراکنش‌ها و تحلیل مانده‌ها" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconFinanceBackground}"><Image Source="{StaticResource IconBank}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconFinanceBackground}"><Image Source="{StaticResource IconBank}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="PurchaseBookNavButton" Click="PurchaseBook_Click" AutomationProperties.Name="دفتر خرید" ToolTip="دفتر خرید · فاکتور خرید، خرید متفرقه، گردش سبد و تحلیل" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPurchaseBackground}"><Image Source="{StaticResource IconBasket}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPurchaseBackground}"><Image Source="{StaticResource IconBasket}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
-              <Button x:Name="EmployeeBookNavButton" Click="EmployeeBook_Click" AutomationProperties.Name="دفتر کارکنان" ToolTip="دفتر کارکنان · اطلاعات، سمت، استخدام و حقوق پایه" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPeopleBackground}"><Image Source="{StaticResource IconPeople}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+              <Button x:Name="EmployeeBookNavButton" Click="EmployeeBook_Click" AutomationProperties.Name="دفتر کارکنان و کارکرد" ToolTip="دفتر کارکنان · اطلاعات استخدام، گروه کار، کارکرد و پرداخت سرپرست" Style="{StaticResource NavigationRailButton}">
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconPeopleBackground}"><Image Source="{StaticResource IconPeople}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Separator Margin="10,5" Background="#435963"/>
               <Button x:Name="SettingsNavButton" Click="Settings_Click" AutomationProperties.Name="دفتر تنظیمات و اطلاعات پایه" ToolTip="دفتر تنظیمات · محصولات و زیرمجموعه‌ها، حساب‌ها، مالیات، چاپ و پشتیبان" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconSettingsBackground}"><Image Source="{StaticResource IconSettings}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconSettingsBackground}"><Image Source="{StaticResource IconSettings}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
               <Button x:Name="HelpNavButton" Click="About_Click" AutomationProperties.Name="راهنما، معرفی و برندینگ MindMazan" ToolTip="راهنما و اطلاعات نرم‌افزار · معرفی، تبلیغ، برند و طراح" Style="{StaticResource NavigationRailButton}">
-                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconHelpBackground}"><Image Source="{StaticResource IconInfo}" Width="22" Height="22" RenderTransformOrigin="0.5,0.5"/></Border>
+                <Border Style="{StaticResource NavigationIconPlate}" Background="{StaticResource IconHelpBackground}"><Image Source="{StaticResource IconInfo}" Width="25" Height="25" RenderTransformOrigin="0.5,0.5"/></Border>
               </Button>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
       </Border>
-      <Grid x:Name="BrandHeader" Grid.Column="1" Margin="112,38,8,7" FlowDirection="RightToLeft" VerticalAlignment="Bottom">
+      <Grid x:Name="BrandHeader" Grid.Column="1" Margin="156,48,18,8" FlowDirection="RightToLeft" VerticalAlignment="Bottom">
         <DockPanel VerticalAlignment="Center">
           <Border DockPanel.Dock="Left" Background="#E0EBE4" CornerRadius="14" Padding="14,7" VerticalAlignment="Center"><TextBlock x:Name="PageCaption" Text="میزکار" Foreground="#315A47" FontWeight="SemiBold"/></Border>
           <StackPanel><TextBlock x:Name="BrandTitle" Text="MindMazan" FontSize="27" FontWeight="Bold" Foreground="#164633" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="BrandSlogan" Text="دقت در وزن، شفافیت در حساب" Foreground="#526C5D" FontSize="12" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="420" Margin="0,4,0,0"/></StackPanel>
@@ -180,18 +225,6 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-      <Grid Grid.ColumnSpan="3" Grid.RowSpan="2" FlowDirection="LeftToRight" Panel.ZIndex="30" IsHitTestVisible="False">
-        <Border x:Name="BrandBadge" Width="96" Height="96" CornerRadius="48" Background="White" BorderBrush="#CCE0D2" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0">
-          <Image Source="Assets/MindMazanIcon.png" Width="76" Height="76" Stretch="Uniform"/>
-        </Border>
-      </Grid>
-      <Grid Grid.Row="0" Grid.ColumnSpan="3" FlowDirection="LeftToRight" Panel.ZIndex="40" IsHitTestVisible="True">
-        <StackPanel x:Name="WindowCommands" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,3,0,0">
-          <Button x:Name="StatisticsDashboardButton" AutomationProperties.Name="نمایش داشبورد روی نمایشگر دوم" ToolTip="نمایش تمام‌صفحهٔ داشبورد روی نمایشگر دوم؛ اگر متصل نباشد، پیش‌نمایش داخل همین پنجره باز می‌شود" Click="ShowStatisticsDashboard_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMonitor}" Width="20" Height="20"/></Button>
-          <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن نرم‌افزار" Click="MinimizeWindow_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Button>
-          <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource WindowControlButton}" Background="#A63E4B" BorderBrush="#A63E4B"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Button>
-        </StackPanel>
-      </Grid>
       <Grid Grid.Row="1" Grid.Column="1">
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
@@ -206,17 +239,18 @@
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
           <StackPanel Margin="0,0,0,9">
-            <Grid Margin="0,0,0,7">
+            <Grid Margin="0,0,0,8">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
               </Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" VerticalAlignment="Center">
+              <StackPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Center">
                 <TextBlock x:Name="InvoiceHeading" Text="فاکتور فروش" FontSize="22" FontWeight="Bold" Foreground="#173D34"/>
                 <TextBlock x:Name="InvoiceSubheading" Text="انتخاب محصول، ثبت وزن و صدور رسید برای خریدار" Foreground="#536D64" Margin="0,2,0,0" Visibility="Collapsed"/>
               </StackPanel>
-              <Button x:Name="CurrencyButton" Grid.Column="1" HorizontalAlignment="Center"
+              <Button x:Name="CurrencyButton" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center"
                       AutomationProperties.Name="تغییر واحد پول" Click="Currency_Click"
                       Style="{StaticResource CurrencyPillButton}" ToolTip="تغییر واحد پول فاکتور">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -224,7 +258,10 @@
                   <TextBlock x:Name="CurrencyChipText" Text="تومان" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
-              <TabControl x:Name="InvoiceKindTabs" Grid.Column="2" SelectedIndex="0" SelectionChanged="InvoiceKindTabs_SelectionChanged" Margin="0" Padding="0" BorderThickness="0" Background="Transparent">
+              <TabControl x:Name="InvoiceKindTabs" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
+                          FlowDirection="RightToLeft" SelectedIndex="0" SelectionChanged="InvoiceKindTabs_SelectionChanged"
+                          Margin="0,8,0,0" Padding="0" BorderThickness="0" Background="Transparent"
+                          Style="{StaticResource InvoiceKindTabsStyle}" ItemContainerStyle="{StaticResource InvoiceKindTabItemStyle}">
                 <TabItem Header="فروش و دریافت از خریدار" Tag="sales"/>
                 <TabItem Header="خرید و پرداخت به فروشنده" Tag="purchase"/>
               </TabControl>
@@ -412,6 +449,15 @@
                           <Binding.ValidationRules><local:LocalizedNumberValidationRule/></Binding.ValidationRules>
                         </Binding>
                       </DataGridTextColumn.Binding>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="گرید / درجه (اختیاری)" DisplayIndex="1" Width="1*" MinWidth="85" SortMemberPath="GradeSnapshot"
+                                        Binding="{Binding GradeSnapshot,Mode=TwoWay,UpdateSourceTrigger=LostFocus}">
+                      <DataGridTextColumn.EditingElementStyle>
+                        <Style TargetType="TextBox">
+                          <Setter Property="MaxLength" Value="120"/>
+                          <Setter Property="ToolTip" Value="نام یا درجهٔ واقعی را وارد کنید؛ نام محصول جایگزین گرید نیست."/>
+                        </Style>
+                      </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
                   </DataGrid.Columns>
                   <DataGrid.RowDetailsTemplate>
@@ -671,7 +717,7 @@
           </StackPanel>
         </Border>
       </Grid>
-      <Popup x:Name="InvoiceToolsPopup" Grid.Row="1" Grid.Column="2" Placement="Custom" AllowsTransparency="True" StaysOpen="True" PopupAnimation="Fade" Panel.ZIndex="50">
+      <Popup x:Name="InvoiceToolsPopup" Grid.Row="1" Grid.Column="2" Placement="Custom" AllowsTransparency="True" StaysOpen="True" PopupAnimation="None" Panel.ZIndex="50">
       <Border x:Name="InvoiceControls" Width="292" MaxHeight="720" Visibility="Collapsed" Background="#F2F7F4" CornerRadius="18" Padding="7" BorderBrush="#D1E1D7" BorderThickness="1" FlowDirection="RightToLeft" Language="fa-IR">
         <ScrollViewer FlowDirection="LeftToRight" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel x:Name="ControlFields" FlowDirection="RightToLeft" Margin="3">
@@ -710,6 +756,8 @@
                   <StackPanel Grid.Column="1" Margin="5,0,3,0">
                     <TextBlock Text="فی هر کیلو" FontSize="11" Foreground="#62766D" Margin="1,0,1,2"/>
                     <TextBox x:Name="PanelPriceBox" Text="0" FlowDirection="LeftToRight" HorizontalContentAlignment="Center" Margin="0" MinHeight="40" ToolTip="قیمت هر کیلو برای قلم منتخب"/>
+                    <Button Content="ماشین‌حساب…" Click="OpenCalculatorForPanelPrice_Click" Margin="0,4,0,0" MinHeight="30"
+                            ToolTip="نتیجه پس از تأیید صریح فقط به این فیلد آماده برمی‌گردد؛ اعمال به ردیف نیازمند کلیک جداگانه است"/>
                   </StackPanel>
                 </Grid>
                 <Border Background="#EFF5F1" BorderBrush="#E0EBE4" BorderThickness="1" CornerRadius="9" Padding="8" Margin="0,8,0,1">

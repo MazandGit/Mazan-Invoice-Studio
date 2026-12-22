@@ -9,8 +9,10 @@ namespace MazandashtInvoiceStudio.Services
     public sealed class WeighbridgeColumnDefinition
     {
         public string Key { get; set; }
+        public string RegisterId => Key ?? "";
         public string Title { get; set; }
         public string DataType { get; set; } = "Text";
+        public string OperationFilter { get; set; } = "";
         public string[] Aliases { get; set; } = Array.Empty<string>();
         public bool Required { get; set; }
         public bool Hidden { get; set; }
@@ -62,13 +64,13 @@ namespace MazandashtInvoiceStudio.Services
                 Aliases=new[]{"WEIGH.ACCOUNT_DISPLAY","Account Name","AccountName","نام حساب","نام حساب (خودکار)","طرف حساب","نام طرف حساب"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.PRODUCT_SUBGROUP_DISPLAY", Title="زیرگروه خرید / فروش", DataType="Code", ListCode="BASE.SubGroups", Width=22, PrintOrder=10,
                 Aliases=new[]{"WEIGH.PRODUCT_SUBGROUP_DISPLAY","Subgroup","SubGroup","زیرگروه","زیرگروه (اختیاری)","زیرگروه خرید","زیرگروه فروش"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.PRODUCT_DISPLAY", Title="نوع مرکبات / محصول", DataType="Code", Required=true, ListCode="BASE.Products", Width=24, PrintOrder=11,
+            new WeighbridgeColumnDefinition { Key="WEIGH.PRODUCT_DISPLAY", Title="نوع مرکبات / محصول", DataType="Code", Required=true, OperationFilter="PURCHASE|SALE", ListCode="BASE.Products", Width=24, PrintOrder=11,
                 Aliases=new[]{"WEIGH.PRODUCT_DISPLAY","Citrus Type","CitrusType","Product","نوع مرکبات","نوع محصول","محصول","ProductCode","Products_Buy","Products_Sell"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.BASKET_TYPE_DISPLAY", Title="نوع سبد", DataType="Code", ListCode="BASE.BasketTypes", Width=18, PrintOrder=12,
                 Aliases=new[]{"WEIGH.BASKET_TYPE_DISPLAY","BasketType","Basket Type","نوع سبد","سبد","BasketCode"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.BASKET_COUNT", Title="تعداد سبد", DataType="Decimal", Required=true, Unit="COUNT", Width=14, PrintOrder=13,
                 Aliases=new[]{"WEIGH.BASKET_COUNT","Basket Count","BasketCount","تعداد سبد","تعداد سبد بار"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.GROSS_WEIGHT_KG", Title="وزن باسکول (kg)", DataType="Decimal", Required=true, Unit="KG", Width=18, PrintOrder=14,
+            new WeighbridgeColumnDefinition { Key="WEIGH.GROSS_WEIGHT_KG", Title="وزن باسکول (kg)", DataType="Decimal", Required=true, OperationFilter="PURCHASE|SALE", Unit="KG", Width=18, PrintOrder=14,
                 Aliases=new[]{"WEIGH.GROSS_WEIGHT_KG","Scale Weight","ScaleWeight","GrossWeightKg","وزن باسکول","وزن باسکول (kg)","وزن ناخالص","وزن باسکول کیلوگرم"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.CUMULATIVE_WEIGHT_KG", Title="وزن تجمعی باسکول", DataType="Decimal", Unit="KG", Width=20, PrintOrder=15,
                 Aliases=new[]{"WEIGH.CUMULATIVE_WEIGHT_KG","CumulativeWeight","وزن تجمعی","وزن تجمعی باسکول","وزن کل خروجی"} },
@@ -82,7 +84,7 @@ namespace MazandashtInvoiceStudio.Services
                 Aliases=new[]{"WEIGH.LOSS_PERCENT","LossPercent","درصد افت","افت درصد"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.TRADE_WEIGHT_KG", Title="وزن مؤثر معامله", DataType="Decimal", Computed=true, Editable=false, Unit="KG", Width=20, PrintOrder=20,
                 Aliases=new[]{"WEIGH.TRADE_WEIGHT_KG","TradeWeightKg","وزن مؤثر معامله","وزن قابل معامله"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.AMOUNT_IRR", Title="مبلغ (ریال)", DataType="Currency", Unit="IRR", Width=20, PrintOrder=21,
+            new WeighbridgeColumnDefinition { Key="WEIGH.AMOUNT_IRR", Title="مبلغ (ریال)", DataType="Currency", OperationFilter="INCOME|TIP", Unit="IRR", Width=20, PrintOrder=21,
                 Aliases=new[]{"WEIGH.AMOUNT_IRR","Amount","AmountIRR","مبلغ","مبلغ (ریال)","SPECIAL_AMOUNT_IRR","مبلغ عملیات"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.TRANSPORT_COST_IRR", Title="هزینه حمل", DataType="Currency", Unit="IRR", Width=18, PrintOrder=22,
                 Aliases=new[]{"WEIGH.TRANSPORT_COST_IRR","TransportCost","هزینه حمل","کرایه","هزینه کرایه"} },

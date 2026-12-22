@@ -47,6 +47,7 @@ if ($process.ExitCode -ne 0) {
     Get-Content (Join-Path $env:MAZAN_INVOICE_DATA_DIR 'self-test-failure.txt') -ErrorAction SilentlyContinue
     throw 'WPF smoke test failed.'
 }
+& (Join-Path $PSScriptRoot 'Download-NetFramework48Offline.ps1')
 $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 if (!(Test-Path $compiler)) { throw 'Install Inno Setup 6.7.1 before packaging.' }
 & $compiler installer/MazanInvoiceStudio.iss
@@ -60,6 +61,7 @@ Get-ChildItem artifacts/installer -Filter *.exe | ForEach-Object {
 }
 Copy-Item installer/INSTALL.bat artifacts/installer/INSTALL.bat -Force
 Copy-Item installer/README_FA.md artifacts/installer/README_FA.md -Force
+Copy-Item CHANGELOG_FA.md artifacts/installer/CHANGELOG_FA.md -Force
 Copy-Item installer/Farsi-LICENSE.txt artifacts/installer/Farsi-LICENSE.txt -Force
 $gallery = Join-Path $env:MAZAN_INVOICE_DATA_DIR "Screenshots"
 foreach ($required in @('manifest.json', 'guide.html', 'index.html')) {

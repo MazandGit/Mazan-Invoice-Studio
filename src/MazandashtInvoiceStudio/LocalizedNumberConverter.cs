@@ -8,7 +8,10 @@ namespace MazandashtInvoiceStudio
     public sealed class LocalizedNumberConverter : IValueConverter
     {
         public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
-            => PersianText.Digits(System.Convert.ToDecimal(value??0,CultureInfo.InvariantCulture).ToString("0.############################",CultureInfo.InvariantCulture));
+        {
+            if(value==null||value==DBNull.Value||value==System.Windows.DependencyProperty.UnsetValue)value=0m;
+            return PersianText.Digits(System.Convert.ToDecimal(value,CultureInfo.InvariantCulture).ToString("0.############################",CultureInfo.InvariantCulture));
+        }
         public object ConvertBack(object value,Type targetType,object parameter,CultureInfo culture)
         {
             if(!LocalizedNumberParser.TryParseDecimal(System.Convert.ToString(value),out decimal result))return Binding.DoNothing;

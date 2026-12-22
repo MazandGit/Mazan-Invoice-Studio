@@ -189,6 +189,11 @@ namespace MazandashtInvoiceStudio
 
         private void OpenWeighbridgeSettlementEditor(string recordId)
         {
+            if (!UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger))
+            {
+                UiNotice.Show("این حساب اجازهٔ تغییر صافی یا تصویر ردیف باسکول را ندارد.", "دسترسی محدود");
+                return;
+            }
             try
             {
                 WeighbridgeSettlementSession session = EvidenceAttachmentService.LoadSettlement(recordId);

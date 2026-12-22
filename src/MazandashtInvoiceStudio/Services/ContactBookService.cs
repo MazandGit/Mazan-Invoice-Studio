@@ -14,11 +14,32 @@ namespace MazandashtInvoiceStudio.Services
     internal sealed class ContactImportPlan
     {
         internal DataTable Preview { get; } = new DataTable();
+        internal const int MaximumErrorExamples = 5;
+        internal int PreviewRowCount { get; private set; }
+        internal int ErrorRows { get; set; }
+        internal readonly List<string> ErrorExamples = new List<string>();
+        internal readonly List<string> ErrorExamplesBeyondPreview = new List<string>();
         internal bool HasErrors { get; set; }
         internal int Updated { get; set; }
         internal int Unchanged { get; set; }
         internal string Revision { get; set; }
         internal List<ContactChange> Changes { get; } = new List<ContactChange>();
+
+        internal void AddPreviewRow(params object[] values)
+        {
+            PreviewRowCount++;
+            if (Preview.Rows.Count < ImportPreviewRows.MaximumDisplayedRows) Preview.Rows.Add(values);
+        }
+
+        internal void AddErrorExample(int rowNumber, string details)
+        {
+            bool beyondPreview = PreviewRowCount >= ImportPreviewRows.MaximumDisplayedRows;
+            string example = "ردیف " + rowNumber.ToString(CultureInfo.InvariantCulture) + " · " + (details ?? "");
+            if (example.Length > 240) example = example.Substring(0, 237) + "…";
+            if (ErrorExamples.Count < MaximumErrorExamples) ErrorExamples.Add(example);
+            if (beyondPreview && ErrorExamplesBeyondPreview.Count < MaximumErrorExamples)
+                ErrorExamplesBeyondPreview.Add(example);
+        }
     }
 
     internal sealed class ContactChange
@@ -159,13 +180,15 @@ namespace MazandashtInvoiceStudio.Services
                         bool changed = phone != current.Phone || email != current.Email;
                         plan.Changes.Add(new ContactChange { Code = code, Name = name, Phone = phone, Email = email, Changed = changed });
                         if (changed) plan.Updated++; else plan.Unchanged++;
-                        plan.Preview.Rows.Add(rowNumber.ToString(CultureInfo.InvariantCulture), code, name,
+                        plan.AddPreviewRow(rowNumber.ToString(CultureInfo.InvariantCulture), code, name,
                             changed ? "آمادهٔ به‌روزرسانی" : "بدون تغییر", phone, email, "");
                     }
                     catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is OverflowException)
                     {
                         plan.HasErrors = true;
-                        plan.Preview.Rows.Add(rowNumber.ToString(CultureInfo.InvariantCulture),
+                        plan.ErrorRows++;
+                        plan.AddErrorExample(rowNumber, ex.Message);
+                        plan.AddPreviewRow(rowNumber.ToString(CultureInfo.InvariantCulture),
                             UnprotectSpreadsheetFormula(Text(row[codeColumn])),
                             UnprotectSpreadsheetFormula(Text(row[nameColumn])), "خطا", "", "", ex.Message);
                     }

@@ -88,6 +88,37 @@ namespace MazandashtInvoiceStudio.Services
                     Count("FinancialImportKeys") == keysBeforeManual,
                     "Manual weighbridge entries changed invoice, payment, customer or financial-import tables.");
 
+                AuthenticatedUserSession originalSession = UserSecurityService.CurrentSession;
+                try
+                {
+                    UserSecurityService.ActivateSession(new AuthenticatedUserSession
+                    {
+                        UserId = "weighbridge-operator-service-smoke", Username = "weighbridge-operator-service-smoke",
+                        DisplayName = "اپراتور آزمون سرویس باسکول", Role = "operator", IsTestSession = true
+                    });
+                    Assert(UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger) &&
+                        UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger) &&
+                        !UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger),
+                        "The operator role did not separate manual editing from batch-import authorization.");
+                    WeighbridgeLedgerEntry operatorDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(
+                        "WB-SMOKE-OPERATOR", "حساب اپراتور آزمون", "purchase", time.AddMinutes(1));
+                    string operatorRecordId;
+                    WeighbridgeLedgerService.SaveManual(Entry(operatorDefaults, "محصول اپراتور آزمون", "1", "12.5"),
+                        out operatorRecordId);
+                    Assert(!string.IsNullOrWhiteSpace(operatorRecordId) &&
+                        WeighbridgeLedgerService.LoadRows().Any(row => row.RecordId == operatorRecordId),
+                        "The operator could not use the authorized manual-write path without batch-import permission.");
+                    bool operatorImportDenied = false;
+                    try { WeighbridgeImportService.CommitBatch(null); }
+                    catch (UnauthorizedAccessException) { operatorImportDenied = true; }
+                    Assert(operatorImportDenied, "The operator passed the direct batch-import service boundary.");
+                }
+                finally
+                {
+                    if (originalSession != null) UserSecurityService.ActivateSession(originalSession);
+                    else UserSecurityService.ClearSession();
+                }
+
                 var available = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, "", "purchase");
                 Assert(available.Count == 2 && available.All(row => row.OperationDisplay == "خرید" && string.IsNullOrWhiteSpace(row.InvoiceUid)),
                     "Selecting a party did not return only its available rows for the matching invoice direction.");
@@ -98,6 +129,27 @@ namespace MazandashtInvoiceStudio.Services
                 Invoice invoice = NewInvoice(accountCode, accountName, "خرید");
                 invoice.Lines.Add(Line(first, 1000m));
                 long invoicesBeforeLink = Count("Invoices");
+                AuthenticatedUserSession originalLinkSession = UserSecurityService.CurrentSession;
+                bool viewerInvoiceLinkDenied = false;
+                try
+                {
+                    UserSecurityService.ActivateSession(new AuthenticatedUserSession
+                    {
+                        UserId = "weighbridge-viewer-link-smoke", Username = "weighbridge-viewer-link-smoke",
+                        DisplayName = "مشاهده‌گر آزمون پیوند باسکول", Role = "viewer", IsTestSession = true
+                    });
+                    try { Database.SaveInvoice(invoice); }
+                    catch (UnauthorizedAccessException) { viewerInvoiceLinkDenied = true; }
+                }
+                finally
+                {
+                    if (originalLinkSession != null) UserSecurityService.ActivateSession(originalLinkSession);
+                    else UserSecurityService.ClearSession();
+                }
+                Assert(viewerInvoiceLinkDenied && Count("Invoices") == invoicesBeforeLink,
+                    "A view-only user wrote an invoice or weighbridge link through Database.SaveInvoice.");
+                AssertRow(first.RecordId, "", "محاسبه نشده", "پرتقال آزمایشی", "3", "100.125001");
+
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {

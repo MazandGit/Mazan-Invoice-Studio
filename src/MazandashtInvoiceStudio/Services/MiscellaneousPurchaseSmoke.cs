@@ -268,7 +268,7 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
         {
             int before = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length;
             DropV17ObjectsAndMarker();
-            Assert(SchemaVersion() == 16 && Database.LoadInvoiceByUid(invoiceUid) != null,
+            Assert(SchemaVersion() == 16 && InvoiceExists(invoiceUid),
                 "The v17 rollback fixture did not reproduce a v16 database with preserved invoices.");
 
             using (var connection = Database.Open())
@@ -295,6 +295,9 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
 
             MiscellaneousPurchaseUpgrade.Migrate();
             EmployeeDirectoryUpgrade.Migrate();
+            SalesProductReportUpgrade.Migrate();
+            BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion &&
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length == before + 2,
                 "The v17 migration did not recover with a pre-migration backup after the injected rollback.");
@@ -315,12 +318,28 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
                 command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
+DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
+DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
+DROP TABLE IF EXISTS EmployeeLedgerPayments;
+DROP TABLE IF EXISTS EmployeeWorkEntries;
+DROP TABLE IF EXISTS EmployeeWorkGroups;
+DROP TABLE IF EXISTS EmployeeWorkEvents;
+DROP TABLE IF EXISTS EmployeeEvents;
+DROP TABLE IF EXISTS EmployeeSequence;
+DROP TABLE IF EXISTS Employees;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=17";
                 command.ExecuteNonQuery();
             }
+            DropColumnIfExists("Customers", "Email");
+            DropColumnIfExists("InvoiceLines", "LineUid");
         }
 
         private static void VerifyPermissions(string documentUid)
@@ -357,6 +376,33 @@ DELETE FROM SchemaMigrations WHERE Version>=17";
                 command.CommandText = "INSERT INTO Customers(Code,Name,Phone,PartyRole) VALUES(@code,@name,'','فروشنده')";
                 command.Parameters.AddWithValue("@code", code); command.Parameters.AddWithValue("@name", name);
                 command.ExecuteNonQuery();
+            }
+        }
+
+        private static void DropColumnIfExists(string table, string column)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info(" + table + ")";
+                bool exists = false;
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        exists |= string.Equals(Convert.ToString(reader["name"], CultureInfo.InvariantCulture), column, StringComparison.OrdinalIgnoreCase);
+                if (!exists) return;
+                command.CommandText = "ALTER TABLE " + table + " DROP COLUMN " + column;
+                command.ExecuteNonQuery();
+            }
+        }
+
+        private static bool InvoiceExists(string invoiceUid)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM Invoices WHERE Uid=@uid";
+                command.Parameters.AddWithValue("@uid", invoiceUid);
+                return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 1;
             }
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
@@ -14,28 +15,44 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         public ObservableCollection<CargoType> CargoItems { get; } = new ObservableCollection<CargoType>();
+        private List<CatalogProduct> catalogProducts = new List<CatalogProduct>();
         private string quickMode;
         private int? editingCatalogId;
         private bool handlingInvoiceBasketQuickAdd;
 
         private void ReloadCatalog()
         {
+            ActiveCatalogSnapshot snapshot = Catalog.ReadActiveSnapshot();
+            catalogProducts = snapshot.Products;
             CargoItems.Clear();
-            foreach(var c in Catalog.Loads()) CargoItems.Add(c);
-            updatingCatalogFilters=true;
-            var cargo=Catalog.Loads();cargo.Insert(0,new CargoType {Id=0,Name="همهٔ مرکبات"});CargoFilterChoice.ItemsSource=cargo;CargoFilterChoice.SelectedIndex=0;
-            var baskets=Catalog.Baskets();baskets.Insert(0,new Basket {Id=0,Name="همهٔ سبدها"});BasketFilterChoice.ItemsSource=baskets;BasketFilterChoice.SelectedIndex=0;
-            updatingCatalogFilters=false;
-            var productChoices=Catalog.Products();
-            LinesGrid.Tag=QuickAddItems.WithOption(productChoices,QuickAddItems.CanAdd(QuickAddEntity.Product));
-            SetProductComboItems(productChoices);
-            QuickBasketChoice.ItemsSource=QuickAddItems.WithOption(Catalog.Baskets(),QuickAddItems.CanAdd(QuickAddEntity.Basket));
+            foreach (CargoType cargoItem in snapshot.Loads) CargoItems.Add(cargoItem);
+
+            updatingCatalogFilters = true;
+            try
+            {
+                var cargoChoices = new List<CargoType>(snapshot.Loads);
+                cargoChoices.Insert(0, new CargoType { Id = 0, Name = "همهٔ مرکبات" });
+                CargoFilterChoice.ItemsSource = cargoChoices;
+                CargoFilterChoice.SelectedIndex = 0;
+
+                var basketChoices = new List<Basket>(snapshot.Baskets);
+                basketChoices.Insert(0, new Basket { Id = 0, Name = "همهٔ سبدها" });
+                BasketFilterChoice.ItemsSource = basketChoices;
+                BasketFilterChoice.SelectedIndex = 0;
+
+                QuickBasketChoice.ItemsSource = QuickAddItems.WithOption(snapshot.Baskets, QuickAddItems.CanAdd(QuickAddEntity.Basket));
+            }
+            finally { updatingCatalogFilters = false; }
+
+            LinesGrid.Tag = QuickAddItems.WithOption(catalogProducts, QuickAddItems.CanAdd(QuickAddEntity.Product));
+            SetProductComboItems(catalogProducts);
         }
         private void CargoChanged(object sender, SelectionChangedEventArgs e)
         {
             var box=(ComboBox)sender;
             if(!box.IsKeyboardFocusWithin || !(box.DataContext is InvoiceLine line) || !(box.SelectedItem is CargoType cargo))return;
-            line.CargoId=cargo.Id; line.ProductName=cargo.Name; line.LossPercent=cargo.LossPercent;line.Price=cargo.Price;
+            if(line.CargoId.HasValue && line.CargoId.Value!=cargo.Id)line.GradeSnapshot="";
+            line.CargoId=cargo.Id;line.CargoNameSnapshot=cargo.Name;line.ProductName=cargo.Name;line.LossPercent=cargo.LossPercent;line.Price=cargo.Price;
             line.BasketId=null;line.BasketName="";line.TarePerBasket=0;
             line.NotifyCatalogChanged();
             RefreshTotals();
@@ -76,7 +93,7 @@ namespace MazandashtInvoiceStudio
                 }
                 ReloadCatalog();
                 line.NotifyCatalogChanged();
-                CatalogProduct product=Catalog.Products().FirstOrDefault(item=>item.CargoId==line.CargoId.Value && item.BasketId==created.Id);
+                CatalogProduct product=catalogProducts.FirstOrDefault(item=>item.CargoId==line.CargoId.Value && item.BasketId==created.Id);
                 if(product!=null)ApplyCatalogProduct(line,product);
                 else
                 {

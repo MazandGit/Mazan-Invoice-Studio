@@ -25,5 +25,6 @@
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/BankTransactionImportWizard.cs" Link="Production/BankTransactionImportWizard.cs" />
     <Compile Include="../../src/MazandashtInvoiceStudio/Models/BasketLedgerModels.cs" Link="Production/BasketLedgerModels.cs" />
     <Compile Include="../../src/MazandashtInvoiceStudio/Services/BasketTransactionImportWizard.cs" Link="Production/BasketTransactionImportWizard.cs" />
+    <Compile Include="../../src/MazandashtInvoiceStudio/Services/ImportPreviewRows.cs" Link="Production/ImportPreviewRows.cs" />
   </ItemGroup>
 </Project>

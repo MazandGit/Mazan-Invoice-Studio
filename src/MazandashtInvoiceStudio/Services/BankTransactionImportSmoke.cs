@@ -215,6 +215,8 @@ CREATE TRIGGER TR_BankTransactions_AllocatedIdentityGuard
 BEFORE UPDATE OF CustomerCode,CustomerName,TransactionDate,Direction,Amount,AmountExact,Currency ON BankTransactions
 WHEN EXISTS(SELECT 1 FROM BankTransactionAllocations a WHERE a.TransactionId=OLD.TransactionId)
 BEGIN SELECT RAISE(ABORT,'allocated bank transaction identity is immutable'); END;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=15;
 CREATE TRIGGER FailBankImportV15 BEFORE INSERT ON SchemaMigrations WHEN NEW.Version=15
 BEGIN SELECT RAISE(ABORT,'synthetic bank import migration rollback'); END;

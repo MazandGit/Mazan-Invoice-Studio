@@ -597,6 +597,8 @@ namespace MazandashtInvoiceStudio
                 invoice.Lines.Add(line);
             }
 
+            if (line.CargoId.HasValue && (product == null || line.CargoId.Value != product.CargoId))
+                line.GradeSnapshot = "";
             line.WeighbridgeRecordId = record.RecordId;
             line.WeighbridgePayloadHashSnapshot = record.PayloadHash;
             line.WeighbridgeInvoiceUidSnapshot = record.InvoiceUid ?? "";
@@ -604,6 +606,7 @@ namespace MazandashtInvoiceStudio
             line.BasketCount = (int)count;
             line.GrossWeight = gross;
             line.CargoId = product == null ? (int?)null : product.CargoId;
+            line.CargoNameSnapshot = product == null ? "" : product.CargoName;
             line.BasketId = product == null ? (int?)null : product.BasketId;
             line.BasketName = product == null ? "" : product.BasketName;
             line.TarePerBasket = product == null ? 0m : product.TareKg;
@@ -636,6 +639,7 @@ namespace MazandashtInvoiceStudio
                 LinesGrid.Items.Refresh();
                 LoadInvoiceWeighbridgeRows();
                 RefreshTotals();
+                MarkInvoiceDraftBaseline(true);
                 ArchiveStatus.Text = "ویرایش‌های باسکول ذخیره و پیوند از فاکتور برداشته شد؛ ردیف آزاد دوباره قابل انتخاب است.";
             }
             catch (Exception ex)
@@ -702,6 +706,7 @@ namespace MazandashtInvoiceStudio
                 LinesGrid.ScrollIntoView(attachedLine);
                 LoadInvoiceWeighbridgeRows();
                 RefreshTotals();
+                MarkInvoiceDraftBaseline(true);
                 ArchiveStatus.Text = "ردیف باسکول با حساب «" + account.Name + "» ثبت و به پیش‌نویس پیوند خورد. پشتیبان: " + backup;
             }
             catch (Exception ex)

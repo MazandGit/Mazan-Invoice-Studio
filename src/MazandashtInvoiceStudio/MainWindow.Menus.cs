@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio
     {
         private void ConfigureMenuPermissions()
         {
-            InvoiceToolsPopup.PlacementTarget = InvoiceToolsToggleButton;
+            InvoiceToolsPopup.PlacementTarget = ClockWidget;
             bool canEditInvoices = UserSecurityService.HasPermission(AppPermission.EditInvoices);
             NewSaleInvoiceMenuItem.Visibility = canEditInvoices ? Visibility.Visible : Visibility.Collapsed;
             NewPurchaseInvoiceMenuItem.Visibility = canEditInvoices ? Visibility.Visible : Visibility.Collapsed;
@@ -31,8 +31,11 @@ namespace MazandashtInvoiceStudio
             BasketLedgerMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewBasketLedger) ? Visibility.Visible : Visibility.Collapsed;
             MiscPurchaseMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases) ? Visibility.Visible : Visibility.Collapsed;
             EmployeeBookMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewEmployees) ? Visibility.Visible : Visibility.Collapsed;
+            EmployeeWorkLedgerMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) ? Visibility.Visible : Visibility.Collapsed;
             UserManagementMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ManageUsers) ? Visibility.Visible : Visibility.Collapsed;
-            ImportDataMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ImportData) || UserSecurityService.HasPermission(AppPermission.ImportBasketLedger)
+            ImportDataMenuItem.Visibility = UserSecurityService.HasPermission(AppPermission.ImportData) ||
+                UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) ||
+                UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger)
                 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -200,19 +203,22 @@ namespace MazandashtInvoiceStudio
             }
 
             double headerHeight = WorkspaceRoot.RowDefinitions[0].ActualHeight;
-            double panelHeight = Math.Max(360, Math.Min(720, ActualHeight - headerHeight - 16));
+            Point clockOrigin = ClockWidget.TransformToAncestor(WorkspaceRoot).Transform(new Point(0, 0));
+            double preferredTop = clockOrigin.Y + ClockWidget.ActualHeight + 8;
+            double availableHeight = Math.Max(260, ActualHeight - preferredTop - 12);
+            double panelHeight = Math.Max(260, Math.Min(720, availableHeight));
             InvoiceControls.Height = panelHeight;
             InvoiceControls.MaxHeight = panelHeight;
             InvoiceToolsPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
             {
-                Point toggleOrigin = InvoiceToolsToggleButton.TransformToAncestor(WorkspaceRoot).Transform(new Point(0, 0));
-                double preferredTop = headerHeight + 10;
-                double visibleTop = Math.Max(8, Math.Min(preferredTop, ActualHeight - popupSize.Height - 12));
-                double verticalOffset = visibleTop - toggleOrigin.Y;
+                Point currentClockOrigin = ClockWidget.TransformToAncestor(WorkspaceRoot).Transform(new Point(0, 0));
+                double belowClock = currentClockOrigin.Y + ClockWidget.ActualHeight + 8;
+                double visibleTop = Math.Max(headerHeight + 10, Math.Min(belowClock, ActualHeight - popupSize.Height - 12));
+                double verticalOffset = visibleTop - currentClockOrigin.Y;
                 return new[]
                 {
-                    new CustomPopupPlacement(new Point(targetSize.Width + 8, verticalOffset), PopupPrimaryAxis.Horizontal),
-                    new CustomPopupPlacement(new Point(-popupSize.Width - 8, verticalOffset), PopupPrimaryAxis.Horizontal)
+                    new CustomPopupPlacement(new Point(0, verticalOffset), PopupPrimaryAxis.Vertical),
+                    new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, verticalOffset), PopupPrimaryAxis.Vertical)
                 };
             };
             InvoiceControls.Visibility = Visibility.Visible;

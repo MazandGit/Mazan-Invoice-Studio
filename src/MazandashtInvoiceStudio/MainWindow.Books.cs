@@ -22,7 +22,8 @@ namespace MazandashtInvoiceStudio
             internal int Year, Month;
             internal string Currency;
             internal int PurchaseInvoiceCount, MiscPurchaseCount, SaleCount, DraftCount, UnknownCount;
-            internal decimal PurchaseInvoices, MiscPurchases, Sales, Paid, Received, Receivables, Payables, GrossWeight, NetWeight;
+            internal decimal PurchaseInvoices, MiscPurchases, Sales, Paid, Received, Receivables, Payables;
+            internal decimal GrossWeight, WeightBeforeLoss, LossWeight, NetWeight;
             internal long Baskets;
             internal DateTime SortDate;
         }
@@ -52,7 +53,12 @@ namespace MazandashtInvoiceStudio
             actions.Children.Add(RegistrationCard("فاکتور خرید", "ثبت خرید از فروشنده، پرداخت‌ها و پیوندهای باسکول.", "IconAdd", () => StartInvoiceEntry("purchase")));
             if (UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases))
                 actions.Children.Add(RegistrationCard("خرید متفرقه", "ثبت و صدور سند تک‌شرح برای هزینه‌های خارج از فاکتور کالا.", "IconBasket", () => OpenMiscPurchaseWindow(null)));
-            actions.Children.Add(RegistrationCard("دفتر عملیاتی باسکول", "ثبت ردیف باسکول، بازبینی سابقه و ورود دسته‌ای.", "IconJournal", () => ShowInline(WeighbridgeTemplateEditor(), "دفتر باسکول و ثبت وزن")));
+            if (UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger))
+                actions.Children.Add(RegistrationCard("دفتر عملیاتی باسکول",
+                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger)
+                        ? "مشاهده و ثبت دستی ردیف‌های دفتر مستقل باسکول."
+                        : "مشاهدهٔ فقط‌خواندنی دفتر مستقل باسکول.",
+                    "IconJournal", () => ShowInline(WeighbridgeTemplateEditor(), "دفتر باسکول و ثبت وزن")));
             actions.Children.Add(RegistrationCard("یادآوری و پیگیری", "ثبت موعد شمسی و ساعت محلی برای پیگیری عملیات.", "IconInfo", () => OpenReminders_Click(this, new RoutedEventArgs())));
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
                 actions.Children.Add(RegistrationCard("تراکنش مالی و بانکی", "ثبت دستی تراکنش یا ورود گردش بانک؛ پرداخت فاکتور خودکار ساخته نمی‌شود.", "IconBank", () => OpenFinancialBankBook(1)));
@@ -60,6 +66,8 @@ namespace MazandashtInvoiceStudio
                 actions.Children.Add(RegistrationCard("گردش سبد و فروشنده", "ثبت دستی یا واردسازی صورت‌حساب و گردش سبد.", "IconBasket", () => BasketLedger_Click(this, new RoutedEventArgs())));
             if (UserSecurityService.HasPermission(AppPermission.ViewEmployees))
                 actions.Children.Add(RegistrationCard("اطلاعات کارکنان", "ثبت و به‌روزرسانی مشخصات، سمت، استخدام و حقوق پایه.", "IconPeople", () => EmployeeBook_Click(this, new RoutedEventArgs())));
+            if (UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger))
+                actions.Children.Add(RegistrationCard("دفتر کارکرد کارکنان", "مدیریت گروه و نرخ، ثبت نفرروز و اضافه‌کاری، پرداخت‌ها و خلاصهٔ ماهانه.", "IconPeople", () => EmployeeWorkLedger_Click(this, new RoutedEventArgs())));
             actions.Children.Add(RegistrationCard("طرف‌حساب‌ها و کاتالوگ", "تعریف حساب، نوع بار، سبد، محصول و زیرمجموعه‌ها در تنظیمات.", "IconSettings", () => ShowSettingsHub(0)));
             root.Children.Add(actions);
             var note = new Border
@@ -178,11 +186,35 @@ namespace MazandashtInvoiceStudio
         {
             if (!UserSecurityService.HasPermission(AppPermission.ViewEmployees))
             {
+                if (UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger))
+                {
+                    EmployeeWorkLedger_Click(sender, e);
+                    return;
+                }
                 UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر کارکنان را ندارد.", "دسترسی محدود");
                 return;
             }
             try { ShowInlineWindow(new EmployeeDirectoryView()); }
             catch (Exception ex) { UiNotice.Show("دفتر کارکنان باز نشد: " + ex.Message, "خطای دفتر"); }
+        }
+
+        private void EmployeeWorkLedger_Click(object sender, RoutedEventArgs e)
+        {
+            App.SetSmokeProgress("UI smoke: employee ledger menu handler: checking access");
+            if (!UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger))
+            {
+                UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر کارکرد کارکنان را ندارد.", "دسترسی محدود");
+                return;
+            }
+            try
+            {
+                App.SetSmokeProgress("UI smoke: employee ledger menu handler: constructing view");
+                var view = new EmployeeWorkLedgerView();
+                App.SetSmokeProgress("UI smoke: employee ledger menu handler: showing view");
+                ShowInlineWindow(view);
+                App.SetSmokeProgress("UI smoke: employee ledger menu handler: show returned");
+            }
+            catch (Exception ex) { UiNotice.Show("دفتر کارکرد کارکنان باز نشد: " + ex.Message, "خطای دفتر"); }
         }
 
         private void OpenLedgerFileImport(int destination)
@@ -218,16 +250,26 @@ namespace MazandashtInvoiceStudio
 
         private void OpenInvoiceBookAt(int selectedTab)
         {
+            App.SetSmokeProgress("UI smoke: invoice book: checking access");
             if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
             {
                 UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر فاکتور را ندارد.", "دسترسی محدود");
                 return;
             }
+            App.SetSmokeProgress("UI smoke: invoice book: loading shared ledger snapshot");
+            OperationalSnapshot snapshot = OperationalLedger.Read(true, true);
+            App.SetSmokeProgress("UI smoke: invoice book: shared snapshot ready; building invoice register");
+            var invoiceRegister = BuildInvoiceRegister(false, snapshot);
+            App.SetSmokeProgress("UI smoke: invoice book: register ready; building analysis");
+            var invoiceAnalysis = BuildOperationsAnalysis(false, false, snapshot);
+            App.SetSmokeProgress("UI smoke: invoice book: analysis ready; assembling tabs");
             var tabs = new TabControl { Name = "InvoiceBookTabs" };
-            tabs.Items.Add(Tab("فهرست فاکتورها", BuildInvoiceRegister(false)));
-            tabs.Items.Add(Tab("گزارش و تحلیل", BuildOperationsAnalysis(false, false)));
+            tabs.Items.Add(Tab("فهرست فاکتورها", invoiceRegister));
+            tabs.Items.Add(Tab("گزارش و تحلیل", invoiceAnalysis));
             tabs.SelectedIndex = Math.Max(0, Math.Min(selectedTab, tabs.Items.Count - 1));
+            App.SetSmokeProgress("UI smoke: invoice book: displaying tabs");
             ShowInline(tabs, "دفتر فاکتور · فهرست، گزارش و تحلیل اسناد");
+            App.SetSmokeProgress("UI smoke: invoice book: display complete");
         }
 
         private void PurchaseBook_Click(object sender, RoutedEventArgs e) => OpenPurchaseBookAt(0);
@@ -272,6 +314,12 @@ namespace MazandashtInvoiceStudio
 
         private void OpenFinancialBankBook(int selectedTab)
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ViewReports) &&
+                !UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
+            {
+                UiNotice.Show("این حساب اجازهٔ مشاهدهٔ دفتر مالی و بانک را ندارد.", "دسترسی محدود");
+                return;
+            }
             var tabs = new TabControl { Name = "FinancialBankBookTabs" };
             tabs.Items.Add(Tab("دفتر روزنامه", BuildJournalPage()));
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
@@ -284,12 +332,12 @@ namespace MazandashtInvoiceStudio
             ShowInline(tabs, "دفتر مالی و بانک · روزنامه، گردش بانکی و تحلیل مانده");
         }
 
-        private FrameworkElement BuildInvoiceRegister(bool purchaseOnly)
+        private FrameworkElement BuildInvoiceRegister(bool purchaseOnly, OperationalSnapshot snapshot = null)
         {
             var root = new DockPanel { Margin = new Thickness(12) };
             var top = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
             top.Children.Add(BookHeading(purchaseOnly ? "فاکتورهای خرید" : "دفتر فاکتورها",
-                "فهرست یکپارچهٔ پیش‌نویس و سند صادرشده؛ مبالغ، واحد پول و وضعیت هر ردیف جدا و قابل تطبیق است."));
+                "فهرست یکپارچهٔ پیش‌نویس و سند صادرشده؛ پرداخت‌های قدیمی در ماندهٔ فعلی اثر دارند اما بدون مدرک مبدأ، تأییدشده تلقی نمی‌شوند."));
             var filters = new WrapPanel { Margin = new Thickness(0, 7, 0, 4), VerticalAlignment = VerticalAlignment.Center };
             var search = new TextBox { Name = purchaseOnly ? "PurchaseInvoiceSearchBox" : "InvoiceBookSearchBox", Width = 220, Margin = new Thickness(3), ToolTip = "جست‌وجوی شماره، طرف حساب یا نوع سند" };
             var kind = Choice(purchaseOnly ? new[] { "فقط خرید" } : new[] { "همهٔ انواع", "فروش", "خرید", "نامشخص" });
@@ -314,7 +362,7 @@ namespace MazandashtInvoiceStudio
             DockPanel.SetDock(top, Dock.Top);
             root.Children.Add(top);
 
-            DataTable source = BuildInvoiceRegisterTable(purchaseOnly);
+            DataTable source = BuildInvoiceRegisterTable(purchaseOnly, snapshot);
             var grid = CreateBookGrid(purchaseOnly ? "PurchaseInvoiceBookGrid" : "InvoiceBookGrid");
             grid.ItemsSource = source.DefaultView;
             root.Children.Add(grid);
@@ -346,7 +394,7 @@ namespace MazandashtInvoiceStudio
                     var currencySummary = filtered.Rows.Cast<DataRow>().GroupBy(row => Convert.ToString(row["واحد پول"]))
                         .OrderBy(group => group.Key, StringComparer.CurrentCulture)
                         .Select(group => group.Key + " · مبلغ " + JournalMoney(group.Sum(row => (decimal)row["مبلغ نهایی"])) +
-                            " · پرداخت قطعی " + JournalMoney(group.Sum(row => (decimal)row["پرداخت تأییدشده"])) +
+                            " · پرداخت منظورشده در مانده " + JournalMoney(group.Sum(row => (decimal)row["پرداخت منظورشده در مانده"])) +
                             " · مانده " + JournalMoney(group.Sum(row => (decimal)row["مانده"]))).ToArray();
                     summary.Text = PersianText.Digits(filtered.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " سند در فیلتر فعلی" +
                         (currencySummary.Length == 0 ? " · هنوز سندی ثبت نشده است." : " · " + string.Join("   |   ", currencySummary)) +
@@ -384,33 +432,47 @@ namespace MazandashtInvoiceStudio
             return root;
         }
 
-        private DataTable BuildInvoiceRegisterTable(bool purchaseOnly)
+        private DataTable BuildInvoiceRegisterTable(bool purchaseOnly, OperationalSnapshot snapshot = null)
         {
             var table = new DataTable();
             table.Columns.Add("شماره فاکتور"); table.Columns.Add("تاریخ شمسی"); table.Columns.Add("نوع"); table.Columns.Add("طرف حساب");
             table.Columns.Add("واحد پول"); table.Columns.Add("وزن خالص (کیلوگرم)", typeof(decimal)); table.Columns.Add("مبلغ نهایی", typeof(decimal));
-            table.Columns.Add("پرداخت تأییدشده", typeof(decimal)); table.Columns.Add("مانده", typeof(decimal)); table.Columns.Add("وضعیت");
+            table.Columns.Add("پرداخت منظورشده در مانده", typeof(decimal)); table.Columns.Add("مانده", typeof(decimal)); table.Columns.Add("وضعیت");
             table.Columns.Add("شناسه یکتا"); table.Columns.Add("تاریخ مرتب‌سازی", typeof(DateTime));
-            foreach (Invoice invoice in OperationalLedger.Read(true, false).Invoices.OrderByDescending(item => item.IssueDate).ThenByDescending(item => item.InvoiceNumber, StringComparer.Ordinal))
+            if (snapshot == null)
             {
-                string kind = invoice.Options.KindUnconfirmed ? "نامشخص" : invoice.Options.Kind == "purchase" ? "خرید" : "فروش";
+                App.SetSmokeProgress("UI smoke: invoice register: loading operational ledger");
+                snapshot = OperationalLedger.Read(true, false);
+            }
+            App.SetSmokeProgress("UI smoke: invoice register: ledger loaded (" + snapshot.Invoices.Count + " invoices); building rows");
+            foreach (Invoice invoice in snapshot.Invoices.OrderByDescending(item => item.IssueDate).ThenByDescending(item => item.InvoiceNumber, StringComparer.Ordinal))
+            {
+                string kind = !IsKnownBookKind(invoice.Options) ? "نامشخص" : invoice.Options.Kind == "purchase" ? "خرید" : "فروش";
                 if (purchaseOnly && kind != "خرید") continue;
                 table.Rows.Add(invoice.InvoiceNumber, PersianText.Digits(JalaliDate.Format(invoice.IssueDate)), kind, invoice.CustomerName ?? "",
                     invoice.Options.Currency, invoice.NetWeight, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Uid, invoice.IssueDate.Date);
             }
+            App.SetSmokeProgress("UI smoke: invoice register: rows ready (" + table.Rows.Count + ")");
             return table;
         }
 
-        private FrameworkElement BuildOperationsAnalysis(bool purchaseOnly, bool includeMiscellaneous)
+        private FrameworkElement BuildOperationsAnalysis(bool purchaseOnly, bool includeMiscellaneous, OperationalSnapshot snapshot = null)
         {
-            OperationalSnapshot snapshot = OperationalLedger.Read(true, true);
+            if (snapshot == null)
+            {
+                App.SetSmokeProgress("UI smoke: operations analysis: loading operational ledger");
+                snapshot = OperationalLedger.Read(true, true);
+            }
+            App.SetSmokeProgress("UI smoke: operations analysis: ledger ready; building monthly summary");
             DataTable monthly = BuildMonthlyOperationsTable(snapshot, purchaseOnly, includeMiscellaneous);
+            App.SetSmokeProgress("UI smoke: operations analysis: monthly summary ready; building product volume table");
             DataTable products = BuildProductVolumeTable(snapshot);
+            App.SetSmokeProgress("UI smoke: operations analysis: summary tables ready; building report pages");
             var tabs = new TabControl { Name = purchaseOnly ? "PurchaseAnalysisTabs" : "InvoiceAnalysisTabs" };
             var monthlyPage = new DockPanel { Margin = new Thickness(12) };
             var monthlyHeading = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
             monthlyHeading.Children.Add(BookHeading(purchaseOnly ? "تحلیل ماهانهٔ خرید" : "تحلیل ماهانهٔ فاکتورها",
-                "دوره بر اساس تاریخ صدور سند است؛ مبالغ هر واحد پول در ردیف جداگانه می‌مانند و پیش‌نویس‌ها وارد جمع قطعی نمی‌شوند."));
+                "دوره بر اساس تاریخ صدور سند است؛ مبالغ هر واحد پول جدا می‌مانند و پیش‌نویس‌ها وارد جمع قطعی نمی‌شوند. پرداخت/دریافت همان مبلغ منظورشده در ماندهٔ سند است؛ وضعیت‌های قدیمی باید با مدرک مبدأ تطبیق شوند."));
             DockPanel.SetDock(monthlyHeading, Dock.Top); monthlyPage.Children.Add(monthlyHeading);
             monthlyPage.Children.Add(CreateBookGrid(purchaseOnly ? "PurchaseMonthlyAnalysisGrid" : "InvoiceMonthlyAnalysisGrid", monthly.DefaultView));
             tabs.Items.Add(Tab("جمع ماهانه و مانده‌ها", monthlyPage));
@@ -419,13 +481,127 @@ namespace MazandashtInvoiceStudio
                 var productPage = new DockPanel { Margin = new Thickness(12) };
                 var productHeading = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
                 productHeading.Children.Add(BookHeading("تحلیل حجم خرید به تفکیک محصول و سبد",
-                    "فقط حجم فاکتورهای خرید صادرشده محاسبه می‌شود؛ وزن باسکول، وزن خالص و تعداد سبد جدا هستند."));
+                    "فقط فاکتورهای خرید صادرشده محاسبه می‌شوند؛ وزن ناخالص ثبت‌شده (لزوماً پیوند باسکول ندارد)، وزن پیش از افت، افت محاسبه‌شده از ردیف، وزن خالص و تعداد سبد جدا هستند."));
                 DockPanel.SetDock(productHeading, Dock.Top); productPage.Children.Add(productHeading);
                 productPage.Children.Add(CreateBookGrid(purchaseOnly ? "PurchaseProductAnalysisGrid" : "InvoiceProductAnalysisGrid", products.DefaultView));
                 tabs.Items.Add(Tab("محصول و سبد", productPage));
             }
+            if (!purchaseOnly)
+            {
+                App.SetSmokeProgress("UI smoke: operations analysis: building sales product report");
+                tabs.Items.Add(Tab("گزارش فروش کالا", BuildSalesProductAnalysis(snapshot)));
+                App.SetSmokeProgress("UI smoke: operations analysis: sales product report ready");
+            }
+            App.SetSmokeProgress("UI smoke: operations analysis: all report pages ready");
             return tabs;
         }
+
+        private FrameworkElement BuildSalesProductAnalysis(OperationalSnapshot initialSnapshot)
+        {
+            OperationalSnapshot snapshot = initialSnapshot ?? throw new ArgumentNullException(nameof(initialSnapshot));
+            DataTable available = SalesProductReportBuilder.BuildTable(snapshot);
+            var root = new DockPanel { Margin = new Thickness(12) };
+            var top = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
+            top.Children.Add(BookHeading("فروش قطعی بر پایهٔ نوع محصول، گرید و بسته‌بندی",
+                "فقط فاکتورهای فروش صادرشده یا ارسال‌شده برای چاپ وارد می‌شوند. گرید از فیلد مستقل ردیف فاکتور خوانده می‌شود؛ مقدار خالی «ثبت‌نشده» است. جدول وزن ناخالص ثبت‌شده، وزن پیش از افت، افت و وزن خالص قابل فروش را جدا می‌کند؛ وزن ناخالص الزاماً پیوند باسکول ندارد. مبلغ، جمع مبلغ ردیف‌های کالا است و تخفیف یا هزینهٔ سطح فاکتور به ردیف‌ها سرشکن نمی‌شود."));
+            var filters = new WrapPanel { Margin = new Thickness(0, 7, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+            var from = new TextBox { Name = "SalesProductFromDate", Width = 112, Margin = new Thickness(3), ToolTip = "از تاریخ شمسی یا میلادی" };
+            var to = new TextBox { Name = "SalesProductToDate", Width = 112, Margin = new Thickness(3), ToolTip = "تا تاریخ شمسی یا میلادی" };
+            var currency = Choice(SalesProductReportChoices(available, "واحد پول", "همهٔ واحدها"));
+            var productType = Choice(SalesProductReportChoices(available, "نوع محصول / بار", "همهٔ انواع محصول"));
+            var grade = Choice(SalesProductReportChoices(available, "گرید / درجه", "همهٔ گریدها"));
+            var packaging = Choice(SalesProductReportChoices(available, "بسته‌بندی", "همهٔ بسته‌بندی‌ها"));
+            var apply = new Button { Content = "اعمال فیلتر", Margin = new Thickness(3) };
+            var refresh = new Button { Content = "بازخوانی فروش", Margin = new Thickness(3) };
+            foreach (FrameworkElement element in new FrameworkElement[]
+            {
+                new TextBlock { Text = "از", VerticalAlignment = VerticalAlignment.Center }, from,
+                new TextBlock { Text = "تا", VerticalAlignment = VerticalAlignment.Center }, to,
+                currency, productType, grade, packaging, apply, refresh
+            }) filters.Children.Add(element);
+            top.Children.Add(filters);
+            var summary = Label("فقط فروش‌های قطعی در گزارش هستند؛ پیش‌نویس‌ها و خریدها جدا می‌مانند.");
+            top.Children.Add(summary);
+            DockPanel.SetDock(top, Dock.Top);
+            root.Children.Add(top);
+
+            var grid = CreateBookGrid("SalesProductGradePackagingGrid", available.DefaultView);
+            root.Children.Add(grid);
+
+            Action load = () =>
+            {
+                try
+                {
+                    DateTime? startDate = string.IsNullOrWhiteSpace(from.Text) ? (DateTime?)null : FinancialImport.ParseDate(from.Text);
+                    DateTime? endDate = string.IsNullOrWhiteSpace(to.Text) ? (DateTime?)null : FinancialImport.ParseDate(to.Text);
+                    if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+                        throw new FormatException("تاریخ آغاز بعد از پایان است.");
+                    DataTable dated = SalesProductReportBuilder.BuildTable(snapshot, startDate, endDate, Convert.ToString(currency.SelectedItem));
+                    var filtered = dated.Clone();
+                    string selectedType = Convert.ToString(productType.SelectedItem);
+                    string selectedGrade = Convert.ToString(grade.SelectedItem);
+                    string selectedPackaging = Convert.ToString(packaging.SelectedItem);
+                    foreach (DataRow row in dated.Rows)
+                    {
+                        if (selectedType != "همهٔ انواع محصول" && Convert.ToString(row["نوع محصول / بار"]) != selectedType) continue;
+                        if (selectedGrade != "همهٔ گریدها" && Convert.ToString(row["گرید / درجه"]) != selectedGrade) continue;
+                        if (selectedPackaging != "همهٔ بسته‌بندی‌ها" && Convert.ToString(row["بسته‌بندی"]) != selectedPackaging) continue;
+                        filtered.ImportRow(row);
+                    }
+                    filtered.DefaultView.Sort = "[مبلغ فروش اقلام (بدون تخصیص تخفیف/هزینهٔ فاکتور)] DESC, [نوع محصول / بار] ASC, [گرید / درجه] ASC, [بسته‌بندی] ASC";
+                    grid.ItemsSource = filtered.DefaultView;
+                    var totals = filtered.Rows.Cast<DataRow>().GroupBy(row => Convert.ToString(row["واحد پول"]))
+                        .OrderBy(group => group.Key, StringComparer.CurrentCulture)
+                        .Select(group => group.Key + " · ردیف فروش " + PersianText.Digits(group.Sum(row => (int)row["ردیف‌های فروش"]).ToString(CultureInfo.InvariantCulture)) +
+                            " · سبد " + PersianText.Digits(group.Sum(row => (long)row["تعداد سبد"]).ToString(CultureInfo.InvariantCulture)) +
+                            " · وزن خالص " + JournalMoney(group.Sum(row => (decimal)row["وزن خالص قابل فروش (کیلوگرم)"])) + " کیلوگرم" +
+                            " · مبلغ اقلام " + JournalMoney(group.Sum(row => (decimal)row["مبلغ فروش اقلام (بدون تخصیص تخفیف/هزینهٔ فاکتور)"])) ).ToArray();
+                    summary.Text = PersianText.Digits(filtered.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " ترکیب نوع محصول / گرید / بسته‌بندی" +
+                        (totals.Length == 0 ? "؛ در این فیلتر فروش قطعی ثبت نشده است." : " · " + string.Join("   |   ", totals)) +
+                        " · مبالغ واحدهای پول با هم جمع نمی‌شوند.";
+                }
+                catch (Exception ex) { summary.Text = "فیلتر گزارش فروش معتبر نیست: " + ex.Message; }
+            };
+            Action refreshData = () =>
+            {
+                try
+                {
+                    snapshot = OperationalLedger.Read(true, true);
+                    available = SalesProductReportBuilder.BuildTable(snapshot);
+                    currency.ItemsSource = SalesProductReportChoices(available, "واحد پول", "همهٔ واحدها");
+                    productType.ItemsSource = SalesProductReportChoices(available, "نوع محصول / بار", "همهٔ انواع محصول");
+                    grade.ItemsSource = SalesProductReportChoices(available, "گرید / درجه", "همهٔ گریدها");
+                    packaging.ItemsSource = SalesProductReportChoices(available, "بسته‌بندی", "همهٔ بسته‌بندی‌ها");
+                    currency.SelectedIndex = productType.SelectedIndex = grade.SelectedIndex = packaging.SelectedIndex = 0;
+                    load();
+                }
+                catch (Exception ex) { summary.Text = "بازخوانی گزارش فروش انجام نشد: " + ex.Message; }
+            };
+            apply.Click += (sender, args) => load();
+            refresh.Click += (sender, args) => refreshData();
+            currency.SelectionChanged += (sender, args) => load();
+            productType.SelectionChanged += (sender, args) => load();
+            grade.SelectionChanged += (sender, args) => load();
+            packaging.SelectionChanged += (sender, args) => load();
+            from.LostFocus += (sender, args) => load();
+            to.LostFocus += (sender, args) => load();
+            load();
+            return root;
+        }
+
+        private static string[] SalesProductReportChoices(DataTable table, string column, string allLabel)
+        {
+            return new[] { allLabel }.Concat(table.Rows.Cast<DataRow>().Select(row => Convert.ToString(row[column]))
+                .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.CurrentCulture)
+                .OrderBy(value => value, StringComparer.CurrentCulture)).ToArray();
+        }
+
+        private static bool IsIssuedBookDocument(string status) =>
+            string.Equals(status, "صادرشده", StringComparison.Ordinal) ||
+            string.Equals(status, "ارسال‌شده برای چاپ", StringComparison.Ordinal);
+
+        private static bool IsKnownBookKind(InvoiceOptions options) => options != null && !options.KindUnconfirmed &&
+            (string.Equals(options.Kind, "purchase", StringComparison.Ordinal) || string.Equals(options.Kind, "sale", StringComparison.Ordinal));
 
         private DataTable BuildMonthlyOperationsTable(OperationalSnapshot snapshot, bool purchaseOnly, bool includeMiscellaneous)
         {
@@ -450,7 +626,8 @@ namespace MazandashtInvoiceStudio
                 if (purchaseOnly && invoice.Options.Kind != "purchase") continue;
                 MonthlyBookSummary summary = get(invoice.IssueDate, invoice.Options.Currency ?? "نامشخص");
                 if (invoice.Status == "پیش‌نویس") { summary.DraftCount++; continue; }
-                if (invoice.Options.KindUnconfirmed) { summary.UnknownCount++; continue; }
+                if (!IsIssuedBookDocument(invoice.Status)) continue;
+                if (!IsKnownBookKind(invoice.Options)) { summary.UnknownCount++; continue; }
                 if (invoice.Options.Kind == "purchase")
                 {
                     summary.PurchaseInvoiceCount++;
@@ -481,10 +658,12 @@ namespace MazandashtInvoiceStudio
             }
             foreach (ProductVolume volume in snapshot.Volumes.Values)
             {
-                if (!invoiceByUid.TryGetValue(volume.InvoiceUid, out Invoice invoice) || invoice.Status == "پیش‌نویس" ||
-                    invoice.Options.KindUnconfirmed || invoice.Options.Kind != "purchase" || (purchaseOnly && invoice.Options.Kind != "purchase")) continue;
+                if (!invoiceByUid.TryGetValue(volume.InvoiceUid, out Invoice invoice) || !IsIssuedBookDocument(invoice.Status) ||
+                    !IsKnownBookKind(invoice.Options) || invoice.Options.Kind != "purchase") continue;
                 MonthlyBookSummary summary = get(invoice.IssueDate, invoice.Options.Currency ?? "نامشخص");
                 summary.GrossWeight += volume.Gross;
+                summary.WeightBeforeLoss += volume.WeightBeforeLoss;
+                summary.LossWeight += volume.Loss;
                 summary.NetWeight += volume.Net;
                 summary.Baskets = checked(summary.Baskets + volume.Baskets);
             }
@@ -494,16 +673,20 @@ namespace MazandashtInvoiceStudio
             table.Columns.Add("فاکتور خرید صادرشده", typeof(int)); table.Columns.Add("خرید متفرقه صادرشده", typeof(int));
             table.Columns.Add("فروش صادرشده", typeof(int)); table.Columns.Add("پیش‌نویس", typeof(int)); table.Columns.Add("نوع نامشخص", typeof(int));
             table.Columns.Add("مبلغ خرید فاکتوری", typeof(decimal)); table.Columns.Add("مبلغ خرید متفرقه", typeof(decimal)); table.Columns.Add("مبلغ فروش", typeof(decimal));
-            table.Columns.Add("پرداخت تأییدشده", typeof(decimal)); table.Columns.Add("دریافت تأییدشده", typeof(decimal));
+            table.Columns.Add("پرداخت منظورشده در مانده", typeof(decimal)); table.Columns.Add("دریافت منظورشده در مانده", typeof(decimal));
             table.Columns.Add("مطالبات", typeof(decimal)); table.Columns.Add("بدهی", typeof(decimal));
-            table.Columns.Add("وزن باسکول خرید", typeof(decimal)); table.Columns.Add("وزن خالص خرید", typeof(decimal)); table.Columns.Add("تعداد سبد", typeof(long));
+            table.Columns.Add("وزن ناخالص ثبت‌شدهٔ خرید (کیلوگرم)", typeof(decimal));
+            table.Columns.Add("وزن پیش از افت خرید (کیلوگرم)", typeof(decimal));
+            table.Columns.Add("افت محاسبه‌شدهٔ خرید (کیلوگرم)", typeof(decimal));
+            table.Columns.Add("وزن خالص خرید (کیلوگرم)", typeof(decimal)); table.Columns.Add("تعداد سبد", typeof(long));
             table.Columns.Add("تاریخ مرتب‌سازی", typeof(DateTime));
             foreach (MonthlyBookSummary summary in summaries.Values.OrderByDescending(item => item.SortDate).ThenBy(item => item.Currency, StringComparer.CurrentCulture))
             {
                 string month = PersianText.Digits(summary.Year.ToString("0000", CultureInfo.InvariantCulture) + "/" + summary.Month.ToString("00", CultureInfo.InvariantCulture));
                 table.Rows.Add(month, summary.Currency, summary.PurchaseInvoiceCount, summary.MiscPurchaseCount, summary.SaleCount,
                     summary.DraftCount, summary.UnknownCount, summary.PurchaseInvoices, summary.MiscPurchases, summary.Sales, summary.Paid,
-                    summary.Received, summary.Receivables, summary.Payables, summary.GrossWeight, summary.NetWeight, summary.Baskets, summary.SortDate);
+                    summary.Received, summary.Receivables, summary.Payables, summary.GrossWeight, summary.WeightBeforeLoss,
+                    summary.LossWeight, summary.NetWeight, summary.Baskets, summary.SortDate);
             }
             table.DefaultView.Sort = "[تاریخ مرتب‌سازی] DESC, [واحد پول] ASC";
             return table;
@@ -513,18 +696,21 @@ namespace MazandashtInvoiceStudio
         {
             var table = new DataTable();
             table.Columns.Add("محصول"); table.Columns.Add("سبد"); table.Columns.Add("فاکتورهای یکتا", typeof(int));
-            table.Columns.Add("تعداد سبد", typeof(long)); table.Columns.Add("وزن باسکول (کیلوگرم)", typeof(decimal));
-            table.Columns.Add("وزن خالص (کیلوگرم)", typeof(decimal)); table.Columns.Add("میانگین خالص هر سبد", typeof(decimal));
-            var validUids = new HashSet<string>(snapshot.Invoices.Where(invoice => invoice.Status != "پیش‌نویس" &&
-                !invoice.Options.KindUnconfirmed && invoice.Options.Kind == "purchase").Select(invoice => invoice.Uid), StringComparer.Ordinal);
+            table.Columns.Add("تعداد سبد", typeof(long)); table.Columns.Add("وزن ناخالص ثبت‌شده (کیلوگرم)", typeof(decimal));
+            table.Columns.Add("وزن پیش از افت (کیلوگرم)", typeof(decimal));
+            table.Columns.Add("افت محاسبه‌شده (کیلوگرم)", typeof(decimal)); table.Columns.Add("وزن خالص (کیلوگرم)", typeof(decimal));
+            table.Columns.Add("میانگین خالص هر سبد", typeof(decimal));
+            var validUids = new HashSet<string>(snapshot.Invoices.Where(invoice => IsIssuedBookDocument(invoice.Status) &&
+                IsKnownBookKind(invoice.Options) && invoice.Options.Kind == "purchase").Select(invoice => invoice.Uid), StringComparer.Ordinal);
             foreach (var group in snapshot.Volumes.Values.Where(volume => validUids.Contains(volume.InvoiceUid))
                 .GroupBy(volume => new { volume.ProductName, volume.BasketName })
                 .OrderByDescending(group => group.Sum(volume => volume.Net)))
             {
                 long baskets = group.Sum(volume => volume.Baskets);
-                decimal gross = group.Sum(volume => volume.Gross), net = group.Sum(volume => volume.Net);
+                decimal gross = group.Sum(volume => volume.Gross), loss = group.Sum(volume => volume.Loss), net = group.Sum(volume => volume.Net);
+                decimal weightBeforeLoss = group.Sum(volume => volume.WeightBeforeLoss);
                 table.Rows.Add(group.Key.ProductName, group.Key.BasketName, group.Select(volume => volume.InvoiceUid).Distinct(StringComparer.Ordinal).Count(),
-                    baskets, gross, net, baskets > 0 ? net / baskets : 0m);
+                    baskets, gross, weightBeforeLoss, loss, net, baskets > 0 ? net / baskets : 0m);
             }
             return table;
         }

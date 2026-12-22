@@ -30,6 +30,11 @@ namespace MazandashtInvoiceStudio.Services
         ManageUsers,
         ViewEmployees,
         ManageEmployees,
+        ViewEmployeeLedger,
+        EditEmployeeLedger,
+        ViewWeighbridgeLedger,
+        EditWeighbridgeLedger,
+        ImportWeighbridgeLedger,
         ViewReports
     }
 
@@ -304,6 +309,7 @@ WHERE ParentUserId IS NULL
             };
         }
 
+        /// <summary>Verifies a local account and returns a candidate session without activating the process-wide desktop session.</summary>
         internal static AuthenticatedUserSession Authenticate(string username, string password, out string error)
         {
             error = "نام کاربری یا گذرواژه نادرست است.";
@@ -691,10 +697,12 @@ ORDER BY user.CreatedAtUtc,user.Username";
                 permission != AppPermission.ManageEmployees;
             if (role == "operator") return permission == AppPermission.ViewEmployees ||
                 permission == AppPermission.ViewInvoices || permission == AppPermission.EditInvoices ||
+                permission == AppPermission.ViewWeighbridgeLedger || permission == AppPermission.EditWeighbridgeLedger ||
                 permission == AppPermission.ViewBasketLedger || permission == AppPermission.EditBasketLedger ||
                 permission == AppPermission.ViewMiscPurchases || permission == AppPermission.EditMiscPurchases ||
                 permission == AppPermission.ViewReports;
-            if (role == "viewer") return permission == AppPermission.ViewInvoices || permission == AppPermission.ViewBasketLedger ||
+            if (role == "viewer") return permission == AppPermission.ViewInvoices ||
+                permission == AppPermission.ViewWeighbridgeLedger || permission == AppPermission.ViewBasketLedger ||
                 permission == AppPermission.ViewMiscPurchases || permission == AppPermission.ViewReports;
             return false;
         }

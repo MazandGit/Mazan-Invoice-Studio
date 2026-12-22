@@ -176,7 +176,6 @@ namespace MazandashtInvoiceStudio.Services
                 HeaderRowNumber = headerRowNumber
             };
 
-            var rawNumeric = source.ExtendedProperties["RawNumbers"] as DataTable;
             int[] sourceRows = source.ExtendedProperties["SourceRowNumbers"] as int[];
             int usedRow = 0;
             for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
@@ -229,17 +228,17 @@ namespace MazandashtInvoiceStudio.Services
                     else warnings.Add("ساعت مبدأ نامعتبر است؛ متن دقیق در مقادیر خام حفظ شد.");
                 }
 
-                string quantity = NormalizeMappedNumber(row, rowIndex, source, rawNumeric, effective, QuantityKey,
+                string quantity = NormalizeMappedNumber(row, rowIndex, source, effective, QuantityKey,
                     numberFormat, "مقدار", warnings);
-                string amount = NormalizeMappedNumber(row, rowIndex, source, rawNumeric, effective, AmountKey,
+                string amount = NormalizeMappedNumber(row, rowIndex, source, effective, AmountKey,
                     numberFormat, "مبلغ", warnings);
-                string unitPrice = NormalizeMappedNumber(row, rowIndex, source, rawNumeric, effective, UnitPriceKey,
+                string unitPrice = NormalizeMappedNumber(row, rowIndex, source, effective, UnitPriceKey,
                     numberFormat, "فی", warnings);
-                string deposit = NormalizeMappedNumber(row, rowIndex, source, rawNumeric, effective, DepositKey,
+                string deposit = NormalizeMappedNumber(row, rowIndex, source, effective, DepositKey,
                     numberFormat, "واریز / سپرده", warnings);
-                string purchase = NormalizeMappedNumber(row, rowIndex, source, rawNumeric, effective, PurchaseKey,
+                string purchase = NormalizeMappedNumber(row, rowIndex, source, effective, PurchaseKey,
                     numberFormat, "خرید", warnings);
-                string balance = NormalizeMappedNumber(row, rowIndex, source, rawNumeric, effective, SourceBalanceKey,
+                string balance = NormalizeMappedNumber(row, rowIndex, source, effective, SourceBalanceKey,
                     numberFormat, "ماندهٔ مبدأ", warnings);
 
                 if (currencyRaw.Length > 0 && currency.Length == 0)
@@ -291,18 +290,19 @@ namespace MazandashtInvoiceStudio.Services
                     IsIncomplete = missing.Length > 0
                 };
                 plan.Rows.Add(record);
-                plan.Preview.Rows.Add(new object[]
-                {
-                    usedRow, sourceRowNumber, normalizedDate.Length == 0 ? dateRaw : normalizedDate, normalizedTime.Length == 0 ? timeRaw : PersianText.Digits(normalizedTime),
-                    operation, accountCode, accountName, basketName, quantity.Length == 0 ? MappedValue(row,effective,QuantityKey) : PersianText.Digits(quantity),
-                    unit.Length == 0 ? unitRaw : unit, amount.Length == 0 ? MappedValue(row,effective,AmountKey) : PersianText.Digits(amount),
-                    unitPrice.Length == 0 ? MappedValue(row,effective,UnitPriceKey) : PersianText.Digits(unitPrice),
-                    deposit.Length == 0 ? MappedValue(row,effective,DepositKey) : PersianText.Digits(deposit),
-                    purchase.Length == 0 ? MappedValue(row,effective,PurchaseKey) : PersianText.Digits(purchase),
-                    balance.Length == 0 ? MappedValue(row,effective,SourceBalanceKey) : PersianText.Digits(balance), currency,
-                    entry.Reference, entry.Description, FormatExtraFields(extra), SerializeValues(raw), entry.ImportWarnings,
-                    record.IsIncomplete ? "ناقص / نیازمند تطبیق" : "کامل برای بررسی", "جدید · بررسی نشده"
-                });
+                if (plan.Preview.Rows.Count < ImportPreviewRows.MaximumDisplayedRows)
+                    plan.Preview.Rows.Add(new object[]
+                    {
+                        usedRow, sourceRowNumber, normalizedDate.Length == 0 ? dateRaw : normalizedDate, normalizedTime.Length == 0 ? timeRaw : PersianText.Digits(normalizedTime),
+                        operation, accountCode, accountName, basketName, quantity.Length == 0 ? MappedValue(row,effective,QuantityKey) : PersianText.Digits(quantity),
+                        unit.Length == 0 ? unitRaw : unit, amount.Length == 0 ? MappedValue(row,effective,AmountKey) : PersianText.Digits(amount),
+                        unitPrice.Length == 0 ? MappedValue(row,effective,UnitPriceKey) : PersianText.Digits(unitPrice),
+                        deposit.Length == 0 ? MappedValue(row,effective,DepositKey) : PersianText.Digits(deposit),
+                        purchase.Length == 0 ? MappedValue(row,effective,PurchaseKey) : PersianText.Digits(purchase),
+                        balance.Length == 0 ? MappedValue(row,effective,SourceBalanceKey) : PersianText.Digits(balance), currency,
+                        entry.Reference, entry.Description, FormatExtraFields(extra), SerializeValues(raw), entry.ImportWarnings,
+                        record.IsIncomplete ? "ناقص / نیازمند تطبیق" : "کامل برای بررسی", "جدید · بررسی نشده"
+                    });
             }
             if (plan.Rows.Count == 0) throw new FormatException("پس از حذف ردیف‌های خالی، ردیف عملیاتی برای پیش‌نمایش باقی نماند.");
             return plan;
@@ -457,16 +457,15 @@ namespace MazandashtInvoiceStudio.Services
             return true;
         }
 
-        private static string NormalizeMappedNumber(DataRow row, int rowIndex, DataTable source, DataTable rawNumeric,
+        private static string NormalizeMappedNumber(DataRow row, int rowIndex, DataTable source,
             IDictionary<string, string> mapping, string target, string numberFormat, string title, IList<string> warnings)
         {
             string sourceHeader = mapping.FirstOrDefault(pair => pair.Value == target).Key;
             if (sourceHeader == null || !source.Columns.Contains(sourceHeader)) return "";
             string raw = Text(row[sourceHeader]);
             if (raw.Length == 0) return "";
-            bool sourceIsNumeric = rawNumeric != null && rowIndex < rawNumeric.Rows.Count &&
-                rawNumeric.Columns.Contains(sourceHeader) && !rawNumeric.Rows[rowIndex].IsNull(sourceHeader);
-            string numberRaw = sourceIsNumeric ? Text(rawNumeric.Rows[rowIndex][sourceHeader]) : raw;
+            bool sourceIsNumeric = CatalogWorkbook.TryGetRawValue(source, rowIndex, sourceHeader, out string exactValue);
+            string numberRaw = sourceIsNumeric ? exactValue : raw;
             if (!TryParseSourceNumber(numberRaw, sourceIsNumeric, numberFormat, out decimal number))
             {
                 warnings.Add("عدد ستون «" + sourceHeader + "» مبهم یا نامعتبر است؛ متن دقیق مبدأ حفظ شد و قالب نیازمند بازبینی است.");

@@ -15,6 +15,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
@@ -421,7 +422,22 @@ namespace MazandashtInvoiceStudio
             return panel;
         }
 
-        private static string Summary(ImportPlan p)=>"جدید: "+p.Added+" | ادغام: "+p.Updated+" | بدون تغییر: "+p.Unchanged+(p.HasErrors?" — خطاها را پیش از ثبت اصلاح کنید.":" — آماده ثبت با نسخه پشتیبان.");
+        private static string Summary(ImportPlan p)
+        {
+            string summary="جدید: "+p.Added+" | ادغام: "+p.Updated+" | بدون تغییر: "+p.Unchanged+
+                (p.HasErrors?" — خطا در "+PersianText.Digits(p.ErrorRows.ToString(CultureInfo.InvariantCulture))+" ردیف؛ پیش از ثبت فایل را اصلاح کنید.":" — آماده ثبت با نسخه پشتیبان.");
+            if(p.ErrorExamples.Count>0)
+                summary+=" نمونه خطاها: "+string.Join(" | ",p.ErrorExamples);
+            if(p.ErrorExamplesBeyondPreview.Count>0)
+            {
+                string[] additionalExamples=p.ErrorExamplesBeyondPreview.Except(p.ErrorExamples,StringComparer.Ordinal).ToArray();
+                summary+=" | خطا پس از محدودهٔ پیش‌نمایش نیز وجود دارد"+
+                    (additionalExamples.Length>0?": "+string.Join(" | ",additionalExamples):".");
+            }
+            if(p.ErrorRows>p.ErrorExamples.Count)
+                summary+=" | برای مشاهدهٔ خطاهای بیشتر، فایل مبدأ را اصلاح و دوباره پیش‌نمایش کنید.";
+            return summary;
+        }
         private FrameworkElement TransferEditor()
         {
             var tabs=new TabControl();
@@ -486,11 +502,18 @@ namespace MazandashtInvoiceStudio
             };
             return root;
         }
-        private FrameworkElement WeighbridgeTemplateEditor()
+        private FrameworkElement WeighbridgeTemplateEditor(string selectedRecordId = null)
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger))
+            {
+                var denied = new StackPanel { Margin = new Thickness(18) };
+                denied.Children.Add(Label("این حساب اجازهٔ مشاهدهٔ دفتر باسکول را ندارد."));
+                return denied;
+            }
+            bool canEdit = UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger);
             var tabs=new TabControl();
             tabs.Items.Add(Tab("قالب و ستونها",WeighbridgeContractEditor(),"weighbridge"));
-            FrameworkElement ledger=WeighbridgeLedgerEditor();
+            FrameworkElement ledger=WeighbridgeLedgerEditor(selectedRecordId, canEdit);
             tabs.Items.Add(Tab("دفتر عملیاتی",ledger,"weighbridge"));
             tabs.SelectionChanged+=(sender,args)=>
             {
@@ -499,26 +522,26 @@ namespace MazandashtInvoiceStudio
             tabs.SelectedIndex=1;
             return tabs;
         }
-        private FrameworkElement WeighbridgeLedgerEditor()
+        private FrameworkElement WeighbridgeLedgerEditor(string selectedRecordId, bool canEdit)
         {
             var root=new DockPanel {Margin=new Thickness(8),LastChildFill=true};
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
             var toolbar=new StackPanel();
-            toolbar.Children.Add(Label("دفتر عملیاتی باسکول مستقل از فاکتور و پرداخت است. ردیف آمادهٔ ورود همیشه در بالا میماند؛ طرف حساب و محصول از اطلاعات پایهٔ موجود انتخاب میشوند. مبلغ فقط برای عملیات درآمد و انعام قابل ثبت است؛ ثبت با پشتیبان اجباری و رویداد ممیزی در یک تراکنش انجام میشود."));
+            toolbar.Children.Add(Label("دفتر باسکول منبع مستقل داده است؛ ردیف روزنامه و فاکتور فقط به رکورد همین دفتر پیوند می‌خورند و دادهٔ منبع را بازنویسی نمی‌کنند. تاریخ و ساعت ثبت‌شده حفظ می‌شوند؛ ثبت مبلغ فقط برای عملیات درآمد و انعام مجاز است."));
             var actions=new WrapPanel {Margin=new Thickness(0,3,0,4)};
-            var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند."};
-            var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید."};
-            var refresh=new Button {Content="بارگذاری مجدد",MinWidth=112,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6)};
+            var add=new Button {Content="＋ افزودن ردیف",MinWidth=130,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="یک ردیف آمادهٔ ورود در بالای دفتر اضافه میکند.",Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
+            var transport=new Button {Content="هزینهٔ حمل…",MinWidth=120,Margin=new Thickness(3),Padding=new Thickness(10,6,10,6),ToolTip="هزینهٔ حمل ردیف انتخاب‌شده را در پنجرهٔ جداگانه وارد کنید.",Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
+            var refresh=new Button {Content="بارگذاری مجدد",MinWidth=112,Margin=new Thickness(3)};
             actions.Children.Add(add);actions.Children.Add(transport);actions.Children.Add(refresh);toolbar.Children.Add(actions);
-            var message=Label("برای ثبت، ردیف را کامل و تیک سبز را بزنید. پلاک در قالب پلاک سواری ایران بررسی میشود.");
+            var message=Label(canEdit?"برای ثبت، ردیف را کامل و تیک سبز را بزنید. پلاک در قالب پلاک سواری ایران بررسی میشود.":"این حساب دفتر باسکول را فقط برای مشاهده باز کرده است؛ امکان ثبت یا تغییر داده وجود ندارد.");
             toolbar.Children.Add(message);
             DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
 
             var ledgerRows=new ObservableCollection<WeighbridgeLedgerUiRow>();
             var grid=new DataGrid
             {
-                AutoGenerateColumns=false,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,
+                AutoGenerateColumns=false,IsReadOnly=!canEdit,CanUserAddRows=false,CanUserDeleteRows=false,
                 CanUserSortColumns=false,CanUserReorderColumns=false,SelectionUnit=DataGridSelectionUnit.FullRow,
                 HeadersVisibility=DataGridHeadersVisibility.Column,RowHeight=38,ColumnHeaderHeight=42,MinHeight=300,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
@@ -577,7 +600,7 @@ namespace MazandashtInvoiceStudio
             actionButton.SetValue(Button.PaddingProperty,new Thickness(1));actionButton.SetValue(Button.MarginProperty,new Thickness(1));
             actionButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);actionButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
             actionButton.SetBinding(FrameworkElement.TagProperty,new Binding());actionButton.SetBinding(UIElement.IsEnabledProperty,new Binding("IsDraft"));
-            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44};
+            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44,Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
             actionTemplate.VisualTree=actionButton;
             grid.Columns.Add(confirmColumn);
             var settlementTemplate=new DataTemplate();
@@ -595,6 +618,7 @@ namespace MazandashtInvoiceStudio
             grid.Columns.Add(new DataGridTemplateColumn {Header="صافی / تصویر",CellTemplate=settlementTemplate,Width=110,MinWidth=95});
             grid.BeginningEdit+=(sender,args)=>
             {
+                if(!canEdit){args.Cancel=true;return;}
                 var row=args.Row.Item as WeighbridgeLedgerUiRow;
                 if(row==null){args.Cancel=true;return;}
                 if(args.Column==amountColumn&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay))
@@ -648,23 +672,29 @@ namespace MazandashtInvoiceStudio
                 productColumn.ItemsSource=QuickAddItems.WithOption(productChoices,QuickAddItems.CanAdd(QuickAddEntity.Product));
                 groupColumn.ItemsSource=QuickAddItems.WithOption(groupChoices,QuickAddItems.CanAdd(QuickAddEntity.Cargo));
                 ledgerRows.Clear();
-                var firstDraft=new WeighbridgeLedgerUiRow
+                if(canEdit)
                 {
-                    IsDraft=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
-                    OperationDisplay="",WorkflowStatus="آماده ورود"
-                };
-                firstDraft.MarkClean();ledgerRows.Add(firstDraft);
+                    var firstDraft=new WeighbridgeLedgerUiRow
+                    {
+                        IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
+                        OperationDisplay="",WorkflowStatus="آماده ورود"
+                    };
+                    firstDraft.MarkClean();ledgerRows.Add(firstDraft);
+                }
                 foreach(WeighbridgeLedgerRecord record in records)
                     ledgerRows.Add(new WeighbridgeLedgerUiRow
                     {
-                        RecordId=record.RecordId,IsDraft=false,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
+                        RecordId=record.RecordId,IsDraft=false,CanEdit=canEdit,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
                         ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketCount=record.BasketCount,
                         GrossWeight=record.GrossWeight,Amount=record.Amount,VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
                         HasSettlementImage=record.HasSettlementImage
                     });
-                grid.SelectedItem=ledgerRows.FirstOrDefault();grid.Items.Refresh();
+                WeighbridgeLedgerUiRow requested=string.IsNullOrWhiteSpace(selectedRecordId)?null:
+                    ledgerRows.FirstOrDefault(row=>!row.IsDraft&&string.Equals(row.RecordId,selectedRecordId,StringComparison.Ordinal));
+                grid.SelectedItem=requested??ledgerRows.FirstOrDefault();grid.Items.Refresh();
+                if(requested!=null)grid.Dispatcher.BeginInvoke(new Action(()=>grid.ScrollIntoView(requested)),System.Windows.Threading.DispatcherPriority.Loaded);
             };
             Action<WeighbridgeLedgerUiRow> loadRowsPreservingDrafts=excluded=>
             {
@@ -679,9 +709,10 @@ namespace MazandashtInvoiceStudio
             });
             add.Click+=(sender,args)=>
             {
+                if(!canEdit)return;
                 var draft=new WeighbridgeLedgerUiRow
                 {
-                    IsDraft=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
+                    IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
                     OperationDisplay="",WorkflowStatus="آماده ورود"
                 };
                 draft.MarkClean();ledgerRows.Insert(0,draft);grid.SelectedItem=draft;grid.ScrollIntoView(draft);grid.Focus();
@@ -693,6 +724,7 @@ namespace MazandashtInvoiceStudio
             };
             transport.Click+=(sender,args)=>
             {
+                if(!canEdit)return;
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
                 if(selected==null||!selected.IsDraft){message.Text="برای واردکردن هزینه، ابتدا یک ردیف آمادهٔ ورود را انتخاب کنید.";return;}
                 popupTarget=selected;costEditor.Text=selected.TransportCost??"";costPopup.PlacementTarget=transport;costPopup.IsOpen=true;costEditor.Focus();
@@ -711,11 +743,11 @@ namespace MazandashtInvoiceStudio
             grid.SelectionChanged+=(sender,args)=>
             {
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
-                transport.IsEnabled=selected!=null&&selected.IsDraft;
+                transport.IsEnabled=canEdit&&selected!=null&&selected.IsDraft;
             };
             async System.Threading.Tasks.Task saveRowAsync(WeighbridgeLedgerUiRow row)
             {
-                if(saving||row==null||!row.IsDraft)return;
+                if(!canEdit||saving||row==null||!row.IsDraft)return;
                 grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);
                 Customer selectedAccount=accountChoices.FirstOrDefault(account=>string.Equals(account.Code,row.AccountCode,StringComparison.Ordinal));
                 if(selectedAccount==null){message.Text="طرف حساب را از فهرست حسابهای موجود انتخاب کنید.";return;}
@@ -741,7 +773,7 @@ namespace MazandashtInvoiceStudio
                 if(row!=null)_=saveRowAsync(row);
             }));
             loadRows();
-            transport.IsEnabled=true;
+            transport.IsEnabled=canEdit;
             return root;
         }
 
@@ -923,6 +955,12 @@ namespace MazandashtInvoiceStudio
         }
         private FrameworkElement WeighbridgeImportEditor()
         {
+            if (!UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger))
+            {
+                var denied = new StackPanel { Margin = new Thickness(18) };
+                denied.Children.Add(Label("این حساب اجازهٔ واردسازی دفتر باسکول را ندارد."));
+                return denied;
+            }
             var root=new DockPanel {Margin=new Thickness(8)};
             var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
             top.Children.Add(Label("هر ردیف باسکول یک رکورد مستقل است و به‌طور خودکار فاکتور یا پرداخت نمی‌سازد. فیلدهای مقصد دفتر ثابت‌اند؛ ستون مبدأ را برای هر فیلد از فهرست انتخاب کنید تا پیش‌نمایش فوراً بازسازی شود. محاسبهٔ فرمول Excel و نگهداری یا نادیده‌گرفتن ستون‌های بدون نگاشت نیز قابل‌کنترل است. کل صف با یک پشتیبان و تراکنش ثبت می‌شود."));
@@ -959,7 +997,7 @@ namespace MazandashtInvoiceStudio
             stagedActions.Children.Add(removeStaged);stagedActions.Children.Add(clearStaged);top.Children.Add(stagedActions);
             stagedList.SelectionChanged+=(sender,args)=>removeStaged.IsEnabled=stagedList.SelectedIndex>=0;
             var message=Label("فایل انتخاب نشده است.");message.TextWrapping=TextWrapping.Wrap;top.Children.Add(message);
-            var preview=new DataGrid {Name="WeighbridgeImportPreviewGrid",AutoGenerateColumns=true,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,Height=340,MinHeight=240,RowHeight=34,HeadersVisibility=DataGridHeadersVisibility.Column,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            var preview=new DataGrid {Name="WeighbridgeImportPreviewGrid",AutoGenerateColumns=true,IsReadOnly=false,CanUserAddRows=false,CanUserDeleteRows=false,EnableRowVirtualization=true,EnableColumnVirtualization=true,Height=340,MinHeight=240,RowHeight=34,HeadersVisibility=DataGridHeadersVisibility.Column,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
             preview.AutoGeneratingColumn+=WeighbridgeImportPreviewColumn;root.Children.Add(preview);
 
             var maps=new Dictionary<string,ComboBox>(StringComparer.Ordinal);DataTable source=null;WeighbridgeImportPlan plan=null;string file=null;string mappingSignature="";bool reading=false;bool previewNeedsValidation=true;bool previewQueued=false;
@@ -1009,7 +1047,7 @@ namespace MazandashtInvoiceStudio
             };
             Func<Task> read=async()=>
             {
-                if(file==null||reading)return;reading=true;root.IsEnabled=false;invalidate();message.Tag=null;message.Text="در حال خواندن جدول…";
+                if(file==null||reading)return;reading=true;root.IsHitTestVisible=false;invalidate();message.Tag=null;message.Text="در حال خواندن جدول…";
                 string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;bool formulas=evaluateFormulas.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
@@ -1019,20 +1057,20 @@ namespace MazandashtInvoiceStudio
                     map();message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
                 catch(Exception ex){source=null;mapping.Children.Clear();maps.Clear();message.Tag=ex.ToString();message.Text=ex.Message;}
-                finally{reading=false;root.IsEnabled=true;if(source!=null)schedulePreview();}
+                finally{reading=false;root.IsHitTestVisible=true;if(source!=null)schedulePreview();}
             };
             Func<string,Task> selectFile=async path=>
             {
                 invalidate();source=null;mapping.Children.Clear();maps.Clear();file=path;
                 try
                 {
-                    reading=true;root.IsEnabled=false;message.Text="در حال خواندن نام شیت‌ها…";
-                    // Enumerate workbook metadata on the UI dispatcher, then parse its table in the background.
-                    string[] sheets=CatalogTransfer.Worksheets(file);
+                    reading=true;root.IsHitTestVisible=false;message.Text="در حال خواندن نام شیت‌ها…";
+                    // Workbook metadata parsing can be expensive for large XLSX/HTML files; keep it off the UI dispatcher.
+                    string[] sheets=await Task.Run(()=>CatalogTransfer.Worksheets(file));
                     sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
-                    reading=false;root.IsEnabled=true;await read();
+                    reading=false;root.IsHitTestVisible=true;await read();
                 }
-                catch(Exception ex){reading=false;root.IsEnabled=true;source=null;message.Tag=ex.ToString();message.Text=ex.Message;}
+                catch(Exception ex){reading=false;root.IsHitTestVisible=true;source=null;message.Tag=ex.ToString();message.Text=ex.Message;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
@@ -1053,10 +1091,10 @@ namespace MazandashtInvoiceStudio
                 {
                     if(source==null)throw new InvalidOperationException("ابتدا یک فایل معتبر بخوانید.");
                     Dictionary<string,string> selected=currentMapping();DataTable sourceSnapshot=source;string sourceFileName=Path.GetFileName(file);string sourceSheet=Convert.ToString(sheet.SelectedItem);
-                    invalidate();root.IsEnabled=false;message.Text="در حال ساخت پیش‌نمایش و تطبیق تاریخ + ساعت…";
+                    invalidate();root.IsHitTestVisible=false;message.Text="در حال ساخت پیش‌نمایش و تطبیق تاریخ + ساعت…";
                     plan=await Task.Run(() =>
                     {
-                        WeighbridgeImportPlan currentPlan=WeighbridgeImportWizard.BuildPreview(CatalogWorkbook.MappedData(sourceSnapshot,selected),selected);
+                        WeighbridgeImportPlan currentPlan=WeighbridgeImportWizard.BuildPreview(sourceSnapshot,selected);
                         currentPlan.SourceFileName=sourceFileName;currentPlan.SourceSheet=sourceSheet;
                         return WeighbridgeImportService.Analyze(currentPlan);
                     });
@@ -1065,7 +1103,7 @@ namespace MazandashtInvoiceStudio
                     message.Text=WeighbridgeImportSummary(plan);
                 }
                 catch(Exception ex){invalidate();message.Text=ex.Message;}
-                finally{root.IsEnabled=true;}
+                finally{root.IsHitTestVisible=true;}
             };
             validate.Click+=async(sender,args)=>
             {
@@ -1073,7 +1111,7 @@ namespace MazandashtInvoiceStudio
                 {
                     if(plan==null)throw new InvalidOperationException("پیشنمایش را ابتدا بسازید.");
                     preview.CommitEdit(DataGridEditingUnit.Cell,true);preview.CommitEdit(DataGridEditingUnit.Row,true);
-                    DataTable currentPreview=plan.Preview;string sourceFileName=plan.SourceFileName,sourceSheet=plan.SourceSheet;preview.ItemsSource=null;root.IsEnabled=false;previewNeedsValidation=true;stage.IsEnabled=false;
+                    DataTable currentPreview=plan.Preview;string sourceFileName=plan.SourceFileName,sourceSheet=plan.SourceSheet;preview.ItemsSource=null;root.IsHitTestVisible=false;previewNeedsValidation=true;stage.IsEnabled=false;
                     plan=await Task.Run(() =>
                     {
                         WeighbridgeImportPlan validated=WeighbridgeImportWizard.Validate(currentPreview);
@@ -1087,7 +1125,7 @@ namespace MazandashtInvoiceStudio
                 finally
                 {
                     if(plan!=null&&preview.ItemsSource==null)preview.ItemsSource=plan.Preview.DefaultView;
-                    root.IsEnabled=true;
+                    root.IsHitTestVisible=true;
                 }
             };
             stage.Click+=(sender,args)=>
@@ -1213,39 +1251,77 @@ namespace MazandashtInvoiceStudio
             var bar=new WrapPanel();var open=new Button {Content="۱ · انتخاب فایل و شیت",ToolTip="هر فایل و هر شیت را انتخاب کنید؛ سپس سرستون‌ها را دستی نگاشت کنید."};var package=new Button {Content="ورود بستهٔ قالب استاندارد",ToolTip="میانبر فایل‌های خروجی قالب مازندشت؛ برای شیت‌ها یا ستون‌های دلخواه از «انتخاب فایل و شیت» استفاده کنید.",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var template=new Button {Content="دریافت قالب Excel"};var export=new Button {Content="خروجی گروه انتخابی",Visibility=financial?Visibility.Collapsed:Visibility.Visible};var all=new Button {Content="خروجی همه اطلاعات پایه",Visibility=financial?Visibility.Collapsed:Visibility.Visible};foreach(var button in new[]{open,package,template,export,all})bar.Children.Add(button);root.Children.Add(bar);
             var sheet=new ComboBox {Name=financial?"FinancialImportSheet":"CatalogImportSheet",Visibility=Visibility.Collapsed,ToolTip="شیت یا جدول مبدأ"};root.Children.Add(sheet);
             var mapping=new WrapPanel();var mappingScroll=new ScrollViewer{Content=mapping,MaxHeight=220,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};root.Children.Add(mappingScroll);
-            var raw=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=150,CanUserAddRows=false,Visibility=Visibility.Collapsed};raw.AutoGeneratingColumn+=ReadableTableColumn;root.Children.Add(raw);
-            var stage=new Button {Name=financial?"StageFinancialImportButton":"StageCatalogImportButton",Content="۲ · افزودن نگاشت فعلی به صف"};var remove=new Button {Content="حذف مورد انتخابی از صف"};var clear=new Button {Content="پاک‌کردن صف"};var stageBar=new WrapPanel();stageBar.Children.Add(stage);stageBar.Children.Add(remove);stageBar.Children.Add(clear);root.Children.Add(stageBar);
+            var raw=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,EnableRowVirtualization=true,EnableColumnVirtualization=true,Height=150,CanUserAddRows=false,Visibility=Visibility.Collapsed};raw.AutoGeneratingColumn+=ImportPreviewColumn;root.Children.Add(raw);
+            var stage=new Button {Name=financial?"StageFinancialImportButton":"StageCatalogImportButton",Content="۲ · افزودن نگاشت فعلی به صف",IsEnabled=false};var remove=new Button {Content="حذف مورد انتخابی از صف"};var clear=new Button {Content="پاک‌کردن صف"};var stageBar=new WrapPanel();stageBar.Children.Add(stage);stageBar.Children.Add(remove);stageBar.Children.Add(clear);root.Children.Add(stageBar);
             var queue=new System.Collections.ObjectModel.ObservableCollection<StagedImport>();var queued=new ListBox {Name=financial?"FinancialImportQueue":"CatalogImportQueue",ItemsSource=queue,MinHeight=48,MaxHeight=140};root.Children.Add(queued);
             var run=new Button {Name=financial?"FinancialImportPreview":"CatalogImportPreview",Content="۳ · بررسی و پیش‌نمایش کل صف"};var apply=new Button {Name=financial?"FinancialImportCommit":"CatalogImportCommit",Content="۴ · ادغام و ثبت نهایی",IsEnabled=false};var row=new WrapPanel();row.Children.Add(run);row.Children.Add(apply);root.Children.Add(row);
-            var message=Label("");root.Children.Add(message);var result=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,Height=220,CanUserAddRows=false};result.AutoGeneratingColumn+=ReadableTableColumn;root.Children.Add(result);
-            var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;FinancialImportPlan financialPlan=null;string file=null;string mappingSignature="";bool reading=false;
+            var message=Label("");root.Children.Add(message);var result=new DataGrid {AutoGenerateColumns=true,IsReadOnly=true,EnableRowVirtualization=true,EnableColumnVirtualization=true,Height=220,CanUserAddRows=false};result.AutoGeneratingColumn+=ImportPreviewColumn;root.Children.Add(result);
+            var maps=new Dictionary<string,ComboBox>();DataTable source=null;ImportPlan plan=null;FinancialImportPlan financialPlan=null;string file=null;string mappingSignature="";bool reading=false;int previewGeneration=0;
+            var mappedPreviewTimer=new DispatcherTimer(DispatcherPriority.Background,Dispatcher.CurrentDispatcher) {Interval=TimeSpan.FromMilliseconds(250)};
+            Task mappedPreviewWork=Task.CompletedTask;
+            Func<int,string> previewLimitNotice=totalRows=>totalRows>ImportPreviewRows.MaximumDisplayedRows
+                ?" · برای روان‌ماندن صفحه، فقط "+PersianText.Digits(ImportPreviewRows.MaximumDisplayedRows.ToString(CultureInfo.InvariantCulture))+" ردیف نخست نمایش داده می‌شود؛ پردازش و ثبت شامل همهٔ "+PersianText.Digits(totalRows.ToString(CultureInfo.InvariantCulture))+" ردیف است."
+                :"";
             Func<string> mode=()=>policy.SelectedIndex==1?"replace":policy.SelectedIndex==2?"new":"merge";
-            Action invalidate=()=>{plan=null;financialPlan=null;apply.IsEnabled=false;result.ItemsSource=null;};
-            Action updateMappedPreview=()=>
+            Action invalidate=()=>{previewGeneration++;mappedPreviewTimer.Stop();plan=null;financialPlan=null;apply.IsEnabled=false;stage.IsEnabled=false;result.ItemsSource=null;};
+            Action scheduleMappedPreview=()=>
+            {
+                invalidate();
+                if(source==null)return;
+                mappedPreviewTimer.Stop();
+                mappedPreviewTimer.Start();
+            };
+            Func<Task> updateMappedPreview=async()=>
             {
                 if(source==null)return;
+                int request=previewGeneration;
+                DataTable sourceSnapshot=source;
                 try
                 {
                     var schema=(CatalogSchema)group.SelectedItem;
                     var destinationSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
-                    Dictionary<string,string> sourceMapping=FixedImportColumnMapping.ToSourceDestinations(source,destinationSelections,"");
-                    DataTable previewSource=CatalogWorkbook.MappedData(source,sourceMapping);
-                    var mappedPreview=new DataTable("CurrentMappingPreview");
-                    foreach(var field in schema.Fields)mappedPreview.Columns.Add(field.Title,typeof(string));
-                    foreach(DataRow sourceRow in previewSource.Rows)
+                    FixedImportColumnMapping.ToSourceDestinations(sourceSnapshot,destinationSelections,"");
+                    DataTable mappedPreview=await Task.Run(() =>
                     {
-                        DataRow previewRow=mappedPreview.NewRow();
-                        foreach(var field in schema.Fields)
+                        var resultTable=new DataTable("CurrentMappingPreview");
+                        foreach(var field in schema.Fields)resultTable.Columns.Add(field.Title,typeof(string));
+                        int previewRows=Math.Min(sourceSnapshot.Rows.Count,ImportPreviewRows.MaximumDisplayedRows);
+                        for(int rowIndex=0;rowIndex<previewRows;rowIndex++)
                         {
-                            string sourceHeader=destinationSelections[field.Key];
-                            previewRow[field.Title]=sourceHeader.Length==0?"":Convert.ToString(sourceRow[sourceHeader],CultureInfo.InvariantCulture);
+                            DataRow sourceRow=sourceSnapshot.Rows[rowIndex];
+                            DataRow previewRow=resultTable.NewRow();
+                            foreach(var field in schema.Fields)
+                            {
+                                string sourceHeader=destinationSelections[field.Key];
+                                previewRow[field.Title]=sourceHeader.Length==0?"":Convert.ToString(sourceRow[sourceHeader],CultureInfo.InvariantCulture);
+                            }
+                            resultTable.Rows.Add(previewRow);
                         }
-                        mappedPreview.Rows.Add(previewRow);
-                    }
+                        return resultTable;
+                    });
+                    if(request!=previewGeneration||!ReferenceEquals(sourceSnapshot,source))return;
                     result.ItemsSource=mappedPreview.DefaultView;
-                    message.Text="پیش‌نمایش نگاشت فوراً به‌روز شد؛ "+source.Rows.Count+" ردیف. فیلدهای الزامی: "+string.Join("، ",schema.Fields.Where(f=>f.Required).Select(f=>f.Title));
+                    stage.IsEnabled=true;
+                    string displayNote=previewLimitNotice(sourceSnapshot.Rows.Count);
+                    message.Text="پیش‌نمایش نگاشت به‌روز شد: "+mappedPreview.Rows.Count+" ردیف. "+displayNote+" فیلدهای الزامی: "+
+                        string.Join("، ",schema.Fields.Where(f=>f.Required).Select(f=>f.Title));
                 }
-                catch(Exception ex){result.ItemsSource=null;message.Text=ex.Message;}
+                catch(Exception ex)
+                {
+                    if(request!=previewGeneration)return;
+                    result.ItemsSource=null;message.Text=ex.Message;
+                }
+            };
+            mappedPreviewTimer.Tick+=async(sender,args)=>
+            {
+                mappedPreviewTimer.Stop();
+                if(mappedPreviewWork!=null&&!mappedPreviewWork.IsCompleted)
+                {
+                    mappedPreviewTimer.Start();
+                    return;
+                }
+                mappedPreviewWork=updateMappedPreview();
+                await mappedPreviewWork;
             };
             Action map=()=>
             {
@@ -1271,26 +1347,31 @@ namespace MazandashtInvoiceStudio
                     line.Children.Add(new TextBlock {Text=field.Title+(field.Required?" · الزامی":""),TextTrimming=TextTrimming.CharacterEllipsis});
                     string selectedSource=preserveSelections&&previousSelections.ContainsKey(field.Key)?previousSelections[field.Key]:fixedSelections[field.Key];
                     var box=new ComboBox {ItemsSource=sourceChoices,DisplayMemberPath=nameof(CatalogField.Title),SelectedValuePath=nameof(CatalogField.Key),SelectedValue=selectedSource,MinWidth=235};
-                    box.SelectionChanged+=(sender,args)=>{if(source!=null){invalidate();updateMappedPreview();}};
+                    box.SelectionChanged+=(sender,args)=>{if(source!=null)scheduleMappedPreview();};
                     line.Children.Add(box);mapping.Children.Add(line);maps[field.Key]=box;
                 }
                 mappingSignature=signature;
-                raw.ItemsSource=source.DefaultView;raw.Visibility=Visibility.Visible;
-                updateMappedPreview();
+                raw.ItemsSource=ImportPreviewRows.FirstRows(source).DefaultView;raw.Visibility=Visibility.Visible;
+                mappedPreviewTimer.Stop();
+                mappedPreviewTimer.Start();
             };
-            Func<ImportRequest> current=()=>
+            Func<Task<ImportRequest>> current=()=>
             {
                 if(source==null)throw new InvalidOperationException("ابتدا فایل را بخوانید.");
+                DataTable sourceSnapshot=source;
                 var schema=(CatalogSchema)group.SelectedItem;var request=new ImportRequest {Entity=schema.Key,Policy=mode()};
                 var destinationSelections=maps.ToDictionary(item=>item.Key,item=>item.Value.SelectedValue==null?"":Convert.ToString(item.Value.SelectedValue),StringComparer.Ordinal);
-                Dictionary<string,string> sourceMapping=FixedImportColumnMapping.ToSourceDestinations(source,destinationSelections,"");
+                Dictionary<string,string> sourceMapping=FixedImportColumnMapping.ToSourceDestinations(sourceSnapshot,destinationSelections,"");
                 foreach(var field in sourceMapping.Where(pair=>pair.Value.Length>0))request.Mapping[field.Key]=field.Value;
                 foreach(var f in schema.Fields.Where(f=>f.Required))if(!request.Mapping.Values.Contains(f.Key))throw new FormatException("ستون الزامی نگاشت نشده: "+f.Title);
-                request.Data=CatalogWorkbook.MappedData(source,request.Mapping);return request;
+                // Keep the original source table in the queue. The import services read exact
+                // mapped numeric cells from RawNumbers when available instead of copying every cell.
+                request.Data=sourceSnapshot;
+                return Task.FromResult(request);
             };
             Func<Task> read=async()=>
             {
-                if(file==null || reading)return;reading=true;root.IsEnabled=false;invalidate();message.Text="در حال خواندن جدول…";
+                if(file==null || reading)return;reading=true;root.IsHitTestVisible=false;invalidate();message.Text="در حال خواندن جدول…";
                 string selectedSheet=Convert.ToString(sheet.SelectedItem);char sep=delimiter.SelectedIndex==1?';':delimiter.SelectedIndex==2?'\t':',';bool hasHeader=header.IsChecked==true;bool formulas=evaluateFormulas.IsChecked==true;string enc=encoding.SelectedIndex==1?"windows-1256":"utf-8";
                 try
                 {
@@ -1299,13 +1380,19 @@ namespace MazandashtInvoiceStudio
                     message.Text=source.Rows.Count+" ردیف خوانده شد. "+message.Text;
                 }
                 catch(Exception ex){source=null;raw.ItemsSource=null;mapping.Children.Clear();maps.Clear();message.Text=ex.Message;}
-                finally{reading=false;root.IsEnabled=true;}
+                finally{reading=false;root.IsHitTestVisible=true;}
             };
             Func<string,Task> selectFile=async path=>
             {
                 invalidate();source=null;raw.ItemsSource=null;raw.Visibility=Visibility.Collapsed;mapping.Children.Clear();maps.Clear();file=path;
-                try{reading=true;var sheets=CatalogTransfer.Worksheets(file);sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;reading=false;await read();}
-                catch(Exception ex){reading=false;message.Text=ex.Message;}
+                try
+                {
+                    reading=true;root.IsHitTestVisible=false;message.Text="در حال خواندن ساختار فایل…";
+                    var sheets=await Task.Run(()=>CatalogTransfer.Worksheets(file));
+                    sheet.ItemsSource=sheets;sheet.SelectedIndex=sheets.Length>0?0:-1;sheet.Visibility=sheets.Length>0?Visibility.Visible:Visibility.Collapsed;
+                    reading=false;root.IsHitTestVisible=true;await read();
+                }
+                catch(Exception ex){reading=false;root.IsHitTestVisible=true;message.Text=ex.Message;}
             };
             root.Tag=selectFile;
             open.Click+=async(sender,args)=>
@@ -1315,24 +1402,57 @@ namespace MazandashtInvoiceStudio
             delimiter.SelectionChanged+=async(sender,args)=>await read();encoding.SelectionChanged+=async(sender,args)=>await read();header.Checked+=async(sender,args)=>await read();header.Unchecked+=async(sender,args)=>await read();
             evaluateFormulas.Checked+=async(sender,args)=>await read();evaluateFormulas.Unchecked+=async(sender,args)=>await read();skip.LostFocus+=async(sender,args)=>await read();skip.TextChanged+=(sender,args)=>{source=null;invalidate();};
             sheet.SelectionChanged+=async(sender,args)=>{if(!reading)await read();};group.SelectionChanged+=(sender,args)=>map();
-            policy.SelectionChanged+=(sender,args)=>{invalidate();updateMappedPreview();};currency.SelectionChanged+=(sender,args)=>{invalidate();updateMappedPreview();};
-            stage.Click+=(sender,args)=>
+            policy.SelectionChanged+=(sender,args)=>scheduleMappedPreview();currency.SelectionChanged+=(sender,args)=>scheduleMappedPreview();
+            stage.Click+=async(sender,args)=>
             {
-                try{var request=current();string identity=StagedImport.Identity(file,Convert.ToString(sheet.SelectedItem),request);if(queue.Any(q=>q.Fingerprint==identity))throw new InvalidOperationException("همین شیت و نگاشت در صف وجود دارد؛ برای اصلاح، مورد قبلی را حذف کنید.");queue.Add(new StagedImport {Fingerprint=identity,Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";}
+                if(reading)return;
+                root.IsHitTestVisible=false;
+                message.Text="در حال آماده‌سازی داده‌های نگاشت‌شده برای صف…";
+                try
+                {
+                    var request=await current();
+                    string identity=StagedImport.Identity(file,Convert.ToString(sheet.SelectedItem),request);
+                    if(queue.Any(q=>q.Fingerprint==identity))throw new InvalidOperationException("همین شیت و نگاشت در صف وجود دارد؛ برای اصلاح، مورد قبلی را حذف کنید.");
+                    queue.Add(new StagedImport {Fingerprint=identity,Request=request,Description=Path.GetFileName(file)+" / "+Convert.ToString(sheet.SelectedItem)+" → "+((CatalogSchema)group.SelectedItem).Title+" · "+request.Data.Rows.Count+" ردیف"});
+                    invalidate();message.Text="به صف افزوده شد؛ برای نگاشت شیت دیگر، شیت یا فایل بعدی را انتخاب کنید.";
+                }
                 catch(Exception ex){message.Text=ex.Message;}
+                finally{root.IsHitTestVisible=true;}
             };
-            remove.Click+=(sender,args)=>{if(queued.SelectedItem is StagedImport item)queue.Remove(item);invalidate();};clear.Click+=(sender,args)=>{queue.Clear();invalidate();};
+            remove.Click+=(sender,args)=>{if(queued.SelectedItem is StagedImport item)queue.Remove(item);scheduleMappedPreview();};clear.Click+=(sender,args)=>{queue.Clear();scheduleMappedPreview();};
             run.Click+=async(sender,args)=>
             {
-                root.IsEnabled=false;invalidate();
+                root.IsHitTestVisible=false;invalidate();
                 try
                 {
                     var batch=queue.Select(q=>q.Request).ToList();if(batch.Count==0)throw new InvalidOperationException("ابتدا نگاشت را به صف اضافه کنید.");
-                    if(financial){string unit=Convert.ToString(currency.SelectedItem);financialPlan=await Task.Run(()=>FinancialImport.Prepare(batch,unit));result.ItemsSource=financialPlan.Preview.DefaultView;message.Text=financialPlan.HasErrors?"خطاهای صف را اصلاح کنید؛ هیچ موردی قابل ثبت نیست.":financialPlan.Keys.Count+" ثبت جدید؛ هر ردیف نگاشت‌شدهٔ فاکتور یک پیش‌نویس مستقل است. شماره‌های تکراری خودکار گروه‌بندی نمی‌شوند. پرداخت‌های تأییدشده بر مانده اثر می‌گذارند.";apply.IsEnabled=!financialPlan.HasErrors&&financialPlan.Keys.Count>0;}
-                    else{plan=await Task.Run(()=>CatalogTransfer.Prepare(batch));result.ItemsSource=plan.Preview.DefaultView;message.Text=Summary(plan);apply.IsEnabled=!plan.HasErrors&&plan.Changes.Count>0;}
+                    if(financial)
+                    {
+                        string unit=Convert.ToString(currency.SelectedItem);
+                        financialPlan=await Task.Run(()=>FinancialImport.Prepare(batch,unit));
+                        result.ItemsSource=ImportPreviewRows.FirstRows(financialPlan.Preview).DefaultView;
+                        message.Text=(financialPlan.HasErrors
+                            ?"خطا در "+PersianText.Digits(financialPlan.ErrorRows.ToString(CultureInfo.InvariantCulture))+" ردیف صف؛ فایل یا نگاشت را اصلاح کنید؛ هیچ موردی قابل ثبت نیست."+
+                                (financialPlan.ErrorExamples.Count>0?" نمونه خطاها: "+string.Join(" | ",financialPlan.ErrorExamples):"")+
+                                (financialPlan.ErrorExamplesBeyondPreview.Count>0
+                                    ?" | خطا پس از محدودهٔ پیش‌نمایش نیز وجود دارد"+
+                                        (financialPlan.ErrorExamplesBeyondPreview.Except(financialPlan.ErrorExamples,StringComparer.Ordinal).Any()
+                                            ?": "+string.Join(" | ",financialPlan.ErrorExamplesBeyondPreview.Except(financialPlan.ErrorExamples,StringComparer.Ordinal))
+                                            :".")
+                                    :"")
+                            :financialPlan.Keys.Count+" ثبت جدید؛ هر ردیف نگاشت‌شدهٔ فاکتور یک پیش‌نویس مستقل است. شماره‌های تکراری خودکار گروه‌بندی نمی‌شوند. پرداخت‌های تأییدشده بر مانده اثر می‌گذارند.")+previewLimitNotice(financialPlan.PreviewRowCount);
+                        apply.IsEnabled=!financialPlan.HasErrors&&financialPlan.Keys.Count>0;
+                    }
+                    else
+                    {
+                        plan=await Task.Run(()=>CatalogTransfer.Prepare(batch));
+                        result.ItemsSource=ImportPreviewRows.FirstRows(plan.Preview).DefaultView;
+                        message.Text=Summary(plan)+previewLimitNotice(plan.PreviewRowCount);
+                        apply.IsEnabled=!plan.HasErrors&&plan.Changes.Count>0;
+                    }
                 }
                 catch(Exception ex){message.Text=ex.Message;}
-                finally{root.IsEnabled=true;}
+                finally{root.IsHitTestVisible=true;}
             };
             apply.Click+=async(sender,args)=>
             {
@@ -1349,9 +1469,9 @@ namespace MazandashtInvoiceStudio
             };
             package.Click+=async(sender,args)=>
             {
-                var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx"};if(dialog.ShowDialog(this)!=true)return;invalidate();root.IsEnabled=false;
+                var dialog=new OpenFileDialog {Filter="بسته اطلاعات پایه|*.xlsx"};if(dialog.ShowDialog(this)!=true)return;invalidate();root.IsHitTestVisible=false;
                 try{string path=dialog.FileName,selectedPolicy=mode();bool formulas=evaluateFormulas.IsChecked==true;var batch=await Task.Run(()=>CatalogTransfer.ReadPackage(path,selectedPolicy,formulas));foreach(var request in batch)queue.Add(new StagedImport{Request=request,Description=Path.GetFileName(path)+" → "+CatalogTransfer.Schema(request.Entity).Title+" · "+request.Data.Rows.Count+" ردیف"});message.Text="شیت‌های بسته به صف اضافه شدند؛ پیش‌نمایش را بسازید.";}
-                catch(Exception ex){message.Text=ex.Message;}finally{root.IsEnabled=true;}
+                catch(Exception ex){message.Text=ex.Message;}finally{root.IsHitTestVisible=true;}
             };
             template.Click+=(sender,args)=>
             {
@@ -1378,10 +1498,11 @@ namespace MazandashtInvoiceStudio
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
             public bool IsDraft {get;set;}
+            public bool CanEdit {get;set;}
             public bool IsDirty {get;private set;}
             public bool HasSettlementImage {get;set;}
-            public bool CanEnterAmount=>IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
-            public bool CanManageSettlement=>!IsDraft&&OperationDisplay=="فروش";
+            public bool CanEnterAmount=>CanEdit&&IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
+            public bool CanManageSettlement=>CanEdit&&!IsDraft&&OperationDisplay=="فروش";
             public string SettlementEvidenceLabel=>HasSettlementImage?"صافی + عکس":"صافی";
             public string StatusDisplay=>IsDraft?"آمادهٔ ورود":WorkflowStatus;
             internal void MarkClean()=>IsDirty=false;

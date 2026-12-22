@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Data.SQLite;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -14,11 +15,15 @@ namespace MazandashtInvoiceStudio
 {
     public partial class App : Application
     {
+        private static bool selfTestProgressEnabled;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             bool upgradeFromV08=e.Args.Any(x=>string.Equals(x,"--upgrade-check-v08",StringComparison.OrdinalIgnoreCase));
             bool upgradeCheck=upgradeFromV08 || e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
             bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
+            selfTestProgressEnabled=selfTest;
+            if (selfTest) EnsureIsolatedSelfTestDataDirectory();
             System.Windows.Media.RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
             RuntimeDiagnostics.Install(this,selfTest);
             base.OnStartup(e);
@@ -58,6 +63,7 @@ namespace MazandashtInvoiceStudio
             {
                 if (selfTest)
                 {
+                    SetSmokeProgress("self-test exception: "+ex.GetType().Name+": "+ex.Message);
                     Directory.CreateDirectory(Database.DataDirectory);
                     string failurePath=Path.Combine(Database.DataDirectory,"self-test-failure.txt");
                     if(File.Exists(failurePath))File.AppendAllText(failurePath,Environment.NewLine+"--- Smoke runner failure ---"+Environment.NewLine+ex);
@@ -77,14 +83,57 @@ namespace MazandashtInvoiceStudio
             }
         }
 
+        private static void EnsureIsolatedSelfTestDataDirectory()
+        {
+            string configured = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string normalDataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Mazandasht", "InvoiceStudio");
+            bool pointsAtNormalData = false;
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                try
+                {
+                    pointsAtNormalData = string.Equals(Path.GetFullPath(configured).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        Path.GetFullPath(normalDataDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                        StringComparison.OrdinalIgnoreCase);
+                }
+                catch { pointsAtNormalData = true; }
+            }
+
+            if (string.IsNullOrWhiteSpace(configured) || pointsAtNormalData)
+            {
+                string isolated = Path.Combine(Path.GetTempPath(), "MindMazan-SelfTest-" + Guid.NewGuid().ToString("N"));
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", isolated);
+            }
+        }
+
+        private static void AssertSelfTestDataIsolation()
+        {
+            string isolated = Path.GetFullPath(Database.DataDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string normal = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Mazandasht", "InvoiceStudio")).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(isolated, normal, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Self-test refused to run against the normal user database; choose an isolated MAZAN_INVOICE_DATA_DIR.");
+        }
+
+        private static bool IsInsideDirectory(string path, string directory)
+        {
+            string root = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            string candidate = Path.GetFullPath(path);
+            return candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+
         internal static void SetSmokeProgress(string phase)
         {
+            if(!selfTestProgressEnabled)return;
             try{File.WriteAllText(Path.Combine(Database.DataDirectory,"self-test-progress.txt"),DateTime.UtcNow.ToString("o")+" "+phase+Environment.NewLine);}catch{}
         }
 
         private static void RunSmokeTest()
         {
-            SetSmokeProgress("self-test started");
+            AssertSelfTestDataIsolation();
+            SetSmokeProgress("self-test started; isolated database/archive path verified");
             decimal parsed;
             if (!LocalizedNumberParser.TryParseDecimal("۱٬۲۳۴٫۵۶", out parsed) || parsed != 1234.56m)
                 throw new InvalidOperationException("Localized number parser smoke test failed.");
@@ -155,20 +204,29 @@ namespace MazandashtInvoiceStudio
                 exactLoaded.Lines[0].Price != 0.1m || exactLoaded.Lines[0].Amount != 0.02m)
                 throw new InvalidOperationException("Exact decimal SQLite persistence smoke test failed.");
 
+            string smokeDataDirectory = Database.DataDirectory;
             string backup = DatabaseBackupService.CreateBackup(
-                Path.Combine(Database.DataDirectory, "ci-smoke-backup.db"));
+                Path.Combine(smokeDataDirectory, "ci-smoke-backup.db"));
+            if (!IsInsideDirectory(backup, smokeDataDirectory))
+                throw new InvalidOperationException("The backup/restore smoke test escaped its isolated data directory.");
             DatabaseBackupService.RestoreBackup(backup, true);
             loaded = Database.LoadInvoiceByUid(invoice.Uid);
             exactLoaded = Database.LoadInvoiceByUid(exactInvoice.Uid);
             if (loaded == null || exactLoaded == null || exactLoaded.Lines[0].Amount != 0.02m)
                 throw new InvalidOperationException("SQLite backup/restore smoke test failed.");
+            string[] restoreSafetyCopies = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeRestore-*.db");
+            if (restoreSafetyCopies.Length == 0 || restoreSafetyCopies.Any(path => !IsInsideDirectory(path, smokeDataDirectory)))
+                throw new InvalidOperationException("Restore did not keep its safety copy inside the isolated test directory.");
 
+            string isolatedExcelPath = ExcelArchive.EffectivePath;
+            if (!IsInsideDirectory(isolatedExcelPath, smokeDataDirectory))
+                throw new InvalidOperationException("The Excel archive smoke test escaped its isolated data directory.");
             ExcelArchive.Upsert(loaded);
-            if (!File.Exists(ExcelArchive.EffectivePath))
+            if (!File.Exists(isolatedExcelPath))
                 throw new InvalidOperationException("Excel archive creation smoke test failed.");
 
             int count = ExcelArchive.RebuildAll();
-            if (count != 2)
+            if (count != 2 || !File.Exists(isolatedExcelPath))
                 throw new InvalidOperationException("Excel archive rebuild smoke test failed.");
 
             SetSmokeProgress("database/archive smoke complete; print document smoke starting");
@@ -205,15 +263,20 @@ namespace MazandashtInvoiceStudio
             RunLegacyMigrationSmokeTest();
             foreach(var smoke in new Action[]
             {
-                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
+                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
                 FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
                 BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
-                MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run
+                MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
+                SalesProductReportUpgradeSmoke.Run,SalesProductReportSmoke.Run
             })
             {
                 SetSmokeProgress("service smoke: "+smoke.Method.DeclaringType.Name);
                 smoke();
             }
+            SetSmokeProgress("full-screen login and DPAPI remembered-credentials smoke");
+            RunLoginWindowSmoke();
+            SetSmokeProgress("private HTTPS remote-dashboard smoke with isolated synthetic accounts and invoices");
+            RemoteDashboardSmoke.Run();
             SetSmokeProgress("creating main window");
             var ui=new MainWindow();ui.Show();ui.Activate();
             var uiSmokes=new System.Collections.Generic.KeyValuePair<string,Action>[]
@@ -231,10 +294,116 @@ namespace MazandashtInvoiceStudio
                 new System.Collections.Generic.KeyValuePair<string,Action>("miscellaneous purchase window",ui.RunMiscPurchaseWindowSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("visual profiles",ui.RunVisualProfilesSmoke),
                 new System.Collections.Generic.KeyValuePair<string,Action>("MindMazan about",ui.RunMindMazanAboutSmoke),
-                new System.Collections.Generic.KeyValuePair<string,Action>("gallery",ui.RunGallery)
+                new System.Collections.Generic.KeyValuePair<string,Action>("gallery",ui.RunGallery),
+                new System.Collections.Generic.KeyValuePair<string,Action>("sales product grade packaging report",ui.RunSalesProductReportSmoke),
+                new System.Collections.Generic.KeyValuePair<string,Action>("save and exit",ui.RunWindowActionsSmoke)
             };
             foreach(var smoke in uiSmokes){SetSmokeProgress("UI smoke: "+smoke.Key);smoke.Value();}
             SetSmokeProgress("closing main window");ui.Close();SetSmokeProgress("self-test complete");
+        }
+
+        private static void RunLoginWindowSmoke()
+        {
+            string originalDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string originalSkipCatalog = Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG");
+            AuthenticatedUserSession originalSession = UserSecurityService.CurrentSession;
+            Window originalMainWindow = Application.Current?.MainWindow;
+            string fixture = Path.Combine(Path.GetTempPath(), "Mazan-Login-Window-Smoke-" + Guid.NewGuid().ToString("N"));
+            UserLoginWindow login = null;
+            UserLoginWindow firstRunLogin = null;
+            Directory.CreateDirectory(fixture);
+            try
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", fixture);
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
+                Database.Initialize();
+                UserSecurityService.Initialize();
+                const string smokePassword = "LoginSmoke123!";
+                if (UserSecurityService.UserCount() != 0)
+                    throw new InvalidOperationException("The first-run login smoke fixture unexpectedly contains a local user.");
+                AuthenticatedUserSession sessionBeforeFirstRunWindow = UserSecurityService.CurrentSession;
+                firstRunLogin = new UserLoginWindow();
+                CheckBox firstRunRemember = FindLoginElement<CheckBox>(firstRunLogin, "RememberLoginCredentialsCheck");
+                TextBox firstRunUsername = FindLoginElement<TextBox>(firstRunLogin, "LocalLoginUsername");
+                if (firstRunRemember == null || firstRunRemember.IsChecked != false ||
+                    firstRunUsername == null || !firstRunUsername.IsReadOnly ||
+                    !ReferenceEquals(sessionBeforeFirstRunWindow, UserSecurityService.CurrentSession))
+                    throw new InvalidOperationException("First-administrator setup did not default to opt-out without changing the current session.");
+                LoginPreference.ApplyRememberedCredentials(firstRunRemember.IsChecked == true,
+                    UserSecurityService.DeveloperAdministratorUsername, smokePassword);
+                if (!string.IsNullOrWhiteSpace(LoginPreference.LoadRememberedUsername()) ||
+                    !string.IsNullOrWhiteSpace(LoginPreference.LoadRememberedPassword()))
+                    throw new InvalidOperationException("First-run opt-out retained a remembered username or password.");
+                firstRunRemember.IsChecked = true;
+                LoginPreference.ApplyRememberedCredentials(firstRunRemember.IsChecked == true,
+                    UserSecurityService.DeveloperAdministratorUsername, smokePassword);
+                if (LoginPreference.LoadRememberedUsername() != UserSecurityService.DeveloperAdministratorUsername ||
+                    LoginPreference.LoadRememberedPassword() != smokePassword)
+                    throw new InvalidOperationException("First-run opt-in did not persist the selected credentials.");
+                firstRunRemember.IsChecked = false;
+                LoginPreference.ApplyRememberedCredentials(firstRunRemember.IsChecked == true,
+                    UserSecurityService.DeveloperAdministratorUsername, smokePassword);
+                if (!string.IsNullOrWhiteSpace(LoginPreference.LoadRememberedUsername()) ||
+                    !string.IsNullOrWhiteSpace(LoginPreference.LoadRememberedPassword()))
+                    throw new InvalidOperationException("Disabling first-run credential remembering did not clear both values.");
+                firstRunLogin.Close();
+                firstRunLogin = null;
+
+                UserSecurityService.CreateFirstAdministrator(
+                    UserSecurityService.DeveloperAdministratorUsername,
+                    UserSecurityService.DeveloperAdministratorDisplayName,
+                    smokePassword);
+                LoginPreference.SaveRememberedCredentials(UserSecurityService.DeveloperAdministratorUsername, smokePassword);
+                AuthenticatedUserSession sessionBeforeLoginWindow = UserSecurityService.CurrentSession;
+
+                login = new UserLoginWindow();
+                TextBox username = FindLoginElement<TextBox>(login, "LocalLoginUsername");
+                PasswordBox password = FindLoginElement<PasswordBox>(login, "LocalLoginPassword");
+                CheckBox remember = FindLoginElement<CheckBox>(login, "RememberLoginCredentialsCheck");
+                Grid shell = FindLoginElement<Grid>(login, "LocalLoginShell");
+                Grid brand = FindLoginElement<Grid>(login, "LocalLoginBrandPanel");
+                string protectedPassword = Database.GetSetting(LoginPreference.ProtectedPasswordSettingKey, "");
+                if (login.WindowState != WindowState.Maximized || login.WindowStyle != WindowStyle.None ||
+                    login.ResizeMode != ResizeMode.NoResize || login.FlowDirection != FlowDirection.RightToLeft)
+                    throw new InvalidOperationException("The local-login page is not full-screen, borderless and right-to-left.");
+                if (shell == null || shell.ColumnDefinitions.Count != 2 || brand == null || shell.ColumnDefinitions[1].Width.GridUnitType != GridUnitType.Star)
+                    throw new InvalidOperationException("The full-screen login shell does not have its responsive branded split layout.");
+                if (username == null || username.Text != UserSecurityService.DeveloperAdministratorUsername || remember?.IsChecked != true ||
+                    password == null || password.Password != smokePassword || LoginPreference.LoadRememberedPassword() != smokePassword ||
+                    !ReferenceEquals(sessionBeforeLoginWindow, UserSecurityService.CurrentSession))
+                    throw new InvalidOperationException("The login page did not restore the opted-in credentials without automatically changing the login session.");
+                if (string.IsNullOrWhiteSpace(protectedPassword) || protectedPassword == smokePassword ||
+                    protectedPassword.IndexOf(smokePassword, StringComparison.Ordinal) >= 0 || Convert.FromBase64String(protectedPassword).Length == 0)
+                    throw new InvalidOperationException("The remembered password is missing or was not stored as a protected DPAPI blob.");
+                LoginPreference.ClearRememberedCredentials();
+                if (!string.IsNullOrWhiteSpace(LoginPreference.LoadRememberedUsername()) ||
+                    !string.IsNullOrWhiteSpace(Database.GetSetting(LoginPreference.ProtectedPasswordSettingKey, "")))
+                    throw new InvalidOperationException("Opting out did not clear the remembered username and protected password.");
+            }
+            finally
+            {
+                try { firstRunLogin?.Close(); } catch { }
+                try { login?.Close(); } catch { }
+                if (Application.Current != null) Application.Current.MainWindow = originalMainWindow;
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", originalDirectory);
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", originalSkipCatalog);
+                try { Database.Initialize(); UserSecurityService.Initialize(); } catch { }
+                if (originalSession != null) UserSecurityService.ActivateSession(originalSession);
+                else UserSecurityService.ClearSession();
+                try { if (Directory.Exists(fixture)) Directory.Delete(fixture, true); } catch { }
+            }
+        }
+
+        private static T FindLoginElement<T>(DependencyObject root, string name) where T : FrameworkElement
+        {
+            if (root is T match && string.Equals(match.Name, name, StringComparison.Ordinal)) return match;
+            foreach (object child in LogicalTreeHelper.GetChildren(root))
+                if (child is DependencyObject dependency)
+                {
+                    T found = FindLoginElement<T>(dependency, name);
+                    if (found != null) return found;
+                }
+            return null;
         }
 
         private static void RunPolicyMigrationRollback()

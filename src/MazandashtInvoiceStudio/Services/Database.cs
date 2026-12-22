@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     public static class Database
     {
-        internal const int CurrentSchemaVersion = EmployeeDirectoryUpgrade.Version;
+        internal const int CurrentSchemaVersion = OperationalRegisterUpgrade.Version;
 
         public static string DataDirectory
         {
@@ -161,6 +161,9 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             BasketLedgerUpgrade.Migrate();
             MiscellaneousPurchaseUpgrade.Migrate();
             EmployeeDirectoryUpgrade.Migrate();
+            SalesProductReportUpgrade.Migrate();
+            BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
             Seed("IssuerName", "مازندشت");
@@ -405,19 +408,38 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
         private static void SaveInvoice(Invoice invoice, SQLiteConnection suppliedConnection, SQLiteTransaction suppliedTransaction, bool allowWeighbridgeUnlink)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            UserSecurityService.Demand(AppPermission.EditInvoices);
+            // A linked invoice save or explicit unlink also changes the source weighbridge ledger.
+            bool touchesWeighbridge = allowWeighbridgeUnlink;
+            if (!touchesWeighbridge)
+                foreach (InvoiceLine line in invoice.Lines)
+                    if (line != null && !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId))
+                    {
+                        touchesWeighbridge = true;
+                        break;
+                    }
+            if (touchesWeighbridge) UserSecurityService.Demand(AppPermission.EditWeighbridgeLedger);
             if (string.IsNullOrWhiteSpace(invoice.Uid)) throw new InvalidOperationException("شناسه یکتای فاکتور الزامی است.");
             if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber)) throw new InvalidOperationException("شماره فاکتور الزامی است.");
-            foreach(var payment in invoice.Payments)payment.Validate();
+            // Catalog pair compatibility is deliberately rechecked for every status just below.
+            bool isDraft=string.Equals(invoice.Status,"پیش‌نویس",StringComparison.Ordinal);
+            if(!isDraft)foreach(var payment in invoice.Payments)payment.Validate();
             invoice.ApplyRounding();
-            var checkedFinancial=invoice.Financial;
             var calculations=new System.Collections.Generic.List<Core.InvoiceLineCalculationResult>();
             foreach(var row in invoice.Lines)
             {
-                if(!string.IsNullOrWhiteSpace(row.CalculationError))throw new InvalidOperationException(row.CalculationError);
                 if(row.CargoId.HasValue && (!row.BasketId.HasValue || !Catalog.IsAllowed(row.CargoId.Value,row.BasketId.Value)))throw new InvalidOperationException("سبد برای نوع بار مجاز نیست.");
+                if((row.GradeSnapshot??"").Length>120 || (row.CargoNameSnapshot??"").Length>200)
+                    throw new InvalidOperationException("نام گرید حداکثر ۱۲۰ و نوع محصول حداکثر ۲۰۰ نویسه باشد.");
+                if(isDraft)continue;
+                if(!string.IsNullOrWhiteSpace(row.CalculationError))throw new InvalidOperationException(row.CalculationError);
                 calculations.Add(Core.InvoiceCalculationEngine.Calculate(new Core.InvoiceLineCalculationInput {IncludeDecimals=invoice.Options.CalculateDecimals,GrossWeightKg=row.GrossWeight,BasketCount=row.BasketCount,TarePerBasketKg=row.TarePerBasket,LossPercent=row.LossPercent,AbsoluteLossKg=row.AbsoluteLossKg,UnitPrice=row.Price},row.RoundingStep,row.RoundingDirectionSnapshot=="up"?Core.WeightRoundingDirection.Up:row.RoundingDirectionSnapshot=="down"?Core.WeightRoundingDirection.Down:Core.WeightRoundingDirection.Nearest));
             }
-            Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,invoice.Financial.Extra+invoice.Financial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
+            if(!isDraft)
+            {
+                var checkedFinancial=invoice.Financial;
+                Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,checkedFinancial.Extra+checkedFinancial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
+            }
             var previousWeighbridgeSnapshots = new List<Tuple<InvoiceLine, string, string>>();
             foreach (InvoiceLine row in invoice.Lines)
                 previousWeighbridgeSnapshots.Add(Tuple.Create(row, row.WeighbridgePayloadHashSnapshot, row.WeighbridgeInvoiceUidSnapshot));
@@ -496,15 +518,26 @@ VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone
                 Execute(connection,transaction,"UPDATE Invoices SET OptionsJson=@o WHERE Uid=@u",("@o",invoice.Options.ToJson()),("@u",invoice.Uid));
                 Execute(connection, transaction, "DELETE FROM InvoiceLines WHERE InvoiceUid=@uid", ("@uid", invoice.Uid));
                 int order = 0;
+                var lineUids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var line in invoice.Lines)
                 {
-                    if (string.IsNullOrWhiteSpace(line.ProductName)) continue;
-                    if (!string.IsNullOrWhiteSpace(line.CalculationError))
+                    bool hasDraftContent = !string.IsNullOrWhiteSpace(line.ProductName) || !string.IsNullOrWhiteSpace(line.BasketName) ||
+                        !string.IsNullOrWhiteSpace(line.CargoNameSnapshot) || !string.IsNullOrWhiteSpace(line.GradeSnapshot) ||
+                        line.CargoId.HasValue || line.BasketId.HasValue || line.BasketCount != 0 || line.GrossWeight != 0m ||
+                        line.TarePerBasket != 0m || line.LossPercent != 0m || line.Price != 0m;
+                    if (isDraft ? !hasDraftContent : string.IsNullOrWhiteSpace(line.ProductName)) continue;
+                    if (!isDraft && !string.IsNullOrWhiteSpace(line.CalculationError))
                         throw new InvalidOperationException(line.CalculationError);
+                    if (string.IsNullOrWhiteSpace(line.LineUid) || !lineUids.Add(line.LineUid))
+                    {
+                        do { line.LineUid = Guid.NewGuid().ToString("N"); }
+                        while (!lineUids.Add(line.LineUid));
+                    }
 
                     Execute(connection, transaction,
-@"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact,CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact,WeighbridgeRecordId)
-VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact,@cargoId,@basketId,@stepSnapshot,@directionSnapshot,@absoluteLoss,@weighbridgeRecordId)",
+@"INSERT INTO InvoiceLines(InvoiceUid,SortOrder,ProductName,BasketName,BasketCount,GrossWeight,TarePerBasket,LossPercent,NetWeight,BillableNetWeight,Price,Amount,GrossWeightExact,TarePerBasketExact,LossPercentExact,NetWeightExact,BillableNetWeightExact,PriceExact,AmountExact,CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact,WeighbridgeRecordId,CargoNameSnapshot,GradeSnapshot,LineUid)
+VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@price,@amount,@grossExact,@tareExact,@lossExact,@netExact,@billableExact,@priceExact,@amountExact,@cargoId,@basketId,@stepSnapshot,@directionSnapshot,@absoluteLoss,@weighbridgeRecordId,@cargoNameSnapshot,@gradeSnapshot,@lineUid)",
+
                         ("@uid", invoice.Uid), ("@order", order++), ("@product", line.ProductName),
                         ("@basket", line.BasketName), ("@count", line.BasketCount), ("@gross", line.GrossWeight),
                         ("@tare", line.TarePerBasket), ("@loss", line.LossPercent), ("@net", line.NetWeight),
@@ -515,7 +548,8 @@ VALUES(@uid,@order,@product,@basket,@count,@gross,@tare,@loss,@net,@billable,@pr
                         ("@amountExact", Exact(line.Amount)), ("@cargoId", line.CargoId), ("@basketId",line.BasketId),
                         ("@absoluteLoss",line.AbsoluteLossKg.HasValue?(object)Exact(line.AbsoluteLossKg.Value):DBNull.Value),
                         ("@stepSnapshot",Exact(line.RoundingStep)), ("@directionSnapshot",line.RoundingDirectionSnapshot),
-                        ("@weighbridgeRecordId",string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)?(object)DBNull.Value:line.WeighbridgeRecordId));
+                        ("@weighbridgeRecordId",string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)?(object)DBNull.Value:line.WeighbridgeRecordId),
+                        ("@cargoNameSnapshot",line.CargoNameSnapshot), ("@gradeSnapshot",line.GradeSnapshot), ("@lineUid",line.LineUid));
                 }
 
                 var previousPaymentEvidenceKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -731,7 +765,7 @@ COALESCE(NetWeightExact,CAST(NetWeight AS TEXT)),
 COALESCE(BillableNetWeightExact,CAST(BillableNetWeight AS TEXT)),
 COALESCE(AmountExact,CAST(Amount AS TEXT)),CargoId,BasketId,RoundingStepExact,RoundingDirectionSnapshot,AbsoluteLossExact,WeighbridgeRecordId,
 (SELECT w.PayloadHash FROM WeighbridgeRows w WHERE w.RecordID=InvoiceLines.WeighbridgeRecordId),
-(SELECT w.InvoiceUid FROM WeighbridgeRows w WHERE w.RecordID=InvoiceLines.WeighbridgeRecordId)
+(SELECT w.InvoiceUid FROM WeighbridgeRows w WHERE w.RecordID=InvoiceLines.WeighbridgeRecordId),CargoNameSnapshot,GradeSnapshot,LineUid
 FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                     lines.Parameters.AddWithValue("@uid", uid);
                     using (var reader = lines.ExecuteReader())
@@ -751,7 +785,10 @@ FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder";
                                 BasketId = reader.IsDBNull(11) ? (int?)null : reader.GetInt32(11),
                                 WeighbridgeRecordId = reader.IsDBNull(15) ? "" : reader.GetString(15),
                                 WeighbridgePayloadHashSnapshot = reader.IsDBNull(16) ? null : reader.GetString(16),
-                                WeighbridgeInvoiceUidSnapshot = reader.IsDBNull(17) ? "" : reader.GetString(17)
+                                WeighbridgeInvoiceUidSnapshot = reader.IsDBNull(17) ? "" : reader.GetString(17),
+                                CargoNameSnapshot = reader.IsDBNull(18) ? "" : reader.GetString(18),
+                                GradeSnapshot = reader.IsDBNull(19) ? "" : reader.GetString(19),
+                                LineUid = reader.IsDBNull(20) ? "" : reader.GetString(20)
                             };
                             if(!reader.IsDBNull(14))line.LossWeight=ReadDecimal(reader,14);
                             line.SetRounding(reader.IsDBNull(12) ? invoice.RoundingUnit : ReadDecimal(reader,12),

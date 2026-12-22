@@ -47,7 +47,46 @@ namespace MazandashtInvoiceStudio.Services
                 // Verify a real v6 schema upgrade preserves prior paid amounts, including old cheques.
                 using(var c=Database.Open())using(var q=c.CreateCommand())
                 {
-                    q.CommandText="DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard; DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard; DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard; DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard; DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard; DROP TABLE IF EXISTS MiscPurchaseBankAllocations; DROP TABLE IF EXISTS MiscellaneousPurchasePayments; DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments; DROP TABLE IF EXISTS LocalUserAudit; DROP TABLE IF EXISTS LocalUsers; DROP TABLE IF EXISTS BasketTransactions; ALTER TABLE Payments DROP COLUMN ConfirmationState; DROP INDEX UX_Payments_EvidenceKey; ALTER TABLE Payments DROP COLUMN EvidenceKey; ALTER TABLE Customers DROP COLUMN FirstName; ALTER TABLE Customers DROP COLUMN LastName; ALTER TABLE Customers DROP COLUMN NationalId; ALTER TABLE Customers DROP COLUMN Address; DROP TABLE AccountSequence; ALTER TABLE InvoiceLines DROP COLUMN AbsoluteLossExact; DROP TABLE BankTransactionAllocations; DROP TABLE BankTransactions; DROP TABLE WeighbridgeSettlementLines; DROP TABLE EvidenceAttachments; DROP TABLE FinancialImportKeys; DROP TABLE WeighbridgeRows; DROP TABLE OperationEvents; DELETE FROM SchemaMigrations WHERE Version>=7;";q.ExecuteNonQuery();
+                    q.CommandText = @"
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
+DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
+DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
+DROP TABLE IF EXISTS EmployeeLedgerPayments;
+DROP TABLE IF EXISTS EmployeeWorkEntries;
+DROP TABLE IF EXISTS EmployeeWorkGroups;
+DROP TABLE IF EXISTS EmployeeWorkEvents;
+ALTER TABLE InvoiceLines DROP COLUMN LineUid;
+DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
+DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
+DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
+DROP TABLE IF EXISTS LocalUserAudit;
+DROP TABLE IF EXISTS LocalUsers;
+DROP TABLE IF EXISTS BasketTransactions;
+ALTER TABLE Payments DROP COLUMN ConfirmationState;
+DROP INDEX UX_Payments_EvidenceKey;
+ALTER TABLE Payments DROP COLUMN EvidenceKey;
+ALTER TABLE Customers DROP COLUMN FirstName;
+ALTER TABLE Customers DROP COLUMN LastName;
+ALTER TABLE Customers DROP COLUMN NationalId;
+ALTER TABLE Customers DROP COLUMN Address;
+DROP TABLE AccountSequence;
+ALTER TABLE InvoiceLines DROP COLUMN AbsoluteLossExact;
+DROP TABLE BankTransactionAllocations;
+DROP TABLE BankTransactions;
+DROP TABLE WeighbridgeSettlementLines;
+DROP TABLE EvidenceAttachments;
+DROP TABLE FinancialImportKeys;
+DROP TABLE WeighbridgeRows;
+DROP TABLE OperationEvents;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
+DELETE FROM SchemaMigrations WHERE Version>=7;";
+                    q.ExecuteNonQuery();
                 }
                 Database.Initialize();stored=Database.LoadInvoiceByUid(invoice.Uid);
                 Assert(stored.Paid==600m && stored.Payments.All(p=>p.ConfirmationState=="legacy"),"v7 migration reclassified historical paid amounts.");

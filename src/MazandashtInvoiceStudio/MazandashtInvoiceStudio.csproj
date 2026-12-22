@@ -32,7 +32,7 @@
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
     <PackageReference Include="ClosedXML" Version="0.102.3" />
   </ItemGroup>
-  <ItemGroup><Resource Include="Assets\Logo_MazanDasht.png" /><Resource Include="Assets\MindMazan.ico" /><Resource Include="Assets\MindMazanIcon.png" /><Resource Include="Assets\Fonts\*.ttf" /><Content Include="Assets\Fonts\OFL.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
+  <ItemGroup><Resource Include="Assets\Logo_MazanDasht.png" /><Resource Include="Assets\MindMazan.ico" /><Resource Include="Assets\MindMazanIcon.png" /><Resource Include="Assets\Fonts\*.ttf" /><Content Include="Assets\Fonts\OFL.txt"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content><Content Include="Assets\remote-dashboard.*"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MazandashtInvoiceStudio.Core\MazandashtInvoiceStudio.Core.csproj" />
     <ProjectReference Include="..\MazandashtCalculator\MazandashtCalculator.csproj" ReferenceOutputAssembly="false" />

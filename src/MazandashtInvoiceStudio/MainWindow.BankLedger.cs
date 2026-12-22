@@ -135,6 +135,7 @@ namespace MazandashtInvoiceStudio
                 string backup = BankTransactionLedgerService.Allocate(selected.TransactionId, invoice.Uid, amount);
                 LoadInvoiceBankTransactions();
                 RefreshTotals();
+                MarkInvoiceDraftBaseline(true);
                 ArchiveStatus.Text = "مبلغ از دفتر بانکی به پیش‌نویس پیوند خورد؛ باقیماندهٔ آزاد برای تخصیص بعدی محفوظ است. پشتیبان: " + System.IO.Path.GetFileName(backup);
             }
             catch (Exception ex) { BankTransactionsStatus.Text = ex.Message; }
@@ -152,12 +153,13 @@ namespace MazandashtInvoiceStudio
                 string backup = BankTransactionLedgerService.Unlink(selected.AllocationId, invoice.Uid);
                 LoadInvoiceBankTransactions();
                 RefreshTotals();
+                MarkInvoiceDraftBaseline(true);
                 ArchiveStatus.Text = "پیوند از این پیش‌نویس لغو شد؛ مبلغ دوباره در باقیماندهٔ آزاد تراکنش قرار گرفت. پشتیبان: " + System.IO.Path.GetFileName(backup);
             }
             catch (Exception ex) { BankTransactionsStatus.Text = ex.Message; }
         }
 
-        private FrameworkElement BankLedgerManager()
+        private FrameworkElement BankLedgerManager(string selectedTransactionId = null)
         {
             var root = new DockPanel { Margin = new Thickness(10) };
             var top = new StackPanel();
@@ -263,7 +265,7 @@ namespace MazandashtInvoiceStudio
             AddBankLedgerColumn(grid, "ردیف فایل", "SourceRowNumber", 80);
             AddBankLedgerColumn(grid, "شرح و ستون‌های مکمل", "Description", 260);
             AddBankLedgerColumn(grid, "هشدار واردسازی", "ImportWarnings", 240);
-            string selectedId = "";
+            string selectedId = selectedTransactionId ?? "";
             string selectedUpdatedAt = "";
             decimal selectedAllocatedAmount = 0m;
             string selectedConfirmationState = "";

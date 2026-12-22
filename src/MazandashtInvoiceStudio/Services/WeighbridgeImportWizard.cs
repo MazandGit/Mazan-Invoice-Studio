@@ -207,14 +207,18 @@ namespace MazandashtInvoiceStudio.Services
             AddMetadataColumn(preview, NaturalKeyColumn, typeof(string), "کلید تکرار");
             preview.ExtendedProperties["ImportColumns"] = columns;
             preview.ExtendedProperties["MissingMappings"] = missing.ToArray();
+            int[] sourceRowNumbers = source.ExtendedProperties["SourceRowNumbers"] as int[];
 
             for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
             {
                 DataRow sourceRow = source.Rows[rowIndex];
+                int sourceRowNumber = sourceRowNumbers != null && rowIndex < sourceRowNumbers.Length
+                    ? sourceRowNumbers[rowIndex]
+                    : rowIndex + 1;
                 DataRow targetRow = preview.NewRow();
                 foreach (ImportColumn column in columns)
-                    targetRow[column.PreviewName] = Text(sourceRow[column.SourceHeader]);
-                targetRow[SourceRowColumn] = rowIndex + 1;
+                    targetRow[column.PreviewName] = CatalogWorkbook.MappedText(source, rowIndex, column.SourceHeader, column.TargetKey);
+                targetRow[SourceRowColumn] = sourceRowNumber;
                 targetRow[DuplicateActionColumn] = ChooseDuplicateAction;
                 targetRow[StatusColumn] = "در انتظار بررسی";
                 targetRow[IssuesColumn] = "";

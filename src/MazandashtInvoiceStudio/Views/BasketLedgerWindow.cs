@@ -52,7 +52,7 @@ namespace MazandashtInvoiceStudio.Views
 
         internal DataGrid LedgerGrid => ledgerGrid;
 
-        public BasketLedgerWindow()
+        public BasketLedgerWindow(string selectedTransactionId = null)
         {
             UserSecurityService.Demand(AppPermission.ViewBasketLedger);
             Caption = "دفتر مستقل گردش سبد و صورت‌حساب فروشندگان";
@@ -151,6 +151,9 @@ namespace MazandashtInvoiceStudio.Views
             searchBox.TextChanged += (sender, args) => ApplySearch();
             BeginNewEntry();
             RefreshRows();
+            if (!string.IsNullOrWhiteSpace(selectedTransactionId))
+                ledgerGrid.SelectedItem = allRows.FirstOrDefault(row =>
+                    string.Equals(row.TransactionId, selectedTransactionId, StringComparison.Ordinal));
         }
 
         private FrameworkElement BuildEditor()

@@ -47,11 +47,11 @@ namespace MazandashtInvoiceStudio
                 double workspaceWidth=InvoiceScroll.ActualWidth;
                 SettingsNavButton.Focus();Pump();
                 var navigationStyle=(Style)FindResource("NavigationRailButton");
-                if(NavigationRail.ActualWidth!=72||SettingsNavButton.ActualWidth!=50||InvoiceScroll.ActualWidth!=workspaceWidth||
+                if(NavigationRail.ActualWidth!=72||SettingsNavButton.ActualWidth!=56||InvoiceScroll.ActualWidth!=workspaceWidth||
                     SettingsNavButton.ToolTip==null||!navigationStyle.Triggers.OfType<Trigger>().Any(trigger=>trigger.Property==UIElement.IsMouseOverProperty&&
                         trigger.Setters.OfType<Setter>().Any(setter=>setter.Property==UIElement.EffectProperty)))
                     throw new InvalidOperationException("Navigation must stay compact, preserve the workspace and expose a static hover highlight with a native tooltip.");
-                var image=new RenderTargetBitmap(50,50,96,96,PixelFormats.Pbgra32);image.Render(SettingsNavButton);
+                var image=new RenderTargetBitmap(56,54,96,96,PixelFormats.Pbgra32);image.Render(SettingsNavButton);
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"v110-navigation-rail.png"))){var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));png.Save(output);}
                 SettingsNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(!(InlineContent.Content is TabControl hub)||hub.SelectedIndex!=0)throw new InvalidOperationException("Direct navigation rail activation did not route to the base-data hub.");
@@ -122,7 +122,9 @@ namespace MazandashtInvoiceStudio
                     "; Details="+Convert.ToString(weighReadMessage?.Tag);
                 App.SetSmokeProgress("v1.1: weighbridge table read completed");
                 if(weighReading.IsFaulted)throw weighReading.Exception;
-                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                App.SetSmokeProgress("v1.1: building first weighbridge preview");
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
+                App.SetSmokeProgress("v1.1: first weighbridge preview built; checking duplicate detection");
                 var weighPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
                 if(weighPlan==null||weighPlan.Preview.Rows.Count!=2||!weighPlan.HasErrors||weighPlan.DuplicateRows!=1||commitWeighbridge.IsEnabled)
                 {
@@ -136,8 +138,10 @@ namespace MazandashtInvoiceStudio
                         string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text));
                     throw new InvalidOperationException("Weighbridge wizard failed to map, preview or block an unresolved date/time duplicate. "+details);
                 }
+                App.SetSmokeProgress("v1.1: first weighbridge duplicate checks passed; applying merge action");
                 weighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
-                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
+                App.SetSmokeProgress("v1.1: duplicate merge validation returned; checking resolved preview");
                 var resolvedPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
                 if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!stageWeighbridge.IsEnabled)
                 {
@@ -153,7 +157,7 @@ namespace MazandashtInvoiceStudio
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(importTop.Children.OfType<ListBox>().SingleOrDefault(list=>list.Name=="WeighbridgeImportStagedSheets")?.Items.Count!=1)
                     throw new InvalidOperationException("A validated weighbridge sheet could not be staged in the multi-sheet queue.");
-                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan queuedWeighPlan)||queuedWeighPlan.Preview.Rows.Count!=2||!queuedWeighPlan.HasErrors||queuedWeighPlan.DuplicateRows!=1)
                     throw new InvalidOperationException("Rebuilding the weighbridge preview after staging lost the current source rows.");
                 var grossColumn=weighbridgeGrid.Columns.SingleOrDefault(column=>Convert.ToString(column.Header)=="وزن باسکول (kg)");
@@ -163,7 +167,7 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Weighbridge preview is not editable for source corrections. GridReadOnly="+weighbridgeGrid.IsReadOnly+"; ItemsSource="+weighbridgeGrid.ItemsSource?.GetType().FullName+"; GrossFound="+(grossColumn!=null)+"; columns="+columns);
                 }
                 queuedWeighPlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
-                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan revalidatedPlan)||revalidatedPlan.HasErrors||revalidatedPlan.MergedRows!=1||revalidatedPlan.ValidRows!=1||!revalidatedPlan.CanCommit)
                     throw new InvalidOperationException("Weighbridge duplicate merge could not be validated again after staging.");
                 SaveWorkspaceImage("v140-weighbridge-import-preview.png");
@@ -182,7 +186,7 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("A failed event_log write did not roll back the associated weighbridge row or keep the staged sheet ready for retry.");
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {command.CommandText="DROP TRIGGER FailWeighbridgeEvent";command.ExecuteNonQuery();}
-                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan retryPlan)||!retryPlan.CanCommit||!commitWeighbridge.IsEnabled)
                     throw new InvalidOperationException("The valid weighbridge import could not be retried after a rolled-back event write.");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
@@ -217,14 +221,14 @@ namespace MazandashtInvoiceStudio
                     workbook.SaveAs(mergeFixture);
                 }
                 var mergeRead=weighReader(mergeFixture);WaitForImport(()=>mergeRead.IsCompleted);if(mergeRead.IsFaulted)throw mergeRead.Exception;
-                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbMergePreview)||dbMergePreview.DatabaseDuplicateRows!=1||!dbMergePreview.HasErrors)
                     throw new InvalidOperationException("The database merge fixture did not surface a date/time match.");
                 string dbDetails=Convert.ToString(dbMergePreview.Preview.Rows[0][WeighbridgeImportWizard.DatabaseMatchColumn]);
                 if(!dbDetails.Contains("عملیات: خرید")||!dbDetails.Contains("حساب: نمونه [C001]")||!dbDetails.Contains("محصول: پرتقال")||!dbDetails.Contains("وزن: 100.125001"))
-                    throw new InvalidOperationException("Database duplicate preview did not display the stored operation, account, product and exact weight beside the incoming values.");
+                    throw new InvalidOperationException("Database duplicate preview did not display the stored operation, account, product and exact weight beside the incoming values. Actual match details: "+dbDetails);
                 dbMergePreview.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
-                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbMergePlan)||dbMergePlan.HasErrors||dbMergePlan.DatabaseMergedRows!=1||!dbMergePlan.CanCommit)
                     throw new InvalidOperationException("Compatible database merge did not validate.");
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
@@ -259,11 +263,11 @@ namespace MazandashtInvoiceStudio
                     workbook.SaveAs(replaceFixture);
                 }
                 var replaceRead=weighReader(replaceFixture);WaitForImport(()=>replaceRead.IsCompleted);if(replaceRead.IsFaulted)throw replaceRead.Exception;
-                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 var replacePreview=weighbridgeGrid.Tag as WeighbridgeImportPlan;
                 if(replacePreview==null||replacePreview.DatabaseDuplicateRows!=1||!replacePreview.HasErrors)throw new InvalidOperationException("Database replacement fixture did not require explicit confirmation.");
                 replacePreview.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.ReplaceDuplicateAction;
-                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan replacePlan)||replacePlan.HasErrors||replacePlan.DatabaseReplacedRows!=1||!replacePlan.CanCommit)
                     throw new InvalidOperationException("Explicit database replacement did not validate.");
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
@@ -286,12 +290,12 @@ namespace MazandashtInvoiceStudio
                 }
 
                 var reRead=weighReader(weighFixture);WaitForImport(()=>reRead.IsCompleted);if(reRead.IsFaulted)throw reRead.Exception;
-                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                buildWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan dbDuplicatePlan)||dbDuplicatePlan.DatabaseDuplicateRows!=1||!dbDuplicatePlan.HasErrors||commitWeighbridge.IsEnabled)
                     throw new InvalidOperationException("The wizard did not detect a stored row by date + time and require a resolution.");
                 dbDuplicatePlan.Preview.Rows[0][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.RejectDuplicateAction;
                 dbDuplicatePlan.Preview.Rows[1][WeighbridgeImportWizard.DuplicateActionColumn]=WeighbridgeImportWizard.MergeDuplicateAction;
-                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
+                validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan rejectPlan)||rejectPlan.HasErrors||rejectPlan.DatabaseRejectedRows!=1||rejectPlan.DatabaseAddedRows!=0||!rejectPlan.CanCommit)
                     throw new InvalidOperationException("Explicitly rejecting a duplicate database row did not produce a valid audited operation.");
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
@@ -331,6 +335,7 @@ namespace MazandashtInvoiceStudio
                 WaitForImport(()=>reading.IsCompleted);if(reading.IsFaulted)throw reading.Exception;
                 var stage=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="StageFinancialImportButton");
                 var queued=finance.Children.OfType<ListBox>().Single(b=>b.Name=="FinancialImportQueue");
+                WaitForImport(()=>finance.IsHitTestVisible&&stage.IsEnabled);
                 stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));int stagedAfterFirstClick=queued.Items.Count;
                 stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(stagedAfterFirstClick!=1||queued.Items.Count!=1)
@@ -341,10 +346,10 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Import staging duplicated the same source sheet or failed to stage it. "+details);
                 }
                 var financeSheet=finance.Children.OfType<ComboBox>().Single(c=>c.Name=="FinancialImportSheet");
-                financeSheet.SelectedIndex=1;WaitForImport(()=>finance.IsEnabled);stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                financeSheet.SelectedIndex=1;WaitForImport(()=>finance.IsHitTestVisible&&stage.IsEnabled);stage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if(queued.Items.Count!=2)throw new InvalidOperationException("A second invoice sheet could not be staged independently.");
                 schema.SelectedIndex=2;financeSheet.SelectedIndex=2;
-                WaitForImport(()=>finance.IsEnabled);
+                WaitForImport(()=>finance.IsHitTestVisible&&stage.IsEnabled);
                 var sourceGrid=finance.Children.OfType<DataGrid>().First();var numberColumn=sourceGrid.Columns.Single(c=>Convert.ToString(c.Header)=="InvoiceNumber");
                 sourceGrid.ScrollIntoView(sourceGrid.Items[0],numberColumn);Pump();
                 var codeCell=numberColumn.GetCellContent(sourceGrid.Items[0]) as TextBlock;
@@ -353,7 +358,7 @@ namespace MazandashtInvoiceStudio
                 if(queued.Items.Count!=3)throw new InvalidOperationException("Two invoice sheets and one payment sheet did not stage together.");
                 var preview=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportPreview");
                 var commit=finance.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>b.Name=="FinancialImportCommit");
-                preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsEnabled);
+                preview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsHitTestVisible);
                 if(!commit.IsEnabled)throw new InvalidOperationException("Mapped financial UI preview rejected valid staged invoice/payment data: "+string.Join(";",finance.Children.OfType<TextBlock>().Select(t=>t.Text)));
                 SaveWorkspaceImage("v110-financial-import.png");commit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>finance.IsEnabled);
                 var importedRows=Database.LoadInvoices().Rows.Cast<System.Data.DataRow>().ToArray();

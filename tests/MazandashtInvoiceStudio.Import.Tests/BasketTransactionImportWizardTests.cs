@@ -52,6 +52,26 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void PreviewIsCappedAtThreeHundredRowsWhilePlanKeepsEveryTransaction()
+        {
+            DataTable source = Sample();
+            for (int rowNumber = 2; rowNumber <= ImportPreviewRows.MaximumDisplayedRows + 1; rowNumber++)
+            {
+                object[] values = source.Rows[0].ItemArray;
+                values[0] = rowNumber.ToString(CultureInfo.InvariantCulture);
+                source.Rows.Add(values);
+            }
+
+            BasketTransactionImportPlan plan = BasketTransactionImportWizard.BuildPreview(
+                source, "large-basket-statement.csv", "", 1,
+                numberFormat: BasketTransactionImportWizard.NumberFormatLocalized);
+
+            Assert.AreEqual(source.Rows.Count, plan.Rows.Count, "All records must remain available for analysis and import.");
+            Assert.AreEqual(ImportPreviewRows.MaximumDisplayedRows, plan.Preview.Rows.Count,
+                "Only the display-only preview should be capped.");
+        }
+
+        [TestMethod]
         public void AmbiguousDateAndNumberGroupingsAreRetainedRatherThanGuessed()
         {
             var table = new DataTable { Locale = CultureInfo.InvariantCulture };

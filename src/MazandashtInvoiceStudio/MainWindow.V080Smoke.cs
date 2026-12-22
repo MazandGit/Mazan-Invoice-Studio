@@ -33,6 +33,13 @@ namespace MazandashtInvoiceStudio
             NotesBox.Text="اقلام، وزن و شرایط پرداخت پیش از امضا بررسی شوند.";invoice.Notes=NotesBox.Text;
             CustomerCombo.Text=invoice.CustomerName;PaymentsExpander.IsExpanded=false;
             InvoiceKindTabs.SelectedIndex=0;RefreshTotals();Pump();
+            if(InvoiceKindTabs.FlowDirection!=FlowDirection.RightToLeft||InvoiceKindTabs.Items.Count!=2||InvoiceKindTabs.ActualHeight<50||InvoiceKindTabs.ActualWidth<300)
+                throw new InvalidOperationException("Sale/purchase tabs must use the readable full-width right-to-left header rail.");
+            var saleTab=InvoiceKindTabs.Items[0] as System.Windows.Controls.TabItem;var purchaseTab=InvoiceKindTabs.Items[1] as System.Windows.Controls.TabItem;
+            double saleTabCenter=saleTab.PointToScreen(new Point(saleTab.ActualWidth/2,saleTab.ActualHeight/2)).X;
+            double purchaseTabCenter=purchaseTab.PointToScreen(new Point(purchaseTab.ActualWidth/2,purchaseTab.ActualHeight/2)).X;
+            if(saleTab.ActualWidth<InvoiceKindTabs.ActualWidth*.45||purchaseTab.ActualWidth<InvoiceKindTabs.ActualWidth*.45||saleTabCenter<=purchaseTabCenter)
+                throw new InvalidOperationException("The sale tab must occupy the first right-to-left segment with balanced, readable tab widths.");
             if(LinesGrid.ActualWidth<InvoiceWorkspace.ActualWidth*.85)throw new InvalidOperationException("Invoice rows are squeezed beside the product toolbar instead of filling the card.");
             InvoiceScroll.ScrollToTop();Pump();SaveWorkspaceImage("v080-sale-workspace.png");
             InvoiceScroll.ScrollToBottom();Pump();

@@ -34,7 +34,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     UserId = "basket-ledger-smoke-admin", Username = "basket-smoke", DisplayName = "آزمون دفتر سبد", Role = "administrator", IsTestSession = true
                 });
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current miscellaneous-purchase schema.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current v21 schema.");
                 AddCustomer("BASKET-KEEP", "طرف حساب حفظ مهاجرت");
                 SeedCatalogBasket();
 
@@ -57,7 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                     "v16 migration did not commit exactly once with a pre-migration backup.");
                 Assert(File.Exists(Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeBasketLedger-v16-*.db").Last()),
                     "The v16 basket-ledger migration backup is missing.");
-                Assert(Database.LoadInvoiceByUid(invoice.Uid)?.Lines.Single().Amount == 30m,
+                Assert(InvoiceLineAmount(invoice.Uid) == 30m,
                     "v16 migration changed a pre-existing invoice.");
                 Assert(BankTransactionAmount(bank.TransactionId) == 75.25m,
                     "v16 migration changed an existing independent bank-ledger row.");
@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BasketBackupCount() == beforeMigrationBackups + 1, "A repeat v16 migration created an unnecessary backup.");
 
                 VerifyV16Rollback();
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v18 migrations did not recover after the injected rollback tests.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v21 migrations did not recover after the injected rollback tests.");
                 Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionAmount(bank.TransactionId) > 0m,
                     "The rolled-back and recovered v16 migration damaged existing application or bank records.");
 
@@ -296,7 +296,10 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             Assert(SchemaVersion() == 16, "v16 migration could not recover after rollback or was not idempotent.");
             MiscellaneousPurchaseUpgrade.Migrate();
             EmployeeDirectoryUpgrade.Migrate();
-            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17/v18 migrations could not recover after the v16 rollback test.");
+            SalesProductReportUpgrade.Migrate();
+            BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v21 migrations could not recover after the v16 rollback test.");
         }
 
         private static void RollBackToV15()
@@ -307,13 +310,29 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
                 command.CommandText = @"DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
+DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
+DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
+DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
+DROP TABLE IF EXISTS EmployeeLedgerPayments;
+DROP TABLE IF EXISTS EmployeeWorkEntries;
+DROP TABLE IF EXISTS EmployeeWorkGroups;
+DROP TABLE IF EXISTS EmployeeWorkEvents;
+DROP TABLE IF EXISTS EmployeeEvents;
+DROP TABLE IF EXISTS EmployeeSequence;
+DROP TABLE IF EXISTS Employees;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
 DROP TABLE IF EXISTS BasketTransactions;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=16";
                 command.ExecuteNonQuery();
             }
+            DropColumnIfExists("Customers", "Email");
+            DropColumnIfExists("InvoiceLines", "LineUid");
             Assert(SchemaVersion() == 15, "Test fixture could not reproduce a pre-basket v15 database.");
         }
 
@@ -339,6 +358,22 @@ DELETE FROM SchemaMigrations WHERE Version>=16";
             }
         }
 
+        private static void DropColumnIfExists(string table, string column)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info(" + table + ")";
+                bool exists = false;
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        exists |= string.Equals(Convert.ToString(reader["name"], CultureInfo.InvariantCulture), column, StringComparison.OrdinalIgnoreCase);
+                if (!exists) return;
+                command.CommandText = "ALTER TABLE " + table + " DROP COLUMN " + column;
+                command.ExecuteNonQuery();
+            }
+        }
+
         private static int SchemaVersion()
         {
             using (var connection = Database.Open())
@@ -346,6 +381,18 @@ DELETE FROM SchemaMigrations WHERE Version>=16";
             {
                 command.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
                 return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static decimal InvoiceLineAmount(string invoiceUid)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT AmountExact FROM InvoiceLines WHERE InvoiceUid=@uid ORDER BY SortOrder LIMIT 1";
+                command.Parameters.AddWithValue("@uid", invoiceUid);
+                object value = command.ExecuteScalar();
+                return value == null || value == DBNull.Value ? 0m : decimal.Parse(Convert.ToString(value, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             }
         }
 

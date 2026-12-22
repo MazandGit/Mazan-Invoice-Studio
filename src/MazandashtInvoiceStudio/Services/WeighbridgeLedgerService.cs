@@ -66,6 +66,7 @@ namespace MazandashtInvoiceStudio.Services
     {
         public static List<WeighbridgeLedgerRecord> LoadRows()
         {
+            UserSecurityService.Demand(AppPermission.ViewWeighbridgeLedger);
             var rows = new List<WeighbridgeLedgerRecord>();
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())

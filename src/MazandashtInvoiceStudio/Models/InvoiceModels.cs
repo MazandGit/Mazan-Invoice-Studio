@@ -32,6 +32,7 @@ namespace MazandashtInvoiceStudio.Models
     public class InvoiceLine : INotifyPropertyChanged
     {
         public int RowNumber {get;set;}
+        public string LineUid { get; set; } = Guid.NewGuid().ToString("N");
         private string weighbridgeRecordId = "";
         public string WeighbridgeRecordId
         {
@@ -49,6 +50,8 @@ namespace MazandashtInvoiceStudio.Models
         private bool calculateDecimals=true;
         private string productName = "";
         private string basketName = "";
+        private string cargoNameSnapshot = "";
+        private string gradeSnapshot = "";
         private int basketCount;
         private decimal grossWeight;
         private decimal tarePerBasket;
@@ -74,6 +77,8 @@ namespace MazandashtInvoiceStudio.Models
 
         public string ProductName { get => productName; set { productName = value ?? ""; Changed(); Recalculate(); } }
         public string BasketName { get => basketName; set { basketName = value ?? ""; Changed(); } }
+        public string CargoNameSnapshot { get => cargoNameSnapshot; set { cargoNameSnapshot = (value ?? "").Trim(); Changed(); } }
+        public string GradeSnapshot { get => gradeSnapshot; set { gradeSnapshot = (value ?? "").Trim(); Changed(); } }
         public int BasketCount { get => basketCount; set { basketCount = value; Changed(); Recalculate(); } }
         public decimal GrossWeight { get => grossWeight; set { grossWeight = value; Changed(); Recalculate(); } }
         public decimal TarePerBasket { get => tarePerBasket; set { tarePerBasket = value; Changed(); Recalculate(); } }

@@ -28,12 +28,14 @@ function New-XamlNamespaceManager([xml]$Document) {
 $xNamespace = 'http://schemas.microsoft.com/winfx/2006/xaml'
 [xml]$appXaml = Get-Content $appXamlPath -Raw
 $appNamespaces = New-XamlNamespaceManager $appXaml
-$expectedIcons = @(
+$expectedCoreIcons = @(
     'IconInvoice', 'IconAdd', 'IconArchive', 'IconSettings', 'IconImport', 'IconInfo', 'IconProduct',
     'IconBasket', 'IconCitrus', 'IconFullscreen', 'IconJournal', 'IconBank', 'IconPeople', 'IconSave',
     'IconPreview', 'IconReport', 'IconConfirm', 'IconPrint', 'IconSendMessage', 'IconPrintReport',
     'IconMoney', 'IconCurrency', 'IconRefresh', 'IconDelete', 'IconMonitor', 'IconMinimize', 'IconClose', 'IconHome'
 )
+$dashboardFeedIcons = @('IconWeather', 'IconNews')
+$expectedIcons = @($expectedCoreIcons + $dashboardFeedIcons)
 $actualIcons = @(
     $appXaml.SelectNodes('//p:DrawingImage[@x:Key]', $appNamespaces) |
         ForEach-Object { $_.GetAttribute('Key', $xNamespace) }
@@ -41,8 +43,9 @@ $actualIcons = @(
 $duplicateIcons = @($actualIcons | Group-Object | Where-Object { $_.Count -gt 1 })
 $missingIcons = @($expectedIcons | Where-Object { $_ -notin $actualIcons })
 $unexpectedIcons = @($actualIcons | Where-Object { $_ -notin $expectedIcons })
-if ($actualIcons.Count -ne 28 -or $duplicateIcons.Count -gt 0 -or $missingIcons.Count -gt 0 -or $unexpectedIcons.Count -gt 0) {
-    throw "DrawingImage catalog mismatch. Actual=$($actualIcons.Count); Missing=$($missingIcons -join ', '); Unexpected=$($unexpectedIcons -join ', ')."
+$expectedIconCount = $expectedCoreIcons.Count + $dashboardFeedIcons.Count
+if ($actualIcons.Count -ne $expectedIconCount -or $duplicateIcons.Count -gt 0 -or $missingIcons.Count -gt 0 -or $unexpectedIcons.Count -gt 0) {
+    throw "DrawingImage catalog mismatch. Actual=$($actualIcons.Count); Expected=$expectedIconCount ($($expectedCoreIcons.Count) illustrated core icons + $($dashboardFeedIcons.Count) dashboard feed icons); Missing=$($missingIcons -join ', '); Unexpected=$($unexpectedIcons -join ', ')."
 }
 
 $expectedNavigation = @(
@@ -51,7 +54,7 @@ $expectedNavigation = @(
     [pscustomobject]@{ Name = 'InvoiceBookNavButton'; Label = 'دفتر فاکتور'; Click = 'InvoiceBook_Click'; Icon = 'IconInvoice' },
     [pscustomobject]@{ Name = 'FinanceBankBookNavButton'; Label = 'دفتر مالی و بانک'; Click = 'FinancialBankBook_Click'; Icon = 'IconBank' },
     [pscustomobject]@{ Name = 'PurchaseBookNavButton'; Label = 'دفتر خرید'; Click = 'PurchaseBook_Click'; Icon = 'IconBasket' },
-    [pscustomobject]@{ Name = 'EmployeeBookNavButton'; Label = 'دفتر کارکنان'; Click = 'EmployeeBook_Click'; Icon = 'IconPeople' },
+    [pscustomobject]@{ Name = 'EmployeeBookNavButton'; Label = 'دفتر کارکنان و کارکرد'; Click = 'EmployeeBook_Click'; Icon = 'IconPeople' },
     [pscustomobject]@{ Name = 'SettingsNavButton'; Label = 'دفتر تنظیمات و اطلاعات پایه'; Click = 'Settings_Click'; Icon = 'IconSettings' },
     [pscustomobject]@{ Name = 'HelpNavButton'; Label = 'راهنما، معرفی و برندینگ MindMazan'; Click = 'About_Click'; Icon = 'IconInfo' }
 )
@@ -89,4 +92,4 @@ $readme = Get-Content $readmePath -Raw
 if (!$designDoc.Contains('../ui-catalog/MindMazan_Pages_and_Icons_FA.png')) { throw 'The design system document does not embed the UI catalog image.' }
 if (!$readme.Contains('ui-catalog/README_FA.md')) { throw 'README.md does not link to the maintained UI catalog.' }
 
-Write-Host 'UI catalog check passed: 8 navigation destinations, 28 DrawingImage resources, docs and image are synchronized.'
+Write-Host "UI catalog check passed: 8 navigation destinations, $expectedIconCount DrawingImage resources ($($expectedCoreIcons.Count) illustrated core icons and $($dashboardFeedIcons.Count) dashboard feed icons), docs and image are synchronized."

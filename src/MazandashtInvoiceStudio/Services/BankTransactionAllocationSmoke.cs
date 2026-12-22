@@ -57,6 +57,14 @@ DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
+DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
+DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
+DROP TABLE IF EXISTS EmployeeLedgerPayments;
+DROP TABLE IF EXISTS EmployeeWorkEntries;
+DROP TABLE IF EXISTS EmployeeWorkGroups;
+DROP TABLE IF EXISTS EmployeeWorkEvents;
+ALTER TABLE InvoiceLines DROP COLUMN LineUid;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
@@ -69,6 +77,8 @@ DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
 DROP TABLE BankTransactionAllocations;
 DROP TABLE BankTransactions;
+DROP TABLE IF EXISTS RegisterColumnAliases;
+DROP TABLE IF EXISTS RegisterColumns;
 DELETE FROM SchemaMigrations WHERE Version>=13;";
                 command.ExecuteNonQuery();
             }
@@ -121,6 +131,9 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             BasketLedgerUpgrade.Migrate();
             MiscellaneousPurchaseUpgrade.Migrate();
             EmployeeDirectoryUpgrade.Migrate();
+            SalesProductReportUpgrade.Migrate();
+            BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated bank smoke database did not reach the current schema.");
         }
 

@@ -33,14 +33,22 @@ namespace MazandashtInvoiceStudio.Import.Tests
             using(var book=new XLWorkbook())
             {
                 var ws=book.AddWorksheet("روز اول");ws.Cell(1,1).Value="گزارش روزانه";
-                ws.Cell(2,1).Value="شناسه خارجی";ws.Cell(2,2).Value="وزن ظرف من";
+                ws.Cell(2,1).Value="شناسه خارجی";ws.Cell(2,2).Value="وزن ظرف من";ws.Cell(2,3).Value="شرح";
                 ws.Cell(3,1).Value=7;ws.Cell(3,1).Style.NumberFormat.Format="0000";
-                ws.Cell(3,2).Value=0.625;ws.Cell(3,2).Style.NumberFormat.Format="0.0";book.SaveAs(path);
+                ws.Cell(3,2).Value=0.625;ws.Cell(3,2).Style.NumberFormat.Format="0.0";ws.Cell(3,3).Value="توضیح فارسی";book.SaveAs(path);
             }
             var source=CatalogWorkbook.Read(path,"روز اول",skipRows:1);
             var mapping=new System.Collections.Generic.Dictionary<string,string>{{"شناسه خارجی","Code"},{"وزن ظرف من","TareExact"}};
             var mapped=CatalogWorkbook.MappedData(source,mapping);
             Assert.AreEqual("0007",mapped.Rows[0][0]);Assert.AreEqual("0.625",mapped.Rows[0][1]);
+            Assert.AreEqual("0007",CatalogWorkbook.MappedText(source,0,"شناسه خارجی","Code"),
+                "Mapped identifiers must preserve their formatted text, including leading zeros.");
+            Assert.AreEqual("0.625",CatalogWorkbook.MappedText(source,0,"وزن ظرف من","TareExact"),
+                "Mapped numeric values must use the exact source value without copying the source table.");
+            Assert.IsTrue(CatalogWorkbook.TryGetRawValue(source,0,"وزن ظرف من",out string exactWeight));
+            Assert.AreEqual("0.625",exactWeight);
+            Assert.IsFalse(CatalogWorkbook.TryGetRawValue(source,0,"شرح",out _),
+                "Text columns should not consume storage in the sparse raw-number side channel.");
             Assert.AreNotEqual("0.625",source.Rows[0][1],"Preview formatting should remain unchanged.");
         }
 
@@ -57,6 +65,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
         {
             string path=FilePath("skip.csv");File.WriteAllText(path,"گزارش\r\n\"نام، با ویرگول\",0.625\r\nدوم,1.25");
             var table=CatalogWorkbook.Read(path,header:false,skipRows:1);Assert.AreEqual(2,table.Rows.Count);Assert.AreEqual("نام، با ویرگول",table.Rows[0][0]);Assert.AreEqual("0.625",table.Rows[0][1]);
+            Assert.IsNull(table.ExtendedProperties["RawNumbers"],"Text input has no Excel display precision to preserve, so do not allocate a parallel raw-value table.");
             Assert.ThrowsException<FormatException>(()=>CatalogWorkbook.Read(path,skipRows:-1));
         }
 
@@ -274,6 +283,20 @@ namespace MazandashtInvoiceStudio.Import.Tests
             var request = CatalogWorkbook.Automatic("Accounts", table);
             Assert.AreEqual("Code", request.Mapping["كد طرف حساب"]); Assert.AreEqual("Phone", request.Mapping["شماره تماس"]);
             Assert.AreEqual("۰۰۰۱", request.Data.Rows[0][0]);
+        }
+
+        [TestMethod]
+        public void RejectsWorkbookWithExcessiveUsedCellArea()
+        {
+            string path=FilePath("wide-workbook.xlsx");
+            using(var book=new XLWorkbook())
+            {
+                var sheet=book.AddWorksheet("Large");
+                sheet.Cell(1,1).Value="Header";
+                sheet.Cell(10003,100).Value="Edge";
+                book.SaveAs(path);
+            }
+            StringAssert.Contains(Assert.ThrowsException<FormatException>(()=>CatalogWorkbook.Read(path)).Message,"یک میلیون خانه");
         }
 
         [TestMethod]
