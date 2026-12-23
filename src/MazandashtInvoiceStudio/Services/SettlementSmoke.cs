@@ -53,6 +53,7 @@ DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_Invoices_SaleAllocationGuard;
 DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
 DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
 DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
