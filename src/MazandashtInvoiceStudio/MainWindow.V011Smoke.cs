@@ -15,7 +15,7 @@ namespace MazandashtInvoiceStudio
         internal void RunV011Smoke()
         {
             Database.SetSetting("PrintShowSignatures","True");Database.SetSetting("PrintShowPayments","True");
-            invoice=new Invoice {InvoiceNumber="CUSTOMER-011",CustomerName="رضا احمدی",CustomerCode="TEST-011"};invoice.Options.ShowPayments=true;
+            invoice=new Invoice {InvoiceNumber="CUSTOMER-011",CustomerName="رضا احمدی",CustomerCode="TEST-011",ManualNetAmount=959.75m};invoice.Options.ShowPayments=true;
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=10m,Price=100m,LossPercent=2.75m};invoice.Lines.Add(line);LoadDraft(invoice);
             if(invoice.RoundingUnit!=0m || invoice.RoundingDirection!="nearest" || SelectedRound()!=0m || SelectedDirection()!="nearest")throw new InvalidOperationException("Loading a fresh draft did not reset the previous invoice's row-rounding controls.");
             DiscountBox.Text="۱۰۰";TaxRateBox.Text="۱۰";ApplyInvoiceTax_Click(this,new RoutedEventArgs());Pump();
