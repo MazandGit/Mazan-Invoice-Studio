@@ -146,19 +146,69 @@ CREATE TRIGGER TR_BankTransactionAllocations_InsertGuard
 BEFORE INSERT ON BankTransactionAllocations WHEN NEW.IsLinked=1
 BEGIN
     SELECT CASE WHEN NOT EXISTS(
-        SELECT 1 FROM BankTransactions t JOIN Invoices i ON i.Uid=NEW.InvoiceUid
+        SELECT 1 FROM BankTransactions t
+        JOIN Invoices i ON i.Uid=NEW.InvoiceUid
+        JOIN Customers c ON c.Code=t.CustomerCode
         WHERE t.TransactionId=NEW.TransactionId AND i.Status='پیش‌نویس' AND i.InvoiceKind='purchase'
-          AND t.CustomerCode=i.CustomerCode
-    ) THEN RAISE(ABORT,'bank allocation requires a draft purchase invoice with the same customer code') END;
+          AND t.CustomerCode=i.CustomerCode AND t.Direction='debit'
+          AND t.TransactionDate IS NOT NULL AND length(trim(t.CustomerCode))>0 AND length(trim(t.CustomerName))>0
+          AND t.Amount>0 AND t.Currency IN ('تومان','ریال')
+          AND t.ConfirmationState IN ('pending','confirmed')
+          AND (length(trim(t.SourceFileName))=0 OR (
+              length(trim(t.Bank))>0 AND length(trim(t.TransactionTime)) IN (5,8)
+              AND (t.TransactionTime GLOB '[0-2][0-9]:[0-5][0-9]'
+                  OR t.TransactionTime GLOB '[0-2][0-9]:[0-5][0-9]:[0-5][0-9]')
+              AND CAST(substr(t.TransactionTime,1,2) AS INTEGER)<24
+              AND (length(t.TransactionTime)=5 OR CAST(substr(t.TransactionTime,7,2) AS INTEGER)<60)
+              AND length(trim(t.OperationType))>0 AND length(trim(t.GroupName))>0
+              AND length(trim(t.SubgroupName))>0 AND length(trim(t.SourceBalanceExact))>0
+              AND length(trim(t.ImportWarnings))=0
+          ))
+    ) THEN RAISE(ABORT,'bank allocation requires a complete registered transaction and draft purchase invoice') END;
+    SELECT CASE WHEN
+        COALESCE((SELECT SUM(CAST(CASE WHEN length(trim(a.AmountExact))=0 THEN a.Amount ELSE a.AmountExact END AS REAL))
+                  FROM BankTransactionAllocations a WHERE a.TransactionId=NEW.TransactionId AND a.IsLinked=1),0)+
+        COALESCE((SELECT SUM(CAST(CASE WHEN length(trim(a.AmountExact))=0 THEN a.Amount ELSE a.AmountExact END AS REAL))
+                  FROM MiscPurchaseBankAllocations a WHERE a.TransactionId=NEW.TransactionId AND a.IsLinked=1),0)+
+        CAST(CASE WHEN length(trim(NEW.AmountExact))=0 THEN NEW.Amount ELSE NEW.AmountExact END AS REAL)>
+        COALESCE((SELECT CAST(CASE WHEN length(trim(t.AmountExact))=0 THEN t.Amount ELSE t.AmountExact END AS REAL)
+                  FROM BankTransactions t WHERE t.TransactionId=NEW.TransactionId),0)+0.00000001
+    THEN RAISE(ABORT,'bank transaction allocation exceeds its free amount') END;
 END;
 CREATE TRIGGER TR_BankTransactionAllocations_RelinkGuard
-BEFORE UPDATE OF IsLinked,TransactionId,InvoiceUid ON BankTransactionAllocations WHEN NEW.IsLinked=1 AND OLD.IsLinked=0
+BEFORE UPDATE OF IsLinked,TransactionId,InvoiceUid,Amount,AmountExact ON BankTransactionAllocations
+WHEN NEW.IsLinked=1 AND (OLD.IsLinked=0 OR NEW.TransactionId<>OLD.TransactionId OR NEW.InvoiceUid<>OLD.InvoiceUid
+    OR NEW.Amount<>OLD.Amount OR NEW.AmountExact<>OLD.AmountExact)
 BEGIN
     SELECT CASE WHEN NOT EXISTS(
-        SELECT 1 FROM BankTransactions t JOIN Invoices i ON i.Uid=NEW.InvoiceUid
+        SELECT 1 FROM BankTransactions t
+        JOIN Invoices i ON i.Uid=NEW.InvoiceUid
+        JOIN Customers c ON c.Code=t.CustomerCode
         WHERE t.TransactionId=NEW.TransactionId AND i.Status='پیش‌نویس' AND i.InvoiceKind='purchase'
-          AND t.CustomerCode=i.CustomerCode
-    ) THEN RAISE(ABORT,'bank allocation requires a draft purchase invoice with the same customer code') END;
+          AND t.CustomerCode=i.CustomerCode AND t.Direction='debit'
+          AND t.TransactionDate IS NOT NULL AND length(trim(t.CustomerCode))>0 AND length(trim(t.CustomerName))>0
+          AND t.Amount>0 AND t.Currency IN ('تومان','ریال')
+          AND t.ConfirmationState IN ('pending','confirmed')
+          AND (length(trim(t.SourceFileName))=0 OR (
+              length(trim(t.Bank))>0 AND length(trim(t.TransactionTime)) IN (5,8)
+              AND (t.TransactionTime GLOB '[0-2][0-9]:[0-5][0-9]'
+                  OR t.TransactionTime GLOB '[0-2][0-9]:[0-5][0-9]:[0-5][0-9]')
+              AND CAST(substr(t.TransactionTime,1,2) AS INTEGER)<24
+              AND (length(t.TransactionTime)=5 OR CAST(substr(t.TransactionTime,7,2) AS INTEGER)<60)
+              AND length(trim(t.OperationType))>0 AND length(trim(t.GroupName))>0
+              AND length(trim(t.SubgroupName))>0 AND length(trim(t.SourceBalanceExact))>0
+              AND length(trim(t.ImportWarnings))=0
+          ))
+    ) THEN RAISE(ABORT,'bank allocation requires a complete registered transaction and draft purchase invoice') END;
+    SELECT CASE WHEN
+        COALESCE((SELECT SUM(CAST(CASE WHEN length(trim(a.AmountExact))=0 THEN a.Amount ELSE a.AmountExact END AS REAL))
+                  FROM BankTransactionAllocations a WHERE a.TransactionId=NEW.TransactionId AND a.IsLinked=1 AND a.Id<>OLD.Id),0)+
+        COALESCE((SELECT SUM(CAST(CASE WHEN length(trim(a.AmountExact))=0 THEN a.Amount ELSE a.AmountExact END AS REAL))
+                  FROM MiscPurchaseBankAllocations a WHERE a.TransactionId=NEW.TransactionId AND a.IsLinked=1),0)+
+        CAST(CASE WHEN length(trim(NEW.AmountExact))=0 THEN NEW.Amount ELSE NEW.AmountExact END AS REAL)>
+        COALESCE((SELECT CAST(CASE WHEN length(trim(t.AmountExact))=0 THEN t.Amount ELSE t.AmountExact END AS REAL)
+                  FROM BankTransactions t WHERE t.TransactionId=NEW.TransactionId),0)+0.00000001
+    THEN RAISE(ABORT,'bank transaction allocation exceeds its free amount') END;
 END;
 CREATE TRIGGER TR_Invoices_SaleAllocationGuard
 BEFORE UPDATE OF InvoiceKind,Status ON Invoices
