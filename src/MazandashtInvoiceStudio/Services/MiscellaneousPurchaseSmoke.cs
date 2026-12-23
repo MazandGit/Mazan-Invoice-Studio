@@ -347,6 +347,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
             BusinessOperationsUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
             MiscellaneousPurchaseEvidenceUpgrade.Migrate();
+            SalesInvoiceNetAmountUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion &&
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length == before + 2,
@@ -370,6 +371,10 @@ DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_Invoices_SaleAllocationGuard;
+DROP INDEX IF EXISTS IX_Invoices_SalesBalance_Date;
+DROP INDEX IF EXISTS IX_Payments_SalesBalance;
+DROP INDEX IF EXISTS IX_BankTransactions_SalesBalance;
 DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
 DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
 DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
@@ -390,6 +395,9 @@ DELETE FROM SchemaMigrations WHERE Version>=17";
             }
             DropColumnIfExists("Customers", "Email");
             DropColumnIfExists("InvoiceLines", "LineUid");
+            DropColumnIfExists("Invoices", "InvoiceAmountSnapshotExact");
+            DropColumnIfExists("Invoices", "ManualNetAmountExact");
+            DropColumnIfExists("Invoices", "InvoiceKind");
         }
 
         private static void VerifyPermissions(string documentUid, string paymentEvidenceKey)

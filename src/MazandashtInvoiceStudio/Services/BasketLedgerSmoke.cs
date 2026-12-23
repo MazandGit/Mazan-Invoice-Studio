@@ -34,7 +34,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     UserId = "basket-ledger-smoke-admin", Username = "basket-smoke", DisplayName = "آزمون دفتر سبد", Role = "administrator", IsTestSession = true
                 });
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current v21 schema.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "Fresh database did not migrate to the current schema.");
                 AddCustomer("BASKET-KEEP", "طرف حساب حفظ مهاجرت");
                 SeedCatalogBasket();
 
@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BasketBackupCount() == beforeMigrationBackups + 1, "A repeat v16 migration created an unnecessary backup.");
 
                 VerifyV16Rollback();
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v21 migrations did not recover after the injected rollback tests.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v23 migrations did not recover after the injected rollback tests.");
                 Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionAmount(bank.TransactionId) > 0m,
                     "The rolled-back and recovered v16 migration damaged existing application or bank records.");
 
@@ -310,7 +310,9 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
-            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v21 migrations could not recover after the v16 rollback test.");
+            MiscellaneousPurchaseEvidenceUpgrade.Migrate();
+            SalesInvoiceNetAmountUpgrade.Migrate();
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v23 migrations could not recover after the v16 rollback test.");
         }
 
         private static void RollBackToV15()
@@ -323,6 +325,10 @@ DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_Invoices_SaleAllocationGuard;
+DROP INDEX IF EXISTS IX_Invoices_SalesBalance_Date;
+DROP INDEX IF EXISTS IX_Payments_SalesBalance;
+DROP INDEX IF EXISTS IX_BankTransactions_SalesBalance;
 DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
 DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
 DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
@@ -344,6 +350,9 @@ DELETE FROM SchemaMigrations WHERE Version>=16";
             }
             DropColumnIfExists("Customers", "Email");
             DropColumnIfExists("InvoiceLines", "LineUid");
+            DropColumnIfExists("Invoices", "InvoiceAmountSnapshotExact");
+            DropColumnIfExists("Invoices", "ManualNetAmountExact");
+            DropColumnIfExists("Invoices", "InvoiceKind");
             Assert(SchemaVersion() == 15, "Test fixture could not reproduce a pre-basket v15 database.");
         }
 
