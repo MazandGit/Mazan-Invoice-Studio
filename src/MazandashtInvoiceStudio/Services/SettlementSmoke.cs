@@ -67,6 +67,7 @@ DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
 DROP TABLE IF EXISTS LocalUserAudit;
 DROP TABLE IF EXISTS LocalUsers;
 DROP TABLE IF EXISTS BasketTransactions;
+DROP INDEX IF EXISTS IX_Payments_SalesBalance;
 ALTER TABLE Payments DROP COLUMN ConfirmationState;
 DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
