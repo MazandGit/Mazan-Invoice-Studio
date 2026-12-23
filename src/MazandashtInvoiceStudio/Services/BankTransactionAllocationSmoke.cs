@@ -318,7 +318,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 var firstRows = journal.Rows.Cast<DataRow>().Where(row => Convert.ToString(row["شناسه سند"]) == first.Uid).ToList();
                 decimal firstDebit = firstRows.Sum(row => (decimal)row["بدهکار"]);
                 decimal firstCredit = firstRows.Sum(row => (decimal)row["بستانکار"]);
-                Assert(firstDebit - firstCredit == issuedFirst.Balance &&
+                Assert(firstCredit - firstDebit == issuedFirst.Balance &&
                     firstRows.Any(row => Convert.ToString(row["رویداد"]) == "پرداخت بانکی"),
                     "The payment journal did not reconcile an issued invoice bank allocation.");
 
