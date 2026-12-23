@@ -267,10 +267,15 @@ namespace MazandashtInvoiceStudio
             App.SetSmokeProgress("UI smoke: workspace: finance and bank books");
             FinanceBankBookNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             var financeBook=InlineContent.Content as TabControl;
-            if(financeBook==null||financeBook.Items.Count!=4||!(((TabItem)financeBook.Items[0]).Content is DockPanel)||
-                !(((TabItem)financeBook.Items[1]).Content is DockPanel)||!(((TabItem)financeBook.Items[2]).Content is TabControl)||
-                !(((TabItem)financeBook.Items[3]).Content is FrameworkElement))
-                throw new InvalidOperationException("The financial and bank book did not combine its journal, bank ledger and analytical reports.");
+            var financialAnalysis=financeBook!=null&&financeBook.Items.Count>2?((TabItem)financeBook.Items[2]).Content as TabControl:null;
+            var bankAnalysisPage=financeBook!=null&&financeBook.Items.Count>3?((TabItem)financeBook.Items[3]).Content as DockPanel:null;
+            var bankAnalysisGrid=bankAnalysisPage?.Children.OfType<DataGrid>().SingleOrDefault(grid=>grid.Name=="BankAccountAnalysisGrid");
+            var salesBalancePage=financeBook!=null&&financeBook.Items.Count>4?((TabItem)financeBook.Items[4]).Content as DockPanel:null;
+            var salesBalanceGrid=salesBalancePage?.Children.OfType<DataGrid>().SingleOrDefault(grid=>grid.Name=="SalesBalanceReportGrid");
+            if(financeBook==null||financeBook.Items.Count!=5||!(((TabItem)financeBook.Items[0]).Content is DockPanel)||
+                !(((TabItem)financeBook.Items[1]).Content is DockPanel)||financialAnalysis==null||financialAnalysis.Items.Count!=2||
+                bankAnalysisGrid==null||salesBalanceGrid==null)
+                throw new InvalidOperationException("The financial and bank book must combine the journal, bank ledger, financial analysis, bank analysis and consolidated sales-balance report.");
             var bankGrid=((DockPanel)((TabItem)financeBook.Items[1]).Content).Children.OfType<DataGrid>()
                 .SingleOrDefault(grid=>grid.Name=="BankTransactionManagerGrid");
             string[] bankHeaders={"تاریخ","ساعت","نوع عملیات","طرف حساب","گروه","زیرگروه","مبلغ برداشت","مبلغ واریز","مانده محاسباتی"};
