@@ -176,6 +176,13 @@ namespace MazandashtInvoiceStudio
             FullScreen_Click(this,new RoutedEventArgs());Pump();if(WindowStyle!=WindowStyle.None || WindowState!=WindowState.Maximized)throw new InvalidOperationException("Always-full-screen mode did not engage.");WindowState=WindowState.Minimized;Pump();WindowState=WindowState.Normal;Pump();if(WindowState!=WindowState.Maximized)throw new InvalidOperationException("Restoring a minimized main window did not return it to full screen.");
             About_Click(this,new RoutedEventArgs());Pump();if(!InlineTitle.Text.Contains("MindMazan"))throw new InvalidOperationException("About page missing.");SaveWorkspaceImage("v06-about.png");InlineClose_Click(this,new RoutedEventArgs());
             var receiptSmokePayment=new Models.Payment {Method="نقدی",Amount=1m,PaymentDate=DateTime.Today,IsConfirmed=true,Notes="آزمون رسید مستقل"};invoice.Payments.Add(receiptSmokePayment);PaymentsGrid.Items.Refresh();
+            if(invoice.Options.Kind=="sale"&&!invoice.ManualNetAmount.HasValue)
+            {
+                decimal smokeSaleNetAmount=invoice.Subtotal;
+                if(smokeSaleNetAmount<=0m)throw new InvalidOperationException("The sale-issuance smoke requires a positive synthetic product subtotal.");
+                SaleNetAmountBox.Text=Number(smokeSaleNetAmount);
+                if(invoice.ManualNetAmount!=smokeSaleNetAmount)throw new InvalidOperationException("The independent sale amount field did not retain the smoke agreement.");
+            }
             if(NoticeLayer.Visibility==Visibility.Visible)
                 throw new InvalidOperationException("A notice was left open before the invoice-issuance smoke.");
             string issuanceNotice=null;
