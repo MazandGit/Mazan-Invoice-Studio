@@ -59,7 +59,7 @@ namespace MazandashtInvoiceStudio
                 Database.SetSetting("PrintPaper",paper);
                 var document=InvoiceDocument.Printable(invoice);string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
                 if(text.Contains("ریز پرداخت‌ها") || text.Contains("دریافت از خریدار"))throw new InvalidOperationException("Hidden payments leaked into print.");
-                if(!text.Contains("مالیات بر ارزش افزوده") || !text.Contains("جمع ستون‌ها") || !text.Contains("صورت صاحب بار"))throw new InvalidOperationException("Professional invoice sections missing.");
+                if(!text.Contains("ارزش افزودهٔ محاسباتی") || !text.Contains("جمع ستون‌ها") || !text.Contains("صورت صاحب بار"))throw new InvalidOperationException("Sale invoice print omitted the sales tax detail, column totals, or consignor statement.");
                 SavePrint(document,"v05-sale-"+paper+".png");
             }
             Database.SetSetting("PrintShowCustomerPhone","False");
