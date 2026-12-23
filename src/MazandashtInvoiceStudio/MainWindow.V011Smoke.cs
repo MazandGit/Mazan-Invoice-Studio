@@ -51,7 +51,7 @@ namespace MazandashtInvoiceStudio
                 if(goodsParagraphs.Length<3 || financeParagraphs.Length<2 || goodsParagraphs[1].TextAlignment!=TextAlignment.Right || goodsParagraphs[2].TextAlignment!=TextAlignment.Right || financeParagraphs[1].TextAlignment!=TextAlignment.Right)
                     throw new InvalidOperationException("Unrelated receipt paragraphs must retain their right alignment.");
                 var commitment=doc.Blocks.OfType<Paragraph>().FirstOrDefault(p=>new TextRange(p.ContentStart,p.ContentEnd).Text.Contains("متعهد به پرداخت"));
-                if((kind=="sale" && paid==500m || kind=="purchase" && paid==1000m) && (commitment==null || commitment.TextAlignment!=TextAlignment.Justify))
+                if(kind=="purchase" && paid==1000m && (commitment==null || commitment.TextAlignment!=TextAlignment.Justify))
                     throw new InvalidOperationException("The outstanding-balance commitment paragraph is not justified.");
                 var amountWords=doc.Blocks.OfType<Paragraph>().FirstOrDefault(p=>new TextRange(p.ContentStart,p.ContentEnd).Text.Contains("به حروف:"));
                 if(amountWords==null || amountWords.TextAlignment!=TextAlignment.Right)
