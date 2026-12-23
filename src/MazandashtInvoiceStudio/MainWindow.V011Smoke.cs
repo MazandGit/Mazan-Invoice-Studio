@@ -42,7 +42,8 @@ namespace MazandashtInvoiceStudio
                 if(InvoiceDocument.BalanceLabel(invoice)!=expected || !balanceSummaryMatches)throw new InvalidOperationException("Counterparty balance direction or consolidated-sale/settled display is incorrect.");
                 var doc=InvoiceDocument.Printable(invoice);string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
                 if(doc.FlowDirection!=FlowDirection.RightToLeft)throw new InvalidOperationException("Customer print lost its right-to-left direction.");
-                if(text.Contains("وزن افت") || text.Contains("افت ٪") || text.Contains("درصد افت") || !text.Contains("اینجانب رضا احمدی") || !text.Contains("تخفیف") || !text.Contains("مالیات بر ارزش افزوده") || text.Contains("مانده صفر"))throw new InvalidOperationException("Customer print disclosure or named acknowledgement is incorrect.");
+                string taxDetailLabel=kind=="sale"?"ارزش افزودهٔ محاسباتی":"مالیات بر ارزش افزوده";
+                if(text.Contains("وزن افت") || text.Contains("افت ٪") || text.Contains("درصد افت") || !text.Contains("اینجانب رضا احمدی") || !text.Contains("تخفیف") || !text.Contains(taxDetailLabel) || text.Contains("مانده صفر"))throw new InvalidOperationException("Customer print disclosure or named acknowledgement is incorrect.");
                 var items=doc.Blocks.OfType<Table>().Skip(2).First();if(items.Columns.Count!=7)throw new InvalidOperationException("Customer print must have seven visible item columns.");
                 if(kind=="sale" && !text.Contains("صحیح و سالم تحویل گرفتم") || kind=="purchase" && !text.Contains("کلیهٔ ردیف‌ها و ملاحظات"))throw new InvalidOperationException("Named acknowledgement does not match the invoice kind.");
                 var signatureTable=doc.Blocks.OfType<Table>().Last();var signatureRow=signatureTable.RowGroups[0].Rows[0];
