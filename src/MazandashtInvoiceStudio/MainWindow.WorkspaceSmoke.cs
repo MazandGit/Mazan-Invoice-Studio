@@ -176,8 +176,26 @@ namespace MazandashtInvoiceStudio
             FullScreen_Click(this,new RoutedEventArgs());Pump();if(WindowStyle!=WindowStyle.None || WindowState!=WindowState.Maximized)throw new InvalidOperationException("Always-full-screen mode did not engage.");WindowState=WindowState.Minimized;Pump();WindowState=WindowState.Normal;Pump();if(WindowState!=WindowState.Maximized)throw new InvalidOperationException("Restoring a minimized main window did not return it to full screen.");
             About_Click(this,new RoutedEventArgs());Pump();if(!InlineTitle.Text.Contains("MindMazan"))throw new InvalidOperationException("About page missing.");SaveWorkspaceImage("v06-about.png");InlineClose_Click(this,new RoutedEventArgs());
             var receiptSmokePayment=new Models.Payment {Method="نقدی",Amount=1m,PaymentDate=DateTime.Today,IsConfirmed=true,Notes="آزمون رسید مستقل"};invoice.Payments.Add(receiptSmokePayment);PaymentsGrid.Items.Refresh();
-            App.SetSmokeProgress("UI smoke: workspace: issue invoice and verify editing lock");
-            IssueOnly_Click(this,new RoutedEventArgs());Pump();if(invoice.Status!="صادرشده" || !LinesGrid.IsReadOnly || !PrintButton.IsEnabled || !PrintManagementButton.IsEnabled || !PreviewManagementButton.IsEnabled)throw new InvalidOperationException("Issuance did not persist, lock editing, or enable the customer and management print modes.");
+            if(NoticeLayer.Visibility==Visibility.Visible)
+                throw new InvalidOperationException("A notice was left open before the invoice-issuance smoke.");
+            string issuanceNotice=null;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if(NoticeLayer.Visibility!=Visibility.Visible)return;
+                issuanceNotice=NoticeText.Text;
+                App.SetSmokeProgress("UI smoke: workspace: issue notice: "+issuanceNotice);
+                Button dismissButton=NoticeButtons.Children.OfType<Button>().LastOrDefault();
+                dismissButton?.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }));
+            App.SetSmokeProgress("UI smoke: workspace: issuing invoice; kind="+invoice.Options.Kind+"; status="+invoice.Status+
+                "; customer="+(!string.IsNullOrWhiteSpace(invoice.CustomerName))+"; lines="+invoice.Lines.Count+
+                "; payments="+invoice.Payments.Count+"; tax="+TaxRateBox.Text);
+            IssueOnly_Click(this,new RoutedEventArgs());
+            App.SetSmokeProgress("UI smoke: workspace: issue handler returned; status="+invoice.Status+
+                "; notice="+(issuanceNotice??"none"));
+            Pump();
+            if(issuanceNotice!=null)throw new InvalidOperationException("Invoice issuance was blocked: "+issuanceNotice);
+            if(invoice.Status!="صادرشده" || !LinesGrid.IsReadOnly || !PrintButton.IsEnabled || !PrintManagementButton.IsEnabled || !PreviewManagementButton.IsEnabled)throw new InvalidOperationException("Issuance did not persist, lock editing, or enable the customer and management print modes.");
             if(ProductCombo.IsEnabled)throw new InvalidOperationException("Issued invoice still allows product selection.");
             int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
             var messagePanel=(DockPanel)BuildInvoiceCommunicationPanel(invoice);var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();var messageFields=(StackPanel)messageScroll.Content;var messageText=messageFields.Children.OfType<TextBox>().Last();
