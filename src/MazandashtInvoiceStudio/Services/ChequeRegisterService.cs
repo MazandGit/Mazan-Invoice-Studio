@@ -236,7 +236,7 @@ namespace MazandashtInvoiceStudio.Services
                 "An outgoing pending purchase cheque lost its direction, base-Rial amount, state or cheque number.");
             Assert(pendingOutgoing.DueDate != "—" && pendingOutgoing.RecordedDate == "—",
                 "A pending cheque's due date was conflated with an actual payment or receipt date.");
-            ChequeRegisterEntry confirmedIncoming = entries.Single(row => row.DocumentNumber == "CHEQUE-RECEIVABLE");
+            ChequeRegisterEntry confirmedIncoming = entries.Single(row => row.DocumentNumber == "CHEQUE-RECEIVABLE" && row.ChequeNumber == "IN-001");
             Assert(confirmedIncoming.DirectionKey == "incoming" && confirmedIncoming.StateKey == "confirmed" &&
                 confirmedIncoming.Currency == "ریال" &&
                 CurrencyDisplayService.FromRial(pendingOutgoing.Amount, 10m) == 120m &&
