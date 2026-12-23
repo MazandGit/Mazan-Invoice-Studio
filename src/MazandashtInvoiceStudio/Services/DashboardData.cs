@@ -81,7 +81,7 @@ namespace MazandashtInvoiceStudio.Services
             var data = new DashboardData();
             DateTime today = (asOf ?? DateTime.Today).Date;
             data.ChequeEntries.AddRange(ChequeRegisterService.Build(snapshot));
-            Func<DateTime, bool> inRange =
+            Func<DateTime, bool> inRange = date =>
                 (!start.HasValue || date.Date >= start.Value.Date) && (!end.HasValue || date.Date <= end.Value.Date);
             // Currency is a presentation choice only. Stored financial amounts share the Rial base,
             // so source display labels must never filter or split this snapshot.

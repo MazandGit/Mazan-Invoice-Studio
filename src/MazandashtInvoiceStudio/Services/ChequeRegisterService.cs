@@ -228,7 +228,7 @@ namespace MazandashtInvoiceStudio.Services
             });
             snapshot.MiscellaneousPurchases.Add(miscellaneous);
 
-            List<ChequeRegisterEntry> entries = Build(snapshot);
+            List<ChequeRegisterEntry> entries = ChequeRegisterService.Build(snapshot);
             Assert(entries.Count == 5, "The register must include invoice and miscellaneous cheques, but omit cash and draft cheques.");
             ChequeRegisterEntry pendingOutgoing = entries.Single(row => row.DocumentNumber == "CHEQUE-PAYABLE");
             Assert(pendingOutgoing.DirectionKey == "outgoing" && pendingOutgoing.StateKey == "pending" &&
