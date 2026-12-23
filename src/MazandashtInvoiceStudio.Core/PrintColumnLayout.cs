@@ -20,6 +20,21 @@ namespace MazandashtInvoiceStudio.Core
             }
         }
 
+        public static string PaperProfileSettingKey(string setting, string paper)
+        {
+            if (string.IsNullOrWhiteSpace(setting)) throw new ArgumentException("A paper-profile setting name is required.", nameof(setting));
+            string suffix;
+            switch ((paper ?? "").Trim().ToUpperInvariant())
+            {
+                case "A5": suffix = "A5"; break;
+                case "A3": suffix = "A3"; break;
+                case "LETTER": suffix = "Letter"; break;
+                case "CUSTOM": suffix = "Custom"; break;
+                default: suffix = "A4"; break;
+            }
+            return setting.Trim() + suffix;
+        }
+
         public static double[] DefaultWidths(string paper) =>
             (double[])(string.Equals((paper ?? "").Trim(), "A5", StringComparison.OrdinalIgnoreCase) ? A5Widths : A4Widths).Clone();
 

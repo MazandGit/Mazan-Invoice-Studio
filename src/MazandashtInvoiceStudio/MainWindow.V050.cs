@@ -103,34 +103,24 @@ namespace MazandashtInvoiceStudio
             if(KindCombo.SelectedIndex<0)return;
             string nextKind=KindCombo.SelectedIndex==1?"purchase":"sale";
             if(!InvoiceWeighbridgeKindChangeAllowed(nextKind))return;
-            invoice.Options.KindUnconfirmed=false;invoice.Options.Kind=nextKind;LoadPaymentTemplatePreference();UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LoadInvoiceWeighbridgeRows();LoadInvoiceBankTransactions();
+            invoice.Options.KindUnconfirmed=false;invoice.Options.Kind=nextKind;LoadPaymentTemplatePreference();UpdatePolicyLabels();ApplyAppearance();UpdateInvoiceHeader();RefreshTotals();LoadInvoiceWeighbridgeRows();LoadInvoiceBankTransactions();
         }
         private void Currency_Click(object sender,RoutedEventArgs e)
         {
             if(invoice==null)return;
-            if(invoice.BankTransactionAllocations.Any(allocation=>allocation.IsLinked))
-            {
-                UiNotice.Show("برای تغییر واحد پول، ابتدا تخصیص‌های بانکی فعال را از این پیش‌نویس لغو کنید.","تخصیص بانکی فعال");
-                return;
-            }
-            bool toRial=invoice.Options.Currency!="ریال";
-            decimal factor=toRial?10m:0.1m;
-            if(Database.GetSetting("ConvertCurrencyValues","True")=="True")
-            {
-                try
-                {
-                    var prices=invoice.Lines.Select(x=>checked(x.Price*factor)).ToArray();var paid=invoice.Payments.Select(x=>checked(x.Amount*factor)).ToArray();
-                    decimal discount=checked(Parse(DiscountBox)*factor),extra=checked(Parse(ExtraCostBox)*factor),freight=checked(invoice.Options.Freight*factor),round=checked(invoice.Options.MoneyRoundStep*factor);
-                    for(int i=0;i<prices.Length;i++)invoice.Lines[i].Price=prices[i];for(int i=0;i<paid.Length;i++)invoice.Payments[i].Amount=paid[i];
-                    DiscountBox.Text=Number(discount);ExtraCostBox.Text=Number(extra);invoice.Options.Freight=freight;invoice.Options.MoneyRoundStep=round;PaymentsGrid.Items.Refresh();
-                }catch(OverflowException){ArchiveStatus.Text="تبدیل واحد از محدوده مجاز بیشتر است؛ واحد تغییر نکرد.";return;}
-            }
-            invoice.Options.Currency=toRial?"ریال":"تومان";LoadPaymentTemplatePreference();UpdatePolicyLabels();LinesGrid.Items.Refresh();RefreshTotals();LoadInvoiceBankTransactions();
+            List<CurrencyDisplayRate> configuredRates=CurrencyDisplayService.LoadRates();
+            string current=CurrencyDisplayService.ResolveDisplayUnit(configuredRates,Database.GetSetting("CurrencyUnit","تومان"));
+            int currentIndex=configuredRates.FindIndex(rate=>string.Equals(rate.Name,current,StringComparison.Ordinal));
+            string next=configuredRates[(currentIndex+1)%configuredRates.Count].Name;
+            Database.SetSetting("CurrencyUnit",next);
+            UpdatePolicyLabels();LinesGrid.Items.Refresh();PaymentsGrid.Items.Refresh();RefreshTotals();
         }
         private void UpdatePolicyLabels()
         {
             if(!dashboardActive && InlinePanel.Visibility!=Visibility.Visible)PageCaption.Text=invoice.Options.Kind=="purchase"?"خرید":"فروش";
-            loadingPolicy=true;KindCombo.SelectedIndex=invoice.Options.KindUnconfirmed?-1:invoice.Options.Kind=="purchase"?1:0;CurrencyChipText.Text=invoice.Options.Currency;CurrencyButton.ToolTip="واحد فعلی: "+invoice.Options.Currency+" · برای تغییر کلیک کنید";
+            List<CurrencyDisplayRate> displayRates=CurrencyDisplayService.LoadRates();
+            string displayUnit=CurrencyDisplayService.ResolveDisplayUnit(displayRates,Database.GetSetting("CurrencyUnit","تومان"));
+            loadingPolicy=true;KindCombo.SelectedIndex=invoice.Options.KindUnconfirmed?-1:invoice.Options.Kind=="purchase"?1:0;CurrencyChipText.Text=displayUnit;CurrencyButton.ToolTip="واحد نمایشی فعلی: "+displayUnit+" · برای تغییر کلیک کنید";
             PartyLabel.Text=invoice.Options.Kind=="purchase"?"فروشنده / طرف حساب":"خریدار / طرف حساب";UpdateInvoiceHeader();loadingPolicy=false;
         }
         private InvoiceOptions NewPolicy(string requestedKind=null)
@@ -145,7 +135,7 @@ namespace MazandashtInvoiceStudio
             var o=defaultsMode?NewPolicy():invoice.Options;var panel=new StackPanel {Margin=new Thickness(8)};
             panel.Children.Add(Label(defaultsMode ? "الگوی ثابت خرید/فروش برای فاکتورهای جدید؛ با ذخیرهٔ الگو، اسناد قبلی تغییر نمی‌کنند." : "پارامترهای مالی و مشخصات همین فاکتور — تغییرات فقط با دکمه اعمال ثبت می‌شود."));
             var kind=Choice(new[]{"فاکتور فروش","فاکتور خرید"},o.KindUnconfirmed?-1:o.Kind=="purchase"?1:0);panel.Children.Add(kind);
-            var mode=Choice(new[]{"نقدی / عادی","امانی"},o.SaleMode=="consignment"?1:0);var modeLabel=Label("روش فروش");panel.Children.Add(modeLabel);panel.Children.Add(mode);
+            var mode=Choice(new[]{"نقدی / عادی","امانی","فروش با صافی"},o.SaleMode=="consignment"?1:o.SaleMode=="settlement"?2:0);var modeLabel=Label("روش فروش");panel.Children.Add(modeLabel);panel.Children.Add(mode);
             var discountMode=Choice(new[]{"تخفیف مبلغی","تخفیف درصدی"},o.DiscountMode=="percent"?1:0);var discountValue=Edit(defaultsMode?Number(o.DiscountValue):DiscountBox.Text);panel.Children.Add(Label("شیوه و مقدار تخفیف"));panel.Children.Add(discountMode);panel.Children.Add(discountValue);
             var weightStep=Choice(new[]{"بدون گردکردن وزن","۱ کیلوگرم","۲ کیلوگرم","۵ کیلوگرم"},o.WeightStep==1?1:o.WeightStep==2?2:o.WeightStep==5?3:0);weightStep.Tag="WeightRoundStep";
             var weightDirection=Choice(new[]{"وزن: معمولی","وزن: بالا","وزن: پایین"},o.WeightDirection=="up"?1:o.WeightDirection=="down"?2:0);weightDirection.Tag="WeightRoundDirection";
@@ -166,9 +156,17 @@ namespace MazandashtInvoiceStudio
             var extraTitle=Edit(o.ExtraTitle);panel.Children.Add(Label("عنوان هزینه جانبی (تخلیه، بسته‌بندی، حق‌العمل و...)"));panel.Children.Add(extraTitle);
             var extra=Edit(defaultsMode?Number(o.DefaultExtra):ExtraCostBox.Text);panel.Children.Add(extra);var extraTreatment=Choice(treatments,ti(o.ExtraTreatment));panel.Children.Add(extraTreatment);
             var commission=Edit(Number(o.CommissionPercent));var commissionLabel=Label("کارمزد فروش امانی ٪؛ فقط از حساب صاحب بار، روی مبلغ خریدار اثر ندارد");panel.Children.Add(commissionLabel);panel.Children.Add(commission);
-            var saleOnly=new UIElement[]{mode,owner,commission,modeLabel,ownerLabel,commissionLabel};
-            Action showSaleOptions=()=>{foreach(var control in saleOnly)control.Visibility=kind.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;};
-            kind.SelectionChanged+=(sender,args)=>showSaleOptions();showSaleOptions();
+            Action showSaleOptions=()=>
+            {
+                bool isSale=kind.SelectedIndex!=1;
+                mode.Visibility=modeLabel.Visibility=isSale?Visibility.Visible:Visibility.Collapsed;
+                bool isConsignment=isSale && mode.SelectedIndex==1;
+                owner.Visibility=ownerLabel.Visibility=isConsignment?Visibility.Visible:Visibility.Collapsed;
+                commission.Visibility=commissionLabel.Visibility=isConsignment?Visibility.Visible:Visibility.Collapsed;
+            };
+            kind.SelectionChanged+=(sender,args)=>showSaleOptions();
+            mode.SelectionChanged+=(sender,args)=>showSaleOptions();
+            showSaleOptions();
             var step=Edit(Number(o.MoneyRoundStep));step.Tag="MoneyRoundStep";panel.Children.Add(Label("گام گردکردن مبلغ نهایی، با واحد همین فاکتور؛ صفر=بدون گردکردن"));panel.Children.Add(step);
             var direction=Choice(new[]{"نزدیک‌ترین (نیم به بالا)","رو به بالا","رو به پایین"},o.MoneyRoundDirection=="up"?1:o.MoneyRoundDirection=="down"?2:0);direction.Tag="MoneyRoundDirection";panel.Children.Add(direction);
             var moneyHelp=Label("این قاعده یک‌بار پس از تخفیف، کرایه، هزینه و مالیات روی مبلغ قابل پرداخت اعمال می‌شود؛ مبالغ ردیف و پرداخت‌های ثبت‌شده را جداگانه گرد نمی‌کند. "+(defaultsMode?"الگو فقط به فاکتورهای جدید می‌رسد.":"تنظیم فقط برای همین فاکتور ذخیره می‌شود."));moneyHelp.Foreground=Brushes.DimGray;panel.Children.Add(moneyHelp);
@@ -182,10 +180,10 @@ namespace MazandashtInvoiceStudio
             {
                 try
                 {
-                    if(kind.SelectedIndex<0)throw new ArgumentException("نوع خرید یا فروش را انتخاب کنید.");var candidate=InvoiceOptions.FromJson(o.ToJson());candidate.KindUnconfirmed=false;candidate.Kind=kind.SelectedIndex==1?"purchase":"sale";candidate.SaleMode=mode.SelectedIndex==1?"consignment":"cash";
+                    if(kind.SelectedIndex<0)throw new ArgumentException("نوع خرید یا فروش را انتخاب کنید.");var candidate=InvoiceOptions.FromJson(o.ToJson());candidate.KindUnconfirmed=false;candidate.Kind=kind.SelectedIndex==1?"purchase":"sale";candidate.SaleMode=mode.SelectedIndex==1?"consignment":mode.SelectedIndex==2?"settlement":"cash";
                     candidate.IssuerName=issuer.Text.Trim();candidate.IssuerDetails=ownDetails.Text;candidate.PartyDetails=party.Text;candidate.OwnerName=owner.Text.Trim();candidate.TaxEnabled=tax.IsChecked==true;candidate.TaxPercent=Read(rate);candidate.TaxOnCharges=taxCharges.IsChecked==true;
                     candidate.Freight=Read(freight);candidate.FreightTreatment=tv(freightTreatment.SelectedIndex);candidate.ExtraTreatment=tv(extraTreatment.SelectedIndex);candidate.ExtraTitle=extraTitle.Text.Trim();candidate.CommissionPercent=Read(commission);candidate.MoneyRoundStep=Read(step);candidate.MoneyRoundDirection=direction.SelectedIndex==1?"up":direction.SelectedIndex==2?"down":"nearest";candidate.DiscountMode=discountMode.SelectedIndex==1?"percent":"amount";candidate.DiscountValue=Read(discountValue);candidate.DefaultExtra=Read(extra);candidate.WeightStep=weightStep.SelectedIndex==1?1:weightStep.SelectedIndex==2?2:weightStep.SelectedIndex==3?5:0;candidate.WeightDirection=weightDirection.SelectedIndex==1?"up":weightDirection.SelectedIndex==2?"down":"nearest";if(candidate.DiscountValue<0 || candidate.DiscountMode=="percent" && candidate.DiscountValue>100)throw new ArgumentException("مقدار تخفیف نامعتبر است.");candidate.ShowDecimals=show.IsChecked==true;candidate.CalculateDecimals=calculate.IsChecked==true;candidate.ShowPayments=payments.IsChecked==true;
-                    InvoiceFinance.Calculate(new FinanceInput {Subtotal=defaultsMode?0:invoice.Subtotal,Discount=defaultsMode?0:candidate.DiscountValue,DiscountMode=defaultsMode?"amount":candidate.DiscountMode,DiscountPercent=defaultsMode?0:candidate.DiscountValue,Extra=Read(extra),Consignment=candidate.Kind=="sale" && candidate.SaleMode=="consignment",ExtraTreatment=candidate.ExtraTreatment,Freight=candidate.Freight,FreightTreatment=candidate.FreightTreatment,TaxPercent=candidate.TaxPercent,TaxEnabled=candidate.TaxEnabled,CommissionPercent=candidate.CommissionPercent,RoundStep=candidate.MoneyRoundStep,RoundDirection=candidate.MoneyRoundDirection,CalculateDecimals=candidate.CalculateDecimals,Paid=defaultsMode?0:invoice.Paid});
+                    InvoiceFinance.Calculate(new FinanceInput {Subtotal=defaultsMode?0:invoice.Subtotal,Discount=defaultsMode?0:candidate.DiscountValue,DiscountMode=defaultsMode?"amount":candidate.DiscountMode,DiscountPercent=defaultsMode?0:candidate.DiscountValue,Extra=Read(extra),Consignment=candidate.Kind=="sale" && candidate.SaleMode=="consignment",ExtraTreatment=candidate.ExtraTreatment,Freight=candidate.Freight,FreightTreatment=candidate.FreightTreatment,TaxPercent=candidate.TaxPercent,TaxEnabled=candidate.TaxEnabled,CommissionPercent=candidate.CommissionPercent,CommissionAmount=candidate.CommissionAmount,CommissionInputMode=candidate.CommissionInputMode,SaleWithSettlement=candidate.Kind=="sale" && candidate.SaleMode=="settlement",RoundStep=candidate.MoneyRoundStep,RoundDirection=candidate.MoneyRoundDirection,CalculateDecimals=candidate.CalculateDecimals,Paid=defaultsMode?0:invoice.Paid});
                     if(defaultsMode){Database.SetSetting("DefaultInvoicePolicy."+candidate.Kind,candidate.ToJson());error.Text="الگوی ثابت ذخیره شد؛ روی فاکتورهای جدید اعمال می‌شود. اسناد قبلی تغییر نمی‌کنند.";return;}
                     invoice.Options=candidate;DiscountBox.Text=Number(candidate.DiscountValue);RoundingCombo.SelectedIndex=weightStep.SelectedIndex;RoundingDirectionCombo.SelectedIndex=weightDirection.SelectedIndex;ExtraCostBox.Text=Number(Read(extra));UpdatePolicyLabels();ApplyAppearance();RefreshTotals();LinesGrid.Items.Refresh();
                     if(defaults.IsChecked==true){var d=InvoiceOptions.FromJson(candidate.ToJson());d.PartyDetails="";d.OwnerName="";Database.SetSetting("DefaultInvoicePolicy."+d.Kind,d.ToJson());}
@@ -200,14 +198,14 @@ namespace MazandashtInvoiceStudio
             var p=new StackPanel {Margin=new Thickness(8)};var scale=Edit(Database.GetSetting("UiScale","100"));p.Children.Add(Label("اندازه نمایش ٪ (۶۵ تا ۱۵۰)؛ با توجه به صفحه نمایش دستی وارد کنید"));p.Children.Add(scale);
             var row=Edit(Database.GetSetting("UiRowHeight","34"));p.Children.Add(Label("حداقل ارتفاع ردیف‌ها (۲۸ تا ۹۰)"));p.Children.Add(row);
             var profilePanel=(StackPanel)VisualProfileEditor(out ComboBox animation);foreach(var child in profilePanel.Children.Cast<UIElement>().ToArray()){profilePanel.Children.Remove(child);p.Children.Add(child);}
-            var convert=Check("هنگام کلیک تومان/ریال، اعداد موجود با ضریب ۱۰ تبدیل شوند",Database.GetSetting("ConvertCurrencyValues","True")=="True");p.Children.Add(convert);
+            p.Children.Add(Label("واحد نمایش از تنظیمات ارزهای نمایشی می‌آید؛ تغییر آن هیچ مبلغ ثبت‌شده‌ای را ضرب یا تقسیم نمی‌کند."));
             var mono=Check("متن و جدول چاپ سیاه‌وسفید باشند؛ لوگو اصلی حفظ می‌شود",Database.GetSetting("PrintMonochrome","True")=="True");p.Children.Add(mono);
             var type=Choice(new[]{"ستون‌های فروش","ستون‌های خرید"},invoice.Options.Kind=="purchase"?1:0);p.Children.Add(type);
             var column=Choice(new[]{"نوع بار","سبد","تعداد","وزن باسکول","وزن سبد","افت ٪","خالص","فی","مبلغ","وزن افت"});p.Children.Add(column);
             TextBox font=Edit("Vazirmatn"),size=Edit("12"),color=Edit("#172536"),width=Edit("100");p.Children.Add(Label("نام فونت نصب‌شده"));p.Children.Add(font);p.Children.Add(Label("اندازه فونت ستون (۸ تا ۲۴)"));p.Children.Add(size);p.Children.Add(Label("رنگ ستون به صورت کد؛ مثال #176B5B"));p.Children.Add(color);p.Children.Add(Label("عرض نسبی ستون (۴۰ تا ۴۰۰)"));p.Children.Add(width);
             Action load=()=>{string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";font.Text=Database.GetSetting(key+"font","Vazirmatn");size.Text=Database.GetSetting(key+"size","12");color.Text=Database.GetSetting(key+"color","#172536");width.Text=Database.GetSetting(key+"width",column.SelectedIndex==9?"40":column.SelectedIndex<2?"160":"100");};type.SelectionChanged+=(s,e)=>load();column.SelectionChanged+=(s,e)=>load();load();
             var err=Label("");err.Foreground=Brushes.Firebrick;p.Children.Add(err);var save=new Button {Content="ذخیره ظاهر و ستون انتخابی"};p.Children.Add(save);
-            save.Click+=(s,e)=>{try{decimal z=Read(scale),h=Read(row),fs=Read(size),w=Read(width);if(z<65 || z>150 || h<28 || h>90 || fs<8 || fs>24 || w<40 || w>400)throw new ArgumentException("اندازه‌ها خارج از محدوده هستند.");if(string.IsNullOrWhiteSpace(font.Text) || font.Text.Trim()!="Vazirmatn" && !Fonts.SystemFontFamilies.Any(f=>string.Equals(f.Source,font.Text.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("نام یک فونت نصب‌شده را وارد کنید.");new BrushConverter().ConvertFromString(color.Text);string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";Database.SetSetting(key+"font",font.Text.Trim());Database.SetSetting(key+"size",Number(fs));Database.SetSetting(key+"color",color.Text.Trim());Database.SetSetting(key+"width",Number(w));Database.SetSetting("UiScale",Number(z));Database.SetSetting("UiRowHeight",Number(h));Database.SetSetting("AnimationLevel",animation.SelectedIndex.ToString(CultureInfo.InvariantCulture));Database.SetSetting("ConvertCurrencyValues",(convert.IsChecked==true).ToString());Database.SetSetting("PrintMonochrome",(mono.IsChecked==true).ToString());ApplyAppearance();err.Text="تنظیمات ذخیره شد؛ برای ستون دیگر انتخاب و دوباره ذخیره کنید.";}catch(Exception ex){err.Text=ex.Message;}};
+            save.Click+=(s,e)=>{try{decimal z=Read(scale),h=Read(row),fs=Read(size),w=Read(width);if(z<65 || z>150 || h<28 || h>90 || fs<8 || fs>24 || w<40 || w>400)throw new ArgumentException("اندازه‌ها خارج از محدوده هستند.");if(string.IsNullOrWhiteSpace(font.Text) || font.Text.Trim()!="Vazirmatn" && !Fonts.SystemFontFamilies.Any(f=>string.Equals(f.Source,font.Text.Trim(),StringComparison.OrdinalIgnoreCase)))throw new ArgumentException("نام یک فونت نصب‌شده را وارد کنید.");new BrushConverter().ConvertFromString(color.Text);string key="Column."+(type.SelectedIndex==1?"purchase":"sale")+"."+column.SelectedIndex+".";Database.SetSetting(key+"font",font.Text.Trim());Database.SetSetting(key+"size",Number(fs));Database.SetSetting(key+"color",color.Text.Trim());Database.SetSetting(key+"width",Number(w));Database.SetSetting("UiScale",Number(z));Database.SetSetting("UiRowHeight",Number(h));Database.SetSetting("AnimationLevel",animation.SelectedIndex.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintMonochrome",(mono.IsChecked==true).ToString());ApplyAppearance();err.Text="تنظیمات ذخیره شد؛ برای ستون دیگر انتخاب و دوباره ذخیره کنید.";}catch(Exception ex){err.Text=ex.Message;}};
             return p;
         }
         private bool applyingAppearance,fittingWorkspace;

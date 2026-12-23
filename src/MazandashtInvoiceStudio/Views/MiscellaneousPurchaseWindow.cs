@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using MazandashtInvoiceStudio;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -54,7 +57,7 @@ namespace MazandashtInvoiceStudio.Views
         private readonly TextBox bankAllocationAmountBox;
         private readonly TextBlock statusText, summaryText;
         private readonly Button saveButton, issueButton, deleteButton, printButton, savePaymentsButton,
-            applyPaymentButton, removePaymentButton, loadBankButton, allocateBankButton, unlinkBankButton;
+            applyPaymentButton, removePaymentButton, openPaymentReceiptButton, loadBankButton, allocateBankButton, unlinkBankButton;
         private readonly ObservableCollection<MiscellaneousPurchasePayment> paymentRows = new ObservableCollection<MiscellaneousPurchasePayment>();
         private MiscellaneousPurchaseDocument currentDocument;
         private MiscellaneousPurchasePayment editingPayment;
@@ -149,6 +152,7 @@ namespace MazandashtInvoiceStudio.Views
             AddPaymentColumn("وضعیت", nameof(MiscellaneousPurchasePayment.ConfirmationLabel), 85);
             AddPaymentColumn("تاریخ پرداخت", nameof(MiscellaneousPurchasePayment.PaymentDateLabel), 105);
             AddPaymentColumn("سررسید", nameof(MiscellaneousPurchasePayment.DueDateLabel), 100);
+            AddPaymentColumn("رسید همین ردیف", nameof(MiscellaneousPurchasePayment.ReceiptLabel), 105);
             AddPaymentColumn("بانک / پیگیری / شرح", nameof(MiscellaneousPurchasePayment.Notes), new DataGridLength(1, DataGridLengthUnitType.Star));
             paymentsGrid.ItemsSource = paymentRows;
             paymentsGrid.SelectionChanged += PaymentSelectionChanged;
@@ -166,8 +170,9 @@ namespace MazandashtInvoiceStudio.Views
             paymentContent.Children.Add(paymentFields);
             var paymentButtons = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
             var newPaymentButton = Button("＋ ردیف پرداخت تازه"); applyPaymentButton = Button("اعمال ردیف");
-            removePaymentButton = Button("حذف ردیف منتخب"); savePaymentsButton = Button("ثبت پرداخت‌ها");
-            foreach (Button button in new[] { newPaymentButton, applyPaymentButton, removePaymentButton, savePaymentsButton }) paymentButtons.Children.Add(button);
+            removePaymentButton = Button("حذف ردیف منتخب"); openPaymentReceiptButton = Button("رسید ردیف منتخب");
+            savePaymentsButton = Button("ثبت پرداخت‌ها");
+            foreach (Button button in new[] { newPaymentButton, applyPaymentButton, removePaymentButton, openPaymentReceiptButton, savePaymentsButton }) paymentButtons.Children.Add(button);
             paymentContent.Children.Add(paymentButtons);
             sections.Children.Add(paymentPanel);
 
@@ -217,6 +222,7 @@ namespace MazandashtInvoiceStudio.Views
             newPaymentButton.Click += (sender, args) => { if (ConfirmDiscardPaymentEditor()) BeginNewPayment(); };
             applyPaymentButton.Click += (sender, args) => ApplyPaymentLine();
             removePaymentButton.Click += (sender, args) => RemovePaymentLine();
+            openPaymentReceiptButton.Click += (sender, args) => OpenPaymentReceiptEvidence();
             savePaymentsButton.Click += (sender, args) => SavePaymentRows();
             loadBankButton.Click += (sender, args) => LoadEligibleBankRows();
             allocateBankButton.Click += (sender, args) => AllocateBankRow();
@@ -532,6 +538,9 @@ namespace MazandashtInvoiceStudio.Views
             foreach (Control control in new Control[] { paymentMethodBox, paymentAmountBox, paymentStateBox, paymentDateBox, paymentDueDateBox,
                 paymentBankBox, paymentReferenceBox, paymentChequeBox, paymentNotesBox, applyPaymentButton, removePaymentButton, savePaymentsButton })
                 control.IsEnabled = canSettle;
+            openPaymentReceiptButton.IsEnabled = currentDocument != null && currentDocument.IsIssued &&
+                paymentsGrid.SelectedItem is MiscellaneousPurchasePayment selectedPayment && selectedPayment.Id > 0 &&
+                !string.IsNullOrWhiteSpace(selectedPayment.EvidenceKey);
             loadBankButton.IsEnabled = canSettle && !string.IsNullOrWhiteSpace(currentDocument?.CustomerCode);
             bankTransactionBox.IsEnabled = canSettle;
             bankAllocationAmountBox.IsEnabled = canSettle;
@@ -623,15 +632,210 @@ namespace MazandashtInvoiceStudio.Views
             finally { loading = false; }
         }
 
+        private void UpdatePaymentReceiptButton()
+        {
+            if (openPaymentReceiptButton == null) return;
+            var selected = paymentsGrid.SelectedItem as MiscellaneousPurchasePayment;
+            openPaymentReceiptButton.IsEnabled = currentDocument != null && currentDocument.IsIssued &&
+                selected != null && selected.Id > 0 && !string.IsNullOrWhiteSpace(selected.EvidenceKey);
+        }
+
+        private void OpenPaymentReceiptEvidence()
+        {
+            var payment = paymentsGrid.SelectedItem as MiscellaneousPurchasePayment;
+            if (payment == null || payment.Id <= 0 || string.IsNullOrWhiteSpace(payment.EvidenceKey))
+            {
+                statusText.Text = "ابتدا پرداخت‌های سند را ثبت کنید؛ سپس ردیف پرداخت را انتخاب و رسید همان ردیف را پیوست کنید.";
+                return;
+            }
+            try
+            {
+                EvidenceAttachment current = EvidenceAttachmentService.GetAttachment(
+                    EvidenceOwnerType.MiscPurchasePayment, payment.EvidenceKey, EvidenceAttachmentKind.Receipt);
+                byte[] stagedImage = current?.ImageData;
+                string stagedName = current?.OriginalFileName ?? "";
+                bool imageChanged = false;
+                bool removeImage = false;
+
+                var window = new Window
+                {
+                    Title = "رسید ردیف پرداخت خرید متفرقه · " + payment.Method + " · " + payment.AmountLabel,
+                    Width = 760,
+                    Height = 620,
+                    MinWidth = 560,
+                    MinHeight = 440,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = Application.Current?.MainWindow,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    Background = Brush("#F2F6F3"),
+                    FontFamily = Application.Current?.TryFindResource("AppFont") as System.Windows.Media.FontFamily
+                };
+                var layout = new Grid { Margin = new Thickness(14) };
+                layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+                layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var heading = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
+                heading.Children.Add(new TextBlock
+                {
+                    Text = "دسته‌بندی پیوست: خرید متفرقه → ردیف پرداخت → رسید",
+                    FontSize = 17,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = Brush("#174536")
+                });
+                heading.Children.Add(new TextBlock
+                {
+                    Text = "تصویر به‌صورت BLOB در پایگاه‌دادهٔ محلی و همراه با نسخهٔ پشتیبان نگهداری می‌شود؛ هیچ سرویس ابری یا ارسال اینترنتی استفاده نمی‌شود.",
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Brush("#536C61"),
+                    Margin = new Thickness(0, 3, 0, 0)
+                });
+                Grid.SetRow(heading, 0);
+                layout.Children.Add(heading);
+
+                var preview = new System.Windows.Controls.Image
+                {
+                    Stretch = Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var empty = new TextBlock
+                {
+                    Text = "برای این ردیف رسیدی ثبت نشده است",
+                    Foreground = Brushes.Gray,
+                    FontSize = 17,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                var previewGrid = new Grid();
+                previewGrid.Children.Add(preview);
+                previewGrid.Children.Add(empty);
+                var frame = new Border
+                {
+                    Margin = new Thickness(0, 0, 0, 8),
+                    Background = Brushes.White,
+                    BorderBrush = Brush("#D2DCD8"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10),
+                    Child = new ScrollViewer
+                    {
+                        Content = previewGrid,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
+                    }
+                };
+                Grid.SetRow(frame, 1);
+                layout.Children.Add(frame);
+
+                var footer = new StackPanel();
+                var actions = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
+                var choose = Button("بارگذاری / جایگزینی تصویر…");
+                var remove = Button("حذف رسید");
+                var save = Button("ذخیره در پایگاه‌داده محلی");
+                var close = Button("بستن");
+                actions.Children.Add(choose);
+                actions.Children.Add(remove);
+                actions.Children.Add(save);
+                actions.Children.Add(close);
+                var fileLabel = new TextBlock { Margin = new Thickness(5, 3, 5, 2), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#4E5F58") };
+                var status = new TextBlock { Margin = new Thickness(5, 2, 5, 2), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#4A5B54") };
+                footer.Children.Add(actions);
+                footer.Children.Add(fileLabel);
+                footer.Children.Add(status);
+                Grid.SetRow(footer, 2);
+                layout.Children.Add(footer);
+                window.Content = layout;
+
+                Action refresh = () =>
+                {
+                    preview.Source = stagedImage == null ? null : BitmapSourceFromBytes(stagedImage);
+                    empty.Visibility = stagedImage == null ? Visibility.Visible : Visibility.Collapsed;
+                    choose.IsEnabled = canEdit;
+                    remove.IsEnabled = canEdit && stagedImage != null;
+                    save.IsEnabled = canEdit && imageChanged;
+                    fileLabel.Text = stagedImage == null ? "بدون رسید" : stagedName + " · " + (stagedImage.Length / 1024.0).ToString("0.#", CultureInfo.InvariantCulture) + " KB";
+                    status.Text = imageChanged
+                        ? (removeImage ? "حذف رسید پس از ذخیره اعمال می‌شود." : "تصویر آماده است؛ برای بایگانی محلی «ذخیره» را بزنید.")
+                        : current == null ? "رسید اختیاری است؛ در حال حاضر پیوستی ثبت نشده است." : "رسید ثبت‌شده از پایگاه‌داده محلی بارگذاری شد.";
+                };
+                refresh();
+
+                choose.Click += (sender, args) =>
+                {
+                    var dialog = new OpenFileDialog
+                    {
+                        Title = "انتخاب تصویر رسید همین پرداخت",
+                        Filter = "تصویرها|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff|همه فایل‌ها|*.*",
+                        CheckFileExists = true,
+                        Multiselect = false
+                    };
+                    if (dialog.ShowDialog(window) != true) return;
+                    try
+                    {
+                        byte[] bytes = File.ReadAllBytes(dialog.FileName);
+                        EvidenceAttachmentService.ValidateImage(dialog.FileName, bytes);
+                        stagedImage = bytes;
+                        stagedName = Path.GetFileName(dialog.FileName);
+                        imageChanged = true;
+                        removeImage = false;
+                        refresh();
+                    }
+                    catch (Exception ex) { status.Text = ex.Message; }
+                };
+                remove.Click += (sender, args) =>
+                {
+                    if (stagedImage == null) return;
+                    if (MessageBox.Show(window, "تصویر رسید از همین ردیف پرداخت حذف شود؟ تا ذخیره، حذف اعمال نمی‌شود.",
+                        "حذف رسید ردیف پرداخت", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    stagedImage = null;
+                    stagedName = "";
+                    imageChanged = true;
+                    removeImage = true;
+                    refresh();
+                };
+                save.Click += (sender, args) =>
+                {
+                    if (!imageChanged) { status.Text = "تغییری برای ذخیره وجود ندارد."; return; }
+                    try
+                    {
+                        string backup = removeImage
+                            ? EvidenceAttachmentService.RemoveReceiptImage(EvidenceOwnerType.MiscPurchasePayment, payment.EvidenceKey)
+                            : EvidenceAttachmentService.SaveReceiptImage(EvidenceOwnerType.MiscPurchasePayment, payment.EvidenceKey, stagedName, stagedImage);
+                        payment.HasReceiptEvidence = !removeImage;
+                        paymentsGrid.Items.Refresh();
+                        current = removeImage ? null : EvidenceAttachmentService.GetAttachment(
+                            EvidenceOwnerType.MiscPurchasePayment, payment.EvidenceKey, EvidenceAttachmentKind.Receipt);
+                        imageChanged = false;
+                        removeImage = false;
+                        stagedImage = current?.ImageData;
+                        stagedName = current?.OriginalFileName ?? "";
+                        statusText.Text = "رسید «" + payment.Method + "» در پایگاه‌داده محلی ثبت شد؛ پشتیبان: " + System.IO.Path.GetFileName(backup);
+                        refresh();
+                    }
+                    catch (Exception ex) { status.Text = ex.Message; }
+                };
+                close.Click += (sender, args) => window.Close();
+                window.ShowDialog();
+            }
+            catch (Exception ex) { statusText.Text = "رسید ردیف پرداخت باز نشد: " + ex.Message; }
+        }
+
         private void PaymentSelectionChanged(object sender, SelectionChangedEventArgs args)
         {
             var payment = paymentsGrid.SelectedItem as MiscellaneousPurchasePayment;
-            if (payment == null || loading) return;
+            if (loading) return;
+            if (payment == null)
+            {
+                UpdatePaymentReceiptButton();
+                return;
+            }
             if (!ConfirmDiscardPaymentEditor())
             {
                 loading = true;
                 paymentsGrid.SelectedItem = editingPayment;
                 loading = false;
+                UpdatePaymentReceiptButton();
                 return;
             }
             editingPayment = payment;
@@ -648,6 +852,7 @@ namespace MazandashtInvoiceStudio.Views
                 paymentEditorDirty = false;
             }
             finally { loading = false; }
+            UpdatePaymentReceiptButton();
         }
 
         private bool ApplyPaymentLine()
@@ -662,6 +867,8 @@ namespace MazandashtInvoiceStudio.Views
                 var payment = new MiscellaneousPurchasePayment
                 {
                     Id = editingPayment?.Id ?? 0,
+                    EvidenceKey = editingPayment?.EvidenceKey ?? "",
+                    HasReceiptEvidence = editingPayment?.HasReceiptEvidence ?? false,
                     Method = Convert.ToString(paymentMethodBox.SelectedItem), Amount = amount,
                     PaymentDate = paidDate, DueDate = dueDate, Bank = paymentBankBox.Text.Trim(),
                     TrackingCode = paymentReferenceBox.Text.Trim(), ChequeNumber = paymentChequeBox.Text.Trim(),
@@ -795,9 +1002,25 @@ namespace MazandashtInvoiceStudio.Views
             return layout;
         }
 
+        private static BitmapSource BitmapSourceFromBytes(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0) return null;
+            using (var stream = new MemoryStream(bytes, false))
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream;
+                image.EndInit();
+                if (image.CanFreeze) image.Freeze();
+                return image;
+            }
+        }
+
         private static MiscellaneousPurchasePayment Clone(MiscellaneousPurchasePayment payment) => new MiscellaneousPurchasePayment
         {
-            Id = payment.Id, Method = payment.Method, Amount = payment.Amount, PaymentDate = payment.PaymentDate,
+            Id = payment.Id, EvidenceKey = payment.EvidenceKey, HasReceiptEvidence = payment.HasReceiptEvidence,
+            Method = payment.Method, Amount = payment.Amount, PaymentDate = payment.PaymentDate,
             DueDate = payment.DueDate, Bank = payment.Bank, TrackingCode = payment.TrackingCode,
             ChequeNumber = payment.ChequeNumber, Notes = payment.Notes, ConfirmationState = payment.ConfirmationState
         };

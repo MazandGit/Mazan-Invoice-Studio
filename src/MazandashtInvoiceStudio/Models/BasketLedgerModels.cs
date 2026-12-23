@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Services;
@@ -8,6 +9,9 @@ namespace MazandashtInvoiceStudio.Models
     /// <summary>One exact source-traceable event in the independent basket/vendor ledger.</summary>
     public sealed class BasketLedgerEntry
     {
+        private string extraFieldsJson = "[]";
+        private Dictionary<string, string> parsedExtraFields;
+
         public string TransactionId { get; set; } = "";
         public string EventDateFA { get; set; } = "";
         public string EventTime { get; set; } = "";
@@ -26,7 +30,21 @@ namespace MazandashtInvoiceStudio.Models
         public string Currency { get; set; } = "";
         public string Reference { get; set; } = "";
         public string Description { get; set; } = "";
-        public string ExtraFieldsJson { get; set; } = "[]";
+        public string ExtraFieldsJson
+        {
+            get => extraFieldsJson;
+            set { extraFieldsJson = value ?? "[]"; parsedExtraFields = null; }
+        }
+        public IDictionary<string, string> ExtraFieldValues
+        {
+            get
+            {
+                if (parsedExtraFields != null) return parsedExtraFields;
+                try { parsedExtraFields = BasketTransactionImportWizard.DeserializeValues(extraFieldsJson); }
+                catch { parsedExtraFields = new Dictionary<string, string>(StringComparer.Ordinal); }
+                return parsedExtraFields;
+            }
+        }
         public string RawSourceJson { get; set; } = "[]";
         public string ImportWarnings { get; set; } = "";
         public string SourceFileName { get; set; } = "";
@@ -49,6 +67,14 @@ namespace MazandashtInvoiceStudio.Models
         public string BasketCountLabel => QuantityUnit == "سبد" ? PersianText.Digits(QuantityExact ?? "") : "";
         public string AmountLabel => PersianText.Digits(AmountExact ?? "");
         public string UnitPriceLabel => PersianText.Digits(UnitPriceExact ?? "");
+        public string ExtraFieldsLabel
+        {
+            get
+            {
+                try { return BasketTransactionImportWizard.FormatExtraFields(ExtraFieldValues); }
+                catch { return ""; }
+            }
+        }
         public string DepositLabel => PersianText.Digits(DepositExact ?? "");
         public string PurchaseLabel => PersianText.Digits(PurchaseExact ?? "");
         public string BalanceLabel => PersianText.Digits(SourceBalanceExact ?? "");

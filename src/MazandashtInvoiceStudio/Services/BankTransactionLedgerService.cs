@@ -33,7 +33,8 @@ namespace MazandashtInvoiceStudio.Services
         /// </summary>
         public static List<BankTransaction> LoadEligible(string customerCode, string currency, string kind, string invoiceUid)
         {
-            if (string.IsNullOrWhiteSpace(customerCode) || (currency != "تومان" && currency != "ریال"))
+            if (string.IsNullOrWhiteSpace(customerCode) || (currency != "تومان" && currency != "ریال") ||
+                !string.Equals(kind, "purchase", StringComparison.Ordinal))
                 return new List<BankTransaction>();
             string direction = DirectionForKind(kind);
             using (var connection = Database.Open())
@@ -126,6 +127,19 @@ ORDER BY t.TransactionDate,a.Id";
         internal static void ValidateInvoiceAllocations(SQLiteConnection connection, SQLiteTransaction transaction, Invoice invoice)
         {
             if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            if (invoice.Options == null || invoice.Options.KindUnconfirmed ||
+                !string.Equals(invoice.Options.Kind, "purchase", StringComparison.Ordinal))
+            {
+                using (var count = connection.CreateCommand())
+                {
+                    count.Transaction = transaction;
+                    count.CommandText = "SELECT COUNT(*) FROM BankTransactionAllocations WHERE InvoiceUid=@uid AND IsLinked=1";
+                    count.Parameters.AddWithValue("@uid", invoice.Uid);
+                    if (Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+                        throw new InvalidOperationException("تخصیص مستقیم تراکنش بانکی فقط برای خرید مجاز است؛ ابتدا پیوندهای فعال را لغو کنید.");
+                }
+                return;
+            }
             using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
@@ -413,6 +427,8 @@ FROM BankTransactions WHERE TransactionId=@id";
 
                 InvoiceOptions options = InvoiceOptions.FromJson(invoiceOptionsJson);
                 if (invoiceStatus != "پیش‌نویس") throw new InvalidOperationException("فقط به پیش‌نویس می‌توان تخصیص جدید افزود.");
+                if (options.KindUnconfirmed || !string.Equals(options.Kind, "purchase", StringComparison.Ordinal))
+                    throw new InvalidOperationException("تخصیص مستقیم تراکنش بانکی به فاکتور فروش غیرفعال است؛ واریزی در دفتر مستقل و گزارش ماندهٔ حساب محاسبه می‌شود.");
                 if (!string.Equals(customerCode, invoiceCode, StringComparison.Ordinal))
                     throw new InvalidOperationException("کد طرف حساب تراکنش با فاکتور یکسان نیست.");
                 if (options.KindUnconfirmed || !string.Equals(options.Currency, currency, StringComparison.Ordinal) ||

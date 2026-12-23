@@ -7,12 +7,23 @@ namespace MazandashtInvoiceStudio.Services
     internal static class PrintLayout
     {
         private static double Number(string key,double fallback)=>Core.LocalizedNumberParser.TryParseDecimal(Database.GetSetting(key,""),out decimal x)?(double)x:fallback;
+        internal static string ProfileSetting(string key,string fallback)
+        {
+            string paper=Database.GetSetting("PrintPaper","A4");
+            string value=Database.GetSetting(Core.PrintColumnLayout.PaperProfileSettingKey(key,paper),"");
+            return string.IsNullOrWhiteSpace(value)?Database.GetSetting(key,fallback):value;
+        }
+        internal static double ProfileNumber(string key,double fallback)=>Core.LocalizedNumberParser.TryParseDecimal(ProfileSetting(key,""),out decimal value)?(double)value:fallback;
+        internal static bool ProfileFlag(string key,bool fallback)
+        {
+            return bool.TryParse(ProfileSetting(key,fallback.ToString(CultureInfo.InvariantCulture)),out bool value)?value:fallback;
+        }
         internal static Size Paper()
         {
             string paper=Database.GetSetting("PrintPaper","A4");double w=210,h=297;
             if(paper=="A5"){w=148;h=210;}else if(paper=="A3"){w=297;h=420;}else if(paper=="Letter"){w=215.9;h=279.4;}else if(paper=="Custom"){w=Number("PrintWidthMm",210);h=Number("PrintHeightMm",297);}
             if(w<80 || w>500 || h<80 || h>700)throw new ArgumentException("عرض کاغذ باید ۸۰ تا ۵۰۰ و ارتفاع ۸۰ تا ۷۰۰ میلی‌متر باشد.");
-            if(Database.GetSetting("PrintOrientation","Portrait")=="Landscape"){double swap=w;w=h;h=swap;}
+            if(ProfileSetting("PrintOrientation","Portrait")=="Landscape"){double swap=w;w=h;h=swap;}
             return new Size(w*96/25.4,h*96/25.4);
         }
 
@@ -20,7 +31,7 @@ namespace MazandashtInvoiceStudio.Services
         {
             string paper=Database.GetSetting("PrintPaper","A4");
             string name=paper=="Custom"?"سفارشی":paper;
-            string orientation=Database.GetSetting("PrintOrientation","Portrait")=="Landscape"?"افقی":"عمودی";
+            string orientation=ProfileSetting("PrintOrientation","Portrait")=="Landscape"?"افقی":"عمودی";
             Size size=Paper();
             double widthMm=size.Width*25.4/96;
             double heightMm=size.Height*25.4/96;
@@ -29,7 +40,7 @@ namespace MazandashtInvoiceStudio.Services
         }
         internal static void Configure(System.Windows.Controls.PrintDialog dialog)
         {
-            var size=Paper();bool landscape=Database.GetSetting("PrintOrientation","Portrait")=="Landscape";
+            var size=Paper();bool landscape=ProfileSetting("PrintOrientation","Portrait")=="Landscape";
             dialog.PrintTicket.PageMediaSize=new PageMediaSize(landscape?size.Height:size.Width,landscape?size.Width:size.Height);
             dialog.PrintTicket.PageOrientation=landscape?PageOrientation.Landscape:PageOrientation.Portrait;
         }

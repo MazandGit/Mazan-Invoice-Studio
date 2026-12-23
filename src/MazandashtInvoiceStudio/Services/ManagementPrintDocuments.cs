@@ -14,8 +14,8 @@ namespace MazandashtInvoiceStudio.Services
         internal static FlowDocument Create(double marginScale = 1d)
         {
             var paper = PrintLayout.Paper();
-            double margin = Math.Max(8, Math.Min(22, Number("PrintMarginMm", 12))) * 96 / 25.4 * marginScale;
-            double fontSize = Math.Max(8, Math.Min(18, Number("PrintFontSize", 12)));
+            double margin = Math.Max(8, Math.Min(22, PrintLayout.ProfileNumber("PrintMarginMm", 12))) * 96 / 25.4 * marginScale;
+            double fontSize = Math.Max(8, Math.Min(18, PrintLayout.ProfileNumber("PrintFontSize", 12)));
             return new FlowDocument
             {
                 PageWidth = paper.Width,
@@ -108,7 +108,7 @@ namespace MazandashtInvoiceStudio.Services
         }
 
         internal static string Kind(Invoice invoice) => invoice.Options.Kind == "purchase" ? "خرید" : "فروش";
-        internal static string Mode(Invoice invoice) => invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "consignment" ? "فروش امانی" : invoice.Options.Kind == "purchase" ? "خرید کالا" : "فروش عادی";
+        internal static string Mode(Invoice invoice) => invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "consignment" ? "فروش امانی" : invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "settlement" ? "فروش با صافی" : invoice.Options.Kind == "purchase" ? "خرید کالا" : "فروش عادی";
         internal static string WeightRounding(Invoice invoice)
         {
             string direction = invoice.RoundingDirection == "up" ? "رو به بالا" : invoice.RoundingDirection == "down" ? "رو به پایین" : "نزدیک‌ترین؛ نیم به بالا";
@@ -140,6 +140,7 @@ namespace MazandashtInvoiceStudio.Services
             double fontSize = document.FontSize;
             FinanceResult finance = invoice.Financial;
             bool purchase = invoice.Options.Kind == "purchase";
+            bool settlementSale = !purchase && invoice.Options.SaleMode == "settlement";
             string partyRole = purchase ? "فروشنده" : "خریدار";
             string invoiceKind = purchase ? "فاکتور خرید" : "فاکتور فروش";
 
@@ -177,12 +178,18 @@ namespace MazandashtInvoiceStudio.Services
                 Tuple.Create("شیوهٔ تخفیف", invoice.Options.DiscountMode == "percent" ? "درصدی · " + InternalPrintLayout.Number(invoice.Options.DiscountValue) + "٪" : "مبلغی"),
                 Tuple.Create("مالیات", invoice.Options.TaxEnabled ? InternalPrintLayout.Number(invoice.Options.TaxPercent) + "٪" : "غیرفعال"));
             InternalPrintLayout.AddPairs(settings, fontSize - 1,
-                Tuple.Create("مالیات بر هزینه‌های افزوده", invoice.Options.TaxOnCharges ? "اعمال می‌شود" : "اعمال نمی‌شود"),
+                Tuple.Create("مالیات بر هزینه‌های افزوده", settlementSale
+                    ? "پایهٔ مالیات پس از تخفیف، کمیسیون، کرایه و سایر کسورات محاسبه می‌شود"
+                    : invoice.Options.TaxOnCharges ? "اعمال می‌شود" : "اعمال نمی‌شود"),
                 Tuple.Create("روش تسهیم فی مؤثر", "به نسبت مبلغ ردیف به جمع اقلام"));
             if (invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "consignment")
                 InternalPrintLayout.AddPairs(settings, fontSize - 1,
                     Tuple.Create("درصد کارمزد فروش امانی", InternalPrintLayout.Number(invoice.Options.CommissionPercent) + "٪"),
                     Tuple.Create("صاحب بار", invoice.Options.OwnerName ?? "—"));
+            if (invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "settlement")
+                InternalPrintLayout.AddPairs(settings, fontSize - 1,
+                    Tuple.Create("کمیسیون فروش با صافی", InternalPrintLayout.Number(invoice.Options.CommissionPercent) + "٪ · مبلغ " + InternalPrintLayout.Money(finance.Commission)),
+                    Tuple.Create("شمارهٔ راننده", invoice.Options.DriverPhone ?? "—"));
             document.Blocks.Add(settings);
 
             InternalPrintLayout.AddSection(document, fontSize, "ریز کامل هر ردیف فاکتور", "هر قلم در یک سطر مستقل و کامل آمده است؛ وزن باسکول، سبد، افت، وزن دقیق و قابل‌محاسبه، گردکردن، فی، سهم هزینه‌ها و اثر آن‌ها بر مبلغ در همان سطر قابل تطبیق‌اند.");
@@ -192,7 +199,7 @@ namespace MazandashtInvoiceStudio.Services
             lineTable.RowGroups[0].Rows.Add(lineHeader);
             foreach (string caption in new[] { "کالا، سبد و تعداد", "باسکول و وزن پیش از افت", "افت و وزن خالص / قابل‌محاسبه", "فی و تسهیم", "مبلغ و آثار محاسبات" })
                 InternalPrintLayout.Cell(lineHeader, caption, true, Math.Max(8, fontSize - 1));
-            decimal allocatedCharges = finance.Extra + finance.FreightCharged;
+            decimal allocatedCharges = finance.Extra + finance.FreightCharged + (settlementSale ? finance.Commission : 0m);
             int index = 0;
             foreach (var line in lines)
             {
@@ -203,7 +210,9 @@ namespace MazandashtInvoiceStudio.Services
                 decimal chargesShare = allocatedCharges * ratio;
                 decimal adjustedPrice = line.BillableNetWeight == 0m
                     ? baseUnitPrice
-                    : baseUnitPrice + (chargesShare - discountShare) / line.BillableNetWeight;
+                    : settlementSale
+                        ? baseUnitPrice - (chargesShare + discountShare) / line.BillableNetWeight
+                        : baseUnitPrice + (chargesShare - discountShare) / line.BillableNetWeight;
                 decimal amountAtEnteredPriceAndRawWeight = line.NetWeight * line.Price;
                 decimal amountAtEffectivePriceAndRawWeight = line.NetWeight * baseUnitPrice;
                 decimal priceSettingEffect = amountAtEffectivePriceAndRawWeight - amountAtEnteredPriceAndRawWeight;
@@ -259,13 +268,19 @@ namespace MazandashtInvoiceStudio.Services
             var totals = InternalPrintLayout.Table(width, .19, .31, .19, .31);
             InternalPrintLayout.AddPairs(totals, fontSize - 1,
                 Tuple.Create("جمع اقلام", InternalPrintLayout.Money(finance.Subtotal) + " " + invoice.Options.Currency),
-                Tuple.Create("تخفیف محاسبه‌شده", InternalPrintLayout.Money(finance.Discount) + " " + invoice.Options.Currency));
+                Tuple.Create(settlementSale ? "کسر تخفیف محاسبه‌شده" : "تخفیف محاسبه‌شده", InternalPrintLayout.Money(finance.Discount) + " " + invoice.Options.Currency));
             InternalPrintLayout.AddPairs(totals, fontSize - 1,
-                Tuple.Create("هزینهٔ جانبی ثبت‌شده", InternalPrintLayout.Money(invoice.ExtraCost) + " · " + InternalPrintLayout.Treatment(invoice.Options.ExtraTreatment)),
-                Tuple.Create("اثر هزینهٔ جانبی در مبلغ", InternalPrintLayout.Money(finance.Extra) + " " + invoice.Options.Currency));
+                Tuple.Create(settlementSale ? "سایر هزینه‌های فروش با صافی" : "هزینهٔ جانبی ثبت‌شده",
+                    InternalPrintLayout.Money(invoice.ExtraCost) + " · " + (settlementSale ? "کسر از مبلغ خریدار" : InternalPrintLayout.Treatment(invoice.Options.ExtraTreatment))),
+                Tuple.Create(settlementSale ? "کسر سایر هزینه‌ها از مبلغ" : "اثر هزینهٔ جانبی در مبلغ", InternalPrintLayout.Money(finance.Extra) + " " + invoice.Options.Currency));
             InternalPrintLayout.AddPairs(totals, fontSize - 1,
-                Tuple.Create("کرایهٔ ثبت‌شده", InternalPrintLayout.Money(invoice.Options.Freight) + " · " + InternalPrintLayout.Treatment(invoice.Options.FreightTreatment)),
-                Tuple.Create("اثر کرایه در مبلغ", InternalPrintLayout.Money(finance.FreightCharged) + " " + invoice.Options.Currency));
+                Tuple.Create(settlementSale ? "کرایهٔ حمل فروش با صافی" : "کرایهٔ ثبت‌شده",
+                    InternalPrintLayout.Money(invoice.Options.Freight) + " · " + (settlementSale ? "کسر از مبلغ خریدار" : InternalPrintLayout.Treatment(invoice.Options.FreightTreatment))),
+                Tuple.Create(settlementSale ? "کسر کرایه از مبلغ" : "اثر کرایه در مبلغ", InternalPrintLayout.Money(finance.FreightCharged) + " " + invoice.Options.Currency));
+            if (settlementSale)
+                InternalPrintLayout.AddPairs(totals, fontSize - 1,
+                    Tuple.Create("کمیسیون بر جمع ناخالص پیش از تخفیف", InternalPrintLayout.Number(invoice.Options.CommissionPercent) + "٪"),
+                    Tuple.Create("کسر کمیسیون از مبلغ خریدار", InternalPrintLayout.Money(finance.Commission) + " " + invoice.Options.Currency));
             InternalPrintLayout.AddPairs(totals, fontSize - 1,
                 Tuple.Create("پایهٔ مالیات", InternalPrintLayout.Money(finance.TaxBase) + " " + invoice.Options.Currency),
                 Tuple.Create("مالیات محاسبه‌شده", InternalPrintLayout.Money(finance.Tax) + " " + invoice.Options.Currency));

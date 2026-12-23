@@ -53,13 +53,13 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="حاشیه صفحه (mm)"/><TextBox x:Name="MarginBox"/>
-                                <TextBlock Text="واحد پول"/><ComboBox x:Name="CurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox>
+                                <TextBlock Text="واحد نمایشی پیش‌فرض"/><ComboBox x:Name="CurrencyCombo" IsEditable="True"/>
                             </StackPanel>
                         </Grid>
                         <TextBlock Text="نسبت عرض ستون‌ها — به ترتیب: ردیف، محصول، تعداد سبد، باسکول، خالص، فی، مبلغ"
                                    Margin="0,10,0,0" Foreground="#415365"/>
                         <TextBox x:Name="ColumnWidthsBox"/>
-                        <TextBlock Text="عرض‌ها نسبی‌اند و مستقل از میز کار، متناسب با پهنای صفحه چاپ می‌شوند؛ نمای A4، A5، A3، Letter و سفارشی جداگانه ذخیره می‌شود (اندازه‌های سفارشی از یک نمای مشترک استفاده می‌کنند). پیش از صدور، پیش‌نمایش همهٔ صفحه‌ها را بررسی کنید."
+                        <TextBlock Text="عرض ستون، جهت، قلم متن و عنوان، حاشیه، فاصله ردیف و بخش، فضای امضا و فشرده‌سازی، برای A4، A5، A3، Letter و Custom جداگانه ذخیره می‌شوند. اندازه‌های سفارشی ابعاد فیزیکی مشترک دارند؛ پیش از صدور، پیش‌نمایش را بررسی کنید."
                                    FontSize="11" Foreground="#52616E" TextWrapping="Wrap" Margin="2,3,0,8"/>
                         <TextBlock Text="فیلدهای قابل نمایش در نسخه چاپی" FontWeight="SemiBold" Margin="0,6,0,4"/>
                         <WrapPanel>
@@ -74,6 +74,37 @@
                         </WrapPanel>
                         <TextBlock Text="جزئیات وزن و محاسبات داخلی فقط در صفحه ثبت فاکتور نمایش داده می‌شوند."
                                    Foreground="#176B5B" FontSize="11" Margin="2,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="ارزهای نمایشی و نرخ تبدیل" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,6"/>
+                        <TextBlock Text="مبنای ثبت مبلغ‌ها ریال است. نرخ را به صورت تعداد ریال به‌ازای یک واحد نمایشی وارد کنید؛ مبلغ نمایشی = مبلغ ریالی ÷ نرخ. نمونهٔ پیش‌فرض: ریال = ۱، تومان = ۱۰. تغییر واحد نمایش، مبلغ ذخیره‌شدهٔ اسناد را تغییر نمی‌دهد." TextWrapping="Wrap" Foreground="#52616E" Margin="0,0,0,10"/>
+                        <DataGrid x:Name="CurrencyRatesGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" SelectionMode="Single" MinHeight="130" MaxHeight="230" RowHeight="36" HeadersVisibility="Column" Margin="0,0,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="نام ارز نمایشی" Binding="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="170"/>
+                                <DataGridTextColumn Header="ریال به‌ازای یک واحد" Binding="{Binding RialPerUnit}" Width="*" MinWidth="180"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <WrapPanel VerticalAlignment="Center">
+                            <Button x:Name="AddCurrencyRateButton" Content="افزودن ارز نمایشی" Padding="12,6"/>
+                            <Button x:Name="RemoveCurrencyRateButton" Content="حذف ارز انتخاب‌شده" Padding="12,6"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="دفاتر عملیاتی · نوع عملیات" FontSize="17" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,6"/>
+                        <TextBlock Text="دفتر را انتخاب کنید و هر نوع عملیات را در یک سطر بنویسید؛ فهرست باسکول و گردش سبد جداگانه ذخیره می‌شود. هنگام ثبت، فیلدهای الزامی هر عملیات بلافاصله نمایش داده می‌شوند و ستون‌های اختصاصی را می‌توان برای همان ردیف افزود." TextWrapping="Wrap" Foreground="#52616E" Margin="0,0,0,8"/>
+                        <TextBlock Text="دفتر"/>
+                        <ComboBox x:Name="RegisterOperationBookCombo" SelectionChanged="RegisterOperationBookCombo_SelectionChanged">
+                            <ComboBoxItem Content="دفتر عملیاتی باسکول" Tag="WEIGH"/>
+                            <ComboBoxItem Content="دفتر خرید و جابه‌جایی سبد" Tag="BASKET"/>
+                        </ComboBox>
+                        <TextBlock Text="فهرست نوع عملیات · هر مورد در یک سطر" Margin="0,8,0,2"/>
+                        <TextBox x:Name="RegisterOperationTypesBox" MinHeight="120" MaxHeight="210" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FlowDirection="RightToLeft"/>
                     </StackPanel>
                 </Border>
 

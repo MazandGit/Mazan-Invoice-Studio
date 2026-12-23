@@ -36,7 +36,7 @@ namespace MazandashtInvoiceStudio.Services
         private static Brush FrozenBrush(byte red,byte green,byte blue)
         {var brush=new SolidColorBrush(Color.FromRgb(red,green,blue));brush.Freeze();return brush;}
         private static bool Flag(string key,bool fallback=true)=>bool.TryParse(Database.GetSetting(key,fallback.ToString()),out bool x)?x:fallback;
-        private static double Setting(string key,double fallback)=>double.TryParse(Database.GetSetting(key,fallback.ToString(CultureInfo.InvariantCulture)),NumberStyles.Any,CultureInfo.InvariantCulture,out double x)?x:fallback;
+        private static double Setting(string key,double fallback)=>PrintLayout.ProfileNumber(key,fallback);
         private static Brush ResolveBrush(string value,Brush fallback)
         {try{var brush=(Brush)new BrushConverter().ConvertFromString(value);if(brush.CanFreeze)brush.Freeze();return brush;}catch{return fallback;}}
         public static string Money(Invoice i,decimal value)
@@ -57,12 +57,13 @@ namespace MazandashtInvoiceStudio.Services
             double usable=width-2*margin-2,fs=Math.Max(8,Math.Min(18,printFontSize))*(a5?.85:1),padding=Math.Max(0,Math.Min(8,Setting("PrintRowPadding",2)));
             double titleSize=Math.Max(14,Math.Min(28,Setting("PrintTitleFontSize",19)))*(a5?.85:1);
             var doc=new FlowDocument {PageWidth=width,PageHeight=height,PagePadding=new Thickness(margin),ColumnWidth=10000,FontFamily=AppTypography.Resolve(),FontSize=fs,Foreground=Brushes.Black,Background=Brushes.White,FlowDirection=FlowDirection.RightToLeft};
-            string kind=i.Options.Kind=="purchase"?"فاکتور خرید":"فاکتور فروش",mode=i.Options.Kind=="sale"?(i.Options.SaleMode=="consignment"?"فروش امانی":"فروش نقدی / عادی"):"خرید کالا";
+            string kind=i.Options.Kind=="purchase"?"فاکتور خرید":"فاکتور فروش",mode=i.Options.Kind=="sale"?(i.Options.SaleMode=="consignment"?"فروش امانی":i.Options.SaleMode=="settlement"?"فروش با صافی":"فروش نقدی / عادی"):"خرید کالا";
             bool purchase=i.Options.Kind=="purchase";
+            bool settlementSale=!purchase && i.Options.SaleMode=="settlement";
             var header=Table(usable*.24,usable*.52,usable*.24);var hr=new TableRow();header.RowGroups[0].Rows.Add(hr);
             var identity=new StackPanel {HorizontalAlignment=HorizontalAlignment.Center};identity.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Logo_MazanDasht.png")),Width=a5?75:a4?120:100,Height=a5?53:a4?82:68,Stretch=Stretch.Uniform});
             var imageCell=new TableCell(new BlockUIContainer(identity)){Padding=new Thickness(2)};if(!purchase)hr.Cells.Add(imageCell);
-            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+(i.Options.Kind=="sale" && i.Options.SaleMode=="consignment"?" · فروش امانی":""),fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
+            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+(i.Options.Kind=="sale" && i.Options.SaleMode!="cash"?" · "+mode:""),fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
             if(!string.IsNullOrWhiteSpace(subtitle) && subtitle!="فاکتور فروش / خرید")brand.Blocks.Add(P(subtitle,fs-1,false,TextAlignment.Center));
             if(!string.IsNullOrWhiteSpace(i.Options.IssuerDetails))brand.Blocks.Add(P(i.Options.IssuerDetails,fs-2,false,TextAlignment.Center));
             if(!purchase)hr.Cells.Add(brand);
@@ -116,20 +117,59 @@ namespace MazandashtInvoiceStudio.Services
             doc.Blocks.Add(items);
             var f=i.Financial;var totals=Table(usable*.53,usable*.17,usable*.30);totals.Margin=new Thickness(0,8,0,5);
             Action<string,string,decimal,bool> total=(label,percent,value,strong)=>{var row=new TableRow();totals.RowGroups[0].Rows.Add(row);Cell(row,label,strong,padding);Cell(row,percent,strong,padding);var amount=Cell(row,(label=="بدهکار" || label=="بستانکار"?BalanceAmount(i):Money(i,value))+" "+i.Options.Currency,strong,padding);if(label=="کل صورت‌حساب" || label=="مبلغ قابل پرداخت"){amount.FontWeight=FontWeights.Bold;amount.FontSize=label=="مبلغ قابل پرداخت"?fs+3:fs+1;amount.BorderBrush=Brushes.Black;amount.BorderThickness=new Thickness(1.2);}};
-            total("کل صورت‌حساب","",f.Subtotal,true);total("تخفیف","",f.Discount,false);
-            total("مالیات بر ارزش افزوده",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
-            if(i.ExtraCost!=0)total(i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
-            if(i.Options.Freight!=0)total("کرایه خودرو — "+Treatment(i.Options.FreightTreatment),"",i.Options.Freight,false);
+            total(i.Options.Kind=="sale"?"جمع اقلام · اطلاعات تحلیلی":"کل صورت‌حساب","",f.Subtotal,i.Options.Kind!="sale");
+            if(settlementSale)
+            {
+                total("تخفیف اقلام · جزئیات تحلیلی","",f.Discount,false);
+                if(f.Commission!=0)total("کمیسیون فروش با صافی · جزئیات","",f.Commission,false);
+                if(f.Extra!=0)total("سایر هزینه‌های فروش با صافی · جزئیات","",f.Extra,false);
+                if(f.FreightCharged!=0)total("کرایهٔ حمل فروش با صافی · جزئیات","",f.FreightCharged,false);
+                total("ارزش افزودهٔ محاسباتی · جزئیات",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
+            }
+            else
+            {
+                total(i.Options.Kind=="sale"?"تخفیف اقلام · جزئیات":"تخفیف","",f.Discount,false);
+                total(i.Options.Kind=="sale"?"ارزش افزودهٔ محاسباتی · جزئیات":"مالیات بر ارزش افزوده",Money(i,i.Options.TaxEnabled?i.Options.TaxPercent:0)+"٪",f.Tax,false);
+                if(i.ExtraCost!=0)total(i.Options.Kind=="sale"?i.Options.ExtraTitle+" · جزئیات":i.Options.ExtraTitle+" — "+Treatment(i.Options.ExtraTreatment),"",i.ExtraCost,false);
+                if(i.Options.Freight!=0)total(i.Options.Kind=="sale"?"کرایهٔ حمل · جزئیات":"کرایه خودرو — "+Treatment(i.Options.FreightTreatment),"",i.Options.Freight,false);
+            }
             if(f.RoundingDifference!=0)total("تعدیل گردکردن مبلغ","",f.RoundingDifference,false);
-            total("مبلغ قابل پرداخت","",f.Payable,true);
-            if(i.Options.ShowPayments){total(i.Options.Kind=="purchase"?"پرداخت به فروشنده":"دریافت از خریدار","",f.Paid,false);if(f.Balance!=0)total(BalanceLabel(i),"",Math.Abs(f.Balance),true);else {var settled=new TableRow();totals.RowGroups[0].Rows.Add(settled);var label=Cell(settled,"وضعیت حساب",true,padding);label.ColumnSpan=2;Cell(settled,"تسویه",true,padding);}}
-            doc.Blocks.Add(totals);doc.Blocks.Add(P("به حروف: "+PersianMoneyWords.Format(f.Payable,i.Options.Currency,i.Options.ShowDecimals),fs-1,true));
+            total("مبلغ قابل پرداخت","",i.Total,true);
+            if(i.Options.ShowPayments)
+            {
+                if(i.Options.Kind=="purchase")
+                {
+                    total("پرداخت به فروشنده","",f.Paid,false);
+                    if(f.Balance!=0)total(BalanceLabel(i),"",Math.Abs(f.Balance),true);
+                    else {var settled=new TableRow();totals.RowGroups[0].Rows.Add(settled);var label=Cell(settled,"وضعیت حساب",true,padding);label.ColumnSpan=2;Cell(settled,"تسویه",true,padding);}
+                }
+                else
+                {
+                    decimal accountReceipts=SalesReceiptPolicy.ConfirmedDatedAmount(i);
+                    total("دریافت قطعیِ تأییدشده و تاریخ‌دار تا امروز برای حساب · بدون تخصیص به این فاکتور","",accountReceipts,false);
+                }
+            }
+            doc.Blocks.Add(totals);
+            if(i.Options.Kind=="sale")
+            {
+                string amountBasis=i.InvoiceAmountSnapshot.HasValue
+                    ? "مبلغ قابل پرداخت از Snapshot مبلغ خالص مستقلِ ثبت‌شده در زمان صدور گرفته شده است؛ تحلیل باسکول و جمع اقلام آن را تغییر نمی‌دهند."
+                    : i.Status=="پیش‌نویس" && i.ManualNetAmount.HasValue
+                        ? "مبلغ خالص مستقل واردشده مبنای پیش‌نمایش است و هنگام صدور Snapshot می‌شود."
+                        : i.Status=="پیش‌نویس"
+                            ? "مبلغ خالص مستقل ثبت نشده است؛ مبلغ صورت‌حساب تا ثبت آن تعیین نمی‌شود."
+                            : "این فاکتور قدیمی فاقد Snapshot مبلغ خالص مستقل است؛ رقم آن با محاسبات Legacy نمایش داده می‌شود.";
+                doc.Blocks.Add(P(amountBasis,fs-2,true));
+            }
+            doc.Blocks.Add(P("به حروف: "+PersianMoneyWords.Format(i.Total,i.Options.Currency,i.Options.ShowDecimals),fs-1,true));
             if(i.Options.ShowPayments && Flag("PrintShowPayments") && i.Payments.Count>0)
             {
                 var paymentFrame=Table(usable);paymentFrame.Margin=new Thickness(0,3,0,5);
                 var frameRow=new TableRow();paymentFrame.RowGroups[0].Rows.Add(frameRow);
                 var frame=new TableCell {Padding=new Thickness(7),BorderBrush=NeutralBorder,BorderThickness=new Thickness(1),Background=Brushes.White};
-                string paymentTitle="ریز همهٔ پرداخت‌ها و اسناد تسویه — "+(purchase?"پرداخت به فروشنده":"دریافت از خریدار")+" ("+i.Payments.Count.ToString(CultureInfo.InvariantCulture)+" ردیف)";
+                string paymentTitle=purchase
+                    ? "ریز همهٔ پرداخت‌ها و اسناد تسویه — پرداخت به فروشنده ("+i.Payments.Count.ToString(CultureInfo.InvariantCulture)+" ردیف)"
+                    : "دریافت‌های ثبت‌شده برای طرف حساب · در گزارش تجمیعی منظور می‌شوند و به این فاکتور تخصیص ندارند ("+i.Payments.Count.ToString(CultureInfo.InvariantCulture)+" ردیف)";
                 var heading=P(paymentTitle,fs,true);heading.Foreground=purchase?PurchaseAccent:SaleAccent;heading.Margin=new Thickness(0,0,0,4);frame.Blocks.Add(heading);
                 double tableWidth=Math.Max(100,usable-16);
                 var payments=Table(tableWidth*.11,tableWidth*.12,tableWidth*.12,tableWidth*.14,tableWidth*.12,tableWidth*.23,tableWidth*.16);
@@ -186,6 +226,11 @@ namespace MazandashtInvoiceStudio.Services
                 doc.Blocks.Add(P("صورت صاحب بار: "+i.Options.OwnerName,fs,true));
                 doc.Blocks.Add(P("فروش پس از تخفیف: "+Money(i,f.Subtotal-f.Discount)+" | کارمزد ("+Money(i,i.Options.CommissionPercent)+"٪): "+Money(i,f.Commission)+" | خالص صاحب بار: "+Money(i,f.OwnerSettlement)+" "+i.Options.Currency,fs-1,true));
             }
+            if(settlementSale)
+            {
+                doc.Blocks.Add(P("مبنای کمیسیون: جمع ناخالص اقلام پیش از تخفیف · نرخ: "+Money(i,i.Options.CommissionPercent)+"٪ · مبلغ: "+Money(i,f.Commission)+" "+i.Options.Currency,fs-1,true));
+                doc.Blocks.Add(P("کرایهٔ حمل و سایر هزینه‌ها از مبلغ قابل پرداخت خریدار کسر شده‌اند.",fs-2,false));
+            }
             var bankAllocations=i.BankTransactionAllocations.Where(allocation=>allocation.IsLinked).ToList();
             if(i.Status!="پیش‌نویس" && i.Options.ShowPayments && Flag("PrintShowPayments") && bankAllocations.Count>0)
             {
@@ -238,6 +283,14 @@ namespace MazandashtInvoiceStudio.Services
         }
         private static string SettlementParagraph(Invoice i)
         {
+            if(i.Options.Kind=="sale")
+            {
+                decimal pendingChecks=i.Payments.Where(payment=>payment.ConfirmationState=="pending" && payment.IsCheque)
+                    .Sum(payment=>payment.Amount);
+                string message="ماندهٔ فروش در این سند به‌تنهایی تعیین نمی‌شود. دریافت فاکتوری فقط با تأیید صریح و تاریخ واقعی تا امروز قطعی است؛ Legacy، بی‌تاریخ و آینده در مانده قطعی نمی‌آیند. مبلغ فروش، همین دریافت‌ها و واریزی‌های اعتباریِ تأییدشدهٔ دفتر بانکی در گزارش تجمیعی، به تفکیک کد حساب و ارز محاسبه می‌شوند؛ هیچ واریزی بانکی به این فاکتور تخصیص ندارد.";
+                if(pendingChecks>0)message+=" چک pending به مبلغ "+Money(i,pendingChecks)+" "+i.Options.Currency+" جداگانه و بر اساس سررسید در پیش‌بینی گزارش می‌شود؛ در ماندهٔ قطعی منظور نیست.";
+                return message;
+            }
             decimal pending=i.Payments.Where(p=>p.ConfirmationState=="pending").Sum(p=>p.Amount);
             bool legacy=i.Payments.Any(p=>p.ConfirmationState=="legacy");
             string state=ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
@@ -272,7 +325,9 @@ namespace MazandashtInvoiceStudio.Services
         }
         private static string BalanceAmount(Invoice i)=>!i.Options.ShowDecimals && i.Balance!=0 && Math.Round(Math.Abs(i.Balance),0,MidpointRounding.AwayFromZero)==0?ExactWeight(Math.Abs(i.Balance)):Money(i,Math.Abs(i.Balance));
         public static string BalanceLabel(Invoice i)=>ReceiptWording.BalanceState(i.Options.Kind,i.Balance);
-        public static string BalanceSummaryText(Invoice i)=>i.Balance==0?"تسویه":BalanceLabel(i)+": "+BalanceAmount(i)+" "+i.Options.Currency;
+        public static string BalanceSummaryText(Invoice i)=>i.Options.Kind=="sale"
+            ? "ماندهٔ حساب فروش در گزارش تجمیعیِ کد حساب و ارز محاسبه می‌شود؛ دریافت‌ها به این فاکتور تخصیص ندارند."
+            : i.Balance==0?"تسویه":BalanceLabel(i)+": "+BalanceAmount(i)+" "+i.Options.Currency;
 
         private static PrintColumnStyle BuildColumnStyle(Invoice invoice,int column,bool a5,bool mono,double defaultFontSize)
         {
@@ -330,7 +385,7 @@ namespace MazandashtInvoiceStudio.Services
             var document=BuildAt(invoice,stamp);
             var paginator=((IDocumentPaginatorSource)document).DocumentPaginator;paginator.ComputePageCount();
             if(paginator.PageCount<1)throw new InvalidOperationException("صفحهٔ قابل چاپ تولید نشد.");
-            if(Flag("PrintFitOnePage",false) && paginator.PageCount>1)
+            if(PrintLayout.ProfileFlag("PrintFitOnePage",false) && paginator.PageCount>1)
             {
                 bool fitted=false;
                 for(double scale=.95;scale>=.74;scale-=.05)

@@ -205,7 +205,7 @@ namespace MazandashtInvoiceStudio
             RegistrationNavButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));Pump();
             var registration=InlineContent.Content as TabControl;
             var registrationPage=registration?.Items.Count>0?((TabItem)registration.Items[0]).Content as DockPanel:null;
-            var registrations=registrationPage?.Children.OfType<UniformGrid>().FirstOrDefault();
+            var registrations=registrationPage?.Children.OfType<ScrollViewer>().Select(viewer=>viewer.Content).OfType<UniformGrid>().FirstOrDefault();
             var importPage=registration?.Items.Count>1?((TabItem)registration.Items[1]).Content as DockPanel:null;
             var imports=importPage?.Children.OfType<UniformGrid>().FirstOrDefault();
             if(registration==null||registration.Name!="RegistrationWorkflowTabs"||registration.Items.Count!=3||registrations==null||registrations.Children.Count<7||imports==null||

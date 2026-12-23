@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio.Services
             try
             {
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",testDirectory);Database.Initialize();
-                var invoice=new Invoice {InvoiceNumber="SETTLEMENT-001",CustomerName="طرف حساب آزمون",Status="صادرشده"};
+                var invoice=new Invoice {InvoiceNumber="SETTLEMENT-001",CustomerName="طرف حساب آزمون",Status="صادرشده",Options=new InvoiceOptions {Kind="purchase"}};
                 invoice.Lines.Add(new InvoiceLine {ProductName="نام دلخواه محصول",GrossWeight=100m,BasketCount=10,TarePerBasket=.5m,LossPercent=2.75m,Price=1000m});
                 invoice.Payments.Add(new Payment {Method="نقدی",Amount=100m});Database.SaveInvoice(invoice);
                 decimal originalLine=invoice.Lines[0].Amount;

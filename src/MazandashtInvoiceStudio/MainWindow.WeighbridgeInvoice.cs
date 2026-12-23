@@ -315,8 +315,26 @@ namespace MazandashtInvoiceStudio
             {
                 var selected = weighGrid.SelectedItem as WeighbridgeLedgerRecord;
                 InvoiceWeighbridgeRowsCombo.SelectedItem = selected;
-                if (TryAddInvoiceWeighbridgeRecord(selected)) finishPicker?.Invoke();
-                weighStatus.Text = InvoiceWeighbridgeStatus.Text;
+                if (TryAddInvoiceWeighbridgeRecord(selected))
+                {
+                    bool analyzeSettlement = invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "settlement";
+                    if (!analyzeSettlement)
+                    {
+                        weighStatus.Text = InvoiceWeighbridgeStatus.Text;
+                        finishPicker?.Invoke();
+                    }
+                    else if (TrySaveDraft(showSuccessNotice: false))
+                    {
+                        weighStatus.Text = "ردیف باسکول پیوند و پیش‌نویس ذخیره شد؛ پنل تحلیل صافی باز می‌شود.";
+                        finishPicker?.Invoke();
+                        Dispatcher.BeginInvoke(new Action(() => OpenWeighbridgeSettlementEditor(selected.RecordId)),
+                            System.Windows.Threading.DispatcherPriority.Background);
+                    }
+                    else
+                    {
+                        weighStatus.Text = "ردیف پیوند خورد اما پیش‌نویس ذخیره نشد؛ خطاهای فاکتور را اصلاح کنید. " + InvoiceWeighbridgeStatus.Text;
+                    }
+                }
             };
 
             List<PendingPaymentCandidate> pendingPayments;
@@ -345,7 +363,8 @@ namespace MazandashtInvoiceStudio
             bool openBankLedgerAfter = false;
             Func<BankTransaction, bool> canSelectBankTransaction = transaction =>
             {
-                if (transaction == null || invoice == null || invoice.Status != "پیش‌نویس" || invoice.Options?.KindUnconfirmed == true) return false;
+                if (transaction == null || invoice == null || invoice.Status != "پیش‌نویس" || invoice.Options?.KindUnconfirmed == true ||
+                    !string.Equals(invoice.Options?.Kind, "purchase", StringComparison.Ordinal)) return false;
                 Customer selectedAccount = CustomerCombo.SelectedItem as Customer;
                 if (selectedAccount == null || string.IsNullOrWhiteSpace(invoice.CustomerCode) ||
                     !string.Equals(selectedAccount.Code, invoice.CustomerCode, StringComparison.Ordinal) ||

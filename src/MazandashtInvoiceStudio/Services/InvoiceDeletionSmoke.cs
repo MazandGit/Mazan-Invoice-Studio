@@ -57,7 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                         "Archive deletion removed unrelated rows or left the deleted draft behind.");
                 }
 
-                var issued = new Invoice { InvoiceNumber = "KEEP-ISSUED", CustomerName = "حساب آزمون", Status = "صادرشده" };
+                var issued = new Invoice { InvoiceNumber = "KEEP-ISSUED", CustomerName = "حساب آزمون", Status = "صادرشده", Options = new InvoiceOptions { Kind = "purchase" } };
                 issued.Lines.Add(new InvoiceLine { ProductName = "قلم صادرشده", GrossWeight = 1m, Price = 1m });
                 Database.SaveInvoice(issued);
                 bool issuedProtected = false;

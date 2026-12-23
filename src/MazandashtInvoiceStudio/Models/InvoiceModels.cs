@@ -190,6 +190,10 @@ namespace MazandashtInvoiceStudio.Models
         public string CustomerPhone { get; set; }
         public decimal DiscountAmount { get; set; }
         public decimal ExtraCost { get; set; }
+        /// <summary>Net invoice amount entered independently from line calculations while a sale is a draft.</summary>
+        public decimal? ManualNetAmount { get; set; }
+        /// <summary>Immutable exact amount captured at issue time; legacy invoices may have no snapshot.</summary>
+        public decimal? InvoiceAmountSnapshot { get; set; }
         public decimal RoundingUnit { get; set; }
         public string RoundingDirection { get; set; } = "nearest";
         public string Notes { get; set; }
@@ -199,8 +203,64 @@ namespace MazandashtInvoiceStudio.Models
         public ObservableCollection<BankTransactionAllocation> BankTransactionAllocations { get; set; } = new ObservableCollection<BankTransactionAllocation>();
 
         public decimal Subtotal { get { decimal value = 0m; foreach (var line in Lines) value += line.Amount; return value; } }
-        public FinanceResult Financial => InvoiceFinance.Calculate(new FinanceInput { Subtotal=Subtotal,Discount=DiscountAmount,DiscountMode=Options.DiscountMode,DiscountPercent=Options.DiscountValue,Extra=ExtraCost,ExtraTreatment=Options.ExtraTreatment,Freight=Options.Freight,TaxEnabled=Options.TaxEnabled,TaxPercent=Options.TaxPercent,TaxOnCharges=Options.TaxOnCharges,CommissionPercent=Options.CommissionPercent,Consignment=Options.Kind=="sale" && Options.SaleMode=="consignment",FreightTreatment=Options.FreightTreatment,RoundStep=Options.MoneyRoundStep,RoundDirection=Options.MoneyRoundDirection,CalculateDecimals=Options.CalculateDecimals,Paid=Paid });
-        public decimal Total => Financial.Payable;
+        public FinanceResult Financial
+        {
+            get
+            {
+                bool saleInvoice = Options != null && !Options.KindUnconfirmed && Options.Kind == "sale";
+                bool draft = string.Equals(Status, "پیش‌نویس", StringComparison.Ordinal);
+                bool legacySale = saleInvoice && !draft && !InvoiceAmountSnapshot.HasValue;
+                decimal? saleAmount = !saleInvoice ? (decimal?)null :
+                    !draft ? InvoiceAmountSnapshot : ManualNetAmount;
+                var input = new FinanceInput
+                {
+                    Subtotal = Subtotal, Discount = DiscountAmount, DiscountMode = Options.DiscountMode,
+                    DiscountPercent = Options.DiscountValue, Extra = ExtraCost, ExtraTreatment = Options.ExtraTreatment,
+                    Freight = Options.Freight, TaxEnabled = Options.TaxEnabled, TaxPercent = Options.TaxPercent,
+                    TaxOnCharges = Options.TaxOnCharges, CommissionPercent = Options.CommissionPercent,
+                    CommissionAmount = Options.CommissionAmount, CommissionInputMode = Options.CommissionInputMode,
+                    Consignment = saleInvoice && Options.SaleMode == "consignment",
+                    SaleWithSettlement = saleInvoice && !legacySale && Options.SaleMode == "settlement",
+                    FreightTreatment = Options.FreightTreatment, RoundStep = Options.MoneyRoundStep,
+                    RoundDirection = Options.MoneyRoundDirection, CalculateDecimals = Options.CalculateDecimals, Paid = Paid
+                };
+                FinanceResult result;
+                try { result = legacySale ? InvoiceFinance.CalculateLegacy(input) : InvoiceFinance.Calculate(input); }
+                catch (Exception ex) when (saleInvoice &&
+                    (saleAmount.HasValue || draft) &&
+                    (ex is ArgumentException || ex is OverflowException))
+                {
+                    // The saved net amount is authoritative; invalid ancillary line/fee calculations
+                    // cannot rewrite or block the sale invoice total.
+                    result = new FinanceResult
+                    {
+                        Subtotal = Subtotal, Discount = DiscountAmount, Extra = ExtraCost,
+                        FreightCharged = Options.Freight, Commission = Options.CommissionAmount, Paid = Paid
+                    };
+                }
+                if (saleAmount.HasValue)
+                {
+                    result.Payable = saleAmount.Value;
+                    result.BeforeRounding = saleAmount.Value;
+                    result.RoundingDifference = 0m;
+                    result.Balance = checked(result.Payable - result.Paid);
+                }
+                return result;
+            }
+        }
+        public decimal Total
+        {
+            get
+            {
+                if (Options != null && !Options.KindUnconfirmed && Options.Kind == "sale")
+                {
+                    if (string.Equals(Status, "پیش‌نویس", StringComparison.Ordinal))
+                        return ManualNetAmount ?? 0m;
+                    if (InvoiceAmountSnapshot.HasValue) return InvoiceAmountSnapshot.Value;
+                }
+                return Financial.Payable;
+            }
+        }
         public decimal BankAllocatedAmount { get { decimal value = 0m; foreach (var allocation in BankTransactionAllocations) if (allocation.IsLinked) value += allocation.Amount; return value; } }
         public decimal ConfirmedBankAllocatedAmount { get { decimal value = 0m; foreach (var allocation in BankTransactionAllocations) value += allocation.EffectiveAmount(Options.CalculateDecimals); return value; } }
         public decimal Paid

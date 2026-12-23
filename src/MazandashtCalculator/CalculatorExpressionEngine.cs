@@ -28,14 +28,7 @@ namespace MazandashtCalculator
         }
         internal string Expression { get; private set; }
         internal decimal Value { get; private set; }
-        public override string ToString() => Expression + " = " + PersianDigits(CalculatorExpressionEngine.Format(Value));
-
-        private static string PersianDigits(string value)
-        {
-            var builder = new StringBuilder(value == null ? 0 : value.Length);
-            foreach (char character in value ?? "") builder.Append(character >= '0' && character <= '9' ? (char)('۰' + character - '0') : character);
-            return builder.ToString();
-        }
+        public override string ToString() => Expression + " = " + CalculatorExpressionEngine.Format(Value);
     }
 
     internal sealed class CalculationResult

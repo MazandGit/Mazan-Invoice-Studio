@@ -32,9 +32,14 @@ namespace MazandashtInvoiceStudio
             if(IssueDateError.Visibility!=Visibility.Collapsed || invoice.IssueDate!=issueDateBefore)throw new InvalidOperationException("Correcting an invalid invoice date did not clear its validation state.");
             foreach(string kind in new[]{"sale","purchase"})foreach(decimal paid in new[]{500m,1000m,872.5m})
             {
-                invoice.Options.Kind=kind;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=paid,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
+                invoice.Options.Kind=kind;
+                if(kind=="sale")invoice.ManualNetAmount=872.5m;
+                invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=paid,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
                 string expected=paid==872.5m?"تسویه":kind=="purchase"?(paid>872.5m?"بدهکار":"بستانکار"):(paid>872.5m?"بستانکار":"بدهکار");
-                if(InvoiceDocument.BalanceLabel(invoice)!=expected || (paid==872.5m && BalanceSummary.Text!="تسویه"))throw new InvalidOperationException("Counterparty balance direction or settled display is incorrect.");
+                bool balanceSummaryMatches=kind=="sale"
+                    ? BalanceSummary.Text.Contains("گزارش تجمیعی")
+                    : paid!=872.5m || BalanceSummary.Text=="تسویه";
+                if(InvoiceDocument.BalanceLabel(invoice)!=expected || !balanceSummaryMatches)throw new InvalidOperationException("Counterparty balance direction or consolidated-sale/settled display is incorrect.");
                 var doc=InvoiceDocument.Printable(invoice);string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;
                 if(doc.FlowDirection!=FlowDirection.RightToLeft)throw new InvalidOperationException("Customer print lost its right-to-left direction.");
                 if(text.Contains("وزن افت") || text.Contains("افت ٪") || text.Contains("درصد افت") || !text.Contains("اینجانب رضا احمدی") || !text.Contains("تخفیف") || !text.Contains("مالیات بر ارزش افزوده") || text.Contains("مانده صفر"))throw new InvalidOperationException("Customer print disclosure or named acknowledgement is incorrect.");
@@ -51,6 +56,7 @@ namespace MazandashtInvoiceStudio
                 if(amountWords==null || amountWords.TextAlignment!=TextAlignment.Right)
                     throw new InvalidOperationException("Aligning the commitment unexpectedly changed the amount-in-words paragraph.");
             }
+            RunMonthlySalesReceiptSmoke();
             RunPaymentPrintBoxSmoke();
             PaymentsExpander.IsExpanded=true;Pump();InvoiceScroll.ScrollToBottom();Pump();
             var paymentToValidate=invoice.Payments.Single();DateTime? originalPaymentDate=paymentToValidate.PaymentDate;
@@ -65,7 +71,7 @@ namespace MazandashtInvoiceStudio
             if(!CommitGrid(PaymentsGrid) || Validation.GetHasError(paymentDateEditor) || paymentToValidate.PaymentDate!=originalPaymentDate)
                 throw new InvalidOperationException("Correcting a payment date did not allow editing to continue.");
             PaymentsExpander.IsExpanded=false;
-            invoice.Options.Kind="sale";invoice.Options.ShowDecimals=false;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=872.25m,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
+            invoice.Options.Kind="purchase";invoice.Options.ShowDecimals=false;invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=872.25m,PaymentDate=DateTime.Today,IsConfirmed=true});RefreshTotals();
             if(!BalanceSummary.Text.Contains("۰٫۲۵"))throw new InvalidOperationException("A fractional unpaid balance was displayed as zero when decimals were hidden.");
             var fractional=InvoiceDocument.Printable(invoice);if(!new TextRange(fractional.ContentStart,fractional.ContentEnd).Text.Contains("۰٫۲۵"))throw new InvalidOperationException("Printed fractional debt was rounded to zero.");
             invoice.Options.ShowDecimals=true;
@@ -74,6 +80,46 @@ namespace MazandashtInvoiceStudio
             if(line.LossPercent!=2.75m || !LinesGrid.Columns.Any(c=>Convert.ToString(c.Header).Contains("وزن افت")))throw new InvalidOperationException("Internal invoice-entry loss details were removed.");
             invoice.Status="صادرشده";SetEditorState();if(TotalsAdjustments.IsEnabled)throw new InvalidOperationException("Issued invoice adjustment controls remained editable.");
             invoice.Status="پیش‌نویس";SetEditorState();
+        }
+
+        private void RunMonthlySalesReceiptSmoke()
+        {
+            DateTime today = DateTime.Today;
+            var snapshot = new OperationalSnapshot();
+            var sale = new Invoice
+            {
+                InvoiceNumber = "MONTHLY-SALES-RECEIPT-POLICY",
+                IssueDate = today,
+                Status = "صادرشده",
+                InvoiceAmountSnapshot = 100m,
+                Options = new InvoiceOptions { Kind = "sale", Currency = "تومان" }
+            };
+            sale.Payments.Add(new Payment { Method = "نقدی", Amount = 3m, PaymentDate = today, ConfirmationState = "confirmed" });
+            sale.Payments.Add(new Payment { Method = "نقدی", Amount = 10m, PaymentDate = today, ConfirmationState = "legacy" });
+            sale.Payments.Add(new Payment { Method = "انتقال بانکی", Amount = 5m, PaymentDate = null, ConfirmationState = "confirmed" });
+            sale.Payments.Add(new Payment { Method = "انتقال بانکی", Amount = 7m, PaymentDate = today.AddDays(1), ConfirmationState = "confirmed" });
+            sale.Payments.Add(new Payment { Method = "نقدی", Amount = 20m, PaymentDate = null, ConfirmationState = "pending" });
+            snapshot.Invoices.Add(sale);
+
+            var purchase = new Invoice
+            {
+                InvoiceNumber = "MONTHLY-PURCHASE-LEGACY-COMPATIBILITY",
+                IssueDate = today,
+                Status = "صادرشده",
+                Options = new InvoiceOptions { Kind = "purchase", Currency = "تومان" }
+            };
+            purchase.Lines.Add(new InvoiceLine { ProductName = "خرید تاریخی", GrossWeight = 1m, Price = 50m });
+            purchase.Payments.Add(new Payment { Method = "نقدی", Amount = 8m, PaymentDate = today, ConfirmationState = "legacy" });
+            snapshot.Invoices.Add(purchase);
+
+            var monthly = BuildMonthlyOperationsTable(snapshot, false, false);
+            if (monthly.Rows.Count != 1)
+                throw new InvalidOperationException("The monthly invoice summary did not aggregate sales and purchases for one currency/month.");
+            var row = monthly.Rows[0];
+            if ((decimal)row["مبلغ فروش"] != 100m || (decimal)row["دریافت منظورشده در مانده"] != 3m ||
+                (decimal)row["مطالبات"] != 97m || (decimal)row["مبلغ خرید فاکتوری"] != 50m ||
+                (decimal)row["پرداخت منظورشده در مانده"] != 8m || (decimal)row["بدهی"] != 42m)
+                throw new InvalidOperationException("The monthly summary counted legacy, undated, future-dated or pending sales receipts, or changed historical purchase Legacy balances.");
         }
 
         private static void RunPaymentPrintBoxSmoke()

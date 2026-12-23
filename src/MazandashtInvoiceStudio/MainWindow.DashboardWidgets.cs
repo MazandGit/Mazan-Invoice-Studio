@@ -223,8 +223,9 @@ namespace MazandashtInvoiceStudio
             return new Border { Child = panel, Padding = new Thickness(12), Margin = new Thickness(0, 0, 6, 6), Background = Brushes.White, BorderBrush = Brush("#D6E4DB"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), MinHeight = 110 };
         }
 
-        private void RenderDashboardAnalytics(DashboardData data, string currency)
+        private void RenderDashboardAnalytics(DashboardData data, string currency, decimal rialPerDisplayUnit)
         {
+            Func<decimal, decimal> display = amount => CurrencyDisplayService.FromRial(amount, rialPerDisplayUnit);
             dashboardCharts.Children.Clear();
             decimal invoicePurchases = Math.Max(0m, data.Purchases - data.MiscPurchases);
             int trendStart = Math.Max(0, data.Trend.Rows.Count - 8);
@@ -232,23 +233,23 @@ namespace MazandashtInvoiceStudio
                 dashboardPeriod?.SelectedIndex == 1 ? "روند هفتگی ماه شمسی جاری" : "روند ماهانهٔ ۱۲ ماه اخیر";
             dashboardCharts.Children.Add(DashboardChart(trendTitle,
                 data.Trend.Rows.Cast<DataRow>().Skip(trendStart).Take(8).SelectMany(row => new[] {
-                    Tuple.Create(Convert.ToString(row["بازه"])+" · خرید",JournalMoney((decimal)row["خرید"]),Math.Abs((decimal)row["خرید"]),"#24775B"),
-                    Tuple.Create(Convert.ToString(row["بازه"])+" · فروش",JournalMoney((decimal)row["فروش"]),Math.Abs((decimal)row["فروش"]),"#4B83B4")}).ToArray()));
+                    Tuple.Create(Convert.ToString(row["بازه"])+" · خرید",JournalMoney(display((decimal)row["خرید"]))+" "+currency,Math.Abs(display((decimal)row["خرید"])),"#24775B"),
+                    Tuple.Create(Convert.ToString(row["بازه"])+" · فروش",JournalMoney(display((decimal)row["فروش"]))+" "+currency,Math.Abs(display((decimal)row["فروش"])),"#4B83B4")}).ToArray()));
             dashboardCharts.Children.Add(DashboardChart("گردش مالی این دوره",
-                Tuple.Create("خرید فاکتوری", JournalMoney(invoicePurchases) + " " + currency, invoicePurchases, "#24775B"),
-                Tuple.Create("خرید متفرقه", JournalMoney(data.MiscPurchases) + " " + currency, data.MiscPurchases, "#6C9F79"),
-                Tuple.Create("فروش", JournalMoney(data.Sales) + " " + currency, data.Sales, "#4B83B4")));
+                Tuple.Create("خرید فاکتوری", JournalMoney(display(invoicePurchases)) + " " + currency, display(invoicePurchases), "#24775B"),
+                Tuple.Create("خرید متفرقه", JournalMoney(display(data.MiscPurchases)) + " " + currency, display(data.MiscPurchases), "#6C9F79"),
+                Tuple.Create("فروش", JournalMoney(display(data.Sales)) + " " + currency, display(data.Sales), "#4B83B4")));
             dashboardCharts.Children.Add(DashboardChart("پرداخت، دریافت و ماندهٔ اسناد همین دوره",
-                Tuple.Create("پرداخت خرید منظورشده در مانده", JournalMoney(data.Paid) + " " + currency, data.Paid, "#387C66"),
-                Tuple.Create("دریافت فروش منظورشده در مانده", JournalMoney(data.Received) + " " + currency, data.Received, "#3D82A0"),
-                Tuple.Create("مطالبات", JournalMoney(data.Receivables) + " " + currency, data.Receivables, "#C18423"),
-                Tuple.Create("بدهی", JournalMoney(data.Payables) + " " + currency, data.Payables, "#A9535C")));
+                Tuple.Create("پرداخت خرید منظورشده در مانده", JournalMoney(display(data.Paid)) + " " + currency, display(data.Paid), "#387C66"),
+                Tuple.Create("دریافت فروش منظورشده در مانده", JournalMoney(display(data.Received)) + " " + currency, display(data.Received), "#3D82A0"),
+                Tuple.Create("مطالبات", JournalMoney(display(data.Receivables)) + " " + currency, display(data.Receivables), "#C18423"),
+                Tuple.Create("بدهی", JournalMoney(display(data.Payables)) + " " + currency, display(data.Payables), "#A9535C")));
 
             dashboardSlides = new System.Collections.Generic.List<Tuple<string, string>>
             {
-                Tuple.Create("گردش مالی این بازه", "خرید کل: " + JournalMoney(data.Purchases) + " " + currency + " (فاکتوری: " + JournalMoney(invoicePurchases) + "؛ متفرقه: " + JournalMoney(data.MiscPurchases) + ")  |  فروش: " + JournalMoney(data.Sales) + " " + currency + "; پیش‌نویس‌ها جدا هستند."),
-                Tuple.Create("پیگیری مانده‌ها", "مطالبات: " + JournalMoney(data.Receivables) + " " + currency + "  |  بدهی: " + JournalMoney(data.Payables) + " " + currency + (data.Pending.Rows.Count > 0 ? "؛ " + PersianText.Digits(data.Pending.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " پرداخت/دریافت یا تخصیص بانکی در انتظار بررسی است." : "؛ مورد پرداخت/وصول در انتظار ثبت نشده است.")),
-                Tuple.Create("عملیات بار و وجوه", "وزن خالص خرید: " + JournalMoney(data.NetPurchased) + " کیلوگرم  |  وزن خالص فروش: " + JournalMoney(data.NetSold) + " کیلوگرم  |  پرداخت خرید منظورشده در مانده: " + JournalMoney(data.Paid) + " " + currency + "  |  دریافت فروش منظورشده در مانده: " + JournalMoney(data.Received) + " " + currency + ".")
+                Tuple.Create("گردش مالی این بازه", "خرید کل: " + JournalMoney(display(data.Purchases)) + " " + currency + " (فاکتوری: " + JournalMoney(display(invoicePurchases)) + "؛ متفرقه: " + JournalMoney(display(data.MiscPurchases)) + ")  |  فروش: " + JournalMoney(display(data.Sales)) + " " + currency + "; پیش‌نویس‌ها جدا هستند."),
+                Tuple.Create("پیگیری مانده‌ها", "مطالبات: " + JournalMoney(display(data.Receivables)) + " " + currency + "  |  بدهی: " + JournalMoney(display(data.Payables)) + " " + currency + (data.Pending.Rows.Count > 0 ? "؛ " + PersianText.Digits(data.Pending.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " پرداخت/دریافت یا تخصیص بانکی در انتظار بررسی است." : "؛ مورد پرداخت/وصول در انتظار ثبت نشده است.")),
+                Tuple.Create("عملیات بار و وجوه", "وزن خالص خرید: " + JournalMoney(data.NetPurchased) + " کیلوگرم  |  وزن خالص فروش: " + JournalMoney(data.NetSold) + " کیلوگرم  |  پرداخت خرید منظورشده در مانده: " + JournalMoney(display(data.Paid)) + " " + currency + "  |  دریافت فروش منظورشده در مانده: " + JournalMoney(display(data.Received)) + " " + currency + ".")
             };
             dashboardSlideIndex = 0;dashboardSecondsToNextSlide = 12;RenderDashboardSlide();
         }

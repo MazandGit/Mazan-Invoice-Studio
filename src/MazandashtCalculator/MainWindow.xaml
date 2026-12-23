@@ -1,16 +1,16 @@
 <Window x:Class="MazandashtCalculator.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="MindMazan · ماشین‌حساب حرفه‌ای" Height="820" Width="1240" MinHeight="660" MinWidth="960"
+        Title="MindMazan · ماشین‌حساب حرفه‌ای" Height="740" Width="1040" MinHeight="640" MinWidth="860"
         WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Language="fa-IR"
         FontFamily="{StaticResource AppFont}" Background="#F2F6F3" PreviewKeyDown="CalculatorWindow_PreviewKeyDown">
-    <Grid Margin="18">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" CornerRadius="16" Padding="15" Margin="0,0,0,12">
+        <Border Grid.Row="0" CornerRadius="15" Padding="11" Margin="0,0,0,8">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#174B3D" Offset="0"/>
@@ -42,13 +42,13 @@
 
         <Grid Grid.Row="1" FlowDirection="RightToLeft">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2.25*"/>
-                <ColumnDefinition Width="1.45*"/>
+                <ColumnDefinition Width="1.15*"/>
+                <ColumnDefinition Width="1.0*"/>
             </Grid.ColumnDefinitions>
 
             <!-- The calculator is on the right; history/formula library stay on the left. -->
             <Border Grid.Column="0" Background="White" BorderBrush="#DCE7E0" BorderThickness="1"
-                    CornerRadius="16" Padding="11" Margin="0,0,9,0">
+                    CornerRadius="15" Padding="8" Margin="0,0,7,0">
                 <TabControl x:Name="ActivityTabs" SelectedIndex="0">
                     <TabItem Header="تاریخچه">
                         <Grid Margin="4">
@@ -132,7 +132,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="White" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="14" Padding="11" Margin="0,0,0,8">
+                <Border Grid.Row="0" Background="White" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="13" Padding="8" Margin="0,0,0,7">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,5">
                             <TextBlock DockPanel.Dock="Right" Text="عبارت / فرمول" Foreground="#466455" FontSize="12" FontWeight="SemiBold"/>
@@ -144,7 +144,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="15" Padding="12" Margin="0,0,0,8">
+                <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="13" Padding="9" Margin="0,0,0,7">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <DockPanel Grid.Row="0" Margin="0,0,0,4">
@@ -156,8 +156,8 @@
                             </StackPanel>
                         </DockPanel>
                         <TextBlock x:Name="DisplayText" Grid.Row="1" Text="{Binding DisplayAnswer}" TextAlignment="Right"
-                                   FlowDirection="LeftToRight" FontSize="42" FontWeight="SemiBold" Foreground="#172D24"
-                                   TextTrimming="CharacterEllipsis" MinHeight="58" VerticalAlignment="Center"/>
+                                   FlowDirection="LeftToRight" FontFamily="Consolas" FontSize="34" FontWeight="SemiBold" Foreground="#172D24"
+                                   TextTrimming="CharacterEllipsis" MinHeight="48" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
 
@@ -168,8 +168,16 @@
                 <TabControl x:Name="ModeTabs" Grid.Row="3" SelectedIndex="0" SelectionChanged="ModeTabs_SelectionChanged"
                             KeyboardNavigation.TabNavigation="Cycle" FlowDirection="RightToLeft">
                     <TabItem Header="Standard">
-                        <Grid FlowDirection="LeftToRight" Margin="4">
-                            <Grid.RowDefinitions>
+                        <Grid FlowDirection="LeftToRight" Margin="2">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,2">
+                                <Button Content="M+" Tag="memory-add" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
+                                <Button Content="M−" Tag="memory-subtract" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
+                                <Button Content="MR" Tag="memory-recall" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
+                                <Button Content="MC" Tag="memory-clear" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
+                            </UniformGrid>
+                            <Grid Grid.Row="1" FlowDirection="LeftToRight" Margin="2">
+                                <Grid.RowDefinitions>
                                 <RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
@@ -181,25 +189,26 @@
                             <Button Grid.Row="0" Grid.Column="3" Content="(" Tag="insert:(" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
                             <Button Grid.Row="0" Grid.Column="4" Content=")" Tag="insert:)" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
                             <Button Grid.Row="1" Grid.Column="0" Content="√" Tag="insert:√(" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
-                            <Button Grid.Row="1" Grid.Column="1" Content="۷" Tag="insert:7" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="1" Grid.Column="2" Content="۸" Tag="insert:8" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="1" Grid.Column="3" Content="۹" Tag="insert:9" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="1" Grid.Column="1" Content="7" Tag="insert:7" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="1" Grid.Column="2" Content="8" Tag="insert:8" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="1" Grid.Column="3" Content="9" Tag="insert:9" Click="Key_Click" Style="{StaticResource KeyButton}"/>
                             <Button Grid.Row="1" Grid.Column="4" Content="÷" Tag="insert:÷" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
-                            <Button Grid.Row="2" Grid.Column="0" Content="٪" Tag="insert:%" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
-                            <Button Grid.Row="2" Grid.Column="1" Content="۴" Tag="insert:4" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="2" Grid.Column="2" Content="۵" Tag="insert:5" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="2" Grid.Column="3" Content="۶" Tag="insert:6" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="2" Grid.Column="0" Content="%" Tag="insert:%" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
+                            <Button Grid.Row="2" Grid.Column="1" Content="4" Tag="insert:4" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="2" Grid.Column="2" Content="5" Tag="insert:5" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="2" Grid.Column="3" Content="6" Tag="insert:6" Click="Key_Click" Style="{StaticResource KeyButton}"/>
                             <Button Grid.Row="2" Grid.Column="4" Content="×" Tag="insert:×" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
                             <Button Grid.Row="3" Grid.Column="0" Content="Ans" Tag="insert:Ans" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
-                            <Button Grid.Row="3" Grid.Column="1" Content="۱" Tag="insert:1" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="3" Grid.Column="2" Content="۲" Tag="insert:2" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="3" Grid.Column="3" Content="۳" Tag="insert:3" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="3" Grid.Column="1" Content="1" Tag="insert:1" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="3" Grid.Column="2" Content="2" Tag="insert:2" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="3" Grid.Column="3" Content="3" Tag="insert:3" Click="Key_Click" Style="{StaticResource KeyButton}"/>
                             <Button Grid.Row="3" Grid.Column="4" Content="−" Tag="insert:−" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
                             <Button Grid.Row="4" Grid.Column="0" Content="±" Tag="sign" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
-                            <Button Grid.Row="4" Grid.Column="1" Content="۰" Tag="insert:0" Click="Key_Click" Style="{StaticResource KeyButton}"/>
-                            <Button Grid.Row="4" Grid.Column="2" Content="٫" Tag="insert:٫" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="4" Grid.Column="1" Content="0" Tag="insert:0" Click="Key_Click" Style="{StaticResource KeyButton}"/>
+                            <Button Grid.Row="4" Grid.Column="2" Content="." Tag="insert:." Click="Key_Click" Style="{StaticResource KeyButton}"/>
                             <Button Grid.Row="4" Grid.Column="3" Content="+" Tag="insert:+" Click="Key_Click" Style="{StaticResource OperatorButton}"/>
                             <Button Grid.Row="4" Grid.Column="4" Content="=" Tag="equals" Click="Key_Click" Style="{StaticResource EqualsButton}"/>
+                            </Grid>
                         </Grid>
                     </TabItem>
                     <TabItem Header="علمی">
@@ -251,11 +260,7 @@
                     <ListBox ItemsSource="{Binding Steps}" Height="88" BorderThickness="0" Background="#F8FBF9"/>
                 </Expander>
 
-                <WrapPanel Grid.Row="5" HorizontalAlignment="Center" Margin="0,6,0,0">
-                    <Button Content="M+" Tag="memory-add" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
-                    <Button Content="M−" Tag="memory-subtract" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
-                    <Button Content="MR" Tag="memory-recall" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
-                    <Button Content="MC" Tag="memory-clear" Click="Key_Click" Style="{StaticResource MemoryButton}"/>
+                <WrapPanel Grid.Row="5" HorizontalAlignment="Center" Margin="0,4,0,0">
                     <Button Content="تبدیل واحد" Click="UnitConversion_Click" Style="{StaticResource MemoryButton}"/>
                     <Button Content="متغیرها" Click="Variables_Click" Style="{StaticResource MemoryButton}"/>
                     <Button Content="ذخیره فرمول" Click="SaveFormula_Click" Style="{StaticResource MemoryButton}"/>

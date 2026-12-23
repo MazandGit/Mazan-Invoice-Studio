@@ -29,6 +29,12 @@ namespace MazandashtInvoiceStudio
             internal DateTime SortDate;
         }
 
+        private sealed class RegistrationHubAction
+        {
+            internal string Title, Description, IconKey;
+            internal Action Open;
+        }
+
         private void RegistrationHub_Click(object sender, RoutedEventArgs e) => OpenRegistrationHubAt(0);
 
         private void OpenRegistrationHubAt(int selectedTab)
@@ -43,46 +49,81 @@ namespace MazandashtInvoiceStudio
 
         private FrameworkElement BuildRegistrationEntries()
         {
-            var root = new DockPanel { Margin = new Thickness(16) };
-            var heading = new StackPanel { Margin = new Thickness(4, 2, 4, 14) };
-            heading.Children.Add(BookHeading("ثبت روزانه و ورود داده", "همهٔ مسیرهای ثبت عملیاتی از این بخش در دسترس‌اند؛ هر سند در دفتر مستقل و قابل بازبینی نگهداری می‌شود."));
+            var root = new DockPanel { Margin = new Thickness(12) };
+            var heading = new StackPanel { Margin = new Thickness(4, 2, 4, 8) };
+            heading.Children.Add(BookHeading("ثبت روزانه", "یک دفتر را انتخاب کنید؛ فرم ثبت همان دفتر با تاریخ، زمان و اطلاعات مرتبط باز می‌شود."));
             DockPanel.SetDock(heading, Dock.Top);
             root.Children.Add(heading);
 
-            var actions = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 8) };
-            actions.Children.Add(RegistrationCard("فاکتور فروش", "ثبت وزن، اقلام، دریافت و صدور فاکتور فروش.", "IconInvoice", () => StartInvoiceEntry("sale")));
-            actions.Children.Add(RegistrationCard("فاکتور خرید", "ثبت خرید از فروشنده، پرداخت‌ها و پیوندهای باسکول.", "IconAdd", () => StartInvoiceEntry("purchase")));
+            var entries = new List<RegistrationHubAction>
+            {
+                new RegistrationHubAction { Title="فاکتور فروش", Description="ثبت وزن، اقلام، دریافت و صدور فاکتور فروش.", IconKey="IconInvoice", Open=()=>StartInvoiceEntry("sale") },
+                new RegistrationHubAction { Title="فاکتور خرید", Description="ثبت خرید از فروشنده، پرداخت‌ها و پیوندهای باسکول.", IconKey="IconAdd", Open=()=>StartInvoiceEntry("purchase") },
+                new RegistrationHubAction { Title="یادآوری و پیگیری", Description="ثبت موعد شمسی و ساعت محلی برای پیگیری عملیات.", IconKey="IconInfo", Open=()=>OpenReminders_Click(this,new RoutedEventArgs()) },
+                new RegistrationHubAction { Title="طرف‌حساب‌ها و کاتالوگ", Description="تعریف حساب، نوع بار، سبد، محصول و زیرمجموعه‌ها در تنظیمات.", IconKey="IconSettings", Open=()=>ShowSettingsHub(0) }
+            };
             if (UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases))
-                actions.Children.Add(RegistrationCard("خرید متفرقه", "ثبت و صدور سند تک‌شرح برای هزینه‌های خارج از فاکتور کالا.", "IconBasket", () => OpenMiscPurchaseWindow(null)));
+                entries.Add(new RegistrationHubAction { Title="خرید متفرقه", Description="ثبت سند تک‌شرح برای هزینه‌های خارج از فاکتور کالا.", IconKey="IconBasket", Open=()=>OpenMiscPurchaseWindow(null) });
             if (UserSecurityService.HasPermission(AppPermission.ViewWeighbridgeLedger))
-                actions.Children.Add(RegistrationCard("دفتر عملیاتی باسکول",
-                    UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger)
+                entries.Add(new RegistrationHubAction
+                {
+                    Title="دفتر عملیاتی باسکول",
+                    Description=UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger)
                         ? "مشاهده و ثبت دستی ردیف‌های دفتر مستقل باسکول."
                         : "مشاهدهٔ فقط‌خواندنی دفتر مستقل باسکول.",
-                    "IconJournal", () => ShowInline(WeighbridgeTemplateEditor(), "دفتر باسکول و ثبت وزن")));
-            actions.Children.Add(RegistrationCard("یادآوری و پیگیری", "ثبت موعد شمسی و ساعت محلی برای پیگیری عملیات.", "IconInfo", () => OpenReminders_Click(this, new RoutedEventArgs())));
+                    IconKey="IconJournal", Open=()=>ShowInline(WeighbridgeTemplateEditor(),"دفتر باسکول و ثبت وزن")
+                });
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
-                actions.Children.Add(RegistrationCard("تراکنش مالی و بانکی", "ثبت دستی تراکنش یا ورود گردش بانک؛ پرداخت فاکتور خودکار ساخته نمی‌شود.", "IconBank", () => OpenFinancialBankBook(1)));
+                entries.Add(new RegistrationHubAction { Title="تراکنش مالی و بانکی", Description="ثبت تراکنش یا ورود گردش بانک؛ پرداخت فاکتور خودکار ساخته نمی‌شود.", IconKey="IconBank", Open=()=>OpenFinancialBankBook(1) });
             if (UserSecurityService.HasPermission(AppPermission.ViewBasketLedger))
-                actions.Children.Add(RegistrationCard("خرید و جابه‌جایی سبد", "ثبت تعداد و فیِ خرید واقعی سبد یا تحویل/دریافت آن؛ سبد حمل میوه جداست.", "IconBasket", () => BasketLedger_Click(this, new RoutedEventArgs())));
+                entries.Add(new RegistrationHubAction { Title="خرید و جابه‌جایی سبد", Description="ثبت خرید واقعی سبد یا تحویل و دریافت آن؛ سبد حمل میوه جداست.", IconKey="IconBasket", Open=()=>BasketLedger_Click(this,new RoutedEventArgs()) });
             if (UserSecurityService.HasPermission(AppPermission.ViewEmployees))
-                actions.Children.Add(RegistrationCard("اطلاعات کارکنان", "ثبت و به‌روزرسانی مشخصات، سمت، استخدام و حقوق پایه.", "IconPeople", () => EmployeeBook_Click(this, new RoutedEventArgs())));
+                entries.Add(new RegistrationHubAction { Title="اطلاعات کارکنان", Description="ثبت و به‌روزرسانی مشخصات، سمت، استخدام و حقوق پایه.", IconKey="IconPeople", Open=()=>EmployeeBook_Click(this,new RoutedEventArgs()) });
             if (UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger))
-                actions.Children.Add(RegistrationCard("دفتر کارکرد کارکنان", "مدیریت گروه و نرخ، ثبت نفرروز و اضافه‌کاری، پرداخت‌ها و خلاصهٔ ماهانه.", "IconPeople", () => EmployeeWorkLedger_Click(this, new RoutedEventArgs())));
-            actions.Children.Add(RegistrationCard("طرف‌حساب‌ها و کاتالوگ", "تعریف حساب، نوع بار، سبد، محصول و زیرمجموعه‌ها در تنظیمات.", "IconSettings", () => ShowSettingsHub(0)));
-            root.Children.Add(actions);
-            var note = new Border
+                entries.Add(new RegistrationHubAction { Title="دفتر کارکرد کارکنان", Description="ثبت نفرروز، اضافه‌کاری، پرداخت و خلاصهٔ ماهانه.", IconKey="IconPeople", Open=()=>EmployeeWorkLedger_Click(this,new RoutedEventArgs()) });
+
+            var actions = new UniformGrid { Columns = 5, Margin = new Thickness(0, 2, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            foreach (RegistrationHubAction entry in entries)
+                actions.Children.Add(RegistrationHubTile(entry));
+            root.Children.Add(new ScrollViewer
             {
-                Background = BookBrush("#EEF5F0"), BorderBrush = BookBrush("#D3E3D9"), BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12), Padding = new Thickness(14), Margin = new Thickness(2, 8, 2, 2),
-                Child = new TextBlock
-                {
-                    Text = "راهنما: ثبت روزانه برای سندهای تکی است؛ برای فایل‌های چندردیفی از زبانهٔ «ورود از فایل» استفاده کنید. تعریف محصول و زیرمجموعه‌ها در دفتر تنظیمات باقی می‌ماند.",
-                    TextWrapping = TextWrapping.Wrap, Foreground = BookBrush("#40594D")
-                }
-            };
-            root.Children.Add(note);
+                Content = actions,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            });
             return root;
+        }
+
+        private Button RegistrationHubTile(RegistrationHubAction entry)
+        {
+            var icon = new Border
+            {
+                Width = 38, Height = 38, CornerRadius = new CornerRadius(12), Background = IconPlateBackground(entry.IconKey),
+                Child = new Image { Source = FindResource(entry.IconKey) as ImageSource, Width = 21, Height = 21,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(icon);
+            content.Children.Add(new TextBlock
+            {
+                Text = entry.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = BookBrush("#174B3D"),
+                TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 5, 2, 0), MaxHeight = 34
+            });
+            var button = new Button
+            {
+                Content = new Border
+                {
+                    Child = content, Background = Brushes.White, BorderBrush = BookBrush("#D8E6DD"),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13), Padding = new Thickness(6)
+                },
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0),
+                Margin = new Thickness(4), Height = 94, MinWidth = 118, Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = entry.Description, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Stretch
+            };
+            AutomationProperties.SetName(button, entry.Title + "؛ " + entry.Description);
+            button.Click += (sender, args) => entry.Open?.Invoke();
+            return button;
         }
 
         private FrameworkElement BuildRegistrationImports()
@@ -329,6 +370,8 @@ namespace MazandashtInvoiceStudio
                 tabs.Items.Add(Tab("تحلیل مالی و مانده‌ها", BuildFinancialAnalysis()));
             if (UserSecurityService.HasPermission(AppPermission.ManageBankLedger))
                 tabs.Items.Add(Tab("تحلیل گردش بانک", BuildBankAnalysis()));
+            if (UserSecurityService.HasPermission(AppPermission.ViewReports))
+                tabs.Items.Add(Tab("ماندهٔ تجمیعی فروش", BuildSalesBalanceReport()));
             tabs.SelectedIndex = Math.Max(0, Math.Min(selectedTab, tabs.Items.Count - 1));
             ShowInline(tabs, "دفتر مالی و بانک · روزنامه، گردش بانکی و تحلیل مانده");
         }
@@ -338,7 +381,9 @@ namespace MazandashtInvoiceStudio
             var root = new DockPanel { Margin = new Thickness(12) };
             var top = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
             top.Children.Add(BookHeading(purchaseOnly ? "فاکتورهای خرید" : "دفتر فاکتورها",
-                "فهرست یکپارچهٔ پیش‌نویس و سند صادرشده؛ پرداخت‌های قدیمی در ماندهٔ فعلی اثر دارند اما بدون مدرک مبدأ، تأییدشده تلقی نمی‌شوند."));
+                purchaseOnly
+                    ? "فهرست مستقل پیش‌نویس‌ها و فاکتورهای خرید؛ وضعیت پرداخت و تخصیص‌های خرید طبق گردش موجود نگهداری می‌شوند."
+                    : "فهرست فروش و خرید مستقل است. مبلغ فاکتور فروش از Snapshot مبلغ خالص می‌آید؛ ماندهٔ کنار هر فاکتور فروش فقط مبلغ آن منهای دریافت فاکتوریِ تأییدشده با تاریخ واقعی است و واریزی بانکی به فاکتور خاص تخصیص نمی‌یابد. ماندهٔ واقعی حساب و واریزی‌ها را در گزارش تجمیعی ببینید."));
             var filters = new WrapPanel { Margin = new Thickness(0, 7, 0, 4), VerticalAlignment = VerticalAlignment.Center };
             var search = new TextBox { Name = purchaseOnly ? "PurchaseInvoiceSearchBox" : "InvoiceBookSearchBox", Width = 220, Margin = new Thickness(3), ToolTip = "جست‌وجوی شماره، طرف حساب یا نوع سند" };
             var kind = Choice(purchaseOnly ? new[] { "فقط خرید" } : new[] { "همهٔ انواع", "فروش", "خرید", "نامشخص" });
@@ -450,8 +495,11 @@ namespace MazandashtInvoiceStudio
             {
                 string kind = !IsKnownBookKind(invoice.Options) ? "نامشخص" : invoice.Options.Kind == "purchase" ? "خرید" : "فروش";
                 if (purchaseOnly && kind != "خرید") continue;
+                bool sale = IsKnownBookKind(invoice.Options) && invoice.Options.Kind == "sale";
+                decimal paid = sale ? SalesReceiptPolicy.ConfirmedDatedAmount(invoice) : invoice.Paid;
+                decimal balance = sale ? SalesReceiptPolicy.Balance(invoice) : invoice.Balance;
                 table.Rows.Add(invoice.InvoiceNumber, PersianText.Digits(JalaliDate.Format(invoice.IssueDate)), kind, invoice.CustomerName ?? "",
-                    invoice.Options.Currency, invoice.NetWeight, invoice.Total, invoice.Paid, invoice.Balance, invoice.Status, invoice.Uid, invoice.IssueDate.Date);
+                    invoice.Options.Currency, invoice.NetWeight, invoice.Total, paid, balance, invoice.Status, invoice.Uid, invoice.IssueDate.Date);
             }
             App.SetSmokeProgress("UI smoke: invoice register: rows ready (" + table.Rows.Count + ")");
             return table;
@@ -472,8 +520,11 @@ namespace MazandashtInvoiceStudio
             var tabs = new TabControl { Name = purchaseOnly ? "PurchaseAnalysisTabs" : "InvoiceAnalysisTabs" };
             var monthlyPage = new DockPanel { Margin = new Thickness(12) };
             var monthlyHeading = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
-            monthlyHeading.Children.Add(BookHeading(purchaseOnly ? "تحلیل ماهانهٔ خرید" : "تحلیل ماهانهٔ فاکتورها",
-                "دوره بر اساس تاریخ صدور سند است؛ مبالغ هر واحد پول جدا می‌مانند و پیش‌نویس‌ها وارد جمع قطعی نمی‌شوند. پرداخت/دریافت همان مبلغ منظورشده در ماندهٔ سند است؛ وضعیت‌های قدیمی باید با مدرک مبدأ تطبیق شوند."));
+            string monthlyDescription = "دوره بر اساس تاریخ صدور سند است؛ مبالغ هر واحد پول جدا می‌مانند و پیش‌نویس‌ها وارد جمع قطعی نمی‌شوند." +
+                (purchaseOnly
+                    ? " پرداخت خرید از ثبت‌های موجود پیروی می‌کند تا ماندهٔ تاریخی بازنویسی نشود؛ وضعیت Legacy نیازمند تطبیق مدرک مبدأ است."
+                    : " دریافت فروش فقط پرداخت تأییدشده با تاریخ واقعی تا امروز است؛ Legacy، بی‌تاریخ و آینده در ماندهٔ قطعی فروش نمی‌آید. ماندهٔ خرید در رفتار تاریخی خود باقی می‌ماند؛ وضعیت Legacy نیازمند تطبیق مدرک مبدأ است.");
+            monthlyHeading.Children.Add(BookHeading(purchaseOnly ? "تحلیل ماهانهٔ خرید" : "تحلیل ماهانهٔ فاکتورها", monthlyDescription));
             DockPanel.SetDock(monthlyHeading, Dock.Top); monthlyPage.Children.Add(monthlyHeading);
             monthlyPage.Children.Add(CreateBookGrid(purchaseOnly ? "PurchaseMonthlyAnalysisGrid" : "InvoiceMonthlyAnalysisGrid", monthly.DefaultView));
             tabs.Items.Add(Tab("جمع ماهانه و مانده‌ها", monthlyPage));
@@ -671,8 +722,10 @@ namespace MazandashtInvoiceStudio
                 {
                     summary.SaleCount++;
                     summary.Sales += invoice.Total;
-                    summary.Received += invoice.Paid;
-                    if (invoice.Balance > 0m) summary.Receivables += invoice.Balance; else summary.Payables += Math.Abs(invoice.Balance);
+                    decimal received = SalesReceiptPolicy.ConfirmedDatedAmount(invoice);
+                    decimal balance = SalesReceiptPolicy.Balance(invoice);
+                    summary.Received += received;
+                    if (balance > 0m) summary.Receivables += balance; else summary.Payables += Math.Abs(balance);
                 }
             }
             if (includeMiscellaneous)
@@ -784,12 +837,65 @@ namespace MazandashtInvoiceStudio
             }
             var tabs = new TabControl { Name = "FinancialAnalysisTabs" };
             tabs.Items.Add(Tab("مانده طرف حساب", AnalysisGridPage("تحلیل طرف حساب و واحد پول",
-                "مانده‌ها از دید دفتر روزنامه و به تفکیک واحد پول نمایش داده می‌شوند؛ اسناد و پرداخت‌های در انتظار جدا از بدهکار/بستانکار قطعی‌اند.",
+                "مانده‌ها از دفتر روزنامه و به تفکیک ارز نمایش داده می‌شوند. دریافت فروش فقط با تأیید صریح و تاریخ واقعی در بستانکار قطعی می‌آید؛ Legacy، بی‌تاریخ و آینده جدا می‌مانند. برای حفظ مانده‌های تاریخی، Legacy خرید همچنان طبق رفتار قدیمی اثر دارد و برچسب نیازمند تطبیق می‌گیرد.",
                 CreateBookGrid("FinancialCounterpartyAnalysisGrid", counterparties.DefaultView))));
             tabs.Items.Add(Tab("روند ماهانه", AnalysisGridPage("روند ماهانهٔ مالی",
                 "ماه بر پایهٔ تاریخ رویداد شمسی است؛ جمع ریال و تومان با هم ادغام نشده و ستون خالص برابر بستانکار منهای بدهکار است.",
                 CreateBookGrid("FinancialMonthlyAnalysisGrid", monthly.DefaultView))));
             return tabs;
+        }
+
+        private FrameworkElement BuildSalesBalanceReport()
+        {
+            var root = new DockPanel { Margin = new Thickness(12) };
+            var top = new StackPanel { Margin = new Thickness(2, 0, 2, 8) };
+            top.Children.Add(BookHeading("ماندهٔ تجمیعی فروش به تفکیک ارز و کد حساب",
+                "این گزارش مستقل، مبالغ را بر اساس ارز ثبت‌شدهٔ اسناد فروش و تراکنش‌های بانکی گروه‌بندی می‌کند؛ نرخ واحد نمایشی میزکار بر گزارش ماندهٔ فروش اعمال نمی‌شود. فروش‌های صادرشده با مبلغ Snapshot جمع می‌شوند؛ فاکتورهای قدیمیِ فاقد Snapshot با مبلغ محاسباتی Legacy و برچسب جدا نگهداری می‌شوند."));
+            top.Children.Add(Label("ماندهٔ قطعی = فروش تا تاریخ پایان − پرداخت‌های فاکتوریِ تأییدشده بر اساس تاریخ واقعی − واریزی‌های اعتباریِ تأییدشدهٔ دفتر بانک بر اساس تاریخ تراکنش. پرداخت‌های Legacy، پرداخت تأییدشدهٔ بی‌تاریخ و چک pending بی‌سررسید در مانده/پیش‌بینی قطعی وارد نمی‌شوند و در ستون‌های جدا برای تطبیق دیده می‌شوند. این دو منبع جدا می‌مانند و به فاکتور خاص تخصیص نمی‌یابند؛ اگر یک دریافت در هر دو منبع ثبت شده باشد، دوبار شمرده می‌شود. چک pending فقط در پیش‌بینی و بر اساس سررسید می‌آید؛ pending غیرچک و pending دفتر بانک ماندهٔ قطعی را تغییر نمی‌دهند. فاکتورها و واریزی‌های بانکی در گروه‌های جداگانهٔ حساب و ارز ثبت‌شده باقی می‌مانند."));
+
+            DateTime today = DateTime.Today;
+            var calendar = new PersianCalendar();
+            DateTime firstOfMonth = calendar.ToDateTime(calendar.GetYear(today), calendar.GetMonth(today), 1, 0, 0, 0, 0);
+            var filters = new WrapPanel { Margin = new Thickness(0, 5, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+            var from = new TextBox { Name = "SalesBalanceFromDateBox", Width = 120, Margin = new Thickness(3),
+                Text = PersianText.Digits(JalaliDate.Format(firstOfMonth)), FlowDirection = FlowDirection.LeftToRight,
+                ToolTip = "از تاریخ شمسی یا میلادی؛ مبنای گردش بازه" };
+            var to = new TextBox { Name = "SalesBalanceToDateBox", Width = 120, Margin = new Thickness(3),
+                Text = PersianText.Digits(JalaliDate.Format(today)), FlowDirection = FlowDirection.LeftToRight,
+                ToolTip = "تا تاریخ شمسی یا میلادی؛ مبنای ماندهٔ قطعی و پیش‌بینی‌شده" };
+            var refresh = new Button { Name = "RefreshSalesBalanceReportButton", Content = "محاسبه / بازخوانی", Margin = new Thickness(3), MinWidth = 130 };
+            filters.Children.Add(Label("از")); filters.Children.Add(from);
+            filters.Children.Add(Label("تا")); filters.Children.Add(to);
+            filters.Children.Add(refresh);
+            top.Children.Add(filters);
+            var status = Label("گزارش در حال آماده‌سازی است…");
+            top.Children.Add(status);
+            DockPanel.SetDock(top, Dock.Top);
+            root.Children.Add(top);
+
+            var grid = CreateBookGrid("SalesBalanceReportGrid");
+            root.Children.Add(grid);
+            Action load = () =>
+            {
+                try
+                {
+                    DateTime start = FinancialImport.ParseDate(from.Text).Date;
+                    DateTime end = FinancialImport.ParseDate(to.Text).Date;
+                    if (start > end) throw new FormatException("تاریخ آغاز بازه بعد از تاریخ پایان است.");
+                    DataTable table = SalesBalanceReportService.Build(start, end);
+                    grid.ItemsSource = table.DefaultView;
+                    status.Text = PersianText.Digits("بازهٔ " + JalaliDate.Format(start) + " تا " + JalaliDate.Format(end) +
+                        " · " + table.Rows.Count.ToString(CultureInfo.InvariantCulture) + " گروه حساب / ارز · واحد ثبت‌شدهٔ اسناد · ماندهٔ قطعی و پیش‌بینی در ستون‌های جدا.");
+                }
+                catch (Exception ex)
+                {
+                    grid.ItemsSource = null;
+                    status.Text = "گزارش محاسبه نشد: " + ex.Message;
+                }
+            };
+            refresh.Click += (sender, args) => load();
+            load();
+            return root;
         }
 
         private FrameworkElement BuildBankAnalysis()

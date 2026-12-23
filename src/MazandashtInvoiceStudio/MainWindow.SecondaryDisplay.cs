@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -125,6 +126,7 @@ namespace MazandashtInvoiceStudio
         private readonly bool developmentFallback;
         private readonly string displayNoticeText;
         private int generation;
+        private bool bindingCurrencyChoice;
         internal event EventHandler CloseRequested;
         internal bool IsDevelopmentFallback => developmentFallback;
         internal string DisplayNoticeText => displayNoticeText;
@@ -214,11 +216,13 @@ namespace MazandashtInvoiceStudio
 
             var controls = new WrapPanel { FlowDirection = FlowDirection.RightToLeft, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Documents.TextElement.SetFontSize(controls, 14);
-            currencyChoice = new ComboBox { ItemsSource = new[] { "تومان", "ریال" }, SelectedIndex = 0, MinWidth = 126, FontSize = 14, ToolTip = "واحد پول آمار" };
+            List<CurrencyDisplayRate> configuredRates = CurrencyDisplayService.LoadRates();
+            string selectedDisplayUnit = CurrencyDisplayService.ResolveDisplayUnit(configuredRates, Database.GetSetting("CurrencyUnit", "تومان"));
+            currencyChoice = new ComboBox { ItemsSource = configuredRates.Select(rate => rate.Name).ToArray(), SelectedItem = selectedDisplayUnit, MinWidth = 126, FontSize = 14, ToolTip = "واحد نمایشی؛ مبنای همهٔ مبالغ ریال است" };
             periodChoice = new ComboBox { ItemsSource = new[] { "امروز", "ماه جاری", "همهٔ تاریخ‌ها" }, SelectedIndex = 1, MinWidth = 150, FontSize = 14, ToolTip = "بازهٔ زمانی گزارش" };
             refreshButton = new Button { Content = "بازخوانی آمار", MinWidth = 126, FontSize = 14, Margin = new Thickness(4), Padding = new Thickness(12, 7, 12, 7), Background = Brush("#176B50"), BorderBrush = Brush("#176B50"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
             var closeButton = new Button { Content = "بستن میزکار آماری  ×", MinWidth = 178, FontSize = 14, Margin = new Thickness(4), Padding = new Thickness(12, 7, 12, 7), ToolTip = "بستن این نمای آماری و بازگشت به بخش قبلی", Background = Brush("#FFF5F4"), BorderBrush = Brush("#E7C8C5"), Foreground = Brush("#8F3640") };
-            controls.Children.Add(new TextBlock { Text = "واحد پول", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brush("#526C5D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 4, 0) });
+            controls.Children.Add(new TextBlock { Text = "واحد نمایش", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brush("#526C5D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 4, 0) });
             controls.Children.Add(currencyChoice);
             controls.Children.Add(new TextBlock { Text = "بازه", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brush("#526C5D"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 4, 0) });
             controls.Children.Add(periodChoice);
@@ -303,7 +307,12 @@ namespace MazandashtInvoiceStudio
 
             refreshButton.Click += async (sender, args) => await RefreshAsync();
             closeButton.Click += (sender, args) => CloseRequested?.Invoke(this, EventArgs.Empty);
-            currencyChoice.SelectionChanged += async (sender, args) => { if (root.IsLoaded) await RefreshAsync(); };
+            currencyChoice.SelectionChanged += async (sender, args) =>
+            {
+                if (!root.IsLoaded || bindingCurrencyChoice || string.IsNullOrWhiteSpace(Convert.ToString(currencyChoice.SelectedItem))) return;
+                Database.SetSetting("CurrencyUnit", Convert.ToString(currencyChoice.SelectedItem));
+                await RefreshAsync();
+            };
             periodChoice.SelectionChanged += async (sender, args) => { if (root.IsLoaded) await RefreshAsync(); };
             root.PreviewKeyDown += (sender, args) => { if (args.Key == Key.Escape) { CloseRequested?.Invoke(this, EventArgs.Empty); args.Handled = true; } };
             root.Loaded += async (sender, args) => { await RefreshAsync(); if (root.IsLoaded) refreshTimer.Start(); };
@@ -319,19 +328,31 @@ namespace MazandashtInvoiceStudio
             statusText.Text = "در حال بازخوانی اطلاعات محلی…";
             try
             {
-                var data = await load(Convert.ToString(currencyChoice.SelectedItem), periodChoice.SelectedIndex);
+                List<CurrencyDisplayRate> configuredRates = CurrencyDisplayService.LoadRates();
+                string currency = CurrencyDisplayService.ResolveDisplayUnit(configuredRates,
+                    Database.GetSetting("CurrencyUnit", Convert.ToString(currencyChoice.SelectedItem)));
+                bindingCurrencyChoice = true;
+                try
+                {
+                    currencyChoice.ItemsSource = configuredRates.Select(rate => rate.Name).ToArray();
+                    currencyChoice.SelectedItem = currency;
+                }
+                finally { bindingCurrencyChoice = false; }
+                decimal rialPerDisplayUnit = CurrencyDisplayService.RialPerUnit(configuredRates, currency);
+                var data = await load(currency, periodChoice.SelectedIndex);
                 if (!statusText.IsVisible || current != generation) return;
-                string currency = Convert.ToString(currencyChoice.SelectedItem);
                 decimal[] values = { data.Purchases, data.MiscPurchases, data.Sales, data.Receivables, data.Payables, data.Paid, data.Received, data.NetPurchased, data.Baskets };
                 for (int index = 0; index < values.Length; index++)
                 {
+                    decimal displayed = index < 7 ? CurrencyDisplayService.FromRial(values[index], rialPerDisplayUnit) : values[index];
                     string unit = index == 7 ? " کیلوگرم" : index == 8 ? " عدد" : " " + currency;
-                    metricValues[index].Text = PersianText.Digits(values[index].ToString("#,0.##", CultureInfo.InvariantCulture)) + unit;
+                    metricValues[index].Text = PersianText.Digits(displayed.ToString("#,0.############################", CultureInfo.InvariantCulture)) + unit;
                 }
-                recentGrid.ItemsSource = data.Recent.DefaultView;
-                pendingGrid.ItemsSource = data.Pending.DefaultView;
+                recentGrid.ItemsSource = DisplayMoneyColumns(data.Recent, rialPerDisplayUnit, "مبلغ", "مانده");
+                pendingGrid.ItemsSource = DisplayMoneyColumns(data.Pending, rialPerDisplayUnit, "مبلغ");
                 statusText.Text = "آخرین بازخوانی: " + PersianText.Digits(DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)) +
-                    " · فقط داده‌های محلی نمایش داده می‌شوند" + (data.LegacyCount > 0 ? " · پرداخت قدیمی نیازمند تطبیق: " + PersianText.Digits(data.LegacyCount.ToString(CultureInfo.InvariantCulture)) : "");
+                    " · مبنای ذخیرهٔ مبلغ‌ها ریال است؛ در این نمای فقط‌خواندنی با نرخ تنظیم‌شده و واحد «" + currency + "» نمایش داده می‌شوند." +
+                    (data.LegacyCount > 0 ? " · پرداخت قدیمی نیازمند تطبیق: " + PersianText.Digits(data.LegacyCount.ToString(CultureInfo.InvariantCulture)) : "");
             }
             catch (Exception ex)
             {
@@ -341,6 +362,19 @@ namespace MazandashtInvoiceStudio
             {
                 if (current == generation && statusText.IsVisible) refreshButton.IsEnabled = true;
             }
+        }
+
+        private static DataView DisplayMoneyColumns(DataTable source, decimal rialPerDisplayUnit, params string[] columns)
+        {
+            DataTable display = source.Copy();
+            foreach (string column in columns)
+            {
+                if (!display.Columns.Contains(column)) continue;
+                foreach (DataRow row in display.Rows)
+                    if (row[column] != DBNull.Value)
+                        row[column] = CurrencyDisplayService.FromRial(Convert.ToDecimal(row[column], CultureInfo.InvariantCulture), rialPerDisplayUnit);
+            }
+            return display.DefaultView;
         }
 
         private static DataGrid CreateGrid()

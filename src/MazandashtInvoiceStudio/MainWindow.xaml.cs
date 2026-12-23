@@ -222,17 +222,47 @@ namespace MazandashtInvoiceStudio
             ApplyCalc();
             invoice.DiscountAmount = EffectiveDiscount();
             invoice.ExtraCost = Parse(ExtraCostBox);
+            UpdateSettlementCommissionFromModel();
+            SyncSaleSettlementFieldsFromInvoice();
             RefreshVisibleLineHeaders();
             var finance=invoice.Financial;
             DiscountAmountText.Text="کسر: "+InvoiceDocument.Money(invoice,finance.Discount)+" "+invoice.Options.Currency;
             TaxAmountText.Text=InvoiceDocument.Money(invoice,finance.Tax)+" "+invoice.Options.Currency;
-            TaxSummary.Text=(finance.RoundingDifference==0?"":PersianText.Digits("تعدیل گردکردن: "+Number(finance.RoundingDifference)))+(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):"");
+            TaxSummary.Text=(finance.RoundingDifference==0?"":PersianText.Digits("تعدیل گردکردن: "+Number(finance.RoundingDifference)))+
+                (invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="consignment"?"\nخالص صاحب بار: "+PersianText.Digits(Number(finance.OwnerSettlement)):
+                 invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="settlement"?"\nکمیسیون: "+PersianText.Digits(Number(finance.Commission))+" · هزینه‌ها در جزئیات ثبت می‌شوند و مبلغ مستقل صورت‌حساب را تغییر نمی‌دهند.":"");
             WeightSummary.Text = PersianText.Digits("وزن خالص: " + invoice.NetWeight.ToString("N2", CultureInfo.InvariantCulture));
             SubtotalSummary.Text = PersianText.Digits("جمع اقلام: " + invoice.Subtotal.ToString("#,0.############################", CultureInfo.InvariantCulture));
-            TotalSummary.Text = PersianText.Digits("مبلغ نهایی: " + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
+            bool saleInvoice = !invoice.Options.KindUnconfirmed && invoice.Options.Kind == "sale";
+            bool saleAmountAvailable = saleInvoice && (invoice.Status == "پیش‌نویس"
+                ? invoice.ManualNetAmount.HasValue : invoice.InvoiceAmountSnapshot.HasValue);
+            bool legacySaleWithoutSnapshot = saleInvoice && invoice.Status != "پیش‌نویس" && !invoice.InvoiceAmountSnapshot.HasValue;
+            if (saleInvoice && !saleAmountAvailable && !legacySaleWithoutSnapshot)
+            {
+                TotalSummary.Text = "مبلغ صورت‌حساب: مبلغ خالص مستقل ثبت نشده است";
+                AmountWordsSummary.Text = "به حروف: پس از ثبت مبلغ خالص مستقل نمایش داده می‌شود";
+                BalanceSummary.Text = "برای صدور، مبلغ مستقل فاکتور فروش را ثبت کنید.";
+            }
+            else
+            {
+                string totalLabel = legacySaleWithoutSnapshot ? "مبلغ قدیمی محاسباتی · فاقد Snapshot: " : "مبلغ نهایی: ";
+                TotalSummary.Text = PersianText.Digits(totalLabel + invoice.Total.ToString("#,0.############################", CultureInfo.InvariantCulture));
+                AmountWordsSummary.Text = (legacySaleWithoutSnapshot ? "به حروف (Legacy): " : "به حروف: ") +
+                    PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
+                BalanceSummary.Text = legacySaleWithoutSnapshot
+                    ? "ماندهٔ قدیمی محاسباتی (فاقد Snapshot مبلغ خالص مستقل): " + InvoiceDocument.BalanceSummaryText(invoice)
+                    : InvoiceDocument.BalanceSummaryText(invoice);
+            }
             var pendingPayments = invoice.Payments.Where(payment => payment.ConfirmationState == "pending").ToList();
             var legacyPayments = invoice.Payments.Where(payment => payment.ConfirmationState == "legacy").ToList();
-            string paidSummary = "مبلغ منظورشده در مانده: " + InvoiceDocument.Money(invoice, invoice.Paid) + " " + invoice.Options.Currency;
+            bool consolidatedSale = invoice.Options != null && !invoice.Options.KindUnconfirmed && invoice.Options.Kind == "sale";
+            decimal displayedPaid = consolidatedSale
+                ? SalesReceiptPolicy.ConfirmedDatedAmount(invoice)
+                : invoice.Paid;
+            string paidSummary = consolidatedSale
+                ? "دریافت‌های فاکتوریِ تأییدشده و تاریخ‌دار تا امروز برای حساب · بدون تخصیص بانکی به این فاکتور (در گزارش تجمیعی): "
+                : "مبلغ منظورشده در مانده: ";
+            paidSummary += InvoiceDocument.Money(invoice, displayedPaid) + " " + invoice.Options.Currency;
             if (pendingPayments.Count > 0)
                 paidSummary += "\nدر انتظار تعیین‌تکلیف (" + pendingPayments.Count.ToString(CultureInfo.InvariantCulture) + " ردیف): " +
                     InvoiceDocument.Money(invoice, pendingPayments.Sum(payment => payment.Amount)) + " " + invoice.Options.Currency + "؛ تا تأیید پرداخت یا وصول در مانده منظور نمی‌شود.";
@@ -247,9 +277,7 @@ namespace MazandashtInvoiceStudio
             PaidSummary.Foreground = (System.Windows.Media.Brush)FindResource(paymentNeedsReview ? "PendingPaymentForeground" : "SummaryForeground");
             PaidSummaryFrame.Background = (System.Windows.Media.Brush)FindResource(paymentNeedsReview ? "PendingPaymentBackground" : "SummarySurface");
             PaidSummaryFrame.BorderBrush = (System.Windows.Media.Brush)FindResource(paymentNeedsReview ? "PendingPaymentBorder" : "SummarySurface");
-            AmountWordsSummary.Text="به حروف: "+PersianMoneyWords.Format(invoice.Total,invoice.Options.Currency,invoice.Options.ShowDecimals);
             CurrentLine_Changed(this,EventArgs.Empty);
-            BalanceSummary.Text = InvoiceDocument.BalanceSummaryText(invoice);
             } catch(Exception ex) { ArchiveStatus.Text="خطای محاسبه: "+ex.Message;TotalSummary.Text="مبلغ نامعتبر";BalanceSummary.Text="پس از اصلاح ورودی محاسبه می‌شود"; }
         }
 
@@ -309,10 +337,17 @@ namespace MazandashtInvoiceStudio
                 invoice.CustomerPhone = "";
                 invoice.CustomerName = CustomerCombo.Text.Trim();
             }
+            invoice.Options.DriverPhone = DriverPhoneBox?.Text?.Trim() ?? invoice.Options.DriverPhone ?? "";
             invoice.DiscountAmount = EffectiveDiscount();
             invoice.ExtraCost = Parse(ExtraCostBox);
+            if (invoice.Options.Kind == "sale" && invoice.Options.SaleMode == "settlement")
+            {
+                invoice.Options.Freight = Parse(SaleSettlementFreightBox);
+                invoice.ExtraCost = Parse(SaleSettlementOtherCostBox);
+            }
             invoice.Notes = NotesBox.Text;
             ApplyCalc();
+            UpdateSettlementCommissionFromModel();
         }
 
         private bool ValidateInvoice()
@@ -335,6 +370,7 @@ namespace MazandashtInvoiceStudio
             }
 
             if (!CommitGrid(LinesGrid) || !CommitGrid(PaymentsGrid)) { ArchiveStatus.Text="مقدار مشخص‌شده را اصلاح کنید؛ ثبت یا صدور انجام نشد."; return false; }
+            if (!TryApplySaleSettlementFields()) return false;
             PullForm();
             discount=invoice.DiscountAmount;
             try{var checkedTotal=invoice.Financial;}catch(Exception ex){UiNotice.Show(ex.Message);return false;}
@@ -373,7 +409,7 @@ namespace MazandashtInvoiceStudio
                 LinesGrid.Focus();
                 return false;
             }
-            if (discount > invoice.Subtotal + invoice.Financial.Extra + invoice.Financial.FreightCharged)
+            if (invoice.Options.Kind != "sale" && discount > invoice.Subtotal + invoice.Financial.Extra + invoice.Financial.FreightCharged)
             {
                 UiNotice.Show("تخفیف از مبلغ قابل پرداخت بیشتر است.");
                 DiscountBox.Focus();
@@ -396,6 +432,7 @@ namespace MazandashtInvoiceStudio
                 if(!TryReadDraftNumber(DiscountBox,"تخفیف",out _) ||
                    !TryReadDraftNumber(ExtraCostBox,"هزینه اضافی",out _) ||
                    !TryReadDraftNumber(TaxRateBox,"ارزش افزوده",out decimal taxRate)) return false;
+                if(!TryApplySaleSettlementFields()) return false;
                 if(string.IsNullOrWhiteSpace(InvoiceNumberBox.Text))
                 {
                     UiNotice.Show("شمارهٔ فاکتور برای ذخیرهٔ پیش‌نویس الزامی است.","ذخیره پیش‌نویس");
@@ -641,7 +678,14 @@ namespace MazandashtInvoiceStudio
 
         private void TotalsInput_Changed(object sender, TextChangedEventArgs e)
         {
-            if (invoice != null) RefreshTotals();
+            if (invoice == null) return;
+            if (!syncingSaleSettlementInputs && ReferenceEquals(sender, ExtraCostBox) && SaleSettlementOtherCostBox != null)
+            {
+                syncingSaleSettlementInputs = true;
+                try { SaleSettlementOtherCostBox.Text = ExtraCostBox.Text; }
+                finally { syncingSaleSettlementInputs = false; }
+            }
+            RefreshTotals();
         }
 
         private void Rounding_Changed(object sender, SelectionChangedEventArgs e)

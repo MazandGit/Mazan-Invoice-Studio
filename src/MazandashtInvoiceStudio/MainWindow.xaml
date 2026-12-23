@@ -251,8 +251,8 @@
                 <TextBlock x:Name="InvoiceSubheading" Text="انتخاب محصول، ثبت وزن و صدور رسید برای خریدار" Foreground="#536D64" Margin="0,2,0,0" Visibility="Collapsed"/>
               </StackPanel>
               <Button x:Name="CurrencyButton" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center"
-                      AutomationProperties.Name="تغییر واحد پول" Click="Currency_Click"
-                      Style="{StaticResource CurrencyPillButton}" ToolTip="تغییر واحد پول فاکتور">
+                      AutomationProperties.Name="تغییر واحد نمایش" Click="Currency_Click"
+                      Style="{StaticResource CurrencyPillButton}" ToolTip="تغییر واحد نمایشی مشترک">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                   <Image Source="{StaticResource IconCurrency}" Width="14" Height="14" Margin="0,0,5,0" Opacity="0.78"/>
                   <TextBlock x:Name="CurrencyChipText" Text="تومان" VerticalAlignment="Center"/>
@@ -267,7 +267,7 @@
               </TabControl>
             </Grid>
           </StackPanel>
-          <Border Grid.Row="1" Background="White" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
+          <Border x:Name="InvoiceHeaderCard" Grid.Row="1" Background="White" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*"/>
@@ -311,7 +311,7 @@
             <Border Background="White" Padding="10" BorderBrush="#D7E1DD" BorderThickness="1" CornerRadius="8" x:Name="InvoiceRowsCard">
               <DockPanel>
                 <StackPanel Margin="0,0,0,6" DockPanel.Dock="Top">
-                  <TextBlock Text="اقلام فاکتور" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="InvoiceRowsTitle" Text="اقلام فروش · نوع محصول، تعداد سبد و وزن محصول" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                   <WrapPanel>
                     <ComboBox x:Name="ProductCombo" Width="280" DisplayMemberPath="DisplayLabel" SelectionChanged="ProductCombo_SelectionChanged" ToolTip="محصول ثبت‌شده را انتخاب کنید؛ ردیف آماده فاکتور از کاتالوگ پر می‌شود"/>
                     <TextBlock Text="ردیف اول همیشه آماده ثبت است. برای تغییر محصول، سلول «نام نمایشی محصول» را باز کنید و از فهرست انتخاب کنید. راست‌کلیک: تکرار، پاک کردن، حذف یا افزودن ردیف" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="#52665A" TextWrapping="Wrap" MaxWidth="430"/>
@@ -319,7 +319,7 @@
                 </StackPanel>
                 <Border x:Name="InvoiceWeighbridgePanel" DockPanel.Dock="Top" Background="#F8FBF9" BorderBrush="#DCE7E0" BorderThickness="1" CornerRadius="10" Padding="7" Margin="0,0,0,8" ToolTip="انتخاب و ثبت ردیف باسکول در کنار اقلام همین فاکتور">
                   <StackPanel>
-                    <TextBlock Text="باسکول همین طرف حساب · در هر فاکتور فقط یک ردیف پیوند می‌خورد؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود." Foreground="#536D64" TextWrapping="Wrap" Margin="2,2,2,4"/>
+                    <TextBlock x:Name="InvoiceWeighbridgeTitle" Text="دفتر باسکول فروش · در هر فاکتور فقط یک ردیف پیوند می‌خورد؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود." Foreground="#536D64" TextWrapping="Wrap" Margin="2,2,2,4"/>
                     <WrapPanel>
                       <Button x:Name="OpenInvoiceDataPickerButton" Content="انتخاب از دفاتر…" Click="OpenInvoiceDataPicker_Click"
                               ToolTip="ردیف‌های باسکول و پرداخت‌های در انتظار را در دو بخش جدا ببینید و مورد مناسب را انتخاب کنید"/>
@@ -331,6 +331,43 @@
                       <Button x:Name="RefreshInvoiceWeighbridgeRowsButton" Visibility="Collapsed" Content="بازخوانی" Click="InvoiceWeighbridgeRefresh_Click"/>
                     </WrapPanel>
                     <TextBlock x:Name="InvoiceWeighbridgeStatus" Foreground="#52665A" TextWrapping="Wrap" Margin="3,2,3,0"/>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="SaleNetAmountPanel" DockPanel.Dock="Top" Visibility="Collapsed" Background="#F4F7FF" BorderBrush="#B9C8E8" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8">
+                  <StackPanel>
+                    <TextBlock Text="مبلغ خالص مستقل فروش · برای صدور هر فاکتور فروش لازم است" FontWeight="Bold" Foreground="#2D4778" Margin="2,1,2,2"/>
+                    <TextBlock Text="مبلغ صورت‌حساب از Snapshot این فیلد ثبت می‌شود، نه از جمع اقلام یا تحلیل باسکول. دریافت‌ها در گزارش مانده به تفکیک کد حساب و ارز تجمیع می‌شوند و به یک فاکتور تخصیص داده نمی‌شوند." Foreground="#52627E" TextWrapping="Wrap" Margin="2,1,2,5"/>
+                    <WrapPanel VerticalAlignment="Center">
+                      <TextBlock Text="مبلغ خالص / مبلغ نهایی صورت‌حساب" VerticalAlignment="Center" Margin="4,2" FontWeight="Bold"/>
+                      <TextBox x:Name="SaleNetAmountBox" Width="175" FlowDirection="LeftToRight" Margin="4,2" MinHeight="32" TextChanged="SaleNetAmount_Changed" ToolTip="مبلغ مستقل نهایی این فاکتور فروش؛ هنگام صدور به‌صورت Snapshot قفل می‌شود."/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="SaleDispatchPanel" DockPanel.Dock="Top" Visibility="Collapsed" Background="#F2FAF6" BorderBrush="#BBD7C6" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8">
+                  <StackPanel>
+                    <TextBlock Text="اطلاعات ارسال بار · شمارهٔ راننده در پیام بارفروش درج می‌شود" FontWeight="Bold" Foreground="#175B43" Margin="2,1,2,4"/>
+                    <WrapPanel VerticalAlignment="Center">
+                      <TextBlock Text="شمارهٔ راننده" VerticalAlignment="Center" Margin="4,2"/>
+                      <TextBox x:Name="DriverPhoneBox" Width="200" FlowDirection="LeftToRight" TextAlignment="Left" Margin="4,2" MinHeight="32" TextChanged="DriverPhone_Changed" ToolTip="شمارهٔ رانندهٔ همین فاکتور؛ برای پیام ارسال بار استفاده می‌شود"/>
+                      <Button x:Name="SendToFreightSellerButton" Content="ارسال به بارفروش" Click="SendToFreightSeller_Click" Margin="4,2" MinHeight="32" Padding="10,4" Background="#E6F5ED" BorderBrush="#9AC9AE" Foreground="#175B43" FontWeight="SemiBold" ToolTip="خلاصهٔ وزن ارسالی و شمارهٔ راننده را به شمارهٔ طرف حساب همین فاکتور می‌فرستد / آماده می‌کند"/>
+                    </WrapPanel>
+                    <TextBlock Text="گیرنده از شمارهٔ ثبت‌شدهٔ طرف حساب همین فاکتور گرفته می‌شود؛ پیامک یا واتساپ به همین شماره آماده می‌شود و متن پیش از ارسال قابل بازبینی است." Foreground="#5B7468" TextWrapping="Wrap" Margin="3,1"/>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="SaleSettlementPanel" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFF9EC" BorderBrush="#E4CF9E" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8">
+                  <StackPanel>
+                    <TextBlock Text="جزئیات فروش با صافی · مبلغ نهایی از فیلد مستقل خالص فروش ثبت می‌شود" FontWeight="Bold" Foreground="#785516" Margin="2,1,2,2"/>
+                    <TextBlock Text="کمیسیون، کرایه و سایر هزینه‌ها برای جزئیات/گزارش نگهداری می‌شوند و مبلغ خالص ثبت‌شده یا Snapshot آن را بازنویسی نمی‌کنند." Foreground="#6F644D" TextWrapping="Wrap" Margin="2,1,2,5"/>
+                    <WrapPanel VerticalAlignment="Center">
+                      <TextBlock Text="کرایهٔ حمل" VerticalAlignment="Center" Margin="4,2"/>
+                      <TextBox x:Name="SaleSettlementFreightBox" Width="125" FlowDirection="LeftToRight" Margin="4,2" MinHeight="32" TextChanged="SaleSettlementInputs_Changed"/>
+                      <TextBlock Text="کمیسیون ٪" VerticalAlignment="Center" Margin="4,2"/>
+                      <TextBox x:Name="SaleSettlementCommissionPercentBox" Width="85" FlowDirection="LeftToRight" Margin="4,2" MinHeight="32" TextChanged="SaleSettlementCommissionPercent_Changed"/>
+                      <TextBlock Text="مبلغ کمیسیون" VerticalAlignment="Center" Margin="4,2"/>
+                      <TextBox x:Name="SaleSettlementCommissionAmountBox" Width="125" FlowDirection="LeftToRight" Margin="4,2" MinHeight="32" TextChanged="SaleSettlementCommissionAmount_Changed"/>
+                      <TextBlock Text="سایر هزینه‌ها" VerticalAlignment="Center" Margin="4,2"/>
+                      <TextBox x:Name="SaleSettlementOtherCostBox" Width="125" FlowDirection="LeftToRight" Margin="4,2" MinHeight="32" TextChanged="SaleSettlementInputs_Changed"/>
+                    </WrapPanel>
                   </StackPanel>
                 </Border>
                 <DataGrid x:Name="LinesGrid" HeadersVisibility="All" RowHeaderWidth="32" LoadingRow="Line_LoadingRow" ItemsSource="{Binding Lines}" SelectionUnit="CellOrRowHeader" SelectionMode="Single" CanUserDeleteRows="False" CanUserReorderColumns="False" CellEditEnding="LinesGrid_CellEditEnding" EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" MinHeight="200" MaxHeight="480" CurrentCellChanged="CurrentLine_Changed" ContextMenuOpening="LinesGrid_ContextMenuOpening" ToolTip="راستکلیک روی هر ردیف: تکرار، پاک کردن، حذف یا افزودن ردیف">
@@ -648,6 +685,7 @@
               <Button AutomationProperties.Name="پیش‌نمایش مشتری" Click="Preview_Click" ToolTip="پیش‌نمایش نسخهٔ مشتری" Style="{StaticResource IconActionButton}"><Image Source="{StaticResource IconPreview}" Width="20" Height="20"/></Button>
               <Button x:Name="PreviewManagementButton" AutomationProperties.Name="پیش‌نمایش مدیریت" Click="PreviewManagement_Click" ToolTip="پیش‌نمایش گزارش داخلی محاسبات و اسناد" Style="{StaticResource IconActionButton}"><Image Source="{StaticResource IconReport}" Width="20" Height="20"/></Button>
               <Button x:Name="IssuePrintButton" AutomationProperties.Name="صدور نهایی فاکتور" Click="IssueOnly_Click" ToolTip="ثبت و صدور نهایی فاکتور" Style="{StaticResource IconActionButton}" Background="#176B5B" BorderBrush="#176B5B"><Image Source="{StaticResource IconConfirm}" Width="20" Height="20"/></Button>
+              <Button x:Name="SaleWithSettlementButton" AutomationProperties.Name="فروش با صافی" Content="فروش با صافی" Click="SaleWithSettlement_Click" ToolTip="فعال‌کردن جریان فروش با صافی و بازکردن آنالیز ردیف‌های ارسالی و اعلامی" Style="{StaticResource IconActionButton}" Width="142" Padding="8,4" Background="#FFF5DF" BorderBrush="#E4CF9E" Foreground="#785516" FontWeight="SemiBold" Visibility="Collapsed"/>
               <Button x:Name="PrintButton" AutomationProperties.Name="چاپ فاکتور مشتری" Click="PrintCurrent_Click" ToolTip="چاپ نسخهٔ مشتری" Style="{StaticResource IconActionButton}"><Image Source="{StaticResource IconPrint}" Width="20" Height="20"/></Button>
               <Button x:Name="PrintManagementButton" AutomationProperties.Name="چاپ گزارش مدیریت" Click="PrintManagement_Click" ToolTip="چاپ نسخهٔ داخلی برای حسابدار و مدیر / سرپرست" Style="{StaticResource IconActionButton}"><Image Source="{StaticResource IconPrintReport}" Width="20" Height="20"/></Button>
               <Button AutomationProperties.Name="ثبت تسویه" Click="Settlement_Click" ToolTip="ثبت تسویه پس از صدور، بدون تغییر اقلام فاکتور" Style="{StaticResource IconActionButton}"><Image Source="{StaticResource IconMoney}" Width="20" Height="20"/></Button>
@@ -792,10 +830,11 @@
                 <TextBlock Text="هزینهٔ جانبی" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <TextBox x:Name="ExtraCostBox" Text="0" TextChanged="TotalsInput_Changed" FlowDirection="LeftToRight" Margin="0,2,0,5" MinHeight="38" ToolTip="هزینهٔ جانبی همین فاکتور؛ مبلغ منفی پذیرفته نمی‌شود"/>
                 <Button x:Name="FinanceInvoiceButton" Content="تنظیم مالیات و هزینه‌ها" Click="Finance_Click" Margin="0,3,0,5" MinHeight="38"/>
-                <TextBlock Text="شیوهٔ فروش" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
+                <TextBlock x:Name="SaleModeLabel" Text="شیوهٔ فروش" FontSize="11" Foreground="#52665A" Margin="1,2,1,0"/>
                 <ComboBox x:Name="SaleModeChoice" SelectedIndex="0" SelectionChanged="SaleMode_SelectionChanged" Margin="0,2,0,0" MinHeight="36">
                   <ComboBoxItem Content="فروش عادی"/>
                   <ComboBoxItem Content="فروش امانی"/>
+                  <ComboBoxItem Content="فروش با صافی"/>
                 </ComboBox>
               </StackPanel>
             </Border>

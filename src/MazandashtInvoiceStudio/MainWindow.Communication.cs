@@ -49,23 +49,61 @@ namespace MazandashtInvoiceStudio
             ShowInline(BuildInvoiceCommunicationPanel(saved), "ارسال پیام صورتحساب · " + saved.InvoiceNumber);
         }
 
-        private FrameworkElement BuildInvoiceCommunicationPanel(Invoice saved)
+        private void SendToFreightSeller_Click(object sender, RoutedEventArgs e)
+        {
+            if (invoice == null || invoice.Options.Kind != "sale")
+            {
+                UiNotice.Show("ارسال خلاصهٔ بارفروشی فقط برای فاکتور فروش است.", "ارسال به بارفروش");
+                return;
+            }
+            if (string.Equals(invoice.Status, "پیش‌نویس", StringComparison.Ordinal))
+            {
+                UiNotice.Show("برای ارسال به بارفروش، ابتدا فاکتور فروش را ثبت و صادر کنید.", "ارسال به بارفروش");
+                return;
+            }
+
+            Invoice saved;
+            try
+            {
+                saved = Database.LoadInvoiceByUid(invoice.Uid);
+                if (saved == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
+                if (string.IsNullOrWhiteSpace(saved.CustomerPhone))
+                    throw new InvalidOperationException("شمارهٔ طرف حساب در فاکتور ثبت نشده است؛ شمارهٔ همان طرف حساب را تکمیل و فاکتور تازه صادر کنید.");
+                if (string.IsNullOrWhiteSpace(saved.Options?.DriverPhone))
+                {
+                    DriverPhoneBox.Focus();
+                    throw new InvalidOperationException("شمارهٔ راننده در این فاکتور ثبت نشده است و فاکتور صادرشده قابل ویرایش نیست؛ فاکتور فروش تازه را با شمارهٔ راننده ثبت کنید.");
+                }
+            }
+            catch (Exception ex)
+            {
+                UiNotice.Show(ex.Message, "ارسال به بارفروش");
+                return;
+            }
+
+            ShowInline(BuildInvoiceCommunicationPanel(saved, true), "ارسال به بارفروش · " + saved.InvoiceNumber);
+        }
+
+        private FrameworkElement BuildInvoiceCommunicationPanel(Invoice saved, bool dispatchToFreightSeller = false)
         {
             string defaultChannel = Database.GetSetting("InvoiceCommunication.LastChannel", "sms");
+            if (dispatchToFreightSeller && defaultChannel != "sms" && defaultChannel != "whatsapp") defaultChannel = "sms";
             if (InvoiceCommunicationService.FindChannel(defaultChannel) == null) defaultChannel = "sms";
 
             var root = new DockPanel { Margin = new Thickness(14), FlowDirection = FlowDirection.RightToLeft };
             var heading = new StackPanel { Margin = new Thickness(4, 0, 4, 10) };
             heading.Children.Add(new TextBlock
             {
-                Text = "ارسال خلاصهٔ صورتحساب",
+                Text = dispatchToFreightSeller ? "ارسال خلاصهٔ بار به بارفروش" : "ارسال خلاصهٔ صورتحساب",
                 FontSize = 21,
                 FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb(23, 72, 56))
             });
             heading.Children.Add(new TextBlock
             {
-                Text = "متن خلاصه پیش‌فرض است؛ تصویر یا PDF به‌صورت خودکار پیوست نمی‌شود. برای هر کانال، ارسال مستقیم API یا بازکردن برنامهٔ مقصد را جداگانه تنظیم کنید.",
+                Text = dispatchToFreightSeller
+                    ? "گیرنده از شمارهٔ طرف حساب همین فاکتور قفل شده است؛ متن شامل وزن ارسالی و شمارهٔ راننده است و پیش از ارسال قابل بازبینی است. تصویر یا PDF پیوست نمی‌شود."
+                    : "متن خلاصه پیش‌فرض است؛ تصویر یا PDF به‌صورت خودکار پیوست نمی‌شود. برای هر کانال، ارسال مستقیم API یا بازکردن برنامهٔ مقصد را جداگانه تنظیم کنید.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(83, 103, 93)),
                 Margin = new Thickness(0, 4, 0, 0)
@@ -90,25 +128,30 @@ namespace MazandashtInvoiceStudio
 
             var channelBox = new ComboBox
             {
-                ItemsSource = InvoiceCommunicationService.Channels,
+                ItemsSource = InvoiceCommunicationService.Channels
+                    .Where(channel => !dispatchToFreightSeller || channel.Key == "sms" || channel.Key == "whatsapp").ToList(),
                 DisplayMemberPath = "Title",
                 SelectedValuePath = "Key",
                 MinWidth = 230,
                 Height = 36,
                 SelectedValue = defaultChannel
             };
-            var recipientBox = new TextBox { MinHeight = 36, FlowDirection = FlowDirection.LeftToRight, TextAlignment = TextAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center };
-            var messageBox = new TextBox { MinHeight = 230, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 14, Padding = new Thickness(10), FlowDirection = FlowDirection.RightToLeft };
-            messageBox.Text = InvoiceCommunicationService.BuildSummary(saved);
+            var recipientBox = new TextBox { MinHeight = 36, FlowDirection = FlowDirection.LeftToRight, TextAlignment = TextAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center, IsReadOnly = dispatchToFreightSeller };
+            var messageBox = new TextBox { MinHeight = 230, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 14, Padding = new Thickness(10), FlowDirection = FlowDirection.RightToLeft, IsReadOnly = dispatchToFreightSeller };
+            messageBox.Text = dispatchToFreightSeller
+                ? InvoiceCommunicationService.BuildSaleDispatchSummary(saved)
+                : InvoiceCommunicationService.BuildSummary(saved);
             var channelInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 5, 4, 10), Foreground = new SolidColorBrush(Color.FromRgb(72, 98, 82)) };
 
             content.Children.Add(CommunicationField("کانال ارسال", channelBox));
-            content.Children.Add(CommunicationField("گیرنده · شماره، شناسهٔ کاربری یا نشانی ایمیل", recipientBox));
-            content.Children.Add(new TextBlock { Text = "متن پیام (قابل ویرایش)", Margin = new Thickness(4, 10, 4, 3), FontWeight = FontWeights.SemiBold });
+            content.Children.Add(CommunicationField(dispatchToFreightSeller ? "گیرنده · شمارهٔ طرف حساب همین فاکتور" : "گیرنده · شماره، شناسهٔ کاربری یا نشانی ایمیل", recipientBox));
+            content.Children.Add(new TextBlock { Text = dispatchToFreightSeller ? "پیش‌نمایش متن ارسال بار" : "متن پیام (قابل ویرایش)", Margin = new Thickness(4, 10, 4, 3), FontWeight = FontWeights.SemiBold });
             content.Children.Add(messageBox);
             content.Children.Add(channelInfo);
 
-            string previousSuggested = InvoiceCommunicationService.DefaultRecipient(defaultChannel, saved);
+            string previousSuggested = dispatchToFreightSeller
+                ? saved.CustomerPhone ?? ""
+                : InvoiceCommunicationService.DefaultRecipient(defaultChannel, saved);
             recipientBox.Text = previousSuggested;
 
             Action updateChannel = () =>
@@ -116,9 +159,17 @@ namespace MazandashtInvoiceStudio
                 string key = Convert.ToString(channelBox.SelectedValue);
                 if (string.IsNullOrWhiteSpace(key)) return;
                 string current = recipientBox.Text ?? "";
-                if (string.IsNullOrWhiteSpace(current) || string.Equals(current, previousSuggested, StringComparison.Ordinal))
-                    recipientBox.Text = InvoiceCommunicationService.DefaultRecipient(key, saved);
-                previousSuggested = InvoiceCommunicationService.DefaultRecipient(key, saved);
+                if (dispatchToFreightSeller)
+                {
+                    recipientBox.Text = saved.CustomerPhone ?? "";
+                    previousSuggested = saved.CustomerPhone ?? "";
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(current) || string.Equals(current, previousSuggested, StringComparison.Ordinal))
+                        recipientBox.Text = InvoiceCommunicationService.DefaultRecipient(key, saved);
+                    previousSuggested = InvoiceCommunicationService.DefaultRecipient(key, saved);
+                }
                 Database.SetSetting("InvoiceCommunication.LastChannel", key);
                 InvoiceCommunicationSettings config = InvoiceCommunicationService.Load(key);
                 channelInfo.Text = InvoiceCommunicationService.ModeLabel(config);
@@ -136,6 +187,11 @@ namespace MazandashtInvoiceStudio
                 string recipient = (recipientBox.Text ?? "").Trim();
                 string message = messageBox.Text ?? "";
                 if (string.IsNullOrWhiteSpace(channelKey)) { status.Text = "یک کانال ارسال انتخاب کنید."; return; }
+                if (dispatchToFreightSeller && !string.Equals(recipient, (saved.CustomerPhone ?? "").Trim(), StringComparison.Ordinal))
+                {
+                    status.Text = "گیرندهٔ پیام باید شمارهٔ طرف حساب همین فاکتور باشد.";
+                    return;
+                }
                 InvoiceCommunicationSettings config = InvoiceCommunicationService.Load(channelKey);
                 bool recipientOptional = channelKey == "telegram" && config.Mode == "app";
                 if (string.IsNullOrWhiteSpace(recipient) && !recipientOptional) { status.Text = "گیرنده را وارد کنید."; recipientBox.Focus(); return; }

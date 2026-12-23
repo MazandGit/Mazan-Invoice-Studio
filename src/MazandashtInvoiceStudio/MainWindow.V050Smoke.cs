@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -15,6 +16,8 @@ namespace MazandashtInvoiceStudio
         internal void RunV050Smoke()
         {
             var activeInvoice=invoice;
+            string previousPrintTitleFont=Database.GetSetting("PrintTitleFontSize","19");
+            string previousA5TitleFont=Database.GetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintTitleFontSize","A5"),"");
             if(invoice.Options.Kind!="purchase" || KindCombo.SelectedIndex!=1 || InvoiceKindTabs.SelectedIndex!=1 || InvoiceHeading.Text!="فاکتور خرید")throw new InvalidOperationException("A new invoice did not default to purchase.");
             NewInvoice();
             if(invoice.Options.Kind!="purchase" || KindCombo.SelectedIndex!=1 || InvoiceKindTabs.SelectedIndex!=1 || InvoiceHeading.Text!="فاکتور خرید")throw new InvalidOperationException("The New Invoice action did not default to purchase.");
@@ -28,9 +31,21 @@ namespace MazandashtInvoiceStudio
             invoice.Options.SaleMode="consignment";invoice.Options.OwnerName="صاحب بار آزمایشی";
             TaxRateBox.Text="9";ApplyInvoiceTax_Click(this,new RoutedEventArgs());invoice.Options.Freight=123;
             invoice.Options.CommissionPercent=5;invoice.Options.MoneyRoundStep=100;
-            decimal price=invoice.Lines[0].Price;Currency_Click(this,new RoutedEventArgs());
-            if(invoice.Options.Currency!="ریال" || CurrencyChipText.Text!="ریال" || invoice.Lines[0].Price!=price*10 || invoice.Options.Freight!=1230)throw new InvalidOperationException("Currency conversion to rial or the header currency label failed.");
-            Currency_Click(this,new RoutedEventArgs());if(invoice.Options.Currency!="تومان" || CurrencyChipText.Text!="تومان" || invoice.Lines[0].Price!=price || invoice.Options.Freight!=123)throw new InvalidOperationException("Currency roundtrip or the header currency label failed.");
+            List<CurrencyDisplayRate> displayRates=CurrencyDisplayService.LoadRates();
+            string savedDisplayUnit=CurrencyDisplayService.ResolveDisplayUnit(displayRates,Database.GetSetting("CurrencyUnit","تومان"));
+            int displayIndex=displayRates.FindIndex(rate=>string.Equals(rate.Name,savedDisplayUnit,StringComparison.Ordinal));
+            string nextDisplayUnit=displayRates[(displayIndex+1)%displayRates.Count].Name;
+            string secondDisplayUnit=displayRates[(displayIndex+2)%displayRates.Count].Name;
+            string storedDocumentLabel=invoice.Options.Currency;
+            decimal price=invoice.Lines[0].Price,freight=invoice.Options.Freight,paid=invoice.Payments.FirstOrDefault()?.Amount??0m;
+            try
+            {
+                Currency_Click(this,new RoutedEventArgs());
+                if(Database.GetSetting("CurrencyUnit","")!=nextDisplayUnit || CurrencyChipText.Text!=nextDisplayUnit || invoice.Options.Currency!=storedDocumentLabel || invoice.Lines[0].Price!=price || invoice.Options.Freight!=freight || (invoice.Payments.FirstOrDefault()?.Amount??0m)!=paid)throw new InvalidOperationException("Changing the global display unit changed a stored document label or Rial-base amount.");
+                Currency_Click(this,new RoutedEventArgs());
+                if(Database.GetSetting("CurrencyUnit","")!=secondDisplayUnit || CurrencyChipText.Text!=secondDisplayUnit || invoice.Lines[0].Price!=price || invoice.Options.Freight!=freight || (invoice.Payments.FirstOrDefault()?.Amount??0m)!=paid)throw new InvalidOperationException("Repeated display-unit changes mutated a stored Rial-base amount.");
+            }
+            finally { Database.SetSetting("CurrencyUnit",savedDisplayUnit);UpdatePolicyLabels(); }
             IssueDateBox.Text="0508";Date_LostFocus(this,new RoutedEventArgs());if(!JalaliDate.Format(invoice.IssueDate).EndsWith("/05/08",StringComparison.Ordinal))throw new InvalidOperationException("Jalali shortcut UI failed.");
             RefreshTotals();decimal exact=invoice.Total;invoice.Options.ShowDecimals=false;
             if(invoice.Total!=exact)throw new InvalidOperationException("Display decimals changed calculations.");
@@ -49,6 +64,7 @@ namespace MazandashtInvoiceStudio
             }
             Database.SetSetting("PrintShowCustomerPhone","False");
             Database.SetSetting("PrintTitleFontSize","23");
+            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintTitleFontSize","A5"),"23");
             Database.SetSetting("PrintColumnWidthsA5","18,82,32,42,45,38,48");
             string previousPhone=invoice.CustomerPhone;invoice.CustomerPhone="09119998877";
             var configured=InvoiceDocument.Build(invoice);
@@ -65,7 +81,8 @@ namespace MazandashtInvoiceStudio
             double ratio=configuredItems.Columns[1].Width.Value/configuredItems.Columns[0].Width.Value;
             if(Math.Abs(ratio-82d/18)>.001)throw new InvalidOperationException("Paper-specific print column widths were ignored.");
             invoice.CustomerPhone=previousPhone;
-            Database.SetSetting("PrintShowCustomerPhone","True");Database.SetSetting("PrintTitleFontSize","19");
+            Database.SetSetting("PrintShowCustomerPhone","True");Database.SetSetting("PrintTitleFontSize",previousPrintTitleFont);
+            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintTitleFontSize","A5"),previousA5TitleFont);
             KindCombo.SelectedIndex=1;invoice.Options.SaleMode="cash";UpdatePolicyLabels();
             var purchase=InvoiceDocument.Printable(invoice);string purchaseText=new TextRange(purchase.ContentStart,purchase.ContentEnd).Text;
             if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("فروشنده: طرف حساب آزمایشی") || !purchaseText.Contains("خریدار: "+invoice.Options.IssuerName))throw new InvalidOperationException("Purchase print must identify the counterparty as seller and our business as buyer.");

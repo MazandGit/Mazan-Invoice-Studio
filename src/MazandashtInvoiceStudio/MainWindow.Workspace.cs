@@ -524,6 +524,7 @@ namespace MazandashtInvoiceStudio
         }
         private FrameworkElement WeighbridgeLedgerEditor(string selectedRecordId, bool canEdit)
         {
+            WeighbridgeColumnCatalog.SetConfiguredOperationTypes(OperationalRegisterOperationSettings.Load(OperationalRegisterOperationSettings.WeighbridgeRegister));
             var root=new DockPanel {Margin=new Thickness(8),LastChildFill=true};
             Popup costPopup=null;
             NameScope.SetNameScope(root,new NameScope());
@@ -548,12 +549,32 @@ namespace MazandashtInvoiceStudio
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                 FlowDirection=FlowDirection.RightToLeft,ItemsSource=ledgerRows
             };
+            var pillCellStyle = new Style(typeof(DataGridCell));
+            pillCellStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(2, 2, 2, 2)));
+            pillCellStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 3, 6, 3)));
+            pillCellStyle.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(218, 231, 222))));
+            pillCellStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+            var pillCellTemplate = new ControlTemplate(typeof(DataGridCell));
+            var pillBorder = new FrameworkElementFactory(typeof(Border));
+            pillBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+            pillBorder.SetBinding(Border.BackgroundProperty, new Binding("Background") { RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent) });
+            pillBorder.SetBinding(Border.BorderBrushProperty, new Binding("BorderBrush") { RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent) });
+            pillBorder.SetBinding(Border.BorderThicknessProperty, new Binding("BorderThickness") { RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent) });
+            var pillContent = new FrameworkElementFactory(typeof(ContentPresenter));
+            pillContent.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            pillContent.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            pillContent.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
+            pillBorder.AppendChild(pillContent);
+            pillCellTemplate.VisualTree = pillBorder;
+            pillCellStyle.Setters.Add(new Setter(Control.TemplateProperty, pillCellTemplate));
+            grid.CellStyle = pillCellStyle;
+
             var quickAddContext=new WeighbridgeQuickAddContext {Status=message};
             grid.Columns.Add(LedgerTextColumn("تاریخ","EventDateFA",112));
             grid.Columns.Add(LedgerTextColumn("ساعت","EventTime",82));
             var operationColumn=new DataGridComboBoxColumn
             {
-                Header="نوع عملیات",ItemsSource=new[]{"","خرید","فروش","درآمد","انعام"},SelectedItemBinding=new Binding("OperationDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=100
+                Header="نوع عملیات",ItemsSource=OperationalRegisterOperationSettings.Load(OperationalRegisterOperationSettings.WeighbridgeRegister),SelectedItemBinding=new Binding("OperationDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=100
             };
             grid.Columns.Add(operationColumn);
             var accountColumn=new DataGridComboBoxColumn
@@ -563,10 +584,12 @@ namespace MazandashtInvoiceStudio
             quickAddContext.AccountColumn=accountColumn;
             accountColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeAccountQuickAdd_SelectionChanged);
             grid.Columns.Add(accountColumn);
-            grid.Columns.Add(LedgerTextColumn("تعداد سبد","BasketCount",86));
-            grid.Columns.Add(LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120));
+            var basketCountColumn=LedgerTextColumn("تعداد سبد","BasketCount",86);
+            grid.Columns.Add(basketCountColumn);
+            var grossWeightColumn=LedgerTextColumn("وزن باسکول (kg)","GrossWeight",120);
+            grid.Columns.Add(grossWeightColumn);
             var amountColumn=LedgerTextColumn("مبلغ (ریال)","Amount",128);
-            var amountCellStyle=new Style(typeof(DataGridCell));
+            var amountCellStyle=new Style(typeof(DataGridCell),pillCellStyle);
             amountCellStyle.Setters.Add(new Setter(Control.ToolTipProperty,"مبلغ فقط برای عملیات «درآمد» و «انعام» قابل ثبت است."));
             var amountDisabled=new DataTrigger {Binding=new Binding(nameof(WeighbridgeLedgerUiRow.CanEnterAmount)),Value=false};
             amountDisabled.Setters.Add(new Setter(Control.BackgroundProperty,new SolidColorBrush(Color.FromRgb(242,245,243))));
@@ -581,7 +604,8 @@ namespace MazandashtInvoiceStudio
             quickAddContext.GroupColumn=groupColumn;
             groupColumn.EditingElementStyle=QuickAddWeighbridgeStyle(quickAddContext,WeighbridgeGroupQuickAdd_SelectionChanged);
             grid.Columns.Add(groupColumn);
-            grid.Columns.Add(LedgerTextColumn("زیرگروه","ProductSubgroupDisplay",108,false));
+            var subgroupColumn=LedgerTextColumn("زیرگروه","ProductSubgroupDisplay",108,false);
+            grid.Columns.Add(subgroupColumn);
             var productColumn=new DataGridComboBoxColumn
             {
                 Header="محصول",DisplayMemberPath="Name",SelectedValuePath="Name",SelectedValueBinding=new Binding("ProductDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=125
@@ -594,22 +618,15 @@ namespace MazandashtInvoiceStudio
                 Header="نوع سبد حمل",ItemsSource=basketChoices,SelectedItemBinding=new Binding("BasketTypeDisplay"){Mode=BindingMode.TwoWay,UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},MinWidth=130
             };
             grid.Columns.Add(basketTypeColumn);
-            grid.Columns.Add(LedgerTextColumn("تارهٔ دستی هر سبد (kg)","ManualTareKg",135));
-            grid.Columns.Add(LedgerTextColumn("پلاک ایرانی","VehiclePlate",126));
+            var manualTareColumn=LedgerTextColumn("تارهٔ دستی هر سبد (kg)","ManualTareKg",135);
+            grid.Columns.Add(manualTareColumn);
+            var vehiclePlateColumn=LedgerTextColumn("پلاک ایرانی","VehiclePlate",126);
+            grid.Columns.Add(vehiclePlateColumn);
             var transportColumn=LedgerTextColumn("هزینهٔ حمل","TransportCost",112,true,BindingMode.OneWay);transportColumn.IsReadOnly=true;grid.Columns.Add(transportColumn);
             var cumulativeColumn=LedgerTextColumn("وزن تجمعی خروجی","CumulativeOutboundWeight",135,true,BindingMode.OneWay);cumulativeColumn.IsReadOnly=true;grid.Columns.Add(cumulativeColumn);
-            grid.Columns.Add(LedgerTextColumn("توضیحات","Description",150,false));
+            var descriptionColumn=LedgerTextColumn("توضیحات","Description",150,false);
+            grid.Columns.Add(descriptionColumn);
             var statusColumn=LedgerTextColumn("وضعیت","StatusDisplay",112,false,BindingMode.OneWay);statusColumn.IsReadOnly=true;grid.Columns.Add(statusColumn);
-            var actionTemplate=new DataTemplate();
-            var actionButton=new FrameworkElementFactory(typeof(Button));
-            actionButton.SetValue(Button.ContentProperty,"✓");actionButton.SetValue(Button.ToolTipProperty,"بررسی و ثبت این ردیف");
-            actionButton.SetValue(Button.MinWidthProperty,24d);actionButton.SetValue(Button.WidthProperty,26d);actionButton.SetValue(Button.HeightProperty,25d);
-            actionButton.SetValue(Button.PaddingProperty,new Thickness(1));actionButton.SetValue(Button.MarginProperty,new Thickness(1));
-            actionButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);actionButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
-            actionButton.SetBinding(FrameworkElement.TagProperty,new Binding());actionButton.SetBinding(UIElement.IsEnabledProperty,new Binding("IsDraft"));
-            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(44),MinWidth=44,Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
-            actionTemplate.VisualTree=actionButton;
-            grid.Columns.Add(confirmColumn);
             var settlementTemplate=new DataTemplate();
             var settlementButton=new FrameworkElementFactory(typeof(Button));
             settlementButton.SetBinding(ContentControl.ContentProperty,new Binding("SettlementEvidenceLabel"));
@@ -623,11 +640,91 @@ namespace MazandashtInvoiceStudio
             }));
             settlementTemplate.VisualTree=settlementButton;
             grid.Columns.Add(new DataGridTemplateColumn {Header="صافی / تصویر",CellTemplate=settlementTemplate,Width=110,MinWidth=95});
+
+            DataGridTemplateColumn extraFieldActionColumn=null;
+            var extraFieldIdsByTitle=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            var extraFieldTitlesById=new Dictionary<string,string>(StringComparer.Ordinal);
+            var extraFieldActionTemplate=new DataTemplate();
+            var extraFieldButton=new FrameworkElementFactory(typeof(Button));
+            extraFieldButton.SetValue(Button.ContentProperty,"+");
+            extraFieldButton.SetValue(Button.ToolTipProperty,"افزودن یا تعریف ستون اختصاصی همین ردیف");
+            extraFieldButton.SetValue(Button.WidthProperty,27d);extraFieldButton.SetValue(Button.HeightProperty,25d);
+            extraFieldButton.SetValue(Button.MinWidthProperty,27d);extraFieldButton.SetValue(Button.PaddingProperty,new Thickness(1));
+            extraFieldButton.SetValue(Button.MarginProperty,new Thickness(3,1,8,1));
+            extraFieldButton.SetValue(Control.ForegroundProperty,BookBrush("#176B5B"));
+            extraFieldButton.SetValue(Control.FontWeightProperty,FontWeights.Bold);
+            extraFieldButton.SetBinding(FrameworkElement.TagProperty,new Binding());
+            extraFieldButton.SetBinding(UIElement.IsEnabledProperty,new Binding("CanAddCustomFields"));
+            extraFieldButton.AddHandler(Button.ClickEvent,new RoutedEventHandler((sender,args)=>
+            {
+                var row=(sender as Button)?.Tag as WeighbridgeLedgerUiRow;
+                if(row==null||!row.IsDraft||!canEdit)return;
+                if(string.IsNullOrWhiteSpace(row.OperationDisplay)){message.Text="ابتدا نوع عملیات را انتخاب کنید؛ سپس ستون اختصاصی همان ردیف را تعریف کنید.";return;}
+                if(!ShowWeighbridgeExtraFieldDialog(row,out string title,out string value))return;
+                if(!extraFieldIdsByTitle.TryGetValue(title,out string fieldId))
+                {
+                    fieldId="CUSTOM_"+Guid.NewGuid().ToString("N");
+                    extraFieldIdsByTitle[title]=fieldId;
+                    extraFieldTitlesById[fieldId]=title;
+                }
+                row.SetExtraField(fieldId,title,value);
+                EnsureWeighbridgeExtraFieldColumn(grid,extraFieldActionColumn,title,fieldId,pillCellStyle);
+                grid.Items.Refresh();
+                message.Text="ستون «"+title+"» به این ردیف افزوده شد؛ مقدار هنگام ثبت در payload همان رکورد ذخیره می‌شود.";
+            }));
+            extraFieldActionTemplate.VisualTree=extraFieldButton;
+            extraFieldActionColumn=new DataGridTemplateColumn
+            {
+                Header="+ ستون",CellTemplate=extraFieldActionTemplate,Width=new DataGridLength(44),MinWidth=44,
+                Visibility=canEdit?Visibility.Visible:Visibility.Collapsed
+            };
+            grid.Columns.Add(extraFieldActionColumn);
+
+            var actionTemplate=new DataTemplate();
+            var actionButton=new FrameworkElementFactory(typeof(Button));
+            actionButton.SetValue(Button.ContentProperty,"✓");actionButton.SetValue(Button.ToolTipProperty,"بررسی و ثبت این ردیف");
+            actionButton.SetValue(Button.MinWidthProperty,24d);actionButton.SetValue(Button.WidthProperty,26d);actionButton.SetValue(Button.HeightProperty,25d);
+            actionButton.SetValue(Button.PaddingProperty,new Thickness(1));actionButton.SetValue(Button.MarginProperty,new Thickness(3,1,3,1));
+            actionButton.SetValue(Button.ForegroundProperty,Brushes.ForestGreen);actionButton.SetValue(Button.FontWeightProperty,FontWeights.Bold);
+            actionButton.SetBinding(FrameworkElement.TagProperty,new Binding());actionButton.SetBinding(UIElement.IsEnabledProperty,new Binding("IsDraft"));
+            DataGridTemplateColumn confirmColumn=new DataGridTemplateColumn {Header="ثبت",CellTemplate=actionTemplate,Width=new DataGridLength(48),MinWidth=48,Visibility=canEdit?Visibility.Visible:Visibility.Collapsed};
+            actionTemplate.VisualTree=actionButton;
+            grid.Columns.Add(confirmColumn);
+            Action updateOperationColumns=()=>
+            {
+                var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
+                bool hasOperation=selected!=null&&!string.IsNullOrWhiteSpace(selected.OperationDisplay);
+                bool cargo=selected!=null&&WeighbridgeColumnCatalog.IsCargoOperation(selected.OperationDisplay);
+                bool financial=selected!=null&&WeighbridgeColumnCatalog.AllowsAmountForOperation(selected.OperationDisplay);
+                Visibility cargoVisibility=cargo?Visibility.Visible:Visibility.Collapsed;
+                productColumn.Visibility=cargoVisibility;groupColumn.Visibility=cargoVisibility;subgroupColumn.Visibility=cargoVisibility;
+                basketCountColumn.Visibility=cargoVisibility;grossWeightColumn.Visibility=cargoVisibility;basketTypeColumn.Visibility=cargoVisibility;
+                manualTareColumn.Visibility=cargoVisibility;vehiclePlateColumn.Visibility=cargoVisibility;transportColumn.Visibility=cargoVisibility;cumulativeColumn.Visibility=cargoVisibility;
+                amountColumn.Visibility=financial?Visibility.Visible:Visibility.Collapsed;
+                descriptionColumn.Visibility=hasOperation?Visibility.Visible:Visibility.Collapsed;
+            };
+            Action<WeighbridgeLedgerUiRow> watchOperation=row=>row.PropertyChanged+=(sender,args)=>
+            {
+                if(args.PropertyName==nameof(WeighbridgeLedgerUiRow.OperationDisplay))
+                    Dispatcher.BeginInvoke(new Action(updateOperationColumns));
+            };
             grid.BeginningEdit+=(sender,args)=>
             {
                 if(!canEdit){args.Cancel=true;return;}
                 var row=args.Row.Item as WeighbridgeLedgerUiRow;
                 if(row==null){args.Cancel=true;return;}
+                if(row.IsDraft&&string.IsNullOrWhiteSpace(row.OperationDisplay))
+                {
+                    var textColumn=args.Column as DataGridTextColumn;
+                    string path=(textColumn?.Binding as Binding)?.Path?.Path??"";
+                    bool baseInput=args.Column==operationColumn||args.Column==accountColumn||path=="EventDateFA"||path=="EventTime";
+                    if(!baseInput)
+                    {
+                        args.Cancel=true;
+                        message.Text="ابتدا تاریخ، ساعت، نوع عملیات و طرف حساب را تکمیل کنید؛ ستون‌های متناسب پس از انتخاب عملیات فعال می‌شوند.";
+                        return;
+                    }
+                }
                 if(args.Column==amountColumn&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay))
                 {
                     args.Cancel=true;
@@ -664,6 +761,9 @@ namespace MazandashtInvoiceStudio
             WeighbridgeLedgerUiRow popupTarget=null;bool saving=false;
             Action loadRows=()=>
             {
+                IReadOnlyList<string> configuredOperations=OperationalRegisterOperationSettings.Load(OperationalRegisterOperationSettings.WeighbridgeRegister);
+                WeighbridgeColumnCatalog.SetConfiguredOperationTypes(configuredOperations);
+                operationColumn.ItemsSource=configuredOperations;
                 List<WeighbridgeLedgerRecord> records=WeighbridgeLedgerService.LoadRows();
                 accountChoices.Clear();accountChoices.AddRange(customers);
                 foreach(WeighbridgeLedgerRecord record in records)
@@ -692,10 +792,11 @@ namespace MazandashtInvoiceStudio
                         IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
                         OperationDisplay="",WorkflowStatus="آماده ورود"
                     };
-                    firstDraft.MarkClean();ledgerRows.Add(firstDraft);
+                    firstDraft.MarkClean();watchOperation(firstDraft);ledgerRows.Add(firstDraft);
                 }
                 foreach(WeighbridgeLedgerRecord record in records)
-                    ledgerRows.Add(new WeighbridgeLedgerUiRow
+                {
+                    var displayRow=new WeighbridgeLedgerUiRow
                     {
                         RecordId=record.RecordId,IsDraft=false,CanEdit=canEdit,EventDateFA=record.EventDateFA,EventTime=record.EventTime,OperationDisplay=record.OperationDisplay,
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
@@ -704,10 +805,23 @@ namespace MazandashtInvoiceStudio
                         VehiclePlate=record.VehiclePlate,TransportCost=record.TransportCost,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
                         HasSettlementImage=record.HasSettlementImage
-                    });
+                    };
+                    foreach(KeyValuePair<string,string> field in record.ExtraFields??new Dictionary<string,string>())
+                    {
+                        if(!extraFieldIdsByTitle.TryGetValue(field.Key,out string fieldId))
+                        {
+                            fieldId="CUSTOM_"+Guid.NewGuid().ToString("N");
+                            extraFieldIdsByTitle[field.Key]=fieldId;
+                            extraFieldTitlesById[fieldId]=field.Key;
+                        }
+                        displayRow.SetExtraField(fieldId,field.Key,field.Value);
+                        EnsureWeighbridgeExtraFieldColumn(grid,extraFieldActionColumn,field.Key,fieldId,pillCellStyle);
+                    }
+                    watchOperation(displayRow);ledgerRows.Add(displayRow);
+                }
                 WeighbridgeLedgerUiRow requested=string.IsNullOrWhiteSpace(selectedRecordId)?null:
                     ledgerRows.FirstOrDefault(row=>!row.IsDraft&&string.Equals(row.RecordId,selectedRecordId,StringComparison.Ordinal));
-                grid.SelectedItem=requested??ledgerRows.FirstOrDefault();grid.Items.Refresh();
+                grid.SelectedItem=requested??ledgerRows.FirstOrDefault();grid.Items.Refresh();updateOperationColumns();
                 if(requested!=null)grid.Dispatcher.BeginInvoke(new Action(()=>grid.ScrollIntoView(requested)),System.Windows.Threading.DispatcherPriority.Loaded);
             };
             Action<WeighbridgeLedgerUiRow> loadRowsPreservingDrafts=excluded=>
@@ -729,7 +843,7 @@ namespace MazandashtInvoiceStudio
                     IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
                     OperationDisplay="",WorkflowStatus="آماده ورود"
                 };
-                draft.MarkClean();ledgerRows.Insert(0,draft);grid.SelectedItem=draft;grid.ScrollIntoView(draft);grid.Focus();
+                draft.MarkClean();watchOperation(draft);ledgerRows.Insert(0,draft);grid.SelectedItem=draft;grid.ScrollIntoView(draft);grid.Focus();updateOperationColumns();
             };
             refresh.Click+=(sender,args)=>
             {
@@ -758,14 +872,23 @@ namespace MazandashtInvoiceStudio
             {
                 var selected=grid.SelectedItem as WeighbridgeLedgerUiRow;
                 transport.IsEnabled=canEdit&&selected!=null&&selected.IsDraft;
+                updateOperationColumns();
             };
             async System.Threading.Tasks.Task saveRowAsync(WeighbridgeLedgerUiRow row)
             {
                 if(!canEdit||saving||row==null||!row.IsDraft)return;
                 grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);
+                if(string.IsNullOrWhiteSpace(row.EventDateFA)||string.IsNullOrWhiteSpace(row.EventTime))
+                {message.Text="تاریخ و ساعت برای همهٔ عملیات الزامی است.";return;}
+                if(string.IsNullOrWhiteSpace(row.OperationDisplay))
+                {message.Text="نوع عملیات دفتر را انتخاب کنید.";return;}
                 Customer selectedAccount=accountChoices.FirstOrDefault(account=>string.Equals(account.Code,row.AccountCode,StringComparison.Ordinal));
                 if(selectedAccount==null){message.Text="طرف حساب را از فهرست حسابهای موجود انتخاب کنید.";return;}
-                if(string.IsNullOrWhiteSpace(row.ProductDisplay)){message.Text="محصول را از فهرست محصولات فعال انتخاب کنید.";return;}
+                if(WeighbridgeColumnCatalog.IsCargoOperation(row.OperationDisplay)&&
+                    (string.IsNullOrWhiteSpace(row.ProductDisplay)||string.IsNullOrWhiteSpace(row.BasketCount)||string.IsNullOrWhiteSpace(row.GrossWeight)||string.IsNullOrWhiteSpace(row.VehiclePlate)))
+                {message.Text="برای خرید و فروش، محصول، تعداد سبد، وزن باسکول و پلاک الزامی‌اند.";return;}
+                if(WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay)&&string.IsNullOrWhiteSpace(row.Amount))
+                {message.Text="برای درآمد و انعام، مبلغ ریالی را وارد کنید.";return;}
                 saving=true;root.IsEnabled=false;
                 try
                 {
@@ -775,7 +898,11 @@ namespace MazandashtInvoiceStudio
                         AccountDisplay=selectedAccount.Name,ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
                         ProductDisplay=row.ProductDisplay,BasketTypeDisplay=row.BasketTypeDisplay,BasketCount=row.BasketCount,
                         ManualTareKg=row.ManualTareKg,GrossWeight=row.GrossWeight,Amount=row.Amount,VehiclePlate=row.VehiclePlate,
-                        TransportCost=row.TransportCost,Description=row.Description
+                        TransportCost=row.TransportCost,Description=row.Description,
+                        ExtraFields=row.ExtraFieldValues.ToDictionary(pair=>
+                            row.ExtraFieldTitles.TryGetValue(pair.Key,out string title)?title:
+                            extraFieldTitlesById.TryGetValue(pair.Key,out string registeredTitle)?registeredTitle:pair.Key,
+                            pair=>pair.Value,StringComparer.OrdinalIgnoreCase)
                     }));
                     popupTarget=null;costPopup.IsOpen=false;loadRowsPreservingDrafts(row);message.Text="ردیف باسکول ثبت شد. پشتیبان پیش از ثبت: "+backup;
                 }
@@ -790,6 +917,77 @@ namespace MazandashtInvoiceStudio
             loadRows();
             transport.IsEnabled=canEdit;
             return root;
+        }
+
+        private void EnsureWeighbridgeExtraFieldColumn(DataGrid grid, DataGridTemplateColumn insertionPoint, string title, string fieldId, Style cellStyle)
+        {
+            string path = "ExtraFieldValues[" + fieldId + "]";
+            if (grid.Columns.OfType<DataGridTextColumn>().Any(column => column.Binding is Binding existing &&
+                string.Equals(existing.Path?.Path, path, StringComparison.Ordinal))) return;
+            var column = new DataGridTextColumn
+            {
+                Header = title,
+                Binding = new Binding(path) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+                Width = new DataGridLength(150), MinWidth = 96, CellStyle = cellStyle
+            };
+            int index = insertionPoint == null ? -1 : grid.Columns.IndexOf(insertionPoint);
+            grid.Columns.Insert(index < 0 ? grid.Columns.Count : index, column);
+        }
+
+        private bool ShowWeighbridgeExtraFieldDialog(WeighbridgeLedgerUiRow row, out string title, out string value)
+        {
+            title = "";
+            value = "";
+            var nameBox = new TextBox { MaxLength = 60, MinHeight = 32, Padding = new Thickness(7, 4, 7, 4) };
+            var valueBox = new TextBox
+            {
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, MaxHeight = 180,
+                MaxLength = 20000, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(7, 5, 7, 5)
+            };
+            var body = new StackPanel { Margin = new Thickness(16) };
+            body.Children.Add(new TextBlock { Text = "نام ستون اختصاصی", FontWeight = FontWeights.SemiBold, Margin = new Thickness(1, 0, 1, 4) });
+            body.Children.Add(nameBox);
+            body.Children.Add(new TextBlock { Text = "مقدار این ردیف", FontWeight = FontWeights.SemiBold, Margin = new Thickness(1, 10, 1, 4) });
+            body.Children.Add(valueBox);
+            body.Children.Add(new TextBlock
+            {
+                Text = "ستون در کنار ردیف ثبت می‌شود؛ نام یکسان در ردیف‌های دیگر، ستون مشترک می‌سازد.",
+                TextWrapping = TextWrapping.Wrap, Foreground = BookBrush("#61756A"), Margin = new Thickness(1, 8, 1, 2)
+            });
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+            var save = new Button { Content = "افزودن ستون", MinWidth = 112, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(3), IsDefault = true };
+            var cancel = new Button { Content = "انصراف", MinWidth = 82, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(3), IsCancel = true };
+            buttons.Children.Add(save); buttons.Children.Add(cancel); body.Children.Add(buttons);
+            var window = new Window
+            {
+                Title = "ستون اختصاصی ردیف باسکول", Owner = Window.GetWindow(this), Width = 400, MinWidth = 360,
+                SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ShowInTaskbar = false, FlowDirection = FlowDirection.RightToLeft, Background = Brushes.White, Content = body
+            };
+            string savedTitle = null, savedValue = null;
+            save.Click += (sender, args) =>
+            {
+                string candidate = (nameBox.Text ?? "").Trim();
+                if (candidate.Length == 0 || candidate.Length > 60 || candidate.IndexOfAny(new[] { '\r', '\n', '|', '[', ']' }) >= 0)
+                {
+                    UiNotice.Show("نام ستون باید ۱ تا ۶۰ نویسه و در یک سطر باشد.", "نام ستون نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    nameBox.Focus();
+                    return;
+                }
+                if (WeighbridgeColumnCatalog.Definitions.Any(definition => string.Equals(definition.Title, candidate, StringComparison.OrdinalIgnoreCase)))
+                {
+                    UiNotice.Show("این نام متعلق به یکی از ستون‌های ثابت دفتر است؛ نام دیگری انتخاب کنید.", "نام ستون تکراری", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    nameBox.Focus();
+                    return;
+                }
+                savedTitle = candidate;
+                savedValue = valueBox.Text ?? "";
+                window.DialogResult = true;
+            };
+            window.Loaded += (sender, args) => nameBox.Focus();
+            bool accepted = window.ShowDialog() == true;
+            if (accepted) { title = savedTitle; value = savedValue; }
+            return accepted;
         }
 
         private static Style QuickAddWeighbridgeStyle(WeighbridgeQuickAddContext context,SelectionChangedEventHandler handler)
@@ -973,6 +1171,7 @@ namespace MazandashtInvoiceStudio
         }
         private FrameworkElement WeighbridgeImportEditor()
         {
+            WeighbridgeColumnCatalog.SetConfiguredOperationTypes(OperationalRegisterOperationSettings.Load(OperationalRegisterOperationSettings.WeighbridgeRegister));
             if (!UserSecurityService.HasPermission(AppPermission.ImportWeighbridgeLedger))
             {
                 var denied = new StackPanel { Margin = new Thickness(18) };
@@ -1520,11 +1719,22 @@ namespace MazandashtInvoiceStudio
             public bool CanEdit {get;set;}
             public bool IsDirty {get;private set;}
             public bool HasSettlementImage {get;set;}
+            public Dictionary<string,string> ExtraFieldValues {get;}=new Dictionary<string,string>(StringComparer.Ordinal);
+            public Dictionary<string,string> ExtraFieldTitles {get;}=new Dictionary<string,string>(StringComparer.Ordinal);
             public bool CanEnterAmount=>CanEdit&&IsDraft&&WeighbridgeColumnCatalog.AllowsAmountForOperation(OperationDisplay);
+            public bool CanAddCustomFields=>CanEdit&&IsDraft&&!string.IsNullOrWhiteSpace(OperationDisplay);
             public bool CanManageSettlement=>CanEdit&&!IsDraft&&OperationDisplay=="فروش";
             public string SettlementEvidenceLabel=>HasSettlementImage?"صافی + عکس":"صافی";
             public string StatusDisplay=>IsDraft?"آمادهٔ ورود":WorkflowStatus;
             internal void MarkClean()=>IsDirty=false;
+            internal void SetExtraField(string fieldId,string title,string value)
+            {
+                if(string.IsNullOrWhiteSpace(fieldId))return;
+                ExtraFieldValues[fieldId]=value??"";
+                ExtraFieldTitles[fieldId]=title??fieldId;
+                if(IsDraft)IsDirty=true;
+                Changed(nameof(ExtraFieldValues));Changed(nameof(IsDirty));
+            }
             public string WorkflowStatus
             {
                 get=>workflowStatus;
@@ -1539,7 +1749,13 @@ namespace MazandashtInvoiceStudio
                 {
                     Set(ref operationDisplay,value,nameof(OperationDisplay));
                     Changed(nameof(CanEnterAmount));
+                    Changed(nameof(CanAddCustomFields));
                     if(IsDraft&&!WeighbridgeColumnCatalog.AllowsAmountForOperation(operationDisplay)&&!string.IsNullOrWhiteSpace(amount))Amount="";
+                    if(IsDraft&&!WeighbridgeColumnCatalog.IsCargoOperation(operationDisplay))
+                    {
+                        ProductGroupDisplay="";ProductSubgroupDisplay="";ProductDisplay="";BasketTypeDisplay="";
+                        BasketCount="";ManualTareKg="";GrossWeight="";VehiclePlate="";
+                    }
                 }
             }
             public string AccountCode {get=>accountCode;set=>Set(ref accountCode,value,nameof(AccountCode));}

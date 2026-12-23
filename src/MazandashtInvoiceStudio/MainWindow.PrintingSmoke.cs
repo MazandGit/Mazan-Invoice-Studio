@@ -16,6 +16,9 @@ namespace MazandashtInvoiceStudio
             string previousOrientation = Database.GetSetting("PrintOrientation", "Portrait");
             string previousWidth = Database.GetSetting("PrintWidthMm", "210");
             string previousHeight = Database.GetSetting("PrintHeightMm", "297");
+            var previousProfileOrientations = new[] { "A4", "A5", "A3", "Letter", "Custom" }
+                .ToDictionary(paper => PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", paper),
+                    key => Database.GetSetting(key, ""), StringComparer.OrdinalIgnoreCase);
             try
             {
                 var papers = new[]
@@ -36,7 +39,9 @@ namespace MazandashtInvoiceStudio
                     }
                     foreach (string orientation in new[] { "Portrait", "Landscape" })
                     {
-                        Database.SetSetting("PrintOrientation", orientation);
+                        string profileKey = PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", paper.Item1);
+                        Database.SetSetting(profileKey, orientation);
+                        Database.SetSetting("PrintOrientation", orientation == "Landscape" ? "Portrait" : "Landscape");
                         var size = PrintLayout.Paper();
                         double expectedWidth = orientation == "Landscape" ? paper.Item3 : paper.Item2;
                         double expectedHeight = orientation == "Landscape" ? paper.Item2 : paper.Item3;
@@ -59,6 +64,7 @@ namespace MazandashtInvoiceStudio
                 Database.SetSetting("PrintOrientation", previousOrientation);
                 Database.SetSetting("PrintWidthMm", previousWidth);
                 Database.SetSetting("PrintHeightMm", previousHeight);
+                foreach (var profile in previousProfileOrientations) Database.SetSetting(profile.Key, profile.Value);
             }
         }
 
@@ -244,7 +250,10 @@ namespace MazandashtInvoiceStudio
                     Options = NewPolicy("sale")
                 };
                 saleInvoice.Payments.Add(new Payment { Method = "نقدی", Amount = 3210.5m, PaymentDate = DateTime.Today, IsConfirmed = true });
-                FlowDocument saleReceipt = PaymentReceiptDocument.Printable(saleInvoice, saleInvoice.Payments.Single());
+                saleInvoice.Payments.Add(new Payment { Method = "نقدی", Amount = 450m, PaymentDate = DateTime.Today, ConfirmationState = "legacy" });
+                saleInvoice.ManualNetAmount = 6000m;
+                saleInvoice.InvoiceAmountSnapshot = 6000m;
+                FlowDocument saleReceipt = PaymentReceiptDocument.Printable(saleInvoice, saleInvoice.Payments.First());
                 string saleReceiptText = new TextRange(saleReceipt.ContentStart, saleReceipt.ContentEnd).Text;
                 if (!saleReceiptText.Contains("رسید دریافت وجه") || !saleReceiptText.Contains("خریدار آزمایشی") || !saleReceiptText.Contains("دریافت‌کنندهٔ وجه / سند"))
                     throw new InvalidOperationException("Sale payment receipt did not identify customer and receiving-party roles.");

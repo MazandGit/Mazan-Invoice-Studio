@@ -160,6 +160,10 @@ namespace MazandashtInvoiceStudio.Services
                 ? "صورتحساب"
                 : invoice.Options.Kind == "purchase" ? "فاکتور خرید" : "فاکتور فروش";
             string customerLabel = invoice.Options != null && invoice.Options.Kind == "purchase" ? "فروشنده" : "خریدار";
+            bool saleInvoice = invoice.Options != null && !invoice.Options.KindUnconfirmed && invoice.Options.Kind == "sale";
+            decimal displayedPaid = saleInvoice
+                ? SalesReceiptPolicy.ConfirmedDatedAmount(invoice)
+                : invoice.Financial.Paid;
             var lines = new List<string>
             {
                 issuer + " · " + kind,
@@ -167,10 +171,34 @@ namespace MazandashtInvoiceStudio.Services
                 "تاریخ: " + JalaliDate.Format(invoice.IssueDate),
                 customerLabel + ": " + (string.IsNullOrWhiteSpace(invoice.CustomerName) ? "—" : invoice.CustomerName.Trim()),
                 "مبلغ کل: " + InvoiceDocument.Money(invoice, invoice.Total) + " " + (invoice.Options?.Currency ?? "تومان"),
-                "پرداخت / وصول ثبت‌شده: " + InvoiceDocument.Money(invoice, invoice.Financial.Paid) + " " + (invoice.Options?.Currency ?? "تومان"),
+                (saleInvoice ? "دریافت فاکتوری تأییدشده و تاریخ‌دار تا امروز برای حساب · بدون تخصیص بانکی به این فاکتور: " : "پرداخت / وصول ثبت‌شده: ") +
+                    InvoiceDocument.Money(invoice, displayedPaid) + " " + (invoice.Options?.Currency ?? "تومان"),
                 "وضعیت حساب: " + InvoiceDocument.BalanceSummaryText(invoice)
             };
             return PersianText.Digits(string.Join(Environment.NewLine, lines));
+        }
+
+        internal static string BuildSaleDispatchSummary(Invoice invoice)
+        {
+            if (invoice == null) throw new ArgumentNullException(nameof(invoice));
+            if (invoice.Options == null || invoice.Options.Kind != "sale")
+                throw new InvalidOperationException("خلاصهٔ ارسال بار فقط برای فاکتور فروش ساخته می‌شود.");
+            string issuer = string.IsNullOrWhiteSpace(invoice.Options.IssuerName) ? "مازندشت" : invoice.Options.IssuerName.Trim();
+            var lines = new List<string>
+            {
+                issuer + " · خلاصهٔ ارسال بار برای بارفروش",
+                "شمارهٔ فاکتور: " + (invoice.InvoiceNumber ?? "—"),
+                "تاریخ: " + JalaliDate.Format(invoice.IssueDate),
+                "طرف حساب: " + (string.IsNullOrWhiteSpace(invoice.CustomerName) ? "—" : invoice.CustomerName.Trim()),
+                "وزن خالص / قابل ارسال: " + invoice.NetWeight.ToString("#,0.###", CultureInfo.InvariantCulture) + " kg",
+                "وزن ناخالص باسکول: " + invoice.Lines.Where(line => !string.IsNullOrWhiteSpace(line.ProductName)).Sum(line => line.GrossWeight).ToString("#,0.###", CultureInfo.InvariantCulture) + " kg"
+            };
+            foreach (InvoiceLine line in invoice.Lines.Where(item => !string.IsNullOrWhiteSpace(item.ProductName)))
+                lines.Add("• " + line.ProductName.Trim() + " · تعداد سبد: " + line.BasketCount.ToString(CultureInfo.InvariantCulture) +
+                    " · وزن ارسالی: " + line.BillableNetWeight.ToString("#,0.###", CultureInfo.InvariantCulture) + " kg");
+            lines.Add("شمارهٔ راننده: " + (string.IsNullOrWhiteSpace(invoice.Options.DriverPhone) ? "ثبت نشده" : invoice.Options.DriverPhone.Trim()));
+            string localizedSummary = PersianText.Digits(string.Join(Environment.NewLine, lines.Take(lines.Count - 1)));
+            return localizedSummary + Environment.NewLine + lines[lines.Count - 1];
         }
 
         internal static string Subject(Invoice invoice) => "صورتحساب " + (invoice?.InvoiceNumber ?? "");

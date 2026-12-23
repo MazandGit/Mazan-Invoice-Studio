@@ -211,19 +211,29 @@
       const query = new URLSearchParams({ currency: currencySelect.value, period: periodSelect.value });
       const data = await request("/api/dashboard?" + query.toString());
       if (generation !== dashboardGeneration || requestSequence !== dashboardRequestSequence || dashboardView.hidden) return;
+      const currencyUnits = Array.isArray(data.currencyUnits) ? [...new Set(data.currencyUnits.filter(unit => typeof unit === "string" && unit.trim()))] : [];
+      if (currencyUnits.length > 0) {
+        currencySelect.replaceChildren(...currencyUnits.map(unit => {
+          const option = document.createElement("option");
+          option.value = unit;
+          option.textContent = unit;
+          return option;
+        }));
+        currencySelect.value = currencyUnits.includes(data.currency) ? data.currency : currencyUnits[0];
+      }
       renderMetrics(data);
       renderTable("recent-table", ["شماره", "تاریخ", "نوع", "طرف حساب", "وضعیت", "مبلغ", "مانده"], data.recent,
         row => [row.number, row.date, row.kind, row.party, row.status, money(row.amount) + " " + data.currency, money(row.balance) + " " + data.currency]);
       renderTable("draft-table", ["شماره", "تاریخ", "طرف حساب", "وضعیت", "مانده"], data.drafts,
         row => [row.number, row.date, row.party, row.status, money(row.balance) + " " + data.currency]);
-      renderTable("pending-table", ["شماره", "طرف حساب", "روش", "مرجع", "سررسید", "مبلغ"], data.pending,
+      renderTable("pending-table", ["شماره", "طرف حساب", "روش", "مرجع", "تاریخ / سررسید", "مبلغ"], data.pending,
         row => [row.number, row.party, row.method, row.reference, row.dueDate, money(row.amount) + " " + data.currency]);
       renderTable("products-table", ["نوع محصول / بار", "نام محصول", "گرید / درجه", "بسته‌بندی", "سبد", "ناخالص ثبت‌شده", "پیش از افت", "افت ردیف", "خالص"], data.products,
         row => [row.productType, row.productName, row.grade, row.packaging, number(row.baskets),
           number(row.grossKg) + " کیلوگرم", number(row.weightBeforeLossKg) + " کیلوگرم",
           number(row.lossKg) + " کیلوگرم", number(row.netKg) + " کیلوگرم"]);
       lastUpdated.textContent = "آخرین بازخوانی: " + (data.refreshedAt || "—");
-      const notes = ["پرداخت/دریافت بر پایهٔ ماندهٔ فعلی سند است؛ این عدد تأیید مستقل مدرک مبدأ نیست."];
+      const notes = ["مبنای ذخیرهٔ مبلغ‌ها ریال است؛ برچسب ارز سند باعث تفکیک نمی‌شود و اعداد با نرخ تنظیم‌شده به واحد نمایش تبدیل شده‌اند.", "پرداخت/دریافت بر پایهٔ ماندهٔ فعلی سند است؛ این عدد تأیید مستقل مدرک مبدأ نیست."];
       if (data.unknownCount > 0) notes.push(number(data.unknownCount) + " سند با نوع تأییدنشده از جمع قطعی خارج است.");
       if (data.legacyCount > 0) notes.push(number(data.legacyCount) + " پرداخت قدیمی در ماندهٔ فعلی اثر دارد، اما مدرک مبدأ آن تأیید نشده و نیازمند تطبیق است.");
       if (data.listsTruncated) notes.push("برای سرعت، حداکثر ۱۲ سند اخیر و ۱۰۰ ردیف از فهرست‌های پیش‌نویس، انتظار و خرید نمایش داده می‌شود.");

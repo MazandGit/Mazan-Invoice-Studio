@@ -26,7 +26,7 @@ namespace MazandashtInvoiceStudio.Services
             }
         }
 
-        private static Invoice NewInvoice(string number, string code, string name, string kind = "sale", string currency = "تومان")
+        private static Invoice NewInvoice(string number, string code, string name, string kind = "purchase", string currency = "تومان")
         {
             var invoice = new Invoice
             {
@@ -57,6 +57,10 @@ DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_Invoices_SaleAllocationGuard;
+DROP INDEX IF EXISTS IX_Invoices_SalesBalance_Date;
+DROP INDEX IF EXISTS IX_Payments_SalesBalance;
+DROP INDEX IF EXISTS IX_BankTransactions_SalesBalance;
 DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
 DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
 DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
@@ -65,6 +69,9 @@ DROP TABLE IF EXISTS EmployeeWorkEntries;
 DROP TABLE IF EXISTS EmployeeWorkGroups;
 DROP TABLE IF EXISTS EmployeeWorkEvents;
 ALTER TABLE InvoiceLines DROP COLUMN LineUid;
+ALTER TABLE Invoices DROP COLUMN InvoiceAmountSnapshotExact;
+ALTER TABLE Invoices DROP COLUMN ManualNetAmountExact;
+ALTER TABLE Invoices DROP COLUMN InvoiceKind;
 DROP TABLE IF EXISTS MiscPurchaseBankAllocations;
 DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
@@ -134,6 +141,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
+            MiscellaneousPurchaseEvidenceUpgrade.Migrate();
+            SalesInvoiceNetAmountUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated bank smoke database did not reach the current schema.");
         }
 
@@ -180,13 +189,15 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 Database.SaveInvoice(otherPartyInvoice);
                 Invoice purchase = NewInvoice("BANK-SMOKE-I-006", partyCode, partyName, "purchase");
                 Database.SaveInvoice(purchase);
-                Invoice rialInvoice = NewInvoice("BANK-SMOKE-I-007", partyCode, partyName, "sale", "ریال");
+                Invoice rialInvoice = NewInvoice("BANK-SMOKE-I-007", partyCode, partyName, "purchase", "ریال");
                 Database.SaveInvoice(rialInvoice);
+                Invoice saleInvoice = NewInvoice("BANK-SMOKE-I-008", partyCode, partyName, "sale");
+                Database.SaveInvoice(saleInvoice);
 
                 var transaction = new BankTransaction
                 {
                     CustomerCode = partyCode, CustomerName = partyName,
-                    TransactionDate = DateTime.Today.AddDays(-1), Direction = "credit",
+                    TransactionDate = DateTime.Today.AddDays(-1), Direction = "debit",
                     Amount = 100m, Currency = "تومان", Bank = "بانک آزمایش", Reference = "REF-BANK-100",
                     Description = "تراکنش قابل تقسیم", ConfirmationState = "confirmed"
                 };
@@ -194,20 +205,24 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 Assert(File.Exists(createBackup) && !string.IsNullOrWhiteSpace(transaction.TransactionId),
                     "Creating a bank transaction did not produce a backup or stable identity.");
 
-                BankTransaction candidate = BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "sale", first.Uid)
+                BankTransaction candidate = BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "purchase", first.Uid)
                     .Single(row => row.TransactionId == transaction.TransactionId);
                 Assert(candidate.AvailableAmount == 100m && !candidate.HasCurrentInvoiceAllocation,
                     "A new transaction did not expose its full free amount to the matching party.");
-                Assert(BankTransactionLedgerService.LoadEligible(otherPartyCode, "تومان", "sale", otherPartyInvoice.Uid).Count == 0,
+                Assert(BankTransactionLedgerService.LoadEligible(otherPartyCode, "تومان", "purchase", otherPartyInvoice.Uid).Count == 0,
                     "A transaction crossed CustomerCode boundaries.");
-                Assert(BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "purchase", purchase.Uid).Count == 0,
-                    "A credit transaction was offered to a purchase invoice.");
-                Assert(BankTransactionLedgerService.LoadEligible(partyCode, "ریال", "sale", rialInvoice.Uid).Count == 0,
+                Assert(BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "sale", saleInvoice.Uid).Count == 0,
+                    "A bank transaction was offered for direct allocation to a sales invoice.");
+                bool salesAllocationRejected = false;
+                try { BankTransactionLedgerService.Allocate(transaction.TransactionId, saleInvoice.Uid, 1m); }
+                catch (InvalidOperationException) { salesAllocationRejected = true; }
+                Assert(salesAllocationRejected, "Direct bank allocation to a sales invoice was not rejected.");
+                Assert(BankTransactionLedgerService.LoadEligible(partyCode, "ریال", "purchase", rialInvoice.Uid).Count == 0,
                     "A transaction in a different currency was offered.");
 
                 BankTransactionLedgerService.Allocate(transaction.TransactionId, first.Uid, 60m);
                 BankTransactionLedgerService.Allocate(transaction.TransactionId, second.Uid, 30m);
-                candidate = BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "sale", first.Uid)
+                candidate = BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "purchase", first.Uid)
                     .Single(row => row.TransactionId == transaction.TransactionId);
                 Assert(candidate.AvailableAmount == 10m && candidate.AllocatedToCurrentInvoiceAmount == 60m && candidate.HasCurrentInvoiceAllocation,
                     "Split allocation did not reserve only the free remainder or mark the current invoice link.");
@@ -238,7 +253,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 bool overAllocationRejected = false;
                 try { BankTransactionLedgerService.Allocate(transaction.TransactionId, third.Uid, 11m); }
                 catch (InvalidOperationException) { overAllocationRejected = true; }
-                Assert(overAllocationRejected && BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "sale", third.Uid)
+                Assert(overAllocationRejected && BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "purchase", third.Uid)
                     .Single().AvailableAmount == 10m, "An allocation larger than the free remainder was accepted.");
 
                 draftFirst.Status = "صادرشده";
@@ -255,12 +270,12 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 BankTransactionLedgerService.Unlink(secondAllocation.AllocationId, second.Uid);
                 Assert(BankTransactionLedgerService.LoadAllocations(second.Uid).Count == 0 && ListPaid(second.Uid) == 0m,
                     "Unlinking did not exclude the amount from the draft invoice.");
-                candidate = BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "sale", third.Uid)
+                candidate = BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "purchase", third.Uid)
                     .Single(row => row.TransactionId == transaction.TransactionId);
                 Assert(candidate.AvailableAmount == 40m,
                     "Unlinking from one invoice did not release exactly that amount for another invoice.");
                 BankTransactionLedgerService.Allocate(transaction.TransactionId, third.Uid, 40m);
-                Assert(BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "sale", fourth.Uid).Count == 0,
+                Assert(BankTransactionLedgerService.LoadEligible(partyCode, "تومان", "purchase", fourth.Uid).Count == 0,
                     "A fully allocated transaction was offered again.");
                 Invoice draftThird = Database.LoadInvoiceByUid(third.Uid);
                 Assert(draftThird.Paid == 0m && draftThird.BankAllocatedAmount == 40m,
@@ -277,7 +292,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 var pending = new BankTransaction
                 {
                     CustomerCode = partyCode, CustomerName = partyName, TransactionDate = DateTime.Today,
-                    Direction = "credit", Amount = 20m, Currency = "تومان", Bank = "بانک آزمایش",
+                    Direction = "debit", Amount = 20m, Currency = "تومان", Bank = "بانک آزمایش",
                     Reference = "REF-BANK-PENDING", ConfirmationState = "pending"
                 };
                 BankTransactionLedgerService.Save(pending);
@@ -304,7 +319,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
                 decimal firstDebit = firstRows.Sum(row => (decimal)row["بدهکار"]);
                 decimal firstCredit = firstRows.Sum(row => (decimal)row["بستانکار"]);
                 Assert(firstDebit - firstCredit == issuedFirst.Balance &&
-                    firstRows.Any(row => Convert.ToString(row["رویداد"]) == "دریافت بانکی"),
+                    firstRows.Any(row => Convert.ToString(row["رویداد"]) == "پرداخت بانکی"),
                     "The payment journal did not reconcile an issued invoice bank allocation.");
 
                 File.WriteAllText(Path.Combine(Database.DataDirectory, "bank-allocation-smoke.log"),

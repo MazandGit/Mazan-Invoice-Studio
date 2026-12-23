@@ -253,6 +253,33 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(staleRelinkRejected, "A stale invoice silently re-linked a row that had already been explicitly unlinked.");
                 AssertRow(second.RecordId, "", "محاسبه نشده", "نارنگی آزمایشی", "2", "75.5");
                 AssertEvent("WEIGH_INVOICE_UNLINK", second.RecordId);
+
+                WeighbridgeLedgerRecord saleRow = WeighbridgeLedgerService.LoadRows()
+                    .Single(row => row.ProductDisplay == "لیمو آزمایشی" && row.OperationDisplay == "فروش");
+                Invoice saleInvoice = NewInvoice(accountCode, accountName, "فروش");
+                saleInvoice.ManualNetAmount = 25m;
+                saleInvoice.Lines.Add(Line(saleRow, 1000m));
+                Database.SaveInvoice(saleInvoice);
+                Invoice loadedSale = Database.LoadInvoiceByUid(saleInvoice.Uid);
+                Assert(loadedSale != null && loadedSale.Options.Kind == "sale" && loadedSale.Lines.Count == 1 &&
+                    loadedSale.Lines[0].WeighbridgeRecordId == saleRow.RecordId &&
+                    loadedSale.Lines[0].WeighbridgeInvoiceUidSnapshot == saleInvoice.Uid,
+                    "A weighbridge sales row did not retain its one-to-one invoice UID link after reload.");
+                loadedSale.Lines[0].ProductName = "لیمو ممتاز آزمایشی";
+                loadedSale.Lines[0].BasketCount = 2;
+                loadedSale.Lines[0].GrossWeight = 26m;
+                Database.SaveInvoice(loadedSale);
+                AssertRow(saleRow.RecordId, saleInvoice.Uid, "محاسبه نشده", "لیمو ممتاز آزمایشی", "2", "26");
+                AssertEvent("WEIGH_INVOICE_EDIT", saleRow.RecordId);
+                loadedSale.Status = "صادرشده";
+                Database.SaveInvoice(loadedSale);
+                Invoice issuedSale = Database.LoadInvoiceByUid(saleInvoice.Uid);
+                Assert(issuedSale.InvoiceAmountSnapshot == 25m && issuedSale.Total == 25m &&
+                    issuedSale.Lines[0].WeighbridgeRecordId == saleRow.RecordId,
+                    "Issuing a sales invoice from the linked weighbridge row changed its independent amount snapshot or source link.");
+                AssertRow(saleRow.RecordId, saleInvoice.Uid, WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus,
+                    "لیمو ممتاز آزمایشی", "2", "26");
+                AssertEvent("WEIGH_INVOICE_ISSUE", saleRow.RecordId);
             }
             finally
             {

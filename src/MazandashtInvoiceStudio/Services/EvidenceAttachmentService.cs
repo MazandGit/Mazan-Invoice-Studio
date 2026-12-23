@@ -17,7 +17,8 @@ namespace MazandashtInvoiceStudio.Services
     {
         Weighbridge,
         Payment,
-        BankTransaction
+        BankTransaction,
+        MiscPurchasePayment
     }
 
     public enum EvidenceAttachmentKind
@@ -95,7 +96,7 @@ namespace MazandashtInvoiceStudio.Services
 
         public static bool HasAttachment(EvidenceOwnerType ownerType, string ownerId, EvidenceAttachmentKind kind)
         {
-            DemandWeighbridgeRead(ownerType);
+            DemandOwnerAccess(ownerType, false);
             if (string.IsNullOrWhiteSpace(ownerId)) return false;
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
@@ -110,7 +111,7 @@ namespace MazandashtInvoiceStudio.Services
 
         public static EvidenceAttachment GetAttachment(EvidenceOwnerType ownerType, string ownerId, EvidenceAttachmentKind kind)
         {
-            DemandWeighbridgeRead(ownerType);
+            DemandOwnerAccess(ownerType, false);
             if (string.IsNullOrWhiteSpace(ownerId)) return null;
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
@@ -146,6 +147,7 @@ FROM EvidenceAttachments WHERE OwnerType=@owner AND OwnerId=@id AND AttachmentKi
 
         public static string SaveReceiptImage(EvidenceOwnerType ownerType, string ownerId, string originalFileName, byte[] imageData)
         {
+            DemandOwnerAccess(ownerType, true);
             if (ownerType == EvidenceOwnerType.Weighbridge)
                 throw new ArgumentException("تصویر صافی باسکول باید همراه با بازبینی ردیف‌های صافی ذخیره شود.", nameof(ownerType));
             if (string.IsNullOrWhiteSpace(ownerId)) throw new ArgumentException("شناسه ردیف برای پیوند تصویر الزامی است.", nameof(ownerId));
@@ -166,6 +168,7 @@ FROM EvidenceAttachments WHERE OwnerType=@owner AND OwnerId=@id AND AttachmentKi
 
         public static string RemoveReceiptImage(EvidenceOwnerType ownerType, string ownerId)
         {
+            DemandOwnerAccess(ownerType, true);
             if (ownerType == EvidenceOwnerType.Weighbridge)
                 throw new ArgumentException("تصویر صافی باسکول باید از پنل صافی حذف شود.", nameof(ownerType));
             if (string.IsNullOrWhiteSpace(ownerId)) throw new ArgumentException("شناسه ردیف برای حذف تصویر الزامی است.", nameof(ownerId));
@@ -412,10 +415,12 @@ FROM WeighbridgeSettlementLines WHERE RecordID=@id ORDER BY SortOrder,Id";
             catch (Exception ex) { throw new InvalidOperationException("برای تغییر تصویر محلی، تهیه نسخه پشتیبان الزامی است؛ چیزی تغییر نکرد.", ex); }
         }
 
-        private static void DemandWeighbridgeRead(EvidenceOwnerType ownerType)
+        private static void DemandOwnerAccess(EvidenceOwnerType ownerType, bool write)
         {
             if (ownerType == EvidenceOwnerType.Weighbridge)
-                UserSecurityService.Demand(AppPermission.ViewWeighbridgeLedger);
+                UserSecurityService.Demand(write ? AppPermission.EditWeighbridgeLedger : AppPermission.ViewWeighbridgeLedger);
+            else if (ownerType == EvidenceOwnerType.MiscPurchasePayment)
+                UserSecurityService.Demand(write ? AppPermission.EditMiscPurchases : AppPermission.ViewMiscPurchases);
         }
 
         private static string OwnerName(EvidenceOwnerType ownerType)
@@ -425,6 +430,7 @@ FROM WeighbridgeSettlementLines WHERE RecordID=@id ORDER BY SortOrder,Id";
                 case EvidenceOwnerType.Weighbridge: return "WEIGHBRIDGE";
                 case EvidenceOwnerType.Payment: return "PAYMENT";
                 case EvidenceOwnerType.BankTransaction: return "BANK_TRANSACTION";
+                case EvidenceOwnerType.MiscPurchasePayment: return "MISC_PURCHASE_PAYMENT";
                 default: throw new ArgumentOutOfRangeException(nameof(ownerType));
             }
         }
@@ -451,6 +457,13 @@ FROM WeighbridgeSettlementLines WHERE RecordID=@id ORDER BY SortOrder,Id";
                     command.CommandText = "SELECT 1 FROM BankTransactions WHERE TransactionId=@id";
                     command.Parameters.AddWithValue("@id", ownerId);
                     if (command.ExecuteScalar() == null) throw new InvalidOperationException("تراکنش بانکی برای پیوند تصویر پیدا نشد؛ ابتدا تراکنش را ثبت کنید.");
+                    return;
+                }
+                if (ownerType == EvidenceOwnerType.MiscPurchasePayment)
+                {
+                    command.CommandText = "SELECT 1 FROM MiscellaneousPurchasePayments WHERE EvidenceKey=@id LIMIT 1";
+                    command.Parameters.AddWithValue("@id", ownerId);
+                    if (command.ExecuteScalar() == null) throw new InvalidOperationException("ردیف پرداخت خرید متفرقه برای پیوند رسید پیدا نشد؛ ابتدا پرداخت‌ها را ثبت و بازخوانی کنید.");
                     return;
                 }
                 if (ownerType != EvidenceOwnerType.Payment)
@@ -540,6 +553,13 @@ VALUES(@attachment,@owner,@id,@kind,@file,@content,@size,@hash,@data,@now,@now)"
                     update.Parameters.AddWithValue("@id", ownerId);
                     update.ExecuteNonQuery();
                 }
+                return;
+            }
+            if (ownerType == EvidenceOwnerType.MiscPurchasePayment)
+            {
+                WriteOperationEvent(connection, transaction, "MISC_PURCHASE_PAYMENT_EVIDENCE", ownerId,
+                    removed ? "حذف تصویر رسید ردیف پرداخت خرید متفرقه" : "ثبت / جایگزینی تصویر رسید ردیف پرداخت خرید متفرقه",
+                    beforeHash, afterHash, now, "misc-purchase-ledger", "MiscellaneousPurchasePayment");
                 return;
             }
             if (ownerType == EvidenceOwnerType.Payment)

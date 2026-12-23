@@ -39,6 +39,7 @@ namespace MazandashtInvoiceStudio.Services
         internal bool SelectedProductAvailable;
         internal readonly List<DashboardProductChoice> ProductChoices = new List<DashboardProductChoice>();
         internal readonly List<OperationalProductLine> ProductLines = new List<OperationalProductLine>();
+        internal readonly List<ChequeRegisterEntry> ChequeEntries = new List<ChequeRegisterEntry>();
         internal readonly DataTable Recent = new DataTable(), Drafts = new DataTable(), Pending = new DataTable(), Products = new DataTable(), Trend = new DataTable(), AlertRows = new DataTable();
         internal DashboardData()
         {
@@ -48,7 +49,7 @@ namespace MazandashtInvoiceStudio.Services
                 table.Columns.Add("مبلغ", typeof(decimal)); table.Columns.Add("مانده", typeof(decimal));
                 table.Columns.Add("تاریخ مرتب‌سازی", typeof(DateTime));
             }
-            foreach (string col in new[] { "شماره", "طرف حساب", "روش", "شماره چک", "سررسید", "وضعیت", "دسته", "شناسه" }) Pending.Columns.Add(col);
+            foreach (string col in new[] { "شماره", "طرف حساب", "روش", "شماره چک", "تاریخ / سررسید", "وضعیت", "دسته", "شناسه" }) Pending.Columns.Add(col);
             Pending.Columns.Add("مبلغ", typeof(decimal));
             Pending.Columns.Add("تاریخ مرتب‌سازی", typeof(DateTime));
             Products.Columns.Add("گرید / درجه");
@@ -79,12 +80,14 @@ namespace MazandashtInvoiceStudio.Services
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             var data = new DashboardData();
             DateTime today = (asOf ?? DateTime.Today).Date;
-            Func<DateTime, bool> inRange = date =>
+            data.ChequeEntries.AddRange(ChequeRegisterService.Build(snapshot));
+            Func<DateTime, bool> inRange =
                 (!start.HasValue || date.Date >= start.Value.Date) && (!end.HasValue || date.Date <= end.Value.Date);
-            List<Invoice> invoicesForCurrency = snapshot.Invoices
-                .Where(invoice => string.Equals(invoice.Options?.Currency ?? "", currency ?? "", StringComparison.Ordinal)).ToList();
+            // Currency is a presentation choice only. Stored financial amounts share the Rial base,
+            // so source display labels must never filter or split this snapshot.
+            List<Invoice> invoicesForCurrency = snapshot.Invoices.Where(invoice => invoice != null).ToList();
             List<MiscellaneousPurchaseDocument> miscellaneousForCurrency = snapshot.MiscellaneousPurchases
-                .Where(document => string.Equals(document.Currency ?? "", currency ?? "", StringComparison.Ordinal)).ToList();
+                .Where(document => document != null).ToList();
             List<Invoice> selected = invoicesForCurrency.Where(invoice => inRange(invoice.IssueDate)).ToList();
             List<MiscellaneousPurchaseDocument> selectedMisc = miscellaneousForCurrency.Where(document => inRange(document.IssueDate)).ToList();
             var allInvoices = invoicesForCurrency.Where(invoice => !string.IsNullOrWhiteSpace(invoice.Uid))
@@ -101,12 +104,14 @@ namespace MazandashtInvoiceStudio.Services
                 bool issued = IsIssued(invoice.Status);
                 bool purchase = !kindUnknown && invoice.Options.Kind == "purchase";
                 string kind = kindUnknown ? "تعیین نشده" : purchase ? "خرید" : "فروش";
+                decimal invoiceBalance = !kindUnknown && !purchase
+                    ? SalesReceiptPolicy.Balance(invoice, today) : invoice.Balance;
                 string date = Core.PersianText.Digits(Core.JalaliDate.Format(invoice.IssueDate));
                 recent.Add(new RecentRecord { Date = invoice.IssueDate.Date, Number = invoice.InvoiceNumber, Kind = kind,
-                    Party = invoice.CustomerName, Status = invoice.Status, Uid = invoice.Uid, Amount = invoice.Total, Balance = invoice.Balance });
+                    Party = invoice.CustomerName, Status = invoice.Status, Uid = invoice.Uid, Amount = invoice.Total, Balance = invoiceBalance });
                 if (draft)
                     data.Drafts.Rows.Add(invoice.InvoiceNumber, date, kind, invoice.CustomerName, invoice.Status, invoice.Uid,
-                        invoice.Total, invoice.Balance, invoice.IssueDate.Date);
+                        invoice.Total, invoiceBalance, invoice.IssueDate.Date);
                 if (draft) continue;
 
                 string reviewReason = "";
@@ -117,21 +122,28 @@ namespace MazandashtInvoiceStudio.Services
                 data.LegacyCount += legacyPayments;
                 if (legacyPayments > 0)
                     reviewReason = AppendReason(reviewReason, Persian(legacyPayments) + " پرداخت قدیمی برای تطبیق مدرک مبدأ.");
+                int undatedOrFutureSales = !kindUnknown && !purchase
+                    ? invoice.Payments.Count(payment => payment.ConfirmationState == "confirmed" &&
+                        !SalesReceiptPolicy.IsEligible(payment, today)) : 0;
+                if (undatedOrFutureSales > 0)
+                    reviewReason = AppendReason(reviewReason, Persian(undatedOrFutureSales) +
+                        " دریافت تأییدشدهٔ بدون تاریخ واقعی یا با تاریخ آینده از ماندهٔ قطعی فروش کنار گذاشته شد.");
                 if (!string.IsNullOrWhiteSpace(reviewReason))
                 {
                     data.ReviewCount++;
                     AddAlert(data, "review", invoice.InvoiceNumber, invoice.IssueDate, kind, invoice.CustomerName,
-                        "نیازمند بررسی", reviewReason, invoice.Total, invoice.Balance, null, null, null, invoice.Uid, "");
+                        "نیازمند بررسی", reviewReason, invoice.Total, invoiceBalance, null, null, null, invoice.Uid, "");
                 }
                 if (!issued || kindUnknown) continue;
 
                 data.IssuedDocumentCount++;
                 AddAlert(data, "confirmed", invoice.InvoiceNumber, invoice.IssueDate, kind, invoice.CustomerName,
-                    invoice.Status, "سند صادرشده در بازهٔ انتخابی.", invoice.Total, invoice.Balance, null, null, null, invoice.Uid, "");
-                if (purchase) { data.Purchases += invoice.Total; data.Paid += invoice.Paid; }
-                else { data.Sales += invoice.Total; data.Received += invoice.Paid; }
-                bool receivable = purchase ? invoice.Balance < 0m : invoice.Balance > 0m;
-                if (receivable) data.Receivables += Math.Abs(invoice.Balance); else data.Payables += Math.Abs(invoice.Balance);
+                    invoice.Status, "سند صادرشده در بازهٔ انتخابی.", invoice.Total, invoiceBalance, null, null, null, invoice.Uid, "");
+                decimal recognizedPaid = purchase ? invoice.Paid : SalesReceiptPolicy.ConfirmedDatedAmount(invoice, today);
+                if (purchase) { data.Purchases += invoice.Total; data.Paid += recognizedPaid; }
+                else { data.Sales += invoice.Total; data.Received += recognizedPaid; }
+                bool receivable = purchase ? invoiceBalance < 0m : invoiceBalance > 0m;
+                if (receivable) data.Receivables += Math.Abs(invoiceBalance); else data.Payables += Math.Abs(invoiceBalance);
             }
 
             foreach (Invoice invoice in allInvoices.Values.Where(item => item.Status != "پیش‌نویس" &&
@@ -139,30 +151,48 @@ namespace MazandashtInvoiceStudio.Services
             {
                 bool purchase = invoice.Options.Kind == "purchase";
                 string kind = purchase ? "خرید" : "فروش";
+                decimal invoiceBalance = purchase ? invoice.Balance : SalesReceiptPolicy.Balance(invoice, today);
                 foreach (Payment payment in invoice.Payments)
                 {
-                    if (payment.ConfirmationState == "pending" || payment.ConfirmationState == "legacy")
+                    bool legacy = payment.ConfirmationState == "legacy";
+                    bool pending = payment.ConfirmationState == "pending";
+                    if (pending || legacy)
                     {
-                        bool legacy = payment.ConfirmationState == "legacy";
                         string state = legacy ? "نیازمند تطبیق" : "در انتظار";
-                        DateTime? due = payment.DueDate;
+                        DateTime? reviewDate = purchase ? payment.DueDate : payment.PaymentDate ?? payment.DueDate;
+                        decimal amount = SalesReceiptPolicy.NormalizeAmount(payment.Amount, invoice.Options.CalculateDecimals);
                         AddPending(data, invoice.InvoiceNumber, invoice.CustomerName, payment.Method, payment.ChequeNumber,
-                            due, state, "پرداخت فاکتور", invoice.Uid, payment.Amount, due ?? invoice.IssueDate);
-                        if (!legacy && due.HasValue && due.Value.Date <= today)
+                            reviewDate, state, purchase ? "پرداخت فاکتور" : "دریافت فروش · خارج از ماندهٔ قطعی",
+                            invoice.Uid, amount, reviewDate ?? invoice.IssueDate);
+                        if (pending && payment.DueDate.HasValue && payment.DueDate.Value.Date <= today)
                         {
                             data.OverduePaymentCount++;
-                            AddAlert(data, "overdue", invoice.InvoiceNumber, due, purchase ? "پرداخت خرید" : "دریافت فروش",
+                            AddAlert(data, "overdue", invoice.InvoiceNumber, payment.DueDate, purchase ? "پرداخت خرید" : "دریافت فروش",
                                 invoice.CustomerName, "سررسید تا امروز", "پرداخت/وصول تأییدنشده و موعد آن گذشته یا امروز است.",
-                                payment.Amount, invoice.Balance, null, null, due, invoice.Uid, "");
+                                amount, invoiceBalance, null, null, payment.DueDate, invoice.Uid, "");
                         }
                         continue;
                     }
+
+                    if (!purchase && !SalesReceiptPolicy.IsEligible(payment, today))
+                    {
+                        DateTime? reviewDate = payment.PaymentDate ?? payment.DueDate;
+                        string state = payment.PaymentDate.HasValue
+                            ? "تاریخ آینده · خارج از دریافت قطعی"
+                            : "تاریخ واقعی ثبت نشده · خارج از دریافت قطعی";
+                        decimal amount = SalesReceiptPolicy.NormalizeAmount(payment.Amount, invoice.Options.CalculateDecimals);
+                        AddPending(data, invoice.InvoiceNumber, invoice.CustomerName, payment.Method, payment.ChequeNumber,
+                            reviewDate, state, "دریافت فروش · خارج از ماندهٔ قطعی", invoice.Uid,
+                            amount, reviewDate ?? invoice.IssueDate);
+                        continue;
+                    }
+
                     if (!payment.IsConfirmed) continue;
-                    DateTime paymentDate = (payment.PaymentDate ?? invoice.IssueDate).Date;
+                    DateTime paymentDate = (purchase ? payment.PaymentDate ?? invoice.IssueDate : payment.PaymentDate.Value).Date;
                     if (!inRange(paymentDate)) continue;
                     recent.Add(new RecentRecord { Date = paymentDate, Number = invoice.InvoiceNumber,
                         Kind = purchase ? "پرداخت" : "دریافت", Party = invoice.CustomerName,
-                        Status = payment.StateLabel, Uid = invoice.Uid, Amount = payment.Amount, Balance = invoice.Balance });
+                        Status = payment.StateLabel, Uid = invoice.Uid, Amount = payment.Amount, Balance = invoiceBalance });
                 }
 
                 foreach (BankTransactionAllocation allocation in invoice.BankTransactionAllocations.Where(item => item.IsLinked))
@@ -176,7 +206,7 @@ namespace MazandashtInvoiceStudio.Services
                     if (!inRange(allocation.TransactionDate)) continue;
                     recent.Add(new RecentRecord { Date = allocation.TransactionDate.Date, Number = invoice.InvoiceNumber,
                         Kind = purchase ? "پرداخت بانکی" : "دریافت بانکی", Party = invoice.CustomerName,
-                        Status = allocation.ConfirmationLabel, Uid = invoice.Uid, Amount = allocation.Amount, Balance = invoice.Balance });
+                        Status = allocation.ConfirmationLabel, Uid = invoice.Uid, Amount = allocation.Amount, Balance = invoiceBalance });
                 }
             }
 
@@ -296,7 +326,7 @@ namespace MazandashtInvoiceStudio.Services
             data.SelectProduct(data.ProductChoices.FirstOrDefault()?.Key);
 
             BuildTrend(data, invoicesForCurrency, miscellaneousForCurrency, currency, periodIndex, start, today);
-            BuildWeighbridgeAlerts(data, snapshot);
+            BuildWeighbridgeAlerts(data, snapshot, today);
             return data;
         }
 
@@ -415,10 +445,8 @@ namespace MazandashtInvoiceStudio.Services
                 }
             }
 
-            List<Invoice> invoiceList = invoices.Where(invoice => string.Equals(invoice.Options?.Currency ?? "", currency ?? "", StringComparison.Ordinal) &&
-                IsIssued(invoice.Status) && IsKnownKind(invoice.Options)).ToList();
-            List<MiscellaneousPurchaseDocument> miscList = miscellaneous.Where(document =>
-                string.Equals(document.Currency ?? "", currency ?? "", StringComparison.Ordinal) && document.IsIssued).ToList();
+            List<Invoice> invoiceList = invoices.Where(invoice => invoice != null && IsIssued(invoice.Status) && IsKnownKind(invoice.Options)).ToList();
+            List<MiscellaneousPurchaseDocument> miscList = miscellaneous.Where(document => document != null && document.IsIssued).ToList();
             foreach (var bucket in buckets)
             {
                 decimal purchases = invoiceList.Where(invoice => invoice.Options.Kind == "purchase" && invoice.IssueDate.Date >= bucket.Item1.Date && invoice.IssueDate.Date <= bucket.Item2.Date).Sum(invoice => invoice.Total)
@@ -429,7 +457,7 @@ namespace MazandashtInvoiceStudio.Services
             data.Trend.DefaultView.Sort = "[تاریخ آغاز] ASC";
         }
 
-        private static void BuildWeighbridgeAlerts(DashboardData data, OperationalSnapshot snapshot)
+        private static void BuildWeighbridgeAlerts(DashboardData data, OperationalSnapshot snapshot, DateTime asOf)
         {
             List<WeighbridgeLedgerRecord> rows;
             try { rows = WeighbridgeLedgerService.LoadRows(); }
@@ -484,7 +512,8 @@ namespace MazandashtInvoiceStudio.Services
                     linkedInvoice.Options.Kind == "purchase" ? "خرید" : "فروش";
                 AddAlert(data, "weight-difference", linkedInvoice?.InvoiceNumber ?? row.RecordId, linkedDate,
                     linkedKind, linkedInvoice?.CustomerName ?? row.AccountDisplay, "بازبینی خام", reason, linkedInvoice?.Total,
-                    linkedInvoice?.Balance, weightValid ? (decimal?)sourceWeight : null,
+                    linkedInvoice == null ? (decimal?)null : SalesReceiptPolicy.Balance(linkedInvoice, asOf),
+                    weightValid ? (decimal?)sourceWeight : null,
                     line == null ? (decimal?)null : line.GrossWeightKg, null, row.InvoiceUid, row.RecordId);
             }
         }

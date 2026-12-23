@@ -38,7 +38,12 @@ namespace MazandashtInvoiceStudio
                     {
                         UserId = "ci-self-test", Username = "ci-self-test", DisplayName = "CI Smoke Test", Role = "administrator", IsTestSession = true
                     });
-                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);else RunSmokeTest();
+                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);
+                    else
+                    {
+                        RunSmokeTest();
+                        SalesBalanceReportSmoke.Run();
+                    }
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
                     Shutdown(0);
@@ -144,6 +149,7 @@ namespace MazandashtInvoiceStudio
                 CustomerName = "CI Smoke Test",
                 CustomerCode = "CI-001",
                 Status = "پیش‌نویس",
+                Options = new InvoiceOptions { Kind = "purchase" },
                 DiscountAmount = 1000m,
                 ExtraCost = 500m,
                 RoundingUnit = 1m,
@@ -266,7 +272,7 @@ namespace MazandashtInvoiceStudio
                 RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
                 FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
                 BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
-                MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
+                MiscellaneousPurchaseSmoke.Run,ChequeRegisterSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
                 SalesProductReportUpgradeSmoke.Run,SalesProductReportSmoke.Run
             })
             {

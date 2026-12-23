@@ -57,7 +57,9 @@ namespace MazandashtInvoiceStudio
                 BankTransactionsGrid.ItemsSource = eligible;
                 BankAllocationsGrid.ItemsSource = allocations;
                 if (invoice.Options?.KindUnconfirmed == true)
-                    BankTransactionsStatus.Text = "نوع خرید یا فروش این فاکتور مشخص نشده است؛ پیش از تخصیص بانکی، نوع سند را تعیین کنید.";
+                    BankTransactionsStatus.Text = "نوع خرید یا فروش این فاکتور مشخص نشده است؛ تراکنش‌ها فقط در دفتر مستقل باقی می‌مانند.";
+                else if (invoice.Options?.Kind == "sale")
+                    BankTransactionsStatus.Text = "تخصیص مستقیم بانکی به فاکتور فروش غیرفعال است؛ واریزی‌های قطعی در گزارش تجمیعیِ کد حساب و ارز محاسبه می‌شوند. دفتر بانکی مستقل است.";
                 else if (string.IsNullOrWhiteSpace(code))
                     BankTransactionsStatus.Text = "برای نمایش تراکنش‌ها، یک طرف حساب ثبت‌شده انتخاب کنید؛ تطبیق بر اساس کد دقیق طرف حساب انجام می‌شود.";
                 else if (eligible.Count == 0)
@@ -95,10 +97,11 @@ namespace MazandashtInvoiceStudio
         {
             if (LinkBankTransactionButton == null || UnlinkBankAllocationButton == null) return;
             bool editable = invoice != null && invoice.Status == "پیش‌نویس";
+            bool purchaseInvoice = invoice?.Options != null && !invoice.Options.KindUnconfirmed && invoice.Options.Kind == "purchase";
             bool hasParty = CustomerCombo?.SelectedItem is Customer || !string.IsNullOrWhiteSpace(invoice?.CustomerCode);
             var selectedTransaction = BankTransactionsGrid?.SelectedItem as BankTransaction;
             var selectedAllocation = BankAllocationsGrid?.SelectedItem as BankTransactionAllocation;
-            LinkBankTransactionButton.IsEnabled = editable && hasParty && selectedTransaction != null && selectedTransaction.AvailableAmount > 0m;
+            LinkBankTransactionButton.IsEnabled = editable && purchaseInvoice && hasParty && selectedTransaction != null && selectedTransaction.AvailableAmount > 0m;
             UnlinkBankAllocationButton.IsEnabled = editable && selectedAllocation != null && selectedAllocation.IsLinked;
             if (BankAllocationAmountBox != null) BankAllocationAmountBox.IsEnabled = editable;
             if (BankTransactionsRefreshButton != null) BankTransactionsRefreshButton.IsEnabled = true;
@@ -125,6 +128,11 @@ namespace MazandashtInvoiceStudio
         private void BankTransactionLink_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEditInvoice()) return;
+            if (invoice.Options?.KindUnconfirmed == true || invoice.Options?.Kind != "purchase")
+            {
+                BankTransactionsStatus.Text = "تخصیص مستقیم تراکنش بانکی به فاکتور فروش غیرفعال است؛ واریزی را در گزارش ماندهٔ تجمیعی حساب ببینید.";
+                return;
+            }
             var selected = BankTransactionsGrid.SelectedItem as BankTransaction;
             if (selected == null) { BankTransactionsStatus.Text = "ابتدا یک تراکنش دارای باقیماندهٔ آزاد را انتخاب کنید."; return; }
             try
@@ -163,7 +171,7 @@ namespace MazandashtInvoiceStudio
         {
             var root = new DockPanel { Margin = new Thickness(10) };
             var top = new StackPanel();
-            top.Children.Add(Label("این دفتر مستقل از پرداخت‌های فاکتور است. تراکنش کاملِ دارای طرف حساب، جهت، مبلغ و واحد پول می‌تواند جداگانه به پیش‌نویس تخصیص یابد؛ ردیف ناقص واردشده هم با فیلدهای خالی و برچسب «ناقص» نگهداری می‌شود و قابل تخصیص نیست. ماندهٔ محاسباتی از صفر و به تفکیک بانک/حساب و واحد پول مشخص، با جمع تجمعی واریز منهای برداشت ساخته می‌شود؛ اگر حساب، واحد پول، تاریخ یا حرکت نامشخص باشد، برای پرهیز از حدس مانده «نامشخص» می‌ماند. ماندهٔ فایل مبدأ برای تطبیق جداگانه نمایش داده می‌شود. وضعیت تأیید از وضعیت تکمیل جداست."));
+            top.Children.Add(Label("این دفتر مستقل از پرداخت‌های فاکتور است. تراکنش کاملِ دارای طرف حساب، جهت، مبلغ و واحد پول فقط در جریان خرید می‌تواند به پیش‌نویس تخصیص یابد؛ تخصیص مستقیم به فاکتور فروش غیرفعال است و واریزی اعتباریِ قطعی در گزارش تجمیعیِ کد حساب و ارز محاسبه می‌شود. ردیف ناقص واردشده با برچسب «ناقص» نگهداری و قابل تخصیص نیست. ماندهٔ بانکی از صفر و به تفکیک بانک/حساب و ارز، با جمع تجمعی واریز منهای برداشت ساخته می‌شود؛ ماندهٔ اعلامی فایل مبدأ جدا نمایش داده می‌شود. وضعیت تأیید از وضعیت تکمیل جداست."));
 
             var form = new StackPanel { Margin = new Thickness(3, 4, 3, 8) };
             var firstRow = new WrapPanel();

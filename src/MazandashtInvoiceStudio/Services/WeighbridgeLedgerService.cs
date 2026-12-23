@@ -23,6 +23,7 @@ namespace MazandashtInvoiceStudio.Services
         public string VehiclePlate { get; set; }
         public string TransportCost { get; set; }
         public string Description { get; set; }
+        public IDictionary<string, string> ExtraFields { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
 
     public sealed class WeighbridgeLedgerRecord
@@ -50,6 +51,7 @@ namespace MazandashtInvoiceStudio.Services
         public string InvoiceUid { get; set; }
         public bool HasSettlementImage { get; set; }
         public string PayloadHash { get; set; }
+        public IDictionary<string, string> ExtraFields { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public string InvoiceSelectionLabel => string.Join(" · ", new[]
         {
             EventDateFA,
@@ -105,6 +107,7 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                             VehiclePlate = Value(payload, "WEIGH.VEHICLE_PLATE"),
                             TransportCost = Value(payload, "WEIGH.TRANSPORT_COST_IRR"),
                             Description = Value(payload, "WEIGH.DESCRIPTION"),
+                            ExtraFields = ExtraValues(payload),
                             PayloadHash = reader.GetString(10),
                             WorkflowStatus = reader.GetString(11),
                             InvoiceUid = reader.IsDBNull(12) ? "" : reader.GetString(12),
@@ -134,6 +137,16 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
         public static string SaveManual(WeighbridgeLedgerEntry entry, out string recordId)
         {
             return WeighbridgeImportService.SaveManualEntry(entry, out recordId);
+        }
+
+        private static IDictionary<string, string> ExtraValues(IDictionary<string, string> payload)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (payload == null) return result;
+            foreach (KeyValuePair<string, string> field in payload)
+                if (field.Key.StartsWith("EXTRA:", StringComparison.Ordinal))
+                    result[field.Key.Substring("EXTRA:".Length)] = field.Value ?? "";
+            return result;
         }
 
         private static string Value(IDictionary<string, string> payload, string key)

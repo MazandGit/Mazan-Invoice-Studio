@@ -11,7 +11,7 @@ namespace MazandashtInvoiceStudio.Services
 {
     public static class Database
     {
-        internal const int CurrentSchemaVersion = OperationalRegisterUpgrade.Version;
+        internal const int CurrentSchemaVersion = SalesInvoiceNetAmountUpgrade.Version;
 
         public static string DataDirectory
         {
@@ -163,6 +163,9 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             EmployeeDirectoryUpgrade.Migrate();
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
+            MiscellaneousPurchaseEvidenceUpgrade.Migrate();
+            SalesInvoiceNetAmountUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
             if(fresh && Environment.GetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG")!="1")DefaultCatalog.Create();
             Seed("NextInvoiceNo", "1");
@@ -423,6 +426,11 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             if (string.IsNullOrWhiteSpace(invoice.InvoiceNumber)) throw new InvalidOperationException("شماره فاکتور الزامی است.");
             // Catalog pair compatibility is deliberately rechecked for every status just below.
             bool isDraft=string.Equals(invoice.Status,"پیش‌نویس",StringComparison.Ordinal);
+            bool saleInvoice=invoice.Options!=null && !invoice.Options.KindUnconfirmed && invoice.Options.Kind=="sale";
+            if(invoice.ManualNetAmount.HasValue && invoice.ManualNetAmount.Value<0m)
+                throw new InvalidOperationException("مبلغ خالص فاکتور فروش نمی‌تواند منفی باشد.");
+            if(invoice.InvoiceAmountSnapshot.HasValue && invoice.InvoiceAmountSnapshot.Value<0m)
+                throw new InvalidOperationException("Snapshot مبلغ فاکتور فروش نمی‌تواند منفی باشد.");
             if(!isDraft)foreach(var payment in invoice.Payments)payment.Validate();
             invoice.ApplyRounding();
             var calculations=new System.Collections.Generic.List<Core.InvoiceLineCalculationResult>();
@@ -438,7 +446,15 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             if(!isDraft)
             {
                 var checkedFinancial=invoice.Financial;
-                Core.InvoiceCalculationEngine.CalculateTotals(calculations,invoice.DiscountAmount,checkedFinancial.Extra+checkedFinancial.FreightCharged,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
+                decimal validationDiscount=invoice.DiscountAmount;
+                decimal validationExtra=checkedFinancial.Extra+checkedFinancial.FreightCharged;
+                if(invoice.Options.Kind=="sale" && invoice.Options.SaleMode=="settlement")
+                {
+                    validationDiscount=checked(validationDiscount+checkedFinancial.Extra+checkedFinancial.FreightCharged+checkedFinancial.Commission);
+                    validationExtra=0m;
+                }
+                if (!saleInvoice || (!invoice.ManualNetAmount.HasValue && !invoice.InvoiceAmountSnapshot.HasValue))
+                    Core.InvoiceCalculationEngine.CalculateTotals(calculations,validationDiscount,validationExtra,System.Linq.Enumerable.Select(invoice.Payments,x=>x.Amount));
             }
             var previousWeighbridgeSnapshots = new List<Tuple<InvoiceLine, string, string>>();
             foreach (InvoiceLine row in invoice.Lines)
@@ -458,14 +474,52 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                         throw new InvalidOperationException("پرداخت‌های این سند تغییر کرده‌اند؛ سند را دوباره از آرشیو باز کنید تا پرداخت‌های جدید حفظ شوند.");
                 }
                 string storedNumber = null;
+                string storedStatus = null;
+                string storedInvoiceKind = null;
+                string storedManualNetAmount = null;
+                string storedInvoiceAmountSnapshot = null;
                 using (var current = connection.CreateCommand())
                 {
                     current.Transaction = transaction;
-                    current.CommandText = "SELECT InvoiceNumber FROM Invoices WHERE Uid=@uid";
+                    current.CommandText = "SELECT InvoiceNumber,Status,InvoiceKind,ManualNetAmountExact,InvoiceAmountSnapshotExact FROM Invoices WHERE Uid=@uid";
                     current.Parameters.AddWithValue("@uid", invoice.Uid);
-                    var value = current.ExecuteScalar();
-                    if (value != null && value != DBNull.Value) storedNumber = Convert.ToString(value);
+                    using (var reader = current.ExecuteReader())
+                        if (reader.Read())
+                        {
+                            storedNumber = reader.IsDBNull(0) ? null : reader.GetString(0);
+                            storedStatus = reader.IsDBNull(1) ? "پیش‌نویس" : reader.GetString(1);
+                            storedInvoiceKind = reader.IsDBNull(2) ? "unknown" : reader.GetString(2);
+                            storedManualNetAmount = reader.IsDBNull(3) ? null : reader.GetString(3);
+                            storedInvoiceAmountSnapshot = reader.IsDBNull(4) ? null : reader.GetString(4);
+                        }
                 }
+
+                bool isNewInvoice = string.IsNullOrWhiteSpace(storedNumber);
+                if (!isNewInvoice && !string.Equals(storedStatus, "پیش‌نویس", StringComparison.Ordinal) && isDraft)
+                    throw new InvalidOperationException("وضعیت فاکتور صادرشده از این مسیر به پیش‌نویس بازگردانده نمی‌شود.");
+                bool issuingSaleInvoice = saleInvoice && !isDraft &&
+                    (isNewInvoice || string.Equals(storedStatus, "پیش‌نویس", StringComparison.Ordinal));
+                if (issuingSaleInvoice && !invoice.ManualNetAmount.HasValue)
+                    throw new InvalidOperationException("برای صدور هر فاکتور فروش، مبلغ خالص مستقل و توافق‌شده را ثبت کنید؛ این مبلغ Snapshot صورت‌حساب خواهد شد.");
+                if (issuingSaleInvoice && !isNewInvoice &&
+                    !string.Equals(storedManualNetAmount ?? "", Exact(invoice.ManualNetAmount.Value), StringComparison.Ordinal))
+                    throw new InvalidOperationException("مبلغ پیش‌نویس فروش از آخرین ذخیره تغییر کرده است؛ پیش از صدور، پیش‌نویس را ذخیره/بازخوانی کنید تا مبلغ نهایی مبهم نشود.");
+                if (issuingSaleInvoice)
+                    invoice.InvoiceAmountSnapshot = invoice.ManualNetAmount;
+
+                if (!isNewInvoice && !string.Equals(storedStatus, "پیش‌نویس", StringComparison.Ordinal))
+                {
+                    string incomingKind = invoice.Options.KindUnconfirmed ? "unknown" : invoice.Options.Kind;
+                    string incomingManualAmount = invoice.ManualNetAmount.HasValue ? Exact(invoice.ManualNetAmount.Value) : null;
+                    string incomingSnapshot = invoice.InvoiceAmountSnapshot.HasValue ? Exact(invoice.InvoiceAmountSnapshot.Value) : null;
+                    if (!string.Equals(storedInvoiceKind ?? "unknown", incomingKind ?? "unknown", StringComparison.Ordinal))
+                        throw new InvalidOperationException("نوع فاکتور صادرشده تغییرناپذیر است؛ سند اصلاحی را جداگانه ثبت کنید.");
+                    if (!string.Equals(storedManualNetAmount ?? "", incomingManualAmount ?? "", StringComparison.Ordinal) ||
+                        !string.Equals(storedInvoiceAmountSnapshot ?? "", incomingSnapshot ?? "", StringComparison.Ordinal))
+                        throw new InvalidOperationException("مبلغ خالص و Snapshot فاکتور صادرشده تغییرناپذیر است؛ برای اصلاح، سند اصلاحی مصوب ثبت کنید.");
+                }
+                else if (isDraft)
+                    invoice.InvoiceAmountSnapshot = null;
 
                 if (!string.Equals(storedNumber, invoice.InvoiceNumber.Trim(), StringComparison.Ordinal))
                 {
@@ -488,7 +542,8 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
                     command.CommandText = @"UPDATE Invoices SET InvoiceNumber=@number,IssueDate=@date,CustomerId=@customerId,
 CustomerName=@customerName,CustomerCode=@customerCode,CustomerPhone=@customerPhone,DiscountAmount=@discount,DiscountAmountExact=@discountExact,
 ExtraCost=@extra,ExtraCostExact=@extraExact,RoundingUnit=@roundingUnit,RoundingUnitExact=@roundingUnitExact,
-RoundingDirection=@roundingDirection,Notes=@notes,Status=@status,UpdatedAt=@now
+RoundingDirection=@roundingDirection,Notes=@notes,Status=@status,UpdatedAt=@now,InvoiceKind=@invoiceKind,
+ManualNetAmountExact=@manualNetAmountExact,InvoiceAmountSnapshotExact=@invoiceAmountSnapshotExact
 WHERE Uid=@uid";
                     AddInvoiceParameters(command, invoice, now);
                     updated = command.ExecuteNonQuery();
@@ -500,8 +555,8 @@ WHERE Uid=@uid";
                     {
                         command.Transaction = transaction;
                         command.CommandText = @"INSERT INTO Invoices
-(Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status,CreatedAt,UpdatedAt,DiscountAmountExact,ExtraCostExact,RoundingUnitExact)
-VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone,@discount,@extra,@roundingUnit,@roundingDirection,@notes,@status,@now,@now,@discountExact,@extraExact,@roundingUnitExact)";
+(Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,DiscountAmount,ExtraCost,RoundingUnit,RoundingDirection,Notes,Status,CreatedAt,UpdatedAt,DiscountAmountExact,ExtraCostExact,RoundingUnitExact,InvoiceKind,ManualNetAmountExact,InvoiceAmountSnapshotExact)
+VALUES(@uid,@number,@date,@customerId,@customerName,@customerCode,@customerPhone,@discount,@extra,@roundingUnit,@roundingDirection,@notes,@status,@now,@now,@discountExact,@extraExact,@roundingUnitExact,@invoiceKind,@manualNetAmountExact,@invoiceAmountSnapshotExact)";
                         AddInvoiceParameters(command, invoice, now);
                         command.ExecuteNonQuery();
                     }
@@ -715,6 +770,12 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExa
             command.Parameters.AddWithValue("@roundingDirection", invoice.RoundingDirection ?? "nearest");
             command.Parameters.AddWithValue("@notes", invoice.Notes ?? "");
             command.Parameters.AddWithValue("@status", invoice.Status ?? "پیش‌نویس");
+            command.Parameters.AddWithValue("@invoiceKind", invoice.Options == null || invoice.Options.KindUnconfirmed
+                ? "unknown" : invoice.Options.Kind);
+            command.Parameters.AddWithValue("@manualNetAmountExact", invoice.ManualNetAmount.HasValue
+                ? (object)Exact(invoice.ManualNetAmount.Value) : DBNull.Value);
+            command.Parameters.AddWithValue("@invoiceAmountSnapshotExact", invoice.InvoiceAmountSnapshot.HasValue
+                ? (object)Exact(invoice.InvoiceAmountSnapshot.Value) : DBNull.Value);
             command.Parameters.AddWithValue("@now", now);
         }
 
@@ -726,7 +787,7 @@ VALUES(@uid,@method,@amount,@date,@bank,@tracking,@cheque,@due,@notes,@amountExa
             using (var command = connection.CreateCommand())
             {
                 command.CommandText = @"SELECT Uid,InvoiceNumber,IssueDate,CustomerId,CustomerName,CustomerCode,CustomerPhone,
-COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),COALESCE(RoundingUnitExact,CAST(RoundingUnit AS TEXT)),RoundingDirection,Notes,Status,OptionsJson FROM Invoices WHERE Uid=@uid";
+COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),COALESCE(RoundingUnitExact,CAST(RoundingUnit AS TEXT)),RoundingDirection,Notes,Status,OptionsJson,ManualNetAmountExact,InvoiceAmountSnapshotExact FROM Invoices WHERE Uid=@uid";
                 command.Parameters.AddWithValue("@uid", uid);
                 using (var reader = command.ExecuteReader())
                 {
@@ -735,6 +796,8 @@ COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExa
                         invoice = new Invoice
                         {
                             Options=InvoiceOptions.FromJson(reader.IsDBNull(13)?null:reader.GetString(13)),
+                            ManualNetAmount = reader.IsDBNull(14) ? (decimal?)null : ReadDecimal(reader, 14),
+                            InvoiceAmountSnapshot = reader.IsDBNull(15) ? (decimal?)null : ReadDecimal(reader, 15),
                             Uid = reader.GetString(0),
                             InvoiceNumber = reader.GetString(1),
                             IssueDate = DateTime.ParseExact(reader.GetString(2), "yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -819,7 +882,8 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                                 ChequeNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
                                 DueDate = reader.IsDBNull(6) ? (DateTime?)null : DateTime.ParseExact(reader.GetString(6), "yyyy-MM-dd", CultureInfo.InvariantCulture),
                                 Notes = reader.IsDBNull(7) ? "" : reader.GetString(7),
-                                ConfirmationState = reader.GetString(8),
+                                ConfirmationState = reader.IsDBNull(8) || string.IsNullOrWhiteSpace(reader.GetString(8))
+                                    ? "legacy" : reader.GetString(8),
                                 EvidenceKey = reader.IsDBNull(9) ? Guid.NewGuid().ToString("N") : reader.GetString(9),
                                 HasReceiptEvidence = Convert.ToInt32(reader[10], CultureInfo.InvariantCulture) == 1
                             });
@@ -842,6 +906,7 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
         {
             internal string Uid,InvoiceNumber,IssueDate,CustomerName,Status;
             internal decimal Discount,Extra,NetWeight,Subtotal,Paid;
+            internal decimal? ManualNetAmount,InvoiceAmountSnapshot;
             internal InvoiceOptions Options;
         }
 
@@ -862,7 +927,7 @@ FROM Payments WHERE InvoiceUid=@uid ORDER BY Id";
                 {
                     command.CommandText=@"SELECT Uid,InvoiceNumber,IssueDate,CustomerName,
 COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),
-COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),Status,OptionsJson
+COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT)),Status,OptionsJson,ManualNetAmountExact,InvoiceAmountSnapshotExact
 FROM Invoices ORDER BY IssueDate DESC,InvoiceNumber DESC";
                     using(var reader=command.ExecuteReader())while(reader.Read())
                     {
@@ -870,7 +935,9 @@ FROM Invoices ORDER BY IssueDate DESC,InvoiceNumber DESC";
                         {
                             Uid=reader.GetString(0),InvoiceNumber=reader.GetString(1),IssueDate=reader.GetString(2),
                             CustomerName=reader.IsDBNull(3)?"":reader.GetString(3),Discount=ReadDecimal(reader,4),Extra=ReadDecimal(reader,5),
-                            Status=reader.IsDBNull(6)?"پیش‌نویس":reader.GetString(6),Options=InvoiceOptions.FromJson(reader.IsDBNull(7)?null:reader.GetString(7))
+                            Status=reader.IsDBNull(6)?"پیش‌نویس":reader.GetString(6),Options=InvoiceOptions.FromJson(reader.IsDBNull(7)?null:reader.GetString(7)),
+                            ManualNetAmount=reader.IsDBNull(8)?(decimal?)null:ReadDecimal(reader,8),
+                            InvoiceAmountSnapshot=reader.IsDBNull(9)?(decimal?)null:ReadDecimal(reader,9)
                         };
                         invoices.Add(item.Uid,item);orderedInvoices.Add(item);
                     }
@@ -887,11 +954,18 @@ COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines";
                 }
                 using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM Payments WHERE ConfirmationState<>'pending'";
+                    command.CommandText="SELECT InvoiceUid,COALESCE(AmountExact,CAST(Amount AS TEXT)),ConfirmationState,PaymentDate FROM Payments WHERE ConfirmationState<>'pending' OR ConfirmationState IS NULL";
                     using(var reader=command.ExecuteReader())while(reader.Read())
                     {
                         if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;
-                        decimal amount=ReadDecimal(reader,1);item.Paid+=item.Options.CalculateDecimals?amount:decimal.Truncate(amount);
+                        string state=reader.IsDBNull(2)||string.IsNullOrWhiteSpace(reader.GetString(2))?"legacy":reader.GetString(2);
+                        bool sale=item.Options!=null && !item.Options.KindUnconfirmed && item.Options.Kind=="sale";
+                        DateTime? paymentDate=null;
+                        if(!reader.IsDBNull(3) && DateTime.TryParse(reader.GetString(3),CultureInfo.InvariantCulture,
+                            DateTimeStyles.AllowWhiteSpaces,out DateTime parsedPaymentDate))paymentDate=parsedPaymentDate;
+                        if(sale && !SalesReceiptPolicy.IsEligible(state,paymentDate,DateTime.Today))continue;
+                        decimal amount=ReadDecimal(reader,1);
+                        item.Paid+=SalesReceiptPolicy.NormalizeAmount(amount,item.Options==null || item.Options.CalculateDecimals);
                     }
                 }
                 using(var command=connection.CreateCommand())
@@ -899,7 +973,7 @@ COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM InvoiceLines";
                     command.CommandText=@"SELECT a.InvoiceUid,COALESCE(a.AmountExact,CAST(a.Amount AS TEXT))
 FROM BankTransactionAllocations a JOIN BankTransactions t ON t.TransactionId=a.TransactionId
 JOIN Invoices i ON i.Uid=a.InvoiceUid
-WHERE a.IsLinked=1 AND t.ConfirmationState='confirmed' AND i.Status<>'پیش‌نویس'";
+WHERE a.IsLinked=1 AND t.ConfirmationState='confirmed' AND i.Status<>'پیش‌نویس' AND i.InvoiceKind='purchase'";
                     using(var reader=command.ExecuteReader())while(reader.Read())
                     {
                         if(!invoices.TryGetValue(reader.GetString(0),out InvoiceListSummary item))continue;
@@ -911,15 +985,36 @@ WHERE a.IsLinked=1 AND t.ConfirmationState='confirmed' AND i.Status<>'پیش‌�
             foreach(var item in orderedInvoices)
             {
                 var options=item.Options;
-                var finance=InvoiceFinance.Calculate(new FinanceInput
+                bool saleInvoice=options!=null && !options.KindUnconfirmed && options.Kind=="sale";
+                bool draft=string.Equals(item.Status,"پیش‌نویس",StringComparison.Ordinal);
+                decimal? storedSaleAmount = !saleInvoice ? (decimal?)null : draft ? item.ManualNetAmount : item.InvoiceAmountSnapshot;
+                if(saleInvoice && !draft && !item.InvoiceAmountSnapshot.HasValue && item.ManualNetAmount.HasValue)
+                    throw new InvalidOperationException("فاکتور فروش «"+item.InvoiceNumber+"» مبلغ دستی دارد اما Snapshot ندارد؛ فهرست برای جلوگیری از محاسبهٔ نادرست متوقف شد.");
+                FinanceResult finance;
+                if (saleInvoice && storedSaleAmount.HasValue)
+                    finance = new FinanceResult
+                    {
+                        Subtotal = item.Subtotal, Paid = item.Paid, Payable = storedSaleAmount.Value,
+                        BeforeRounding = storedSaleAmount.Value, Balance = checked(storedSaleAmount.Value - item.Paid)
+                    };
+                else if (saleInvoice && draft)
+                    finance = new FinanceResult { Subtotal = item.Subtotal, Payable = 0m, Paid = 0m, Balance = 0m };
+                else
                 {
-                    Subtotal=item.Subtotal,Discount=item.Discount,DiscountMode=options.DiscountMode,DiscountPercent=options.DiscountValue,
-                    Extra=item.Extra,ExtraTreatment=options.ExtraTreatment,Freight=options.Freight,FreightTreatment=options.FreightTreatment,
-                    TaxEnabled=options.TaxEnabled,TaxPercent=options.TaxPercent,TaxOnCharges=options.TaxOnCharges,
-                    CommissionPercent=options.CommissionPercent,Consignment=options.Kind=="sale" && options.SaleMode=="consignment",
-                    RoundStep=options.MoneyRoundStep,RoundDirection=options.MoneyRoundDirection,
-                    CalculateDecimals=options.CalculateDecimals,Paid=item.Paid
-                });
+                    var financeInput = new FinanceInput
+                    {
+                        Subtotal=item.Subtotal,Discount=item.Discount,DiscountMode=options.DiscountMode,DiscountPercent=options.DiscountValue,
+                        Extra=item.Extra,ExtraTreatment=options.ExtraTreatment,Freight=options.Freight,FreightTreatment=options.FreightTreatment,
+                        TaxEnabled=options.TaxEnabled,TaxPercent=options.TaxPercent,TaxOnCharges=options.TaxOnCharges,
+                        CommissionPercent=options.CommissionPercent,CommissionAmount=options.CommissionAmount,CommissionInputMode=options.CommissionInputMode,
+                        Consignment=saleInvoice && options.SaleMode=="consignment",SaleWithSettlement=saleInvoice && options.SaleMode=="settlement",
+                        RoundStep=options.MoneyRoundStep,RoundDirection=options.MoneyRoundDirection,
+                        CalculateDecimals=options.CalculateDecimals,Paid=item.Paid
+                    };
+                    finance=saleInvoice && !draft && !item.InvoiceAmountSnapshot.HasValue
+                        ? InvoiceFinance.CalculateLegacy(financeInput)
+                        : InvoiceFinance.Calculate(financeInput);
+                }
                 table.Rows.Add(item.InvoiceNumber,DateTime.ParseExact(item.IssueDate,"yyyy-MM-dd",CultureInfo.InvariantCulture).ToString("yyyy/MM/dd",CultureInfo.InvariantCulture),
                     item.CustomerName,item.NetWeight,finance.Payable,finance.Paid,finance.Balance,item.Status,item.Uid);
             }

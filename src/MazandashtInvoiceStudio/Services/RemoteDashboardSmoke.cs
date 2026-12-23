@@ -46,6 +46,7 @@ namespace MazandashtInvoiceStudio.Services
                 var invoice = new Invoice { InvoiceNumber = "REMOTE-SMOKE-001", CustomerName = "REMOTE-SMOKE-PARTY", Status = "صادرشده" };
                 invoice.Options.Kind = "sale";
                 invoice.Options.Currency = "تومان";
+                invoice.ManualNetAmount = 1800m;
                 invoice.Lines.Add(new InvoiceLine
                 {
                     ProductName = "REMOTE-SMOKE-SALE-PRODUCT", BasketName = "REMOTE-SMOKE-PACK",
@@ -150,7 +151,7 @@ namespace MazandashtInvoiceStudio.Services
                     !dashboard.Contains("REMOTE-SMOKE-GRADE-A") || !dashboard.Contains("REMOTE-SMOKE-GRADE-B") ||
                     !dashboard.Contains("REMOTE-SMOKE-PACK-A") || !dashboard.Contains("REMOTE-SMOKE-PACK-B") ||
                     !dashboard.Contains("REMOTE-SMOKE-ROOT") || citrusRows != 2 ||
-                    !dashboard.Contains("\"sales\":") || !HasJsonDecimal(dashboard, "paid", 123m) ||
+                    !dashboard.Contains("\"sales\":") || !HasJsonDecimal(dashboard, "paid", 12.3m) ||
                     !HasJsonDecimal(dashboard, "legacyCount", 1m) ||
                     !HasJsonDecimal(dashboard, "grossPurchased", 12m) ||
                     !HasJsonDecimal(dashboard, "weightBeforeLossPurchased", 9m) ||

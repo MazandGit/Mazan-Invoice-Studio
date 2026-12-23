@@ -194,8 +194,8 @@ namespace MazandashtInvoiceStudio.Services
             recordId = null;
             if (entry == null) throw new ArgumentNullException(nameof(entry));
             ValidateAmountPolicy(entry.OperationDisplay, entry.Amount);
-            if (string.IsNullOrWhiteSpace(entry.VehiclePlate))
-                throw new InvalidOperationException("شماره پلاک ایرانی برای ثبت دستی باسکول الزامی است.");
+            if (WeighbridgeColumnCatalog.IsCargoOperation(entry.OperationDisplay) && string.IsNullOrWhiteSpace(entry.VehiclePlate))
+                throw new InvalidOperationException("برای عملیات خرید و فروش، شماره پلاک ایرانی الزامی است.");
             var values = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["WEIGH.EVENT_DATE"] = entry.EventDateFA ?? "",
@@ -215,12 +215,28 @@ namespace MazandashtInvoiceStudio.Services
                 ["WEIGH.TRANSPORT_COST_IRR"] = entry.TransportCost ?? "",
                 ["WEIGH.DESCRIPTION"] = entry.Description ?? ""
             };
+            var customFields = new List<KeyValuePair<string, string>>();
+            var customNames = new HashSet<string>(values.Keys, StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, string> field in entry.ExtraFields ?? new Dictionary<string, string>())
+            {
+                string title = (field.Key ?? "").Trim();
+                string value = field.Value ?? "";
+                if (title.Length == 0 || title.Length > 60 || title.IndexOfAny(new[] { '\r', '\n', '|', '[', ']' }) >= 0)
+                    throw new InvalidOperationException("نام ستون اضافه باید ۱ تا ۶۰ نویسه و بدون خط جدید یا نویسه‌های | [ ] باشد.");
+                if (!customNames.Add(title)) throw new InvalidOperationException("نام ستون اضافه تکراری یا با شناسهٔ فیلد ثابت یکسان است: " + title);
+                if (value.Length > 20000) throw new InvalidOperationException("مقدار فیلد اضافه بیش از حد طولانی است: " + title);
+                customFields.Add(new KeyValuePair<string, string>(title, value));
+            }
             var source = new DataTable("ManualWeighbridgeEntry") { Locale = CultureInfo.InvariantCulture };
             foreach (string key in values.Keys) source.Columns.Add(key);
+            foreach (KeyValuePair<string, string> field in customFields) source.Columns.Add(field.Key);
             DataRow sourceRow = source.NewRow();
             foreach (KeyValuePair<string, string> value in values) sourceRow[value.Key] = value.Value;
+            foreach (KeyValuePair<string, string> field in customFields) sourceRow[field.Key] = field.Value;
             source.Rows.Add(sourceRow);
             var mapping = values.Keys.ToDictionary(key => key, key => key, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> field in customFields)
+                mapping[field.Key] = WeighbridgeImportWizard.ExtraFieldKey;
             WeighbridgeImportPlan plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
             if (plan.HasErrors)
                 throw new InvalidOperationException("ردیف دستی باسکول معتبر نیست: " + string.Join("؛ ",

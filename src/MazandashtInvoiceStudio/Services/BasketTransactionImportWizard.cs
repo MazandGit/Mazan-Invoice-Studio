@@ -54,11 +54,32 @@ namespace MazandashtInvoiceStudio.Services
         public const string BuyOperation = "خرید سبد";
         public const string OtherOperation = "سایر / نیازمند بررسی";
 
+        public const string ManualBasketNameField = "BasketName";
+        public const string ManualQuantityField = "Quantity";
+        public const string ManualUnitPriceField = "UnitPrice";
+        public const string ManualAmountField = "Amount";
+        public const string ManualCurrencyField = "Currency";
+
         public static readonly string[] DefinedOperations =
         {
             DeliverOperation, ReturnOperation, CargoInOperation, CargoOutOperation, TipOperation,
             WeighbridgeRevenueOperation, WeighbridgeReceivableOperation, BuyOperation, OtherOperation
         };
+
+        public static IReadOnlyList<string> RequiredManualFields(string operationType)
+        {
+            string operation = (operationType ?? "").Trim();
+            if (string.Equals(operation, BuyOperation, StringComparison.Ordinal))
+                return new[] { ManualBasketNameField, ManualQuantityField, ManualUnitPriceField };
+            if (string.Equals(operation, DeliverOperation, StringComparison.Ordinal) ||
+                string.Equals(operation, ReturnOperation, StringComparison.Ordinal))
+                return new[] { ManualBasketNameField, ManualQuantityField };
+            if (string.Equals(operation, TipOperation, StringComparison.Ordinal) ||
+                string.Equals(operation, WeighbridgeRevenueOperation, StringComparison.Ordinal) ||
+                string.Equals(operation, WeighbridgeReceivableOperation, StringComparison.Ordinal))
+                return new[] { ManualAmountField, ManualCurrencyField };
+            return Array.Empty<string>();
+        }
 
         public static readonly string[] QuantityUnits = { "نامشخص", "سبد", "عدد", "کیلوگرم", "تن" };
         public static readonly string[] CurrencyUnits = { "نامشخص", "تومان", "ریال" };

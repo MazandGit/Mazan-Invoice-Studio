@@ -90,8 +90,7 @@ namespace MazandashtInvoiceStudio.Services
 
         private static readonly string[] RequiredKeys =
         {
-            "WEIGH.EVENT_DATE", "WEIGH.EVENT_TIME", "WEIGH.OPERATION_DISPLAY",
-            "WEIGH.PRODUCT_DISPLAY", "WEIGH.BASKET_COUNT", "WEIGH.GROSS_WEIGHT_KG"
+            "WEIGH.EVENT_DATE", "WEIGH.EVENT_TIME", "WEIGH.OPERATION_DISPLAY"
         };
 
         private sealed class ImportColumn
@@ -180,6 +179,8 @@ namespace MazandashtInvoiceStudio.Services
             var preview = new DataTable("WeighbridgeImportPreview") { Locale = CultureInfo.InvariantCulture };
             var includedKeys = new HashSet<string>(mappedKeys, StringComparer.OrdinalIgnoreCase);
             foreach (string key in RequiredKeys) includedKeys.Add(key);
+            foreach (WeighbridgeColumnDefinition required in WeighbridgeColumnCatalog.Definitions.Where(definition => definition.Required && !definition.Hidden))
+                includedKeys.Add(required.Key);
             includedKeys.Add("WEIGH.ACCOUNT_CODE");
             includedKeys.Add("WEIGH.ACCOUNT_DISPLAY");
             foreach (WeighbridgeColumnDefinition definition in WeighbridgeColumnCatalog.Definitions)
@@ -251,6 +252,7 @@ namespace MazandashtInvoiceStudio.Services
             {
                 var issues = new List<string>();
                 row[NaturalKeyColumn] = "";
+                string operationDisplay = Value(row, "WEIGH.OPERATION_DISPLAY");
                 foreach (ImportColumn importColumn in columns.Where(column => !column.Extra))
                 {
                     WeighbridgeColumnDefinition definition = WeighbridgeColumnCatalog.Find(importColumn.TargetKey);
@@ -258,7 +260,7 @@ namespace MazandashtInvoiceStudio.Services
                     string value = Text(row[importColumn.PreviewName]);
                     if (value.Length == 0)
                     {
-                        if (definition.Required && definition.Key != "WEIGH.ACCOUNT_DISPLAY")
+                        if (WeighbridgeColumnCatalog.IsRequiredForOperation(definition, operationDisplay) && definition.Key != "WEIGH.ACCOUNT_DISPLAY")
                             issues.Add("مقدار «" + definition.Title + "» الزامی است.");
                         continue;
                     }
@@ -272,7 +274,15 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
 
-                string operationDisplay = Value(row, "WEIGH.OPERATION_DISPLAY");
+                operationDisplay = Value(row, "WEIGH.OPERATION_DISPLAY");
+                foreach (WeighbridgeColumnDefinition definition in WeighbridgeColumnCatalog.RequiredFieldsForOperation(operationDisplay))
+                {
+                    if (definition.Key == "WEIGH.ACCOUNT_DISPLAY") continue;
+                    string columnName = PreviewColumnName(definition.Key);
+                    if (preview.Columns.Contains(columnName) && Value(row, definition.Key).Length == 0 &&
+                        !issues.Any(issue => issue.Contains("«" + definition.Title + "»")))
+                        issues.Add("مقدار «" + definition.Title + "» الزامی است.");
+                }
                 string amount = Value(row, "WEIGH.AMOUNT_IRR");
                 if (amount.Length > 0 && !WeighbridgeColumnCatalog.AllowsAmountForOperation(operationDisplay))
                     issues.Add("ثبت مبلغ فقط برای عملیات «درآمد» و «انعام» مجاز است.");
@@ -454,11 +464,18 @@ namespace MazandashtInvoiceStudio.Services
         {
             string normalized = value.Trim().Replace('ي', 'ی').Replace('ك', 'ک').Replace('\u200c', ' ').ToLowerInvariant();
             string compact = WeighbridgeColumnCatalog.NormalizeHeader(normalized);
-            if (new[] { "خرید", "ورودی", "ورود", "ورودیبار", "purchase", "purchases", "buy", "in", "input", "inbound", "buyinput" }.Contains(compact)) return "خرید";
-            if (new[] { "فروش", "خروجی", "خروج", "خروجیبار", "sale", "sales", "sell", "out", "output", "outbound", "saleoutput" }.Contains(compact)) return "فروش";
-            if (new[] { "درآمد", "income", "revenue" }.Contains(compact)) return "درآمد";
-            if (new[] { "انعام", "tip", "tips", "gratuity" }.Contains(compact)) return "انعام";
-            throw new FormatException("نوع عملیات باید خرید/ورودی، فروش/خروجی، درآمد یا انعام باشد.");
+            string configured = WeighbridgeColumnCatalog.FindConfiguredOperation(compact);
+            if (!string.IsNullOrWhiteSpace(configured)) return configured;
+
+            string canonical = "";
+            if (new[] { "خرید", "ورودی", "ورود", "ورودیبار", "ورودبار", "purchase", "purchases", "buy", "in", "input", "inbound", "buyinput" }.Contains(compact)) canonical = "خرید";
+            else if (new[] { "فروش", "خروجی", "خروج", "خروجیبار", "خروجبار", "sale", "sales", "sell", "out", "output", "outbound", "saleoutput" }.Contains(compact)) canonical = "فروش";
+            else if (new[] { "درآمد", "income", "revenue" }.Contains(compact)) canonical = "درآمد";
+            else if (new[] { "انعام", "tip", "tips", "gratuity" }.Contains(compact)) canonical = "انعام";
+
+            configured = canonical.Length == 0 ? null : WeighbridgeColumnCatalog.FindConfiguredOperation(WeighbridgeColumnCatalog.NormalizeHeader(canonical));
+            if (!string.IsNullOrWhiteSpace(configured)) return configured;
+            throw new FormatException("نوع عملیات در تنظیمات دفتر باسکول تعریف نشده است.");
         }
 
         private static bool TryParseDate(string input, out DateTime date)

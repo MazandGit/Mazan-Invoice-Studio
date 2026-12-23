@@ -21,8 +21,8 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", fixture);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
-                Assert(Database.CurrentSchemaVersion == OperationalRegisterUpgrade.Version,
-                    "The isolated database did not reach the operational-register schema version.");
+                Assert(Database.CurrentSchemaVersion == SalesInvoiceNetAmountUpgrade.Version,
+                    "The isolated database did not reach the latest schema version after the v23 sales-net-amount upgrade.");
 
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
@@ -103,6 +103,7 @@ WHERE (RegisterId='BANK.AMOUNT' AND SourceTable='BankTransactions' AND SourceCol
                     CustomerName = "طرف حساب آزمون رجیستر",
                     CustomerCode = "REG-CATALOG-PARTY",
                     Status = "صادرشده",
+                    ManualNetAmount = 1000m,
                     Options = new InvoiceOptions { Kind = "sale", Currency = "تومان" }
                 };
                 invoice.Lines.Add(new InvoiceLine { ProductName = "محصول آزمون رجیستر", GrossWeight = 10m, Price = 100m });
@@ -155,7 +156,7 @@ WHERE (RegisterId='BANK.AMOUNT' AND SourceTable='BankTransactions' AND SourceCol
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = "DROP TABLE RegisterColumnAliases; DROP TABLE RegisterColumns; DELETE FROM SchemaMigrations WHERE Version=21";
+                    command.CommandText = "DROP TABLE RegisterColumnAliases; DROP TABLE RegisterColumns; DELETE FROM SchemaMigrations WHERE Version>=21";
                     command.ExecuteNonQuery();
                     command.CommandText = @"CREATE TRIGGER FailOperationalRegisterV21
 BEFORE INSERT ON SchemaMigrations WHEN NEW.Version=21

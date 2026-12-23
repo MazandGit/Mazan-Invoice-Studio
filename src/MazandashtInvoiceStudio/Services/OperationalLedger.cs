@@ -38,7 +38,8 @@ namespace MazandashtInvoiceStudio.Services
                     command.Transaction = transaction;
                     command.CommandText = "SELECT Uid,InvoiceNumber,IssueDate,CustomerCode,CustomerName," +
                         "COALESCE(DiscountAmountExact,CAST(DiscountAmount AS TEXT)),COALESCE(ExtraCostExact,CAST(ExtraCost AS TEXT))," +
-                        "Status,OptionsJson FROM Invoices" + (includeDrafts ? "" : " WHERE Status<>'پیش‌نویس'");
+                        "Status,OptionsJson,ManualNetAmountExact,InvoiceAmountSnapshotExact FROM Invoices" +
+                        (includeDrafts ? "" : " WHERE Status<>'پیش‌نویس'");
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())
@@ -54,7 +55,9 @@ namespace MazandashtInvoiceStudio.Services
                                 DiscountAmount = Decimal(reader.GetValue(5)),
                                 ExtraCost = Decimal(reader.GetValue(6)),
                                 Status = reader.GetString(7),
-                                Options = InvoiceOptions.FromJson(reader.IsDBNull(8) ? null : reader.GetString(8))
+                                Options = InvoiceOptions.FromJson(reader.IsDBNull(8) ? null : reader.GetString(8)),
+                                ManualNetAmount = reader.IsDBNull(9) ? (decimal?)null : Decimal(reader.GetValue(9)),
+                                InvoiceAmountSnapshot = reader.IsDBNull(10) ? (decimal?)null : Decimal(reader.GetValue(10))
                             });
                         }
                     }
@@ -154,7 +157,8 @@ namespace MazandashtInvoiceStudio.Services
                                 ChequeNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
                                 TrackingCode = reader.IsDBNull(6) ? "" : reader.GetString(6),
                                 Notes = reader.IsDBNull(7) ? "" : reader.GetString(7),
-                                ConfirmationState = reader.IsDBNull(8) ? "" : reader.GetString(8),
+                                ConfirmationState = reader.IsDBNull(8) || string.IsNullOrWhiteSpace(reader.GetString(8))
+                                    ? "legacy" : reader.GetString(8),
                                 EvidenceKey = reader.IsDBNull(9) ? "" : reader.GetString(9)
                             });
                         }

@@ -15,7 +15,7 @@ namespace MazandashtInvoiceStudio.Services
             try
             {
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(parent,"loss-print-fixture"));Database.Initialize();
-                var invoice=new Invoice {InvoiceNumber="LOSS-010",CustomerName="طرف حساب آزمون",CustomerCode="TEST"};
+                var invoice=new Invoice {InvoiceNumber="LOSS-010",CustomerName="طرف حساب آزمون",CustomerCode="TEST",Options=new InvoiceOptions {Kind="purchase"}};
                 var line=new InvoiceLine {ProductName="نام نمایشی اختصاصی",BasketName="نام داخلی سبد",GrossWeight=103m,BasketCount=6,TarePerBasket=.5m,Price=1000m};invoice.Lines.Add(line);
                 line.LossPercent=2.75m;Assert(line.LossWeight==2.75m && line.NetWeight==97.25m,"Percentage did not calculate exact loss weight.");
                 line.LossWeight=1.234m;Assert(line.LossPercent==1.2m && line.NetWeight==98.766m && line.Amount==98766m,"Manual weight was rounded back through its displayed percentage.");

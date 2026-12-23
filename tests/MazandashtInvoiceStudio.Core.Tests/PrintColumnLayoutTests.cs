@@ -19,6 +19,14 @@ namespace MazandashtInvoiceStudio.Core.Tests
             Assert.AreEqual("PrintColumnWidthsCustom", PrintColumnLayout.SettingKey("custom"));
             Assert.AreEqual("PrintColumnWidthsA4", PrintColumnLayout.SettingKey("unsupported"));
         }
+        [TestMethod] public void TypographyAndPageGeometrySettingsHaveIndependentPaperProfiles()
+        {
+            Assert.AreEqual("PrintFontSizeA4", PrintColumnLayout.PaperProfileSettingKey("PrintFontSize", "A4"));
+            Assert.AreEqual("PrintMarginMmA5", PrintColumnLayout.PaperProfileSettingKey("PrintMarginMm", "A5"));
+            Assert.AreEqual("PrintOrientationA3", PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", "A3"));
+            Assert.AreEqual("PrintFitOnePageLetter", PrintColumnLayout.PaperProfileSettingKey("PrintFitOnePage", "Letter"));
+            Assert.AreEqual("PrintRowPaddingCustom", PrintColumnLayout.PaperProfileSettingKey("PrintRowPadding", "Custom"));
+        }
         [TestMethod] public void SettingsAndPrintShareTheSamePerPaperDefaults()
         {
             var a4 = new double[] {34,180,58,70,75,72,88};

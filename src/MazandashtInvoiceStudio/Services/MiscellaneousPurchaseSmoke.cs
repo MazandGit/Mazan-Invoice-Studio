@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Documents;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Views;
 
@@ -91,6 +92,30 @@ namespace MazandashtInvoiceStudio.Services
                     !issued.Payments.Single(payment => !payment.IsConfirmed).PaymentDate.HasValue,
                     "Confirmed and pending miscellaneous-purchase settlements were mixed or a pending payment was given a false paid date.");
 
+                byte[] receiptPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=");
+                foreach (MiscellaneousPurchasePayment payment in issued.Payments)
+                    EvidenceAttachmentService.SaveReceiptImage(EvidenceOwnerType.MiscPurchasePayment, payment.EvidenceKey,
+                        "receipt-row-" + payment.Id.ToString(CultureInfo.InvariantCulture) + ".png", receiptPng);
+                issued = MiscellaneousPurchaseService.LoadByUid(issued.Uid);
+                Assert(issued.Payments.Count == 2 && issued.Payments.All(payment => payment.HasReceiptEvidence && !string.IsNullOrWhiteSpace(payment.EvidenceKey)) &&
+                    issued.Payments.Select(payment => payment.EvidenceKey).Distinct(StringComparer.Ordinal).Count() == 2,
+                    "Local receipt images were not uniquely attached and displayed per miscellaneous-purchase payment row.");
+                foreach (MiscellaneousPurchasePayment payment in issued.Payments)
+                {
+                    EvidenceAttachment receipt = EvidenceAttachmentService.GetAttachment(
+                        EvidenceOwnerType.MiscPurchasePayment, payment.EvidenceKey, EvidenceAttachmentKind.Receipt);
+                    Assert(receipt != null && receipt.OwnerType == EvidenceOwnerType.MiscPurchasePayment &&
+                        receipt.OwnerId == payment.EvidenceKey && receipt.Kind == EvidenceAttachmentKind.Receipt &&
+                        receipt.ImageData.SequenceEqual(receiptPng),
+                        "A miscellaneous-purchase payment receipt lost its explicit local owner/category or image bytes.");
+                }
+                string[] receiptKeys = issued.Payments.Select(payment => payment.EvidenceKey).ToArray();
+                issued.Payments[0].Notes += " · بازثبت با پیوست";
+                MiscellaneousPurchaseService.SavePayments(issued.Uid, issued.Payments, issued.UpdatedAt);
+                issued = MiscellaneousPurchaseService.LoadByUid(issued.Uid);
+                Assert(issued.Payments.Select(payment => payment.EvidenceKey).SequenceEqual(receiptKeys) && issued.Payments.All(payment => payment.HasReceiptEvidence),
+                    "Saving payment rows again orphaned or replaced an attached local receipt.");
+
                 var eligible = MiscellaneousPurchaseService.LoadEligibleBankTransactions(issued.Uid);
                 Assert(eligible.Count == 1 && eligible[0].AvailableAmount == 900m && eligible[0].AllocatedAmount == 0m,
                     "A matching bank debit was not offered with its full free amount before explicit allocation.");
@@ -149,6 +174,9 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
                 string previousOrientation = Database.GetSetting("PrintOrientation", "Portrait");
                 string previousWidth = Database.GetSetting("PrintWidthMm", "210");
                 string previousHeight = Database.GetSetting("PrintHeightMm", "297");
+                var previousProfileOrientations = new[] { "A4", "A5", "A3", "Letter", "Custom" }
+                    .ToDictionary(paper => PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", paper),
+                        key => Database.GetSetting(key, ""), StringComparer.OrdinalIgnoreCase);
                 FlowDocument purchasePrint;
                 try
                 {
@@ -168,7 +196,8 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
                         }
                         foreach (string orientation in new[] { "Portrait", "Landscape" })
                         {
-                            Database.SetSetting("PrintOrientation", orientation);
+                            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", paper.Item1), orientation);
+                            Database.SetSetting("PrintOrientation", orientation == "Landscape" ? "Portrait" : "Landscape");
                             FlowDocument configuredPreview = MiscellaneousPurchasePrintDocument.Printable(issued);
                             var configuredPaper = PrintLayout.Paper();
                             Assert(Math.Abs(configuredPreview.PageWidth - configuredPaper.Width) < .1 &&
@@ -183,6 +212,7 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
                     Database.SetSetting("PrintOrientation", previousOrientation);
                     Database.SetSetting("PrintWidthMm", previousWidth);
                     Database.SetSetting("PrintHeightMm", previousHeight);
+                    foreach (var profile in previousProfileOrientations) Database.SetSetting(profile.Key, profile.Value);
                 }
                 purchasePrint = MiscellaneousPurchasePrintDocument.Printable(issued);
                 string purchasePrintText = new TextRange(purchasePrint.ContentStart, purchasePrint.ContentEnd).Text;
@@ -211,6 +241,24 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
                 Assert(issued.Paid == 100m && issued.Balance == 900m && issued.BankAllocations.Count == 0 &&
                     released.AllocatedAmount == 300m && released.AvailableAmount == 600m,
                     "Unlinking the explicit miscellaneous allocation did not restore the document balance and bank availability.");
+
+                var withTemporaryPayment = issued.Payments.ToList();
+                withTemporaryPayment.Add(new MiscellaneousPurchasePayment
+                {
+                    Method = "نقدی", Amount = 1m, ConfirmationState = "pending", PaymentDate = null, Notes = "ردیف حذف آزمایشی"
+                });
+                MiscellaneousPurchaseService.SavePayments(issued.Uid, withTemporaryPayment, issued.UpdatedAt);
+                issued = MiscellaneousPurchaseService.LoadByUid(issued.Uid);
+                MiscellaneousPurchasePayment temporaryPayment = issued.Payments.Single(payment => payment.Notes == "ردیف حذف آزمایشی");
+                EvidenceAttachmentService.SaveReceiptImage(EvidenceOwnerType.MiscPurchasePayment, temporaryPayment.EvidenceKey,
+                    "receipt-to-delete.png", receiptPng);
+                string temporaryEvidenceKey = temporaryPayment.EvidenceKey;
+                MiscellaneousPurchaseService.SavePayments(issued.Uid,
+                    issued.Payments.Where(payment => payment.EvidenceKey != temporaryEvidenceKey).ToList(), issued.UpdatedAt);
+                Assert(EvidenceAttachmentService.GetAttachment(EvidenceOwnerType.MiscPurchasePayment,
+                    temporaryEvidenceKey, EvidenceAttachmentKind.Receipt) == null,
+                    "Removing a miscellaneous-purchase payment row left its local receipt orphaned.");
+                issued = MiscellaneousPurchaseService.LoadByUid(issued.Uid);
 
                 AddSupplier("MISC-REPORT-OTHER", "طرف‌حساب دیگرِ آزمون گزارش");
                 MiscellaneousPurchaseService.SaveDocument(new MiscellaneousPurchaseDocument
@@ -251,7 +299,7 @@ VALUES(@transaction,@document,200.01,'200.01',1,@now,@now)";
                     Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) >= 5,
                         "Miscellaneous purchase, settlement and allocation operations were not audited.");
                 }
-                VerifyPermissions(issued.Uid);
+                VerifyPermissions(issued.Uid, issued.Payments.First().EvidenceKey);
             }
             finally
             {
@@ -298,6 +346,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
             SalesProductReportUpgrade.Migrate();
             BusinessOperationsUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
+            MiscellaneousPurchaseEvidenceUpgrade.Migrate();
+            OperationalRegisterUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion &&
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length == before + 2,
                 "The v17 migration did not recover with a pre-migration backup after the injected rollback.");
@@ -342,7 +392,7 @@ DELETE FROM SchemaMigrations WHERE Version>=17";
             DropColumnIfExists("InvoiceLines", "LineUid");
         }
 
-        private static void VerifyPermissions(string documentUid)
+        private static void VerifyPermissions(string documentUid, string paymentEvidenceKey)
         {
             UserSecurityService.ActivateSession(new AuthenticatedUserSession
             {
@@ -360,8 +410,17 @@ DELETE FROM SchemaMigrations WHERE Version>=17";
             });
             Assert(UserSecurityService.HasPermission(AppPermission.ViewMiscPurchases) &&
                 !UserSecurityService.HasPermission(AppPermission.EditMiscPurchases) &&
-                MiscellaneousPurchaseService.LoadEligibleBankTransactions(documentUid).Count == 1,
-                "View-only users could not read the miscellaneous-purchase ledger or were given edit permission.");
+                MiscellaneousPurchaseService.LoadEligibleBankTransactions(documentUid).Count == 1 &&
+                EvidenceAttachmentService.GetAttachment(EvidenceOwnerType.MiscPurchasePayment, paymentEvidenceKey,
+                    EvidenceAttachmentKind.Receipt) != null,
+                "View-only users could not read the miscellaneous-purchase ledger and its payment receipts or were given edit permission.");
+            bool receiptEditRejected = false;
+            try
+            {
+                EvidenceAttachmentService.RemoveReceiptImage(EvidenceOwnerType.MiscPurchasePayment, paymentEvidenceKey);
+            }
+            catch (UnauthorizedAccessException) { receiptEditRejected = true; }
+            Assert(receiptEditRejected, "A view-only user removed a miscellaneous-purchase payment receipt.");
             bool editRejected = false;
             try { MiscellaneousPurchaseService.UnlinkBankAllocation(0, documentUid); }
             catch (UnauthorizedAccessException) { editRejected = true; }

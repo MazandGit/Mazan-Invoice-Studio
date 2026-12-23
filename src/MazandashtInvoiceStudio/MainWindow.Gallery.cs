@@ -13,6 +13,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -82,7 +83,11 @@ namespace MazandashtInvoiceStudio
             string informational=typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"";
             gallery=new GalleryManifest {Commit=informational.Contains("+")?informational.Substring(informational.IndexOf('+')+1):"local",Version=typeof(MainWindow).Assembly.GetName().Version.ToString(3)};
             string oldScale=Database.GetSetting("UiScale","100"),oldLevel=Database.GetSetting("AnimationLevel","1");
-            var printKeys=new[]{"PrintPaper","PrintOrientation","PrintWidthMm","PrintHeightMm","PrintMonochrome","PrintFitOnePage","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintSectionGapMm","PrintSignatureGapMm","PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"};
+            string[] printPapers={"A4","A5","A3","Letter","Custom"};
+            string[] paperProfileSettings={"PrintOrientation","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintMarginMm","PrintSectionGapMm","PrintSignatureGapMm","PrintFitOnePage"};
+            var printKeys=new[]{"PrintPaper","PrintOrientation","PrintWidthMm","PrintHeightMm","PrintMonochrome","PrintFitOnePage","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintMarginMm","PrintSectionGapMm","PrintSignatureGapMm","PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"}
+                .Concat(paperProfileSettings.SelectMany(setting=>printPapers.Select(paper=>PrintColumnLayout.PaperProfileSettingKey(setting,paper))))
+                .Concat(printPapers.Select(PrintColumnLayout.SettingKey)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var oldPrint=printKeys.ToDictionary(k=>k,k=>Database.GetSetting(k,""));
             try
             {
@@ -203,7 +208,19 @@ namespace MazandashtInvoiceStudio
         }
         private void CapturePrintGallery()
         {
-            Database.SetSetting("PrintMonochrome","False");Database.SetSetting("PrintFitOnePage","False");Database.SetSetting("PrintFontSize","11");Database.SetSetting("PrintTitleFontSize","19");Database.SetSetting("PrintRowPadding","2");Database.SetSetting("PrintSectionGapMm","2");Database.SetSetting("PrintSignatureGapMm","9");
+            Database.SetSetting("PrintMonochrome","False");Database.SetSetting("PrintFitOnePage","False");Database.SetSetting("PrintFontSize","11");Database.SetSetting("PrintTitleFontSize","19");Database.SetSetting("PrintRowPadding","2");Database.SetSetting("PrintMarginMm","12");Database.SetSetting("PrintSectionGapMm","2");Database.SetSetting("PrintSignatureGapMm","9");
+            foreach(string paper in new[]{"A4","A5","A3","Letter","Custom"})
+            {
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintOrientation",paper),"Portrait");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintFontSize",paper),"11");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintTitleFontSize",paper),"19");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintRowPadding",paper),"2");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintMarginMm",paper),"12");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintSectionGapMm",paper),"2");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintSignatureGapMm",paper),"9");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintFitOnePage",paper),"False");
+                Database.SetSetting(PrintColumnLayout.SettingKey(paper),PrintColumnLayout.DefaultWidthsText(paper));
+            }
             foreach(string key in new[]{"PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"})Database.SetSetting(key,"True");
             foreach(string kind in new[]{"purchase","sale"})foreach(string paper in new[]{"A4","A5"})foreach(string direction in new[]{"Portrait","Landscape"})
                 GalleryPrint(kind,paper,direction,6,false);
@@ -213,6 +230,8 @@ namespace MazandashtInvoiceStudio
         private void GalleryPrint(string kind,string paper,string direction,int rows,bool fit)
         {
             Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintOrientation",direction);Database.SetSetting("PrintWidthMm","210");Database.SetSetting("PrintHeightMm","330");Database.SetSetting("PrintFitOnePage",fit.ToString());
+            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintOrientation",paper),direction);
+            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintFitOnePage",paper),fit.ToString());
             var sample=new Invoice {InvoiceNumber="1405-130",CustomerName="طرف حساب آزمایشی",CustomerCode="P-00130",CustomerPhone="09110000130",DiscountAmount=1250m,Notes="تحویل کالا و تأیید مالی مطابق متن و امضای همین سند انجام می‌شود."};
             sample.Options.Kind=kind;sample.Options.IssuerName=Database.GetSetting("IssuerName","مازندشت");sample.Options.TaxEnabled=true;sample.Options.TaxPercent=0;
             for(int index=0;index<rows;index++)sample.Lines.Add(new InvoiceLine {ProductName="تامسون ممتاز · "+(index+1),BasketName="سبد آزمایشی",BasketCount=10,GrossWeight=105.25m,TarePerBasket=.5m,LossPercent=2.75m,Price=24500.5m});

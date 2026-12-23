@@ -399,33 +399,50 @@ namespace MazandashtInvoiceStudio
             string[] requiredHeaders={"تاریخ","ساعت","نوع عملیات","طرف حساب","تعداد سبد","وزن باسکول (kg)","مبلغ (ریال)"};
             if(grid.Columns.Count<requiredHeaders.Length||!requiredHeaders.SequenceEqual(grid.Columns.Take(requiredHeaders.Length).Select(column=>Convert.ToString(column.Header))))
                 throw new InvalidOperationException("Weighbridge ledger columns must start with date, time, operation, counterparty, basket count, scale weight and amount in that order.");
+            if(Convert.ToString(grid.Columns[grid.Columns.Count-1].Header)!="ثبت"||Convert.ToString(grid.Columns[grid.Columns.Count-2].Header)!="+ ستون")
+                throw new InvalidOperationException("The small add-column action must sit immediately before, and remain separate from, the green row-registration check.");
             var amountColumn=grid.Columns[6] as DataGridTextColumn;
+            var productColumn=grid.Columns.OfType<DataGridComboBoxColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="محصول");
+            var addColumn=grid.Columns.OfType<DataGridTemplateColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="+ ستون");
+            var descriptionColumn=grid.Columns.OfType<DataGridTextColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="توضیحات");
+            string[] cargoHeaders={"گروه","زیرگروه","محصول","تعداد سبد","وزن باسکول (kg)","نوع سبد حمل","تارهٔ دستی هر سبد (kg)","پلاک ایرانی","هزینهٔ حمل","وزن تجمعی خروجی"};
+            var cargoColumns=grid.Columns.Where(column=>cargoHeaders.Contains(Convert.ToString(column.Header))).ToArray();
+            Action<bool> assertCargoColumnsVisible=visible=>
+            {
+                Visibility expectedVisibility=visible?Visibility.Visible:Visibility.Collapsed;
+                if(cargoColumns.Length!=cargoHeaders.Length||cargoColumns.Any(column=>column.Visibility!=expectedVisibility))
+                    throw new InvalidOperationException("All cargo-specific fields must be shown only for purchase/sale operations.");
+            };
             var amountBinding=amountColumn?.Binding as System.Windows.Data.Binding;
             var operationColumn=grid.Columns.OfType<DataGridComboBoxColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="نوع عملیات");
             var basketTypeColumn=grid.Columns.OfType<DataGridComboBoxColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="نوع سبد حمل");
             var manualTareColumn=grid.Columns.OfType<DataGridTextColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="تارهٔ دستی هر سبد (kg)");
             var manualTareBinding=manualTareColumn?.Binding as System.Windows.Data.Binding;
-            if(amountBinding?.Path?.Path!="Amount"||operationColumn?.ItemsSource==null||
+            if(amountBinding?.Path?.Path!="Amount"||operationColumn?.ItemsSource==null||productColumn==null||addColumn?.CellTemplate==null||
                 !operationColumn.ItemsSource.Cast<string>().Contains("درآمد")||!operationColumn.ItemsSource.Cast<string>().Contains("انعام")||
                 basketTypeColumn?.ItemsSource==null||manualTareBinding?.Path?.Path!="ManualTareKg")
                 throw new InvalidOperationException("Amount, basket-type/manual-tare bindings, or income/tip operation choices are missing from the weighbridge ledger.");
             var initial=grid.Items[0] as WeighbridgeLedgerUiRow;
-            if(initial==null||!initial.IsDraft||string.IsNullOrWhiteSpace(initial.EventDateFA)||string.IsNullOrWhiteSpace(initial.EventTime))
-                throw new InvalidOperationException("The first weighbridge ledger row is not prepared for manual entry.");
+            if(initial==null||!initial.IsDraft||string.IsNullOrWhiteSpace(initial.EventDateFA)||string.IsNullOrWhiteSpace(initial.EventTime)||
+                initial.CanAddCustomFields||descriptionColumn==null||descriptionColumn.Visibility!=Visibility.Collapsed)
+                throw new InvalidOperationException("A new weighbridge row must begin with only date, time, operation and counterparty editable until an operation is selected.");
             int draftCount=grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft);
             add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
             if(grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft)!=draftCount+1||
                 !(grid.Items[0] is WeighbridgeLedgerUiRow addedDraft)||!addedDraft.IsDraft)
                 throw new InvalidOperationException("The plus control did not prepend a new ready-to-enter weighbridge row.");
-            addedDraft.OperationDisplay="درآمد";addedDraft.Amount="۲۵۰۰۰";
-            if(!addedDraft.CanEnterAmount||addedDraft.Amount!="۲۵۰۰۰")
-                throw new InvalidOperationException("Income operation must allow an amount in the weighbridge draft.");
-            addedDraft.OperationDisplay="فروش";
-            if(addedDraft.CanEnterAmount||addedDraft.Amount.Length!=0)
-                throw new InvalidOperationException("Changing to a non-income operation must disable and clear the amount.");
-            addedDraft.OperationDisplay="انعام";
-            if(!addedDraft.CanEnterAmount)
-                throw new InvalidOperationException("Tip operation must allow an amount in the weighbridge draft.");
+            addedDraft.OperationDisplay="درآمد";addedDraft.Amount="۲۵۰۰۰";Pump();
+            assertCargoColumnsVisible(false);
+            if(!addedDraft.CanEnterAmount||!addedDraft.CanAddCustomFields||addedDraft.Amount!="۲۵۰۰۰"||amountColumn.Visibility!=Visibility.Visible||productColumn.Visibility!=Visibility.Collapsed||descriptionColumn.Visibility!=Visibility.Visible)
+                throw new InvalidOperationException("Selecting income must immediately reveal the required amount/description fields and enable row-specific extra columns.");
+            addedDraft.OperationDisplay="فروش";Pump();
+            assertCargoColumnsVisible(true);
+            if(addedDraft.CanEnterAmount||addedDraft.Amount.Length!=0||amountColumn.Visibility!=Visibility.Collapsed||productColumn.Visibility!=Visibility.Visible)
+                throw new InvalidOperationException("Changing to a cargo operation must clear the amount and immediately reveal required cargo fields.");
+            addedDraft.OperationDisplay="انعام";Pump();
+            assertCargoColumnsVisible(false);
+            if(!addedDraft.CanEnterAmount||amountColumn.Visibility!=Visibility.Visible||productColumn.Visibility!=Visibility.Collapsed)
+                throw new InvalidOperationException("Tip operation must immediately reveal the amount and hide cargo-only fields.");
             addedDraft.Amount="۵۰۰۰";addedDraft.OperationDisplay="فروش";
             if(addedDraft.CanEnterAmount||addedDraft.Amount.Length!=0)
                 throw new InvalidOperationException("Changing from tip to sale must discard the disallowed amount.");
@@ -434,11 +451,17 @@ namespace MazandashtInvoiceStudio
             if(account==null||product==null)throw new InvalidOperationException("Synthetic ledger smoke needs an existing test account and catalog product.");
             string date=Core.JalaliDate.Format(DateTime.Today),time="23:57:17";
             string basketType=string.IsNullOrWhiteSpace(product.BasketName)?"سبد آزمون دفتر":product.BasketName;
+            const string manualExtraTitle="شناسه محموله آزمایشی";
             addedDraft.EventDateFA=date;addedDraft.EventTime=time;addedDraft.OperationDisplay="فروش";
             addedDraft.AccountCode=account.Code;addedDraft.AccountDisplay=account.Name;addedDraft.ProductGroupDisplay=product.CargoName;
             addedDraft.ProductSubgroupDisplay="زیرگروه آزمایشی";addedDraft.ProductDisplay=product.Name;addedDraft.BasketTypeDisplay=basketType;
             addedDraft.BasketCount="3";addedDraft.ManualTareKg="0.5";
             addedDraft.GrossWeight="100.125";addedDraft.VehiclePlate="۱۲ ب ۳۴۵ ۶۷";addedDraft.Description="ردیف آزمایشی دفتر";
+            addedDraft.SetExtraField("CUSTOM_SMOKE",manualExtraTitle,"بارنامه-آزمون-۱۵");
+            EnsureWeighbridgeExtraFieldColumn(grid,addColumn,manualExtraTitle,"CUSTOM_SMOKE",grid.CellStyle);
+            if(grid.Columns.OfType<DataGridTextColumn>().All(column=>(column.Binding as System.Windows.Data.Binding)?.Path?.Path!="ExtraFieldValues[CUSTOM_SMOKE]")||
+                grid.Columns.IndexOf(addColumn)!=grid.Columns.Count-2)
+                throw new InvalidOperationException("A custom manual-entry field must appear before the separate add-column and row-confirm actions.");
             grid.SelectedItem=addedDraft;Pump();
             costButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
             if(!popup.IsOpen)throw new InvalidOperationException("Transport-cost control did not open its popup.");
@@ -469,11 +492,12 @@ namespace MazandashtInvoiceStudio
             WeighbridgeLedgerRecord stored=ledgerRecords.Single(row=>row.EventDateFA==date&&row.EventTime==time);
             if(ledgerRecords.Where(row=>row.OperationDisplay=="خرید").Any(row=>!string.IsNullOrEmpty(row.CumulativeOutboundWeight)))
                 throw new InvalidOperationException("Inbound purchase rows must not be counted in the cumulative outbound total.");
+            bool hasStoredExtra=stored.ExtraFields.TryGetValue(manualExtraTitle,out string storedExtra);
             if(stored.OperationDisplay!="فروش"||stored.AccountCode!=account.Code||stored.ProductDisplay!=product.Name||
                 stored.ProductGroupDisplay!=product.CargoName||stored.ProductSubgroupDisplay!="زیرگروه آزمایشی"||
                 stored.BasketTypeDisplay!=basketType||stored.BasketCount!="3"||stored.ManualTareKg!="0.5"||
                 stored.GrossWeight!="100.125"||stored.Amount.Length!=0||stored.VehiclePlate!="12 ب 345 67"||
-                stored.TransportCost!="125000"||stored.CumulativeOutboundWeight!="100.125")
+                stored.TransportCost!="125000"||stored.CumulativeOutboundWeight!="100.125"||!hasStoredExtra||storedExtra!="بارنامه-آزمون-۱۵")
                 throw new InvalidOperationException("The synthetic operational ledger did not preserve its reference fields, Iranian plate, transport cost or outbound cumulative weight.");
             using(var connection=Database.Open())using(var command=connection.CreateCommand())
             {
@@ -485,7 +509,8 @@ namespace MazandashtInvoiceStudio
                     var payload=WeighbridgeImportService.ReadStoredPayload(reader.GetString(0),reader.GetString(1));
                     if(payload["WEIGH.VEHICLE_PLATE"]!="12 ب 345 67"||payload["WEIGH.TRANSPORT_COST_IRR"]!="125000"||
                         payload["WEIGH.BASKET_TYPE_DISPLAY"]!=basketType||payload["WEIGH.MANUAL_TARE_KG"]!="0.5"||
-                        payload["WEIGH.AMOUNT_IRR"]!=""||payload["WEIGH.CUMULATIVE_WEIGHT_KG"]!="100.125")
+                        payload["WEIGH.AMOUNT_IRR"]!=""||payload["WEIGH.CUMULATIVE_WEIGHT_KG"]!="100.125"||
+                        payload["EXTRA:"+manualExtraTitle]!="بارنامه-آزمون-۱۵")
                         throw new InvalidOperationException("Manual ledger payload hash or exact plate/cost/cumulative values failed round-trip verification.");
                 }
                 command.CommandText="SELECT COUNT(*) FROM OperationEvents WHERE EventType='WEIGH_MANUAL_CREATE' AND Module='Weighbridge'";

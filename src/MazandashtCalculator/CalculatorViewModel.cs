@@ -41,7 +41,7 @@ namespace MazandashtCalculator
 
         public string Expression { get => expression; private set { if (expression == value) return; expression = value; OnPropertyChanged(); } }
         public string Answer { get => answer; private set { if (answer == value) return; answer = value; OnPropertyChanged(); OnPropertyChanged(nameof(DisplayAnswer)); } }
-        public string DisplayAnswer => PersianDigits(answer);
+        public string DisplayAnswer => answer;
         public string Status { get => status; private set { if (status == value) return; status = value; OnPropertyChanged(); } }
         public CalculatorMode Mode => mode;
         public CalculatorAngleUnit? AngleUnit => angleUnit;
@@ -282,14 +282,6 @@ namespace MazandashtCalculator
         {
             Steps.Clear();
             foreach (CalculationStep step in values ?? Enumerable.Empty<CalculationStep>()) Steps.Add(step);
-        }
-
-        private static string PersianDigits(string value)
-        {
-            var builder = new System.Text.StringBuilder(value == null ? 0 : value.Length);
-            foreach (char character in value ?? "")
-                builder.Append(character >= '0' && character <= '9' ? (char)('۰' + character - '0') : character);
-            return builder.ToString();
         }
 
         private void OnPropertyChanged([CallerMemberName] string propertyName = null)
