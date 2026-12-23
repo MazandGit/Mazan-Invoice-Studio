@@ -237,7 +237,8 @@ namespace MazandashtInvoiceStudio
             for(int index=0;index<rows;index++)sample.Lines.Add(new InvoiceLine {ProductName="تامسون ممتاز · "+(index+1),BasketName="سبد آزمایشی",BasketCount=10,GrossWeight=105.25m,TarePerBasket=.5m,LossPercent=2.75m,Price=24500.5m});
             sample.ApplyRounding();sample.Payments.Add(new Payment {Amount=100000m,PaymentDate=DateTime.Today,TrackingCode="00130"});sample.Payments.Add(new Payment {Method="چک",Amount=50000m,ChequeNumber="00131",DueDate=DateTime.Today.AddDays(30)});
             var document=InvoiceDocument.Printable(sample);string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
-            if(text.Contains("وزن افت")||!text.Contains("اینجانب طرف حساب آزمایشی")||!text.Contains("تخفیف")||!text.Contains("مالیات بر ارزش افزوده"))throw new InvalidOperationException("Print gallery lost required customer disclosures.");
+            string taxDetailLabel=kind=="sale"?"ارزش افزودهٔ محاسباتی":"مالیات بر ارزش افزوده";
+            if(text.Contains("وزن افت")||!text.Contains("اینجانب طرف حساب آزمایشی")||!text.Contains("تخفیف")||!text.Contains(taxDetailLabel))throw new InvalidOperationException("Print gallery lost required customer disclosures.");
             var paginator=((IDocumentPaginatorSource)document).DocumentPaginator;paginator.ComputePageCount();var expected=PrintLayout.Paper();if(Math.Abs(document.PageWidth-expected.Width)>.1||Math.Abs(document.PageHeight-expected.Height)>.1||fit&&paginator.PageCount!=1)throw new InvalidOperationException("Print gallery paper geometry or one-page fitting is incorrect.");
             string key="print-"+kind+"-"+paper+"-"+direction+(fit?"-fit":"");
             for(int page=0;page<paginator.PageCount;page++)
