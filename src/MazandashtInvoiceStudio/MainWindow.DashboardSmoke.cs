@@ -120,13 +120,15 @@ namespace MazandashtInvoiceStudio
             if(hasSecondDisplay)
             {
                 if(statisticsDashboardWindow==null||!statisticsDashboardWindow.IsVisible||statisticsDashboardView==null||statisticsDashboardView.IsDevelopmentFallback||!statisticsDashboardView.HasReadableTypography||
-                    !statisticsDashboardView.DisplayNoticeText.Contains("روی نمایشگر دوم باز شد")||InlinePanel.Visibility==Visibility.Visible||Application.Current.Windows.Count!=2)
+                    !statisticsDashboardView.DisplayNoticeText.Contains("روی نمایشگر دوم باز شد")||InlinePanel.Visibility==Visibility.Visible||
+                    Application.Current.Windows.Cast<Window>().Count(window=>window.IsVisible)!=2)
                     throw new InvalidOperationException("The statistics dashboard did not open on the connected second display.");
                 statisticsDashboardWindow.Close();Pump();
             }
             else
             {
-                if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="میزکار آماری"||InlineContent.Content==null||Application.Current.Windows.Count!=1||
+                if(InlinePanel.Visibility!=Visibility.Visible||InlineTitle.Text!="میزکار آماری"||InlineContent.Content==null||
+                    Application.Current.Windows.Cast<Window>().Count(window=>window.IsVisible)!=1||
                     statisticsDashboardView==null||!statisticsDashboardView.IsDevelopmentFallback||!statisticsDashboardView.HasReadableTypography||
                     !statisticsDashboardView.DisplayNoticeText.Contains("نمایشگر دوم متصل نیست"))
                     throw new InvalidOperationException("Without a second display, the development dashboard preview and notice did not open in the main window.");

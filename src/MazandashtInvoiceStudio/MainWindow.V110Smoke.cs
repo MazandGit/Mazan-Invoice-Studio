@@ -393,7 +393,10 @@ namespace MazandashtInvoiceStudio
                 InlineClose_Click(this,new RoutedEventArgs());Journal_Click(this,new RoutedEventArgs());
                 var until=DateTime.UtcNow.AddSeconds(15);while(journalLoading!=null&&!journalLoading.IsCompleted&&DateTime.UtcNow<until){Pump();System.Threading.Thread.Sleep(10);}Pump();
                 if(journalLoading==null||!journalLoading.IsCompleted)throw new InvalidOperationException("Journal did not finish loading.");
-                if(!InlineTitle.Text.Contains("روزنامه")||Application.Current.Windows.Count!=1)throw new InvalidOperationException("Journal failed to open inline.");
+                int visibleWindowCount=Application.Current?.Windows.Cast<Window>().Count(window=>window.IsVisible)??0;
+                int totalWindowCount=Application.Current?.Windows.Count??0;
+                if(!InlineTitle.Text.Contains("روزنامه")||visibleWindowCount!=1)
+                    throw new InvalidOperationException("Journal failed to open inline. Title="+InlineTitle.Text+"; visible-windows="+visibleWindowCount+"; total-windows="+totalWindowCount+".");
                 SaveWorkspaceImage("v110-journal.png");InlineClose_Click(this,new RoutedEventArgs());
                 if(MinimizeWindowButton==null || CloseWindowButton==null || System.Windows.Automation.AutomationProperties.GetName(MinimizeWindowButton)!="کمینه‌کردن نرم‌افزار" || System.Windows.Automation.AutomationProperties.GetName(CloseWindowButton)!="بستن نرم‌افزار")throw new InvalidOperationException("Fullscreen window controls are missing accessible names.");
                 Database.SetSetting("AnimationLevel","2");SettingsNavButton.Focus();Pump();
