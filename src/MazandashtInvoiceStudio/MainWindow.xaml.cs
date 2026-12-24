@@ -157,7 +157,6 @@ namespace MazandashtInvoiceStudio
             autoFilledDriverPlate = "";
             driverContactEdited = false;
             InvoiceDestinationCityBox.Text = "";
-            editingIssuedInvoice = false;
             RoundingCombo.SelectedIndex = invoice.Options.WeightStep==1?1:invoice.Options.WeightStep==2?2:invoice.Options.WeightStep==5?3:0;
             RoundingDirectionCombo.SelectedIndex=invoice.Options.WeightDirection=="up"?1:invoice.Options.WeightDirection=="down"?2:0;
             StatusText.Text = "پیش‌نویس";
@@ -830,7 +829,6 @@ namespace MazandashtInvoiceStudio
             {
                 ShowInvoiceEditor();
                 invoice = loaded;
-                editingIssuedInvoice = false;
                 invoice.Payments.CollectionChanged -= PaymentsChanged;
                 invoice.Payments.CollectionChanged += PaymentsChanged;
                 foreach(var payment in invoice.Payments){payment.PropertyChanged-=PaymentValueChanged;payment.PropertyChanged+=PaymentValueChanged;}

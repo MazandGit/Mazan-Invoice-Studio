@@ -363,7 +363,7 @@ namespace MazandashtInvoiceStudio
                 if (!(InlineContent.Content is FrameworkElement content))
                     throw new InvalidOperationException("صفحهٔ فعالی برای چاپ وجود ندارد.");
                 FlowDocumentPageViewer activeViewer = ReportPrintDocument.FindActivePageViewer(content);
-                if (activeViewer?.Document != null)
+                if (activeViewer?.Document is FlowDocument activeDocument)
                 {
                     var previewMetadata = activeViewer.Tag as PrintPreviewMetadata;
                     if (previewMetadata != null && !previewMetadata.IsPrintable)
@@ -371,9 +371,9 @@ namespace MazandashtInvoiceStudio
                         UiNotice.Show("این پیش‌نمایش مربوط به پیش‌نویس است؛ پس از صدور فاکتور می‌توانید آن را چاپ کنید.", "چاپ پیش‌نویس مجاز نیست");
                         return;
                     }
-                    bool? landscapeOverride = ReportPrintDocument.TryGetLandscape(activeViewer.Document, out bool reportLandscape)
+                    bool? landscapeOverride = ReportPrintDocument.TryGetLandscape(activeDocument, out bool reportLandscape)
                         ? reportLandscape : (bool?)null;
-                    if (!PrintFlowDocument(activeViewer.Document, "Report " + InlineTitle.Text, landscapeOverride)) return;
+                    if (!PrintFlowDocument(activeDocument, "Report " + InlineTitle.Text, landscapeOverride)) return;
                     previewMetadata?.AfterPrint?.Invoke();
                     UiNotice.Show("سند به صف چاپ ویندوز ارسال شد.", "چاپ صفحهٔ جاری");
                     return;
