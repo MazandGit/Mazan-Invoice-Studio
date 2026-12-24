@@ -50,14 +50,14 @@ namespace MazandashtInvoiceStudio.Services
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = "SELECT DisplayName,Phone,Address,Details,PartyRole FROM ContactDirectory WHERE SourceType='company' AND SourceKey='primary'";
+                    command.CommandText = "SELECT DisplayName,Phone,Email,Address,Details,PartyRole FROM ContactDirectory WHERE SourceType='company' AND SourceKey='primary'";
                     using (var reader = command.ExecuteReader())
                     {
                         Assert(reader.Read() && reader.GetString(0) == issuerName && reader.GetString(1) == issuerPhone &&
-                            reader.GetString(2) == issuerAddress && reader.GetString(4) == "مجموعه" &&
-                            (string.IsNullOrWhiteSpace(issuerSlogan) || reader.GetString(3).Contains("شعار: " + issuerSlogan)) &&
-                            (string.IsNullOrWhiteSpace(issuerDescription) || reader.GetString(3).Contains("معرفی: " + issuerDescription)),
-                            "The issuer's name, phone, address, slogan or short introduction was not synchronized to the contact book.");
+                            reader.GetString(2) == "" && reader.GetString(3) == issuerAddress && reader.GetString(5) == "مجموعه" &&
+                            (string.IsNullOrWhiteSpace(issuerSlogan) || reader.GetString(4).Contains("شعار: " + issuerSlogan)) &&
+                            (string.IsNullOrWhiteSpace(issuerDescription) || reader.GetString(4).Contains("معرفی: " + issuerDescription)),
+                            "The issuer's name, phone, blank optional email, address, slogan or short introduction was not synchronized to the contact book.");
                     }
                 }
                 VehicleDriverService.Save("۱۲ ب ۳۴۵ ۶۷", "رانندهٔ آزمون دفتر", "۰۹۱۲۱۲۳۴۵۶۷");

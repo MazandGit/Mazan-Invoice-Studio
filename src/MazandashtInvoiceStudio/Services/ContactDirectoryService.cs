@@ -60,7 +60,8 @@ WHERE SourceType=@type AND SourceKey=@key";
                 insert.CommandText = @"INSERT INTO ContactDirectory
 (SourceType,SourceKey,DisplayName,Phone,Email,Address,Details,NationalId,PartyRole,UpdatedAt)
 VALUES(@type,@key,@name,@phone,@email,@address,@details,@national,@role,@updated)";
-                AddParameters(insert, sourceType, sourceKey, displayName, phone, email, address, details, nationalId, partyRole, now);
+                AddParameters(insert, sourceType, sourceKey, displayName, phone ?? "", email ?? "", address ?? "",
+                    details ?? "", nationalId ?? "", partyRole ?? "", now);
                 insert.ExecuteNonQuery();
             }
         }
