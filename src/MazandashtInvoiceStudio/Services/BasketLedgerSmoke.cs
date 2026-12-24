@@ -312,6 +312,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             OperationalRegisterUpgrade.Migrate();
             MiscellaneousPurchaseEvidenceUpgrade.Migrate();
             SalesInvoiceNetAmountUpgrade.Migrate();
+            WeighbridgeInvoiceLinkUpgrade.Migrate();
+            ContactBookUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v25 migrations could not recover after the v16 rollback test.");
         }
 
@@ -345,6 +347,10 @@ DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
 DROP TABLE IF EXISTS BasketTransactions;
 DROP TABLE IF EXISTS RegisterColumnAliases;
 DROP TABLE IF EXISTS RegisterColumns;
+DROP INDEX IF EXISTS IX_ContactDirectory_Name;
+DROP INDEX IF EXISTS IX_ContactDirectory_Phone;
+DROP TABLE IF EXISTS ContactDirectory;
+DROP TABLE IF EXISTS VehicleDrivers;
 DELETE FROM SchemaMigrations WHERE Version>=16";
                 command.ExecuteNonQuery();
             }

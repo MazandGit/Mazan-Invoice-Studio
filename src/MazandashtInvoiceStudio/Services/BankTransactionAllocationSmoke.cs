@@ -86,6 +86,10 @@ DROP TABLE BankTransactionAllocations;
 DROP TABLE BankTransactions;
 DROP TABLE IF EXISTS RegisterColumnAliases;
 DROP TABLE IF EXISTS RegisterColumns;
+DROP INDEX IF EXISTS IX_ContactDirectory_Name;
+DROP INDEX IF EXISTS IX_ContactDirectory_Phone;
+DROP TABLE IF EXISTS ContactDirectory;
+DROP TABLE IF EXISTS VehicleDrivers;
 DELETE FROM SchemaMigrations WHERE Version>=13;";
                 command.ExecuteNonQuery();
             }
@@ -143,6 +147,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             OperationalRegisterUpgrade.Migrate();
             MiscellaneousPurchaseEvidenceUpgrade.Migrate();
             SalesInvoiceNetAmountUpgrade.Migrate();
+            WeighbridgeInvoiceLinkUpgrade.Migrate();
+            ContactBookUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated bank smoke database did not reach the current schema.");
         }
 

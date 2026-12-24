@@ -349,6 +349,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic miscellaneous-purchase migration rollback');
             MiscellaneousPurchaseEvidenceUpgrade.Migrate();
             SalesInvoiceNetAmountUpgrade.Migrate();
             OperationalRegisterUpgrade.Migrate();
+            WeighbridgeInvoiceLinkUpgrade.Migrate();
+            ContactBookUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion &&
                 Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeMiscPurchaseLedger-v17-*.db").Length == before + 2,
                 "The v17 migration did not recover with a pre-migration backup after the injected rollback.");
@@ -390,6 +392,10 @@ DROP TABLE IF EXISTS MiscellaneousPurchasePayments;
 DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
 DROP TABLE IF EXISTS RegisterColumnAliases;
 DROP TABLE IF EXISTS RegisterColumns;
+DROP INDEX IF EXISTS IX_ContactDirectory_Name;
+DROP INDEX IF EXISTS IX_ContactDirectory_Phone;
+DROP TABLE IF EXISTS ContactDirectory;
+DROP TABLE IF EXISTS VehicleDrivers;
 DELETE FROM SchemaMigrations WHERE Version>=17";
                 command.ExecuteNonQuery();
             }
