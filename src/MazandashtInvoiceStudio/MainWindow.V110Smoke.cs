@@ -143,7 +143,8 @@ namespace MazandashtInvoiceStudio
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
                 App.SetSmokeProgress("v1.1: duplicate merge validation returned; checking resolved preview");
                 var resolvedPlan=weighbridgeGrid.Tag as WeighbridgeImportPlan;
-                if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||!stageWeighbridge.IsEnabled)
+                if(resolvedPlan==null||resolvedPlan.HasErrors||resolvedPlan.MergedRows!=1||resolvedPlan.ValidRows!=1||!resolvedPlan.CanCommit||
+                    resolvedPlan.PersistenceOperations.Count!=1||!stageWeighbridge.IsEnabled)
                 {
                     string details=resolvedPlan==null?"plan missing":
                         "HasErrors="+resolvedPlan.HasErrors+"; ValidRows="+resolvedPlan.ValidRows+"; ErrorRows="+resolvedPlan.ErrorRows+
@@ -154,6 +155,7 @@ namespace MazandashtInvoiceStudio
                         "; Rows="+string.Join(" | ",resolvedPlan.Preview.Rows.Cast<System.Data.DataRow>().Select(row=>Convert.ToString(row[WeighbridgeImportWizard.StatusColumn])+": "+Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])));
                     throw new InvalidOperationException("Weighbridge duplicate merge did not validate or enable staging in the reviewed import queue. "+details);
                 }
+                string stagedImportRecordId=resolvedPlan.PersistenceOperations[0].RecordId;
                 stageWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
                 if(importTop.Children.OfType<ListBox>().SingleOrDefault(list=>list.Name=="WeighbridgeImportStagedSheets")?.Items.Count!=1)
                     throw new InvalidOperationException("A validated weighbridge sheet could not be staged in the multi-sheet queue.");
@@ -178,23 +180,33 @@ namespace MazandashtInvoiceStudio
                     {command.CommandText="SELECT COUNT(*) FROM "+table;return Convert.ToInt64(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);}
                 };
                 long invoicesBefore=countRows("Invoices"),invoiceLinesBefore=countRows("InvoiceLines"),paymentsBefore=countRows("Payments"),accountsBefore=countRows("Customers"),financeKeysBefore=countRows("FinancialImportKeys"),invoiceHistoryBefore=countRows("InvoiceHistory");
+                long weighbridgeRowsBefore=countRows("WeighbridgeRows"),operationEventsBefore=countRows("OperationEvents"),operationEventIdBefore;
+                using(var connection=Database.Open())using(var command=connection.CreateCommand())
+                {command.CommandText="SELECT COALESCE(MAX(EventID),0) FROM OperationEvents";operationEventIdBefore=Convert.ToInt64(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);}
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {command.CommandText=@"CREATE TRIGGER FailWeighbridgeEvent BEFORE INSERT ON OperationEvents WHEN NEW.Module='Weighbridge' BEGIN SELECT RAISE(ABORT,'weighbridge atomicity fixture'); END";command.ExecuteNonQuery();}
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
                 var stagedQueue=importTop.Children.OfType<ListBox>().SingleOrDefault(list=>list.Name=="WeighbridgeImportStagedSheets");
-                if(countRows("WeighbridgeRows")!=0||countRows("OperationEvents")!=0||stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
-                    throw new InvalidOperationException("A failed event_log write did not roll back the associated weighbridge row or keep the staged sheet ready for retry.");
+                long rowsAfterFailedCommit=countRows("WeighbridgeRows"),eventsAfterFailedCommit=countRows("OperationEvents");
+                int stagedCountAfterFailure=stagedQueue?.Items.Count??-1;
+                string failedCommitStatus=string.Join(" | ",importTop.Children.OfType<TextBlock>().Select(text=>text.Text));
+                if(rowsAfterFailedCommit!=weighbridgeRowsBefore||eventsAfterFailedCommit!=operationEventsBefore||stagedCountAfterFailure!=1||!commitWeighbridge.IsEnabled)
+                    throw new InvalidOperationException("A failed event_log write did not roll back the associated weighbridge row or keep the staged sheet ready for retry. Rows="+
+                        weighbridgeRowsBefore+"->"+rowsAfterFailedCommit+"; OperationEvents="+operationEventsBefore+"->"+eventsAfterFailedCommit+
+                        "; Staged="+stagedCountAfterFailure+"; CommitEnabled="+commitWeighbridge.IsEnabled+"; ImportEnabled="+weighbridgeImport.IsEnabled+
+                        "; Message="+failedCommitStatus);
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {command.CommandText="DROP TRIGGER FailWeighbridgeEvent";command.ExecuteNonQuery();}
                 validateWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsHitTestVisible);Pump();
-                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan retryPlan)||!retryPlan.CanCommit||!commitWeighbridge.IsEnabled)
+                if(!(weighbridgeGrid.Tag is WeighbridgeImportPlan retryPlan)||!retryPlan.CanCommit||!commitWeighbridge.IsEnabled||retryPlan.PersistenceOperations.Count!=1)
                     throw new InvalidOperationException("The valid weighbridge import could not be retried after a rolled-back event write.");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(commitWeighbridge.IsEnabled||countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=1)
+                if(commitWeighbridge.IsEnabled||countRows("WeighbridgeRows")!=weighbridgeRowsBefore+1||countRows("OperationEvents")!=operationEventsBefore+1)
                     throw new InvalidOperationException("Weighbridge row and operation history were not committed together.");
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT GrossWeightExact,BasketCountExact,WorkflowStatus,InvoiceUid,PayloadJson,PayloadHash FROM WeighbridgeRows";
+                    command.CommandText="SELECT GrossWeightExact,BasketCountExact,WorkflowStatus,InvoiceUid,PayloadJson,PayloadHash FROM WeighbridgeRows WHERE RecordID=@record";
+                    command.Parameters.AddWithValue("@record",stagedImportRecordId);
                     using(var rowReader=command.ExecuteReader())
                     {
                         if(!rowReader.Read()||rowReader.GetString(0)!="100.125001"||rowReader.GetString(1)!="3"||rowReader.GetString(2)!="محاسبه نشده"||!rowReader.IsDBNull(3)||rowReader.GetString(5).Length!=64)
@@ -203,7 +215,9 @@ namespace MazandashtInvoiceStudio
                         if(!storedPayload.ContainsKey("EXTRA:Driver")||storedPayload["EXTRA:Driver"]!="راننده ب")
                             throw new InvalidOperationException("The original unknown weighbridge column was not persisted exactly.");
                     }
-                    command.CommandText="SELECT EventType,Module,BeforeHash,AfterHash FROM OperationEvents";
+                    command.Parameters.Clear();
+                    command.CommandText="SELECT EventType,Module,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID LIMIT 1";
+                    command.Parameters.AddWithValue("@before",operationEventIdBefore);
                     using(var createEventReader=command.ExecuteReader())
                         if(!createEventReader.Read()||createEventReader.GetString(0)!="WEIGH_IMPORT_CREATE"||createEventReader.GetString(1)!="Weighbridge"||!createEventReader.IsDBNull(2)||createEventReader.IsDBNull(3))
                             throw new InvalidOperationException("Weighbridge event_log record or before/after hashes were not saved.");
@@ -235,16 +249,19 @@ namespace MazandashtInvoiceStudio
                 if(stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
                     throw new InvalidOperationException("Validated database merge was not added to the commit queue.");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=2)
+                if(countRows("WeighbridgeRows")!=weighbridgeRowsBefore+1||countRows("OperationEvents")!=operationEventsBefore+2)
                     throw new InvalidOperationException("Database merge created a second weighbridge record or failed to log the merge.");
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT PayloadJson FROM WeighbridgeRows";
+                    command.CommandText="SELECT PayloadJson FROM WeighbridgeRows WHERE RecordID=@record";
+                    command.Parameters.AddWithValue("@record",stagedImportRecordId);
                     string payloadJson=Convert.ToString(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);
                     var payload=ReadWeighbridgePayload(payloadJson);
                     if(!payload.ContainsKey("EXTRA:Carrier")||payload["EXTRA:Carrier"]!="باربری الف"||!payload.ContainsKey("EXTRA:Driver"))
                         throw new InvalidOperationException("Database merge did not add the new extra field while retaining the stored extra field.");
-                    command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID";
+                    command.Parameters.Clear();
+                    command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID";
+                    command.Parameters.AddWithValue("@before",operationEventIdBefore);
                     using(var mergeEventReader=command.ExecuteReader())
                     {
                         if(!mergeEventReader.Read()||mergeEventReader.GetString(0)!="WEIGH_IMPORT_CREATE"||!mergeEventReader.IsDBNull(1)||mergeEventReader.IsDBNull(2)||
@@ -274,16 +291,19 @@ namespace MazandashtInvoiceStudio
                 if(stagedQueue?.Items.Count!=1||!commitWeighbridge.IsEnabled)
                     throw new InvalidOperationException("Validated database replacement was not added to the commit queue.");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=3)
+                if(countRows("WeighbridgeRows")!=weighbridgeRowsBefore+1||countRows("OperationEvents")!=operationEventsBefore+3)
                     throw new InvalidOperationException("Database replacement created a duplicate or failed to record an operation event.");
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT PayloadJson FROM WeighbridgeRows";
+                    command.CommandText="SELECT PayloadJson FROM WeighbridgeRows WHERE RecordID=@record";
+                    command.Parameters.AddWithValue("@record",stagedImportRecordId);
                     string payloadJson=Convert.ToString(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);
                     var payload=ReadWeighbridgePayload(payloadJson);
                     if(payload["WEIGH.DESCRIPTION"]!="شرح جایگزینی صریح"||payload["EXTRA:Carrier"]!="باربری ب"||payload.ContainsKey("EXTRA:Driver"))
                         throw new InvalidOperationException("Explicit replacement did not replace the complete imported payload.");
-                    command.CommandText="SELECT EventType,Warning,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID DESC LIMIT 1";
+                    command.Parameters.Clear();
+                    command.CommandText="SELECT EventType,Warning,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID DESC LIMIT 1";
+                    command.Parameters.AddWithValue("@before",operationEventIdBefore);
                     using(var replaceEventReader=command.ExecuteReader())
                         if(!replaceEventReader.Read()||replaceEventReader.GetString(0)!="WEIGH_IMPORT_REPLACE"||replaceEventReader.IsDBNull(1)||replaceEventReader.GetString(1).Length==0||replaceEventReader.IsDBNull(2)||replaceEventReader.IsDBNull(3)||replaceEventReader.GetString(2)==replaceEventReader.GetString(3))
                             throw new InvalidOperationException("Database replacement event or warning was not preserved.");
@@ -303,11 +323,12 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Validated duplicate rejection was not added to the commit queue.");
                 SaveWorkspaceImage("v140-weighbridge-import-preview.png");
                 commitWeighbridge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));WaitForImport(()=>weighbridgeImport.IsEnabled);Pump();
-                if(countRows("WeighbridgeRows")!=1||countRows("OperationEvents")!=4)
+                if(countRows("WeighbridgeRows")!=weighbridgeRowsBefore+1||countRows("OperationEvents")!=operationEventsBefore+4)
                     throw new InvalidOperationException("Rejecting a stored duplicate changed the weighbridge row or failed to log the user choice.");
                 using(var connection=Database.Open())using(var command=connection.CreateCommand())
                 {
-                    command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents ORDER BY EventID DESC LIMIT 1";
+                    command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID DESC LIMIT 1";
+                    command.Parameters.AddWithValue("@before",operationEventIdBefore);
                     using(var rejectEventReader=command.ExecuteReader())
                         if(!rejectEventReader.Read()||rejectEventReader.GetString(0)!="WEIGH_IMPORT_REJECT"||rejectEventReader.IsDBNull(1)||rejectEventReader.IsDBNull(2)||rejectEventReader.GetString(1)!=rejectEventReader.GetString(2))
                             throw new InvalidOperationException("Rejected duplicate did not preserve an unchanged before/after hash.");
