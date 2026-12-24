@@ -66,6 +66,40 @@ namespace MazandashtInvoiceStudio
             EmployeeStatusText.Text = "کارمند منتخب: " + employee.EmployeeCode + " · " + employee.FullName;
         }
 
+        private void EmployeeContact_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (!canManage || selectedEmployeeId > 0) return;
+            string fullName = ((EmployeeFirstNameBox?.Text ?? "").Trim() + " " + (EmployeeLastNameBox?.Text ?? "").Trim()).Trim();
+            if (string.IsNullOrWhiteSpace(fullName) && string.IsNullOrWhiteSpace(EmployeeMobileBox?.Text)) return;
+            try
+            {
+                ContactDirectoryRecord match = ContactDirectoryService.FindByPhoneOrName(fullName, EmployeeMobileBox?.Text);
+                if (match == null) return;
+                if (string.Equals(match.SourceType, "employee", StringComparison.Ordinal))
+                {
+                    EmployeeRecord existing = EmployeesGrid.Items.OfType<EmployeeRecord>()
+                        .FirstOrDefault(item => string.Equals(item.EmployeeCode, match.SourceKey, StringComparison.Ordinal));
+                    if (existing != null)
+                    {
+                        EmployeesGrid.SelectedItem = existing;
+                        EmployeeStatusText.Text = "اطلاعات کارمند «" + existing.EmployeeCode + "» از دفتر مخاطبین بازیابی شد.";
+                        return;
+                    }
+                }
+                string[] nameParts = (match.DisplayName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (string.IsNullOrWhiteSpace(EmployeeFirstNameBox.Text) && nameParts.Length > 1)
+                    EmployeeFirstNameBox.Text = string.Join(" ", nameParts.Take(nameParts.Length - 1));
+                if (string.IsNullOrWhiteSpace(EmployeeLastNameBox.Text) && nameParts.Length > 0)
+                    EmployeeLastNameBox.Text = nameParts[nameParts.Length - 1];
+                if (string.IsNullOrWhiteSpace(EmployeeMobileBox.Text)) EmployeeMobileBox.Text = match.Phone;
+                EmployeeStatusText.Text = "اطلاعات تماس «" + match.DisplayName + "» از دفتر بازیابی شد؛ فیلدها را بازبینی کنید.";
+            }
+            catch (Exception ex)
+            {
+                EmployeeStatusText.Text = "بازیابی اطلاعات تماس انجام نشد: " + ex.Message;
+            }
+        }
+
         private void SaveEmployee_Click(object sender, RoutedEventArgs e)
         {
             if (!canManage) return;

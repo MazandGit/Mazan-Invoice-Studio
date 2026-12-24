@@ -12,7 +12,18 @@ namespace MazandashtInvoiceStudio
     {
         private void Settlement_Click(object sender,RoutedEventArgs args)
         {
-            if(invoice.Status=="پیش‌نویس") { PaymentsExpander.IsExpanded=true; PaymentsGrid.Focus(); return; }
+            if (invoice == null) return;
+            if (!UserSecurityService.HasPermission(AppPermission.ManagePayments))
+            {
+                UiNotice.Show("مجوز مدیریت پرداخت‌ها برای ثبت یا اصلاح تسویه لازم است.", "دسترسی محدود");
+                return;
+            }
+            if(invoice.Status=="پیش‌نویس")
+            {
+                if (!CanEditInvoice()) return;
+                PaymentsExpander.IsExpanded=true; PaymentsGrid.Focus(); return;
+            }
+            if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices)) return;
             try
             {
                 var session=PaymentSettlementService.Load(invoice.Uid);

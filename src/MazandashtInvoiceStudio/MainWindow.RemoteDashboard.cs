@@ -79,6 +79,7 @@ namespace MazandashtInvoiceStudio
                 Height = 38, Padding = new Thickness(9, 5, 9, 5), FlowDirection = FlowDirection.LeftToRight,
                 VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 5, Margin = new Thickness(0, 0, 12, 0)
             };
+            NumericSpinner.Configure(portInput, 1m, RemoteDashboardHost.MinimumPort, RemoteDashboardHost.MaximumPort);
             Grid.SetColumn(portInput, 1); portRow.Children.Add(portInput);
             var portHint = new TextBlock { Text = "49152–65535", FontSize = 11, Foreground = RemoteBrush("#52665A"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(portHint, 2); portRow.Children.Add(portHint);

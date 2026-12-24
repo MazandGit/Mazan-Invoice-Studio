@@ -32,9 +32,9 @@
                             <UniformGrid Columns="5">
                                 <StackPanel Margin="4"><TextBlock Text="گروه کاری *"/><ComboBox x:Name="EmployeeLedgerWorkGroupCombo" DisplayMemberPath="DisplayLabel"/></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="تاریخ کارکرد شمسی *"/><TextBox x:Name="EmployeeLedgerWorkDateBox" FlowDirection="LeftToRight" ToolTip="نمونه: ۱۴۰۵/۰۹/۰۱"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="نفرروز مرد"/><TextBox x:Name="EmployeeLedgerMaleDaysBox" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="نفرروز زن"/><TextBox x:Name="EmployeeLedgerFemaleDaysBox" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="ساعت اضافه‌کاری"/><TextBox x:Name="EmployeeLedgerOvertimeBox" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="نفرروز مرد"/><TextBox x:Name="EmployeeLedgerMaleDaysBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="0.1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="نفرروز زن"/><TextBox x:Name="EmployeeLedgerFemaleDaysBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="0.1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="ساعت اضافه‌کاری"/><TextBox x:Name="EmployeeLedgerOvertimeBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="0.1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
                             </UniformGrid>
                             <StackPanel Margin="4,2"><TextBlock Text="شرح کارکرد"/><TextBox x:Name="EmployeeLedgerWorkNotesBox" MaxLength="1000"/></StackPanel>
                             <WrapPanel Margin="2,3,0,0">
@@ -70,9 +70,9 @@
                             <UniformGrid Columns="4">
                                 <StackPanel Margin="4"><TextBlock Text="نام گروه *"/><TextBox x:Name="EmployeeLedgerGroupNameBox" MaxLength="120"/></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="سرپرست *"/><ComboBox x:Name="EmployeeLedgerGroupForemanCombo" DisplayMemberPath="Label"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="نرخ نفرروز مرد"/><TextBox x:Name="EmployeeLedgerMaleDayRateBox" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="نرخ نفرروز زن"/><TextBox x:Name="EmployeeLedgerFemaleDayRateBox" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="نرخ ساعتی اضافه‌کاری"/><TextBox x:Name="EmployeeLedgerOvertimeRateBox" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="نرخ نفرروز مرد"/><TextBox x:Name="EmployeeLedgerMaleDayRateBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="نرخ نفرروز زن"/><TextBox x:Name="EmployeeLedgerFemaleDayRateBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="نرخ ساعتی اضافه‌کاری"/><TextBox x:Name="EmployeeLedgerOvertimeRateBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="۰"/></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="واحد پول"/><ComboBox x:Name="EmployeeLedgerGroupCurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="وضعیت"/><ComboBox x:Name="EmployeeLedgerGroupActiveCombo"><ComboBoxItem Content="فعال"/><ComboBoxItem Content="غیرفعال"/></ComboBox></StackPanel>
                             </UniformGrid>
@@ -105,7 +105,7 @@
                             <UniformGrid Columns="4">
                                 <StackPanel Margin="4"><TextBlock Text="سرپرست *"/><ComboBox x:Name="EmployeeLedgerPaymentEmployeeCombo" DisplayMemberPath="Label"/></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="تاریخ پرداخت شمسی *"/><TextBox x:Name="EmployeeLedgerPaymentDateBox" FlowDirection="LeftToRight" ToolTip="نمونه: ۱۴۰۵/۰۹/۰۱"/></StackPanel>
-                                <StackPanel Margin="4"><TextBlock Text="مبلغ *"/><TextBox x:Name="EmployeeLedgerPaymentAmountBox" FlowDirection="LeftToRight"/></StackPanel>
+                                <StackPanel Margin="4"><TextBlock Text="مبلغ *"/><TextBox x:Name="EmployeeLedgerPaymentAmountBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight"/></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="واحد پول"/><ComboBox x:Name="EmployeeLedgerPaymentCurrencyCombo"><ComboBoxItem Content="تومان"/><ComboBoxItem Content="ریال"/></ComboBox></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="روش پرداخت"/><ComboBox x:Name="EmployeeLedgerPaymentMethodCombo" IsEditable="True"><ComboBoxItem Content="نقدی"/><ComboBoxItem Content="انتقال بانکی"/><ComboBoxItem Content="چک"/><ComboBoxItem Content="کارتخوان"/><ComboBoxItem Content="تهاتر"/><ComboBoxItem Content="سایر"/></ComboBox></StackPanel>
                                 <StackPanel Margin="4"><TextBlock Text="وضعیت تأیید"/><ComboBox x:Name="EmployeeLedgerPaymentStateCombo"><ComboBoxItem Content="قطعی"/><ComboBoxItem Content="در انتظار"/></ComboBox></StackPanel>

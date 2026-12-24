@@ -27,6 +27,11 @@ namespace MazandashtInvoiceStudio
         private void OpenPaymentEvidenceEditor(Payment payment)
         {
             if (payment == null) return;
+            if (!UserSecurityService.HasPermission(AppPermission.ManagePayments))
+            {
+                UiNotice.Show("مجوز مدیریت پرداخت‌ها برای تغییر یا مشاهدهٔ تصویر رسید لازم است.", "عدم دسترسی");
+                return;
+            }
             try
             {
                 if (string.IsNullOrWhiteSpace(payment.EvidenceKey)) payment.EvidenceKey = Guid.NewGuid().ToString("N");

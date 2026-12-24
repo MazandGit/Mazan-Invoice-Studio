@@ -11,7 +11,6 @@ namespace MazandashtInvoiceStudio
     {
         private void ConfigureMenuPermissions()
         {
-            InvoiceToolsPopup.PlacementTarget = ClockWidget;
             bool canEditInvoices = UserSecurityService.HasPermission(AppPermission.EditInvoices);
             NewSaleInvoiceMenuItem.Visibility = canEditInvoices ? Visibility.Visible : Visibility.Collapsed;
             NewPurchaseInvoiceMenuItem.Visibility = canEditInvoices ? Visibility.Visible : Visibility.Collapsed;
@@ -165,65 +164,53 @@ namespace MazandashtInvoiceStudio
 
         private void SetInvoiceToolsAvailable(bool available)
         {
-            if (InvoiceToolsPopup != null) InvoiceToolsPopup.IsOpen = false;
-            if (InvoiceControls != null) InvoiceControls.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            if (!available) CloseInvoiceTools_Click(this, new RoutedEventArgs());
             if (InvoiceOperationsMenu != null) InvoiceOperationsMenu.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
             if (CurrentInvoiceMenuItem != null) CurrentInvoiceMenuItem.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
             if (InvoiceToolsMenuItem != null) InvoiceToolsMenuItem.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
             if (InvoiceToolsToggleButton != null)
             {
                 InvoiceToolsToggleButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-                InvoiceToolsToggleButton.Content = "بازکردن ابزار فاکتور";
+                if (!available) InvoiceToolsToggleButton.Content = "بازکردن ابزار فاکتور";
             }
             if (InvoiceToolsHintText != null) InvoiceToolsHintText.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            if (InvoiceControls != null)
+            {
+                InvoiceControls.Visibility = Visibility.Collapsed;
+                InvoiceControls.MaxHeight = Math.Max(260, Math.Min(520, ActualHeight - 170));
+            }
+            if (available && InvoiceToolsToggleButton != null)
+                InvoiceToolsToggleButton.Content = "بازکردن ابزار فاکتور";
         }
 
         private void CloseInvoiceTools_Click(object sender, RoutedEventArgs e)
         {
-            if (InvoiceToolsPopup != null) InvoiceToolsPopup.IsOpen = false;
+            if (InvoiceControls != null) InvoiceControls.Visibility = Visibility.Collapsed;
             if (InvoiceToolsToggleButton != null) InvoiceToolsToggleButton.Content = "بازکردن ابزار فاکتور";
         }
 
         private void InvoiceToolsToggle_Click(object sender, RoutedEventArgs e)
         {
-            if (InvoiceToolsPopup.IsOpen)
+            if (InvoiceControls.Visibility == Visibility.Visible)
             {
                 CloseInvoiceTools_Click(sender, e);
                 return;
             }
-            if (InvoiceControls.Visibility != Visibility.Visible)
+            if (InvoiceScroll.Visibility != Visibility.Visible || InvoiceToolsToggleButton.Visibility != Visibility.Visible)
             {
                 UiNotice.Show("ابزارهای فی، افت، گردکردن و هزینه فقط هنگام ویرایش فاکتور در دسترس‌اند.", "ابزار فاکتور");
                 return;
             }
             if (!InvoiceControls.IsEnabled)
             {
-                UiNotice.Show("فاکتور صادرشده فقط برای بازبینی است؛ ابزارهای محاسبه روی پیش‌نویس قابل‌ویرایش باز می‌شوند.", "فاکتور فقط‌خواندنی");
+                UiNotice.Show("برای استفاده از ابزارهای محاسبه، فاکتور باید در حالت ویرایش و با دسترسی مجاز باشد.", "فاکتور فقط‌خواندنی");
                 return;
             }
 
-            double headerHeight = WorkspaceRoot.RowDefinitions[0].ActualHeight;
-            Point clockOrigin = ClockWidget.TransformToAncestor(WorkspaceRoot).Transform(new Point(0, 0));
-            double preferredTop = clockOrigin.Y + ClockWidget.ActualHeight + 8;
-            double availableHeight = Math.Max(260, ActualHeight - preferredTop - 12);
-            double panelHeight = Math.Max(260, Math.Min(720, availableHeight));
-            InvoiceControls.Height = panelHeight;
-            InvoiceControls.MaxHeight = panelHeight;
-            InvoiceToolsPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
-            {
-                Point currentClockOrigin = ClockWidget.TransformToAncestor(WorkspaceRoot).Transform(new Point(0, 0));
-                double belowClock = currentClockOrigin.Y + ClockWidget.ActualHeight + 8;
-                double visibleTop = Math.Max(headerHeight + 10, Math.Min(belowClock, ActualHeight - popupSize.Height - 12));
-                double verticalOffset = visibleTop - currentClockOrigin.Y;
-                return new[]
-                {
-                    new CustomPopupPlacement(new Point(0, verticalOffset), PopupPrimaryAxis.Vertical),
-                    new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, verticalOffset), PopupPrimaryAxis.Vertical)
-                };
-            };
             InvoiceControls.Visibility = Visibility.Visible;
-            InvoiceToolsPopup.IsOpen = true;
             InvoiceToolsToggleButton.Content = "پنهان‌کردن ابزار فاکتور";
+            WorkspaceUtilities.UpdateLayout();
+            InvoiceControls.BringIntoView();
         }
     }
 }

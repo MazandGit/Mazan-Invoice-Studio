@@ -12,6 +12,12 @@ namespace MazandashtInvoiceStudio
     {
         private int selectedCustomerId;
         private string legacyName;
+        private string matchedLookupName = "";
+        private string matchedLookupPhone = "";
+        private Models.Customer matchedAccount;
+        private Services.ContactDirectoryRecord matchedDirectoryContact;
+        private bool restoringAccountContact;
+        private bool accountContactConflict;
 
         public CustomerManagerWindow()
         {
@@ -48,6 +54,8 @@ namespace MazandashtInvoiceStudio
         {
             try
             {
+                AccountContact_LostFocus(this, new RoutedEventArgs());
+                if (accountContactConflict) throw new ArgumentException(ErrorText.Text);
                 Services.AccountService.Save(NameBox.Text,LastNameBox.Text,PhoneBox.Text,NationalBox.Text,selectedCustomerId,
                     Convert.ToString((RoleCombo.SelectedItem as ComboBoxItem)?.Content??"هر دو"),AddressBox.Text,DetailsBox.Text,legacyName,EmailBox.Text);
                 NewForm();Refresh();
@@ -60,21 +68,199 @@ namespace MazandashtInvoiceStudio
             var row = GridCustomers.SelectedItem as DataRowView;
             if (row == null) return;
 
-            selectedCustomerId = Convert.ToInt32(row["Id"], CultureInfo.InvariantCulture);
-            CodeBox.Text = Convert.ToString(row["کد"]);
-            legacyName=Convert.ToString(row["نام"]);
-            NameBox.Text=Convert.ToString(row["FirstName"]);LastNameBox.Text=Convert.ToString(row["LastName"]);
-            NationalBox.Text=Convert.ToString(row["کد ملی"]);AddressBox.Text=Convert.ToString(row["نشانی"]);
-            LegacyNameText.Text=string.IsNullOrEmpty(NameBox.Text)?"نام قبلی: "+legacyName+" · برای حفظ آن، نام و نام خانوادگی را خالی بگذارید.":"";ErrorText.Text="";
-            PhoneBox.Text = Convert.ToString(row["موبایل"]);
-            EmailBox.Text = Convert.ToString(row["ایمیل"]);
-            foreach(ComboBoxItem item in RoleCombo.Items)if(Convert.ToString(item.Content)==Convert.ToString(row["نوع حساب"]))RoleCombo.SelectedItem=item;
-            DetailsBox.Text=Convert.ToString(row["مشخصات تکمیلی"]);
+            restoringAccountContact = true;
+            try
+            {
+                selectedCustomerId = Convert.ToInt32(row["Id"], CultureInfo.InvariantCulture);
+                CodeBox.Text = Convert.ToString(row["کد"]);
+                legacyName = Convert.ToString(row["نام"]);
+                NameBox.Text = Convert.ToString(row["FirstName"]);
+                LastNameBox.Text = Convert.ToString(row["LastName"]);
+                NationalBox.Text = Convert.ToString(row["کد ملی"]);
+                AddressBox.Text = Convert.ToString(row["نشانی"]);
+                PhoneBox.Text = Convert.ToString(row["موبایل"]);
+                EmailBox.Text = Convert.ToString(row["ایمیل"]);
+                foreach (ComboBoxItem item in RoleCombo.Items)
+                    if (Convert.ToString(item.Content) == Convert.ToString(row["نوع حساب"])) RoleCombo.SelectedItem = item;
+                DetailsBox.Text = Convert.ToString(row["مشخصات تکمیلی"]);
+                matchedDirectoryContact = null;
+                matchedAccount = new Models.Customer
+                {
+                    Id = selectedCustomerId, Code = CodeBox.Text, Name = legacyName, FirstName = NameBox.Text,
+                    LastName = LastNameBox.Text, Phone = PhoneBox.Text, NationalId = NationalBox.Text,
+                    Email = EmailBox.Text, Address = AddressBox.Text, Details = DetailsBox.Text,
+                    PartyRole = Convert.ToString((RoleCombo.SelectedItem as ComboBoxItem)?.Content)
+                };
+                accountContactConflict = false;
+                LegacyNameText.Text = string.IsNullOrEmpty(NameBox.Text)
+                    ? "نام قبلی: " + legacyName + " · برای حفظ آن، نام و نام خانوادگی را خالی بگذارید."
+                    : "";
+                ErrorText.Text = "";
+            }
+            finally { restoringAccountContact = false; }
+            RememberLookupIdentity();
+        }
+
+        private void AccountContact_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (restoringAccountContact) return;
+            string name = CurrentAccountName();
+            string phone = PhoneBox?.Text ?? "";
+            if (selectedCustomerId > 0 || matchedDirectoryContact != null)
+            {
+                if (string.Equals(name, matchedLookupName, StringComparison.OrdinalIgnoreCase) &&
+                    Services.AccountService.PhonesEqual(phone, matchedLookupPhone)) return;
+                ClearSelectedAccountMatch();
+            }
+            accountContactConflict = false;
+            ErrorText.Text = "";
+            if (string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(name))
+            {
+                ClearSelectedAccountMatch();
+                return;
+            }
+            try
+            {
+                Models.Customer match = Services.AccountService.FindByPhoneOrName(name, phone);
+                if (match != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(name) &&
+                        !string.Equals(name, match.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        accountContactConflict = true;
+                        ErrorText.Text = "این شماره در دفتر برای «" + match.Name + "» ثبت شده است؛ نام و شماره را با هم بازبینی کنید.";
+                        return;
+                    }
+                    RestoreAccountMatch(match, phone);
+                    return;
+                }
+
+                Services.ContactDirectoryRecord contact = Services.ContactDirectoryService.FindByPhoneOrName(name, phone);
+                if (contact == null)
+                {
+                    ClearSelectedAccountMatch();
+                    LegacyNameText.Text = "";
+                    return;
+                }
+                if (string.Equals(contact.SourceType, "account", StringComparison.Ordinal) ||
+                    (!string.IsNullOrWhiteSpace(name) &&
+                     !string.Equals(name, contact.DisplayName, StringComparison.OrdinalIgnoreCase) &&
+                     !contact.DisplayName.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)))
+                {
+                    accountContactConflict = true;
+                    ErrorText.Text = "این شماره یا نام در دفتر برای «" + contact.DisplayName + "» ثبت شده است؛ نام و شماره را با هم بازبینی کنید.";
+                    return;
+                }
+                restoringAccountContact = true;
+                try
+                {
+                    selectedCustomerId = 0;
+                    legacyName = null;
+                    matchedAccount = null;
+                    matchedDirectoryContact = contact;
+                    CodeBox.Text = "پس از ثبت، خودکار اختصاص می‌یابد";
+                    string[] parts = (contact.DisplayName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    NameBox.Text = parts.Length > 1 ? string.Join(" ", parts.Take(parts.Length - 1)) : contact.DisplayName ?? "";
+                    LastNameBox.Text = parts.Length > 1 ? parts[parts.Length - 1] : "";
+                    if (string.IsNullOrWhiteSpace(phone) || Services.AccountService.PhonesEqual(phone, contact.Phone))
+                        PhoneBox.Text = contact.Phone ?? "";
+                    SetFieldIfBlank(NationalBox, contact.NationalId);
+                    SetFieldIfBlank(EmailBox, contact.Email);
+                    SetFieldIfBlank(AddressBox, contact.Address);
+                    SetFieldIfBlank(DetailsBox, contact.Details);
+                    RememberLookupIdentity();
+                    LegacyNameText.Text = "اطلاعات مخاطب «" + contact.DisplayName + "» از دفتر بازیابی شد؛ این مخاطب هنوز حساب خرید/فروش نیست.";
+                }
+                finally { restoringAccountContact = false; }
+            }
+            catch (Exception ex)
+            {
+                ClearSelectedAccountMatch();
+                accountContactConflict = true;
+                ErrorText.Text = "بازیابی مخاطب انجام نشد: " + ex.Message;
+            }
+        }
+
+        private void RestoreAccountMatch(Models.Customer match, string enteredPhone)
+        {
+            restoringAccountContact = true;
+            try
+            {
+                selectedCustomerId = match.Id;
+                legacyName = match.Name;
+                matchedAccount = match;
+                matchedDirectoryContact = null;
+                CodeBox.Text = match.Code;
+                NameBox.Text = match.FirstName ?? "";
+                LastNameBox.Text = match.LastName ?? "";
+                if (string.IsNullOrWhiteSpace(enteredPhone) || Services.AccountService.PhonesEqual(enteredPhone, match.Phone))
+                    PhoneBox.Text = match.Phone ?? "";
+                SetFieldIfBlank(NationalBox, match.NationalId);
+                SetFieldIfBlank(EmailBox, match.Email);
+                SetFieldIfBlank(AddressBox, match.Address);
+                SetFieldIfBlank(DetailsBox, match.Details);
+                foreach (ComboBoxItem item in RoleCombo.Items)
+                    if (string.Equals(Convert.ToString(item.Content), match.PartyRole, StringComparison.Ordinal))
+                        RoleCombo.SelectedItem = item;
+                LegacyNameText.Text = string.IsNullOrWhiteSpace(NameBox.Text) && string.IsNullOrWhiteSpace(LastNameBox.Text)
+                    ? "اطلاعات حساب «" + match.Name + "» بازیابی شد؛ نام قبلی حفظ می‌شود."
+                    : "اطلاعات حساب «" + match.Name + "» بازیابی شد؛ برای ویرایش، تغییرات را ذخیره کنید.";
+                ErrorText.Text = "";
+            }
+            finally { restoringAccountContact = false; }
+            RememberLookupIdentity();
+        }
+
+        private string CurrentAccountName() => ((NameBox?.Text ?? "").Trim() + " " +
+            (LastNameBox?.Text ?? "").Trim()).Trim();
+
+        private void RememberLookupIdentity()
+        {
+            matchedLookupName = CurrentAccountName();
+            matchedLookupPhone = PhoneBox?.Text ?? "";
+        }
+
+        private static void SetFieldIfBlank(TextBox box, string value)
+        {
+            if (box != null && string.IsNullOrWhiteSpace(box.Text)) box.Text = value ?? "";
+        }
+
+        private static void ClearFieldIfUnchanged(TextBox box, string previousValue)
+        {
+            if (box != null && string.Equals(box.Text ?? "", previousValue ?? "", StringComparison.Ordinal)) box.Clear();
+        }
+
+        private void ClearSelectedAccountMatch()
+        {
+            Models.Customer oldAccount = matchedAccount;
+            Services.ContactDirectoryRecord oldContact = matchedDirectoryContact;
+            if (oldAccount != null || oldContact != null)
+            {
+                ClearFieldIfUnchanged(NationalBox, oldAccount?.NationalId ?? oldContact?.NationalId);
+                ClearFieldIfUnchanged(EmailBox, oldAccount?.Email ?? oldContact?.Email);
+                ClearFieldIfUnchanged(AddressBox, oldAccount?.Address ?? oldContact?.Address);
+                ClearFieldIfUnchanged(DetailsBox, oldAccount?.Details ?? oldContact?.Details);
+                if (oldAccount != null)
+                {
+                    string oldRole = oldAccount.PartyRole ?? "نامشخص";
+                    string currentRole = Convert.ToString((RoleCombo?.SelectedItem as ComboBoxItem)?.Content);
+                    if (string.Equals(currentRole, oldRole, StringComparison.Ordinal)) RoleCombo.SelectedIndex = 2;
+                }
+            }
+            selectedCustomerId = 0;
+            legacyName = null;
+            matchedAccount = null;
+            matchedDirectoryContact = null;
+            matchedLookupName = "";
+            matchedLookupPhone = "";
+            if (CodeBox != null) CodeBox.Text = "پس از ثبت، خودکار اختصاص می‌یابد";
+            if (LegacyNameText != null) LegacyNameText.Text = "";
         }
 
         private void NewForm()
         {
-            selectedCustomerId = 0;
+            ClearSelectedAccountMatch();
+            accountContactConflict = false;
             GridCustomers.SelectedItem = null;
             RoleCombo.SelectedIndex=2;
             CodeBox.Text="پس از ثبت، خودکار اختصاص می‌یابد";legacyName=null;
@@ -101,8 +287,38 @@ namespace MazandashtInvoiceStudio
             NewForm();NameBox.Text="کاربر";LastNameBox.Text="آزمون فرم";PhoneBox.Text="۰۹۱۲۹۹۹۸۸۷۷";NationalBox.Text="";EmailBox.Text="customer-smoke@example.com";
             Save_Click(this,new RoutedEventArgs());
             if(!string.IsNullOrEmpty(ErrorText.Text))throw new InvalidOperationException("Account UI save failed: "+ErrorText.Text);
+            string savedCode;
             using(var c=Services.Database.Open())using(var q=c.CreateCommand())
-            {q.CommandText="SELECT Code FROM Customers WHERE Name='کاربر آزمون فرم' AND Phone='09129998877' AND Email='customer-smoke@example.com'";if(!Convert.ToString(q.ExecuteScalar()).StartsWith("P-"))throw new InvalidOperationException("Account UI did not persist an automatic code and email.");}
+            {
+                q.CommandText="SELECT Code FROM Customers WHERE Name='کاربر آزمون فرم' AND Phone='09129998877' AND Email='customer-smoke@example.com'";
+                savedCode=Convert.ToString(q.ExecuteScalar());
+                if(!savedCode.StartsWith("P-"))throw new InvalidOperationException("Account UI did not persist an automatic code and email.");
+                q.CommandText="SELECT COUNT(*) FROM ContactDirectory WHERE SourceType='account' AND SourceKey=@code AND DisplayName='کاربر آزمون فرم'";
+                q.Parameters.AddWithValue("@code",savedCode);
+                if(Convert.ToInt32(q.ExecuteScalar())!=1)throw new InvalidOperationException("Account UI did not synchronize the saved person with the unified contact directory.");
+                var restored=Services.AccountService.FindByPhoneOrName("کاربر آزمون فرم","۰۹۱۲۹۹۹۸۸۷۷");
+                if(restored==null || restored.Code!=savedCode || restored.FirstName!="کاربر" || restored.LastName!="آزمون فرم" ||
+                    restored.Email!="customer-smoke@example.com")throw new InvalidOperationException("Re-entering a saved account name and mobile did not restore its first/last name and contact details.");
+            }
+            NewForm();
+            NameBox.Text="کاربر";LastNameBox.Text="آزمون فرم";PhoneBox.Text="۰۹۱۲۹۹۹۸۸۷۷";
+            AccountContact_LostFocus(this,new RoutedEventArgs());
+            if(selectedCustomerId<=0 || !CodeBox.Text.StartsWith("P-") || EmailBox.Text!="customer-smoke@example.com")
+                throw new InvalidOperationException("The account editor did not restore the existing account and its email from name/mobile.");
+            DetailsBox.Text="مشخصات ویرایش‌شده از فرم مخاطبین";
+            Save_Click(this,new RoutedEventArgs());
+            if(!string.IsNullOrEmpty(ErrorText.Text))throw new InvalidOperationException("Updating the recovered account failed: "+ErrorText.Text);
+            using(var c=Services.Database.Open())using(var q=c.CreateCommand())
+            {
+                q.CommandText="SELECT Code,Details FROM Customers WHERE Name='کاربر آزمون فرم' AND Phone='09129998877'";
+                using(var reader=q.ExecuteReader())
+                    if(!reader.Read() || reader.GetString(0)!=savedCode || reader.GetString(1)!="مشخصات ویرایش‌شده از فرم مخاطبین")
+                        throw new InvalidOperationException("Saving recovered contact details created a new account instead of updating the same one.");
+            }
+            NewForm();
+            NameBox.Text="مشتری تازه";LastNameBox.Text="بدون تطبیق";PhoneBox.Text="09120009999";
+            AccountContact_LostFocus(this,new RoutedEventArgs());
+            if(selectedCustomerId!=0)throw new InvalidOperationException("The account editor retained a previous id after an unmatched name/mobile lookup.");
         }
         private void New_Click(object sender, RoutedEventArgs e) => NewForm();
         private void Close_Click(object sender, RoutedEventArgs e) => Close();

@@ -69,7 +69,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(BasketBackupCount() == beforeMigrationBackups + 1, "A repeat v16 migration created an unnecessary backup.");
 
                 VerifyV16Rollback();
-                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v23 migrations did not recover after the injected rollback tests.");
+                Assert(SchemaVersion() == Database.CurrentSchemaVersion, "v16-v25 migrations did not recover after the injected rollback tests.");
                 Assert(Database.LoadInvoiceByUid(invoice.Uid) != null && BankTransactionAmount(bank.TransactionId) > 0m,
                     "The rolled-back and recovered v16 migration damaged existing application or bank records.");
 
@@ -312,7 +312,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic basket ledger rollback'); END";
             OperationalRegisterUpgrade.Migrate();
             MiscellaneousPurchaseEvidenceUpgrade.Migrate();
             SalesInvoiceNetAmountUpgrade.Migrate();
-            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v23 migrations could not recover after the v16 rollback test.");
+            Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The v17-v25 migrations could not recover after the v16 rollback test.");
         }
 
         private static void RollBackToV15()

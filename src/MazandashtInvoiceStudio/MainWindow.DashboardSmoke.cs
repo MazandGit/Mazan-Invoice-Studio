@@ -2,6 +2,8 @@ using System;
 using System.Data;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -11,6 +13,7 @@ namespace MazandashtInvoiceStudio
         internal void RunDashboardSmoke()
         {
             ChequeRegisterSmoke.Run();
+            RunIranianPlateControlSmoke();
             WaitForImport(()=>dashboardLoading.IsCompleted&&dashboardFeedsLoading.IsCompleted);Pump();
             if(!dashboardActive||DashboardScroll.Visibility!=Visibility.Visible||InvoiceScroll.Visibility!=Visibility.Collapsed||InvoiceControls.Visibility!=Visibility.Collapsed||!ClockWidget.IsVisible||InvoiceToolsToggleButton.Visibility!=Visibility.Collapsed||CurrentInvoiceMenuItem.Visibility!=Visibility.Collapsed||InvoiceToolsMenuItem.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Startup is not the independent dashboard with its persistent clock and collapsed invoice tools.");
             if(dashboardCharts==null||dashboardCharts.Children.Count!=3||dashboardSlides.Count<2||dashboardSlideTimer==null||dashboardWeatherStatus==null||dashboardNewsStatus==null||dashboardPending.RowStyle!=(Style)FindResource("PendingListRowStyle")||dashboardCards==null||dashboardCards.Columns!=3||dashboardSlideTitle.FontSize<22||dashboardSlideBody.FontSize<15||dashboardRecent.FontSize<13)throw new InvalidOperationException("Dashboard analytics, readable rotating slides, metric cards, feed widgets, or pending-row contrast are missing.");
@@ -49,6 +52,14 @@ namespace MazandashtInvoiceStudio
                 System.Windows.Controls.Grid.GetColumn(WindowCommands)!=0||System.Windows.Controls.Grid.GetColumn(MainMenuBar.Parent as UIElement)!=1||System.Windows.Controls.Grid.GetColumn(BrandBadge)!=2)
                 throw new InvalidOperationException("The branded header must reserve separate control and logo columns around a responsive menu lane.");
             if(!(SaveDraftButton.Content is System.Windows.Controls.Image)||!(PrintButton.Content is System.Windows.Controls.Image)||!(PrintManagementButton.Content is System.Windows.Controls.Image)||!(RefreshInvoiceButton.Content is System.Windows.Controls.Image)||!(DeleteInvoiceButton.Content is System.Windows.Controls.Image))throw new InvalidOperationException("Primary invoice actions are not icon buttons with accessible tooltip labels.");
+            var invoiceActionBarPanel=InvoiceActionBar.Child as System.Windows.Controls.DockPanel;
+            var invoiceActionButtons=invoiceActionBarPanel?.Children.OfType<System.Windows.Controls.WrapPanel>().SingleOrDefault();
+            var invoiceMessageButtonContent=InvoiceMessageButton.Content as System.Windows.Controls.StackPanel;
+            var invoiceMessageLabel=invoiceMessageButtonContent?.Children.OfType<System.Windows.Controls.TextBlock>().SingleOrDefault();
+            if(invoiceActionButtons?.FlowDirection!=FlowDirection.RightToLeft || InvoiceMessageButton.FlowDirection!=FlowDirection.RightToLeft ||
+                invoiceMessageButtonContent?.FlowDirection!=FlowDirection.RightToLeft || invoiceMessageButtonContent?.Children.OfType<System.Windows.Controls.Image>().Count()!=1 ||
+                invoiceMessageLabel?.TextAlignment!=TextAlignment.Right || InvoiceMessageButton.HorizontalContentAlignment!=HorizontalAlignment.Center)
+                throw new InvalidOperationException("The pinned invoice-action strip or its icon-and-text message button does not lay out in the correct RTL order.");
             if(InvoiceActionBar.Visibility!=Visibility.Collapsed || !ReferenceEquals(InvoiceScroll.Parent,InvoiceActionBar.Parent) ||
                 System.Windows.Controls.Grid.GetRow(InvoiceScroll)!=0 || System.Windows.Controls.Grid.GetRow(InvoiceActionBar)!=1)
                 throw new InvalidOperationException("The pinned invoice action bar is not hidden on the dashboard or placed outside the invoice scroll area.");
@@ -129,6 +140,41 @@ namespace MazandashtInvoiceStudio
             RunInvoiceActionsSmoke();
         }
 
+        private static void RunIranianPlateControlSmoke()
+        {
+            var plate = new IranianPlateControl { Plate = "12 ب 345 67" };
+            var shell = plate.Content as Border;
+            var row = shell?.Child as StackPanel;
+            var firstSection = row?.Children.Count == 4 ? row.Children[0] as Border : null;
+            var middleSection = row?.Children.Count == 4 ? row.Children[2] as Border : null;
+            var iranSection = row?.Children.Count == 4 ? row.Children[3] as Border : null;
+            var iranContent = iranSection?.Child as StackPanel;
+            var iranLabel = iranContent?.Children.OfType<TextBlock>().SingleOrDefault();
+            var lastSection = iranContent?.Children.OfType<Border>().SingleOrDefault();
+            if (row == null || row.FlowDirection != FlowDirection.LeftToRight || row.Children.Count != 4 ||
+                !ReferenceEquals(firstSection?.Child, plate.FirstDigitsBox) ||
+                !ReferenceEquals(row.Children[1], plate.LetterPicker) ||
+                !ReferenceEquals(middleSection?.Child, plate.MiddleDigitsBox) ||
+                !ReferenceEquals(lastSection?.Child, plate.LastDigitsBox) ||
+                !string.Equals(iranLabel?.Text, "ایران", StringComparison.Ordinal) ||
+                !string.Equals(plate.FirstDigitsBox.Text, "۱۲", StringComparison.Ordinal) ||
+                !string.Equals(Convert.ToString(plate.LetterPicker.SelectedItem), "ب", StringComparison.Ordinal) ||
+                !string.Equals(plate.MiddleDigitsBox.Text, "۳۴۵", StringComparison.Ordinal) ||
+                !string.Equals(plate.LastDigitsBox.Text, "۶۷", StringComparison.Ordinal) ||
+                !plate.LetterPicker.Items.Cast<object>().OfType<string>().Contains("ب") ||
+                !NumericSpinner.GetIsEnabled(plate.FirstDigitsBox) || !NumericSpinner.GetIsEnabled(plate.MiddleDigitsBox) ||
+                !NumericSpinner.GetIsEnabled(plate.LastDigitsBox) ||
+                NumericSpinner.GetMinimumIntegerDigits(plate.FirstDigitsBox) != 2 ||
+                NumericSpinner.GetMinimumIntegerDigits(plate.MiddleDigitsBox) != 3 ||
+                NumericSpinner.GetMinimumIntegerDigits(plate.LastDigitsBox) != 2)
+                throw new InvalidOperationException("Iranian plate editor must show, from left to right, two digits, a Persian-letter list, three digits, and Iran above the final two-digit field.");
+
+            NumericSpinner.StepBy(plate.FirstDigitsBox, 1);
+            if (!string.Equals(plate.FirstDigitsBox.Text, "۱۳", StringComparison.Ordinal) ||
+                !string.Equals(plate.Plate, "13 ب 345 67", StringComparison.Ordinal))
+                throw new InvalidOperationException("Plate digit steppers must increment the fixed-width two-digit segment and keep the canonical plate binding in sync.");
+        }
+
         private void RunInvoiceActionsSmoke()
         {
             var saved = new Invoice { InvoiceNumber = "ACTION-REFRESH-DELETE", CustomerName = "حساب آزمون عملیات", Status = "پیش‌نویس" };
@@ -136,6 +182,114 @@ namespace MazandashtInvoiceStudio
             saved.Lines.Add(new InvoiceLine { ProductName = "قلم آزمون", GrossWeight = 2m, Price = 10m });
             Database.SaveInvoice(saved);
             LoadDraft(saved);
+            if (!InvoiceMessageButton.IsEnabled || !InvoiceMessageMenuItem.IsEnabled)
+                throw new InvalidOperationException("Invoice messaging is not available while a draft is being registered.");
+            AuthenticatedUserSession communicationAccessSession = UserSecurityService.CurrentSession;
+            try
+            {
+                UserSecurityService.ClearSession();
+                SetEditorState();
+                if (InvoiceMessageButton.IsEnabled || InvoiceMessageMenuItem.IsEnabled)
+                    throw new InvalidOperationException("Invoice messaging remained enabled without the invoice-view permission.");
+            }
+            finally
+            {
+                if (communicationAccessSession != null) UserSecurityService.ActivateSession(communicationAccessSession);
+                else UserSecurityService.ClearSession();
+            }
+            SetEditorState();
+            InvoiceMessageButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Pump();
+            var draftCommunicationPanel = InlineContent.Content as DockPanel;
+            var draftCommunicationScroll = draftCommunicationPanel?.Children.OfType<ScrollViewer>().SingleOrDefault();
+            var draftCommunicationFields = draftCommunicationScroll?.Content as StackPanel;
+            var draftCommunicationCard = draftCommunicationFields?.Children.OfType<Border>().SingleOrDefault();
+            var draftCommunicationText = draftCommunicationCard?.Child as TextBox;
+            var draftCommunicationHeader = draftCommunicationPanel?.Children.OfType<Border>().FirstOrDefault();
+            var draftCommunicationContext = (draftCommunicationHeader?.Child as StackPanel)?.Children.OfType<TextBlock>().ElementAtOrDefault(1);
+            if (InlinePanel.Visibility != Visibility.Visible || draftCommunicationPanel == null || draftCommunicationText == null ||
+                draftCommunicationText.FlowDirection != FlowDirection.RightToLeft ||
+                !draftCommunicationText.Text.StartsWith("پیش‌نویس ·", StringComparison.Ordinal) ||
+                draftCommunicationContext == null || !draftCommunicationContext.Text.Contains("پیش‌نویسِ در حال ثبت") ||
+                !draftCommunicationContext.Text.Contains("خرید و پرداخت به فروشنده"))
+                throw new InvalidOperationException("The draft-stage communication action did not open a right-to-left purchase composer with an explicit draft warning and tab context.");
+            InlineClose_Click(this, new RoutedEventArgs());
+
+            var originalCustomerItemsSource = CustomerCombo.ItemsSource;
+            var dispatchCustomer = new Customer { Id = 0, Code = "COMMUNICATION-SMOKE", Name = "طرف حساب آزمون پیام", Phone = "09121234567" };
+            var dispatchDraft = new Invoice
+            {
+                InvoiceNumber = "COMMUNICATION-DRAFT-DISPATCH",
+                CustomerName = dispatchCustomer.Name,
+                Status = "پیش‌نویس",
+                ManualNetAmount = 150000m
+            };
+            dispatchDraft.Options.Kind = "sale";
+            dispatchDraft.Options.SaleMode = "settlement";
+            dispatchDraft.Options.VehiclePlate = "12 ب 345 67";
+            dispatchDraft.Options.DriverPhone = "09129876543";
+            dispatchDraft.Lines.Add(new InvoiceLine { ProductName = "بار آزمایشی", GrossWeight = 20m, BasketCount = 2, TarePerBasket = 0.5m, Price = 5000m });
+            var dispatchWithoutPlate = new Invoice { InvoiceNumber = "COMMUNICATION-DRAFT-NO-PLATE", Status = "پیش‌نویس" };
+            dispatchWithoutPlate.Options.Kind = "sale";
+            string dispatchWithoutPlateSummary = InvoiceCommunicationService.BuildSaleDispatchSummary(dispatchWithoutPlate);
+            if (!dispatchWithoutPlateSummary.Contains("پلاک خودرو: ثبت نشده"))
+                throw new InvalidOperationException("Freight dispatch summary did not explicitly mark a missing vehicle plate.");
+            var settlementMessagePanel = (DockPanel)BuildInvoiceCommunicationPanel(dispatchDraft);
+            var settlementMessageHeader = settlementMessagePanel.Children.OfType<Border>().First();
+            var settlementMessageHeaderContent = (StackPanel)settlementMessageHeader.Child;
+            var settlementMessageTitle = settlementMessageHeaderContent.Children.OfType<TextBlock>().First();
+            var settlementMessageContext = settlementMessageHeaderContent.Children.OfType<TextBlock>().ElementAt(1);
+            var purchaseMessageSurface = (draftCommunicationHeader.Background as SolidColorBrush)?.Color;
+            var settlementMessageSurface = (settlementMessageHeader.Background as SolidColorBrush)?.Color;
+            if (!settlementMessageTitle.Text.Contains("فروش با صافی") || !settlementMessageContext.Text.Contains("حالت فروش با صافی") ||
+                purchaseMessageSurface == settlementMessageSurface)
+                throw new InvalidOperationException("Sale-with-settlement messaging did not receive a distinct tab context and layout from purchase messaging.");
+            try
+            {
+                LoadDraft(dispatchDraft);
+                CustomerCombo.ItemsSource = new[] { dispatchCustomer };
+                CustomerCombo.SelectedItem = dispatchCustomer;
+                SetEditorState();
+                if (!InvoiceMessageButton.IsEnabled || !SendToFreightSellerButton.IsEnabled)
+                    throw new InvalidOperationException("Sale communication actions were not available during draft registration.");
+                AuthenticatedUserSession freightAccessSession = UserSecurityService.CurrentSession;
+                try
+                {
+                    UserSecurityService.ClearSession();
+                    SetEditorState();
+                    if (InvoiceMessageButton.IsEnabled || SendToFreightSellerButton.IsEnabled)
+                        throw new InvalidOperationException("Draft invoice messaging remained enabled without invoice-view permission.");
+                }
+                finally
+                {
+                    if (freightAccessSession != null) UserSecurityService.ActivateSession(freightAccessSession);
+                    else UserSecurityService.ClearSession();
+                }
+                SetEditorState();
+                SendToFreightSeller_Click(this, new RoutedEventArgs());
+                Pump();
+                var dispatchPanel = InlineContent.Content as DockPanel;
+                var dispatchScroll = dispatchPanel?.Children.OfType<ScrollViewer>().SingleOrDefault();
+                var dispatchFields = dispatchScroll?.Content as StackPanel;
+                var dispatchCard = dispatchFields?.Children.OfType<Border>().SingleOrDefault();
+                var dispatchText = dispatchCard?.Child as TextBox;
+                var dispatchHeader = dispatchPanel?.Children.OfType<Border>().FirstOrDefault();
+                var dispatchHeading = (dispatchHeader?.Child as StackPanel)?.Children.OfType<TextBlock>().FirstOrDefault();
+                if (InlinePanel.Visibility != Visibility.Visible || dispatchText == null || !dispatchText.IsReadOnly ||
+                    dispatchText.FlowDirection != FlowDirection.RightToLeft ||
+                    !dispatchText.Text.Contains("COMMUNICATION-DRAFT-DISPATCH") ||
+                    !dispatchText.Text.Contains("پلاک خودرو: ۱۲ ب ۳۴۵ ۶۷") ||
+                    !dispatchText.Text.Contains("09129876543") || dispatchHeading == null ||
+                    !dispatchHeading.Text.Contains("خلاصهٔ بار"))
+                    throw new InvalidOperationException("Draft freight dispatch did not open its read-only, RTL, draft-specific preview.");
+                InlineClose_Click(this, new RoutedEventArgs());
+            }
+            finally
+            {
+                if (InlinePanel.Visibility == Visibility.Visible) InlineClose_Click(this, new RoutedEventArgs());
+                CustomerCombo.ItemsSource = originalCustomerItemsSource;
+                LoadDraft(saved);
+            }
             decimal savedPrice = invoice.Lines[0].Price;
             invoice.Lines[0].Price = 999m;
 

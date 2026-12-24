@@ -1,6 +1,7 @@
 <Application x:Class="MazandashtInvoiceStudio.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:MazandashtInvoiceStudio"
    >
   <Application.Resources>
     <FontFamily x:Key="AppFont">pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Fonts/#Vazirmatn</FontFamily>
@@ -305,12 +306,33 @@
             <Border x:Name="Root" Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
-              <ScrollViewer x:Name="PART_ContentHost" Margin="1"/>
+              <Grid ClipToBounds="True">
+                <ScrollViewer x:Name="PART_ContentHost" Margin="1"/>
+                <Border x:Name="NumericSpinnerSurface" Width="23" HorizontalAlignment="Right"
+                        Background="#F1F6F3" BorderBrush="#D6E2DB" BorderThickness="1,0,0,0"
+                        Visibility="Collapsed" FlowDirection="LeftToRight">
+                  <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <RepeatButton x:Name="PART_NumericSpinnerUp" Grid.Row="0" Content="▲" FontFamily="Segoe UI Symbol"
+                                  FontSize="8" Padding="0" Margin="0" BorderThickness="0" Background="Transparent"
+                                  Foreground="#276B54" Focusable="False" IsTabStop="False" ToolTip="افزایش"
+                                  AutomationProperties.Name="افزایش مقدار"/>
+                    <RepeatButton x:Name="PART_NumericSpinnerDown" Grid.Row="1" Content="▼" FontFamily="Segoe UI Symbol"
+                                  FontSize="8" Padding="0" Margin="0" BorderThickness="0" Background="Transparent"
+                                  Foreground="#276B54" Focusable="False" IsTabStop="False" ToolTip="کاهش"
+                                  AutomationProperties.Name="کاهش مقدار"/>
+                  </Grid>
+                </Border>
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Root" Property="BorderBrush" Value="#176B5B"/>
                 <Setter TargetName="Root" Property="BorderThickness" Value="1.5"/>
+              </Trigger>
+              <Trigger Property="local:NumericSpinner.IsEnabled" Value="True">
+                <Setter TargetName="NumericSpinnerSurface" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="PART_ContentHost" Property="Margin" Value="1,1,24,1"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Root" Property="Opacity" Value="0.55"/>

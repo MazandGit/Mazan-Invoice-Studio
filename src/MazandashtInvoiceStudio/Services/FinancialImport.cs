@@ -126,7 +126,7 @@ namespace MazandashtInvoiceStudio.Services
             using(var c=Database.Open())
             {
                 using(var q=c.CreateCommand()){q.CommandText="SELECT InvoiceNumber,Uid FROM Invoices";using(var r=q.ExecuteReader())while(r.Read())existing.Add(r.GetString(0),r.GetString(1));}
-                using(var q=c.CreateCommand()){q.CommandText="SELECT Code,Id,Name,Phone,Details FROM Customers";using(var r=q.ExecuteReader())while(r.Read())accounts.Add(r.GetString(0),new Customer{Code=r.GetString(0),Id=r.GetInt32(1),Name=r.GetString(2),Phone=r.IsDBNull(3)?"":r.GetString(3),Details=r.IsDBNull(4)?"":r.GetString(4)});}
+                using(var q=c.CreateCommand()){q.CommandText="SELECT Code,Id,Name,Phone,Details,Address,Email,NationalId FROM Customers";using(var r=q.ExecuteReader())while(r.Read())accounts.Add(r.GetString(0),new Customer{Code=r.GetString(0),Id=r.GetInt32(1),Name=r.GetString(2),Phone=r.IsDBNull(3)?"":r.GetString(3),Details=r.IsDBNull(4)?"":r.GetString(4),Address=r.IsDBNull(5)?"":r.GetString(5),Email=r.IsDBNull(6)?"":r.GetString(6),NationalId=r.IsDBNull(7)?"":r.GetString(7)});}
                 using(var q=c.CreateCommand()){q.CommandText="SELECT ExternalKey,PayloadHash,InvoiceUid FROM FinancialImportKeys";using(var r=q.ExecuteReader())while(r.Read())keys.Add(r.GetString(0),Tuple.Create(r.GetString(1),r.GetString(2)));}
             }
             var rows=new List<Tuple<string,int,Dictionary<string,string>>>();
@@ -159,7 +159,7 @@ namespace MazandashtInvoiceStudio.Services
                     if(!accounts.TryGetValue(values["CustomerCode"],out var account))throw new FormatException("کد حساب در اطلاعات پایه وجود ندارد.");
                     decimal taxPercent=Number(values["TaxPercent"]);
                     var invoice=new Invoice {InvoiceNumber=number,IssueDate=ParseDate(values["IssueDate"]),CustomerId=account.Id,CustomerCode=account.Code,CustomerName=account.Name,CustomerPhone=account.Phone,Notes=values["Notes"],DiscountAmount=Number(values["Discount"])};
-                    invoice.Options=new InvoiceOptions{Kind=entity=="PurchaseInvoices"?"purchase":"sale",Currency=currency,PartyDetails=account.Details,TaxPercent=taxPercent,TaxEnabled=taxPercent>0};
+                    invoice.Options=new InvoiceOptions{Kind=entity=="PurchaseInvoices"?"purchase":"sale",Currency=currency,PartyDetails=ContactDetailsFormatter.ForParty(account),TaxPercent=taxPercent,TaxEnabled=taxPercent>0};
                     invoice.Options.IssuerName=Database.GetSetting("IssuerName","مازندشت");
                     invoice.Options.IssuerDetails=string.Join("\n",new[]{Database.GetSetting("IssuerAddress",""),Database.GetSetting("IssuerPhone",""),Database.GetSetting("IssuerDetails","")}.Where(x=>!string.IsNullOrWhiteSpace(x)));
                     var candidates=products.Where(p=>p.Name==values["ProductName"]).ToArray();
@@ -224,6 +224,8 @@ namespace MazandashtInvoiceStudio.Services
         internal static string Commit(FinancialImportPlan plan)
         {
             if(plan==null||plan.HasErrors||plan.Keys.Count==0)throw new InvalidOperationException("پیش‌نمایش معتبر و دارای ردیف جدید لازم است.");
+            UserSecurityService.Demand(AppPermission.ImportData);
+            if (plan.Payments.Count > 0) UserSecurityService.Demand(AppPermission.ManagePayments);
             string backup=DatabaseBackupService.CreateBackup();
             using(var c=Database.Open())using(var tx=c.BeginTransaction(IsolationLevel.Serializable))
             {

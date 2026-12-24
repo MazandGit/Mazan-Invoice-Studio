@@ -623,7 +623,9 @@ namespace MazandashtInvoiceStudio
             return hasLineContent || (invoice.Payments?.Count??0)>0 || invoice.CustomerId!=0 ||
                 !string.IsNullOrWhiteSpace(invoice.CustomerName) || !string.IsNullOrWhiteSpace(invoice.CustomerCode) ||
                 !string.IsNullOrWhiteSpace(invoice.CustomerPhone) || !string.IsNullOrWhiteSpace(invoice.Notes) ||
-                !string.IsNullOrWhiteSpace(CustomerCombo?.Text) || !string.IsNullOrWhiteSpace(NotesBox?.Text);
+                !string.IsNullOrWhiteSpace(invoice.Options?.VehiclePlate) || !string.IsNullOrWhiteSpace(invoice.Options?.DestinationCity) ||
+                !string.IsNullOrWhiteSpace(CustomerCombo?.Text) || !string.IsNullOrWhiteSpace(NotesBox?.Text) ||
+                !string.IsNullOrWhiteSpace(InvoiceVehiclePlateControl?.Plate) || !string.IsNullOrWhiteSpace(InvoiceDestinationCityBox?.Text);
         }
 
         private string CaptureDraftFingerprint()
@@ -716,6 +718,8 @@ namespace MazandashtInvoiceStudio
             AppendDraftFingerprintPart(value,TaxRateBox?.Text);
             AppendDraftFingerprintPart(value,ExtraCostBox?.Text);
             AppendDraftFingerprintPart(value,NotesBox?.Text);
+            AppendDraftFingerprintPart(value,InvoiceVehiclePlateControl?.Plate);
+            AppendDraftFingerprintPart(value,InvoiceDestinationCityBox?.Text);
             AppendDraftFingerprintPart(value,RoundingCombo?.SelectedIndex);
             AppendDraftFingerprintPart(value,(RoundingCombo?.SelectedItem as ComboBoxItem)?.Tag);
             AppendDraftFingerprintPart(value,RoundingDirectionCombo?.SelectedIndex);

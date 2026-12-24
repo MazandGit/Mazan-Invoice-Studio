@@ -63,15 +63,7 @@ namespace MazandashtInvoiceStudio.Services
         internal static DataTable Load()
         {
             UserSecurityService.Demand(AppPermission.ViewInvoices);
-            using (var connection = Database.Open())
-            using (var adapter = new SQLiteDataAdapter(
-                "SELECT Code AS [کد حساب],Name AS [نام],Phone AS [شماره تلفن],Email AS [ایمیل],PartyRole AS [نوع حساب] FROM Customers ORDER BY Name,Code",
-                connection))
-            {
-                var table = new DataTable();
-                adapter.Fill(table);
-                return table;
-            }
+            return ContactDirectoryService.Load();
         }
 
         internal static void ExportCsv(string path)
@@ -224,6 +216,7 @@ namespace MazandashtInvoiceStudio.Services
                         if (command.ExecuteNonQuery() != 1)
                             throw new InvalidOperationException("حساب «" + change.Code + "» هنگام ورود تغییر کرده است؛ هیچ تغییری ثبت نشد.");
                     }
+                    ContactDirectoryService.SyncAccount(connection, transaction, change.Code);
                 }
                 using (var command = connection.CreateCommand())
                 {

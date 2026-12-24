@@ -185,6 +185,7 @@ namespace MazandashtInvoiceStudio
 
             var secondRow = new WrapPanel();
             var amount = Edit("0"); amount.Width = 145; amount.FlowDirection = FlowDirection.LeftToRight;
+            NumericSpinner.Configure(amount, 1m, 0m);
             var currency = Choice(new[] { "تومان", "ریال" }); currency.SelectedItem = invoice?.Options?.Currency ?? Database.GetSetting("CurrencyUnit", "تومان");
             var bank = Edit(""); bank.Width = 160;
             var reference = Edit(""); reference.Width = 180;

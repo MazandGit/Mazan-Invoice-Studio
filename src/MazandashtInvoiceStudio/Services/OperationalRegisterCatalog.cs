@@ -165,6 +165,7 @@ namespace MazandashtInvoiceStudio.Services
                     ["WEIGH.GROSS_WEIGHT_KG"] = row.GrossWeight ?? "",
                     ["WEIGH.AMOUNT_IRR"] = row.Amount ?? "",
                     ["WEIGH.VEHICLE_PLATE"] = row.VehiclePlate ?? "",
+                    ["WEIGH.DESTINATION_CITY"] = row.DestinationCity ?? "",
                     ["WEIGH.TRANSPORT_COST_IRR"] = row.TransportCost ?? "",
                     ["WEIGH.CUMULATIVE_WEIGHT_KG"] = row.CumulativeOutboundWeight ?? "",
                     ["WEIGH.DESCRIPTION"] = row.Description ?? ""

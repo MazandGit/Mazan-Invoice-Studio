@@ -27,11 +27,14 @@ namespace MazandashtInvoiceStudio
         public SettingsWindow()
         {
             InitializeComponent();
+            NumericSpinner.ConfigureVector(ColumnWidthsBox, 1m, 12m, 400m);
+            ColumnWidthsBox.ToolTip = "برای ویرایش هر عرض، نشانگر را داخل عدد بگذارید و از فلش‌های بالا/پایین یا کلیدهای ↑/↓ استفاده کنید؛ هر یک از ۷ عدد مستقل می‌ماند.";
             RegisterOperationBookCombo.SelectedIndex = 0;
             SaleTitleBox.Text=Database.GetSetting("SalePrintTitle","فاکتور فروش");
             PurchaseTitleBox.Text=Database.GetSetting("PurchasePrintTitle","فاکتور خرید");
             IssuerBox.Text = Database.GetSetting("IssuerName", "مازندشت");
             SloganBox.Text=Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب");
+            IssuerDescriptionBox.Text=Database.GetSetting("IssuerDescription","همراه شما در خرید و فروش شفاف و دقیق محصولات کشاورزی.");
             SubtitleBox.Text = Database.GetSetting("IssuerSubtitle", "فاکتور فروش / خرید");
             IssuerDetailsBox.Text=Database.GetSetting("IssuerDetails","");
             AddressBox.Text = Database.GetSetting("IssuerAddress", "");
@@ -438,10 +441,12 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("PurchasePrintTitle",PurchaseTitleBox.Text.Trim());
             Database.SetSetting("IssuerSlogan",SloganBox.Text.Trim());
             Database.SetSetting("IssuerName", IssuerBox.Text.Trim());
+            Database.SetSetting("IssuerDescription", IssuerDescriptionBox.Text.Trim());
             Database.SetSetting("IssuerSubtitle", SubtitleBox.Text.Trim());
             Database.SetSetting("IssuerDetails",IssuerDetailsBox.Text.Trim());
             Database.SetSetting("IssuerAddress", AddressBox.Text.Trim());
             Database.SetSetting("IssuerPhone", PhoneBox.Text.Trim());
+            ContactDirectoryService.SyncIssuerFromSettings();
             Database.SetSetting("FooterText", FooterBox.Text.Trim());
             Database.SetSetting("ArchivePath", ArchiveBox.Text.Trim());
             Database.SetSetting("PrintOrientation",Convert.ToString(OrientationCombo.SelectedValue));

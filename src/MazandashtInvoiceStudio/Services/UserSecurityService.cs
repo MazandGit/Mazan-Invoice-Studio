@@ -14,6 +14,7 @@ namespace MazandashtInvoiceStudio.Services
     {
         ViewInvoices,
         EditInvoices,
+        EditIssuedInvoices,
         IssueInvoices,
         DeleteDrafts,
         ManagePayments,
@@ -64,6 +65,13 @@ namespace MazandashtInvoiceStudio.Services
         internal string ManagerDisplayName { get; set; } = "";
         internal int TreeDepth { get; set; }
         internal bool IsActive { get; set; }
+        internal bool? EditIssuedInvoicesOverride { get; set; }
+        internal bool CanEditIssuedInvoices { get; set; }
+        internal string EditIssuedInvoicesLabel => !UserSecurityService.DefaultPermissionForRole(Role, AppPermission.EditInvoices)
+            ? (EditIssuedInvoicesOverride == true ? "تنظیم شده؛ بدون ویرایش پایه" : "ممنوع؛ نقش فقط‌خواندنی")
+            : EditIssuedInvoicesOverride.HasValue
+                ? (EditIssuedInvoicesOverride.Value ? "مجاز؛ دسترسی صریح" : "ممنوع؛ دسترسی صریح")
+                : (CanEditIssuedInvoices ? "مجاز؛ مطابق نقش" : "ممنوع؛ مطابق نقش");
         internal DateTime CreatedAtUtc { get; set; }
         internal string RoleLabel => Role == "administrator"
             ? (string.IsNullOrWhiteSpace(ParentUserId) ? "مدیر کل" : "مدیر زیرمجموعه")
@@ -168,7 +176,14 @@ CREATE TABLE IF NOT EXISTS LocalUserAudit(
     CreatedAtUtc TEXT NOT NULL,
     Details TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX IF NOT EXISTS IX_LocalUserAudit_UserDate ON LocalUserAudit(UserId,CreatedAtUtc DESC);";
+CREATE INDEX IF NOT EXISTS IX_LocalUserAudit_UserDate ON LocalUserAudit(UserId,CreatedAtUtc DESC);
+CREATE TABLE IF NOT EXISTS LocalUserPermissionOverrides(
+    UserId TEXT NOT NULL REFERENCES LocalUsers(UserId) ON DELETE CASCADE,
+    PermissionCode TEXT NOT NULL CHECK(PermissionCode IN ('EDIT_ISSUED_INVOICES')),
+    IsAllowed INTEGER NOT NULL CHECK(IsAllowed IN (0,1)),
+    UpdatedAtUtc TEXT NOT NULL,
+    PRIMARY KEY(UserId,PermissionCode)
+);";
                     command.ExecuteNonQuery();
                 }
                 EnsureHierarchySchema(connection);
@@ -453,17 +468,25 @@ WHERE UserId=@id AND RecoveryHash=@expected";
             {
                 if (transaction != null) command.Transaction = transaction;
                 command.CommandText = @"SELECT user.UserId,user.Username,user.DisplayName,user.Role,COALESCE(user.ParentUserId,''),
-COALESCE(manager.DisplayName,''),user.IsActive,user.CreatedAtUtc
+COALESCE(manager.DisplayName,''),user.IsActive,user.CreatedAtUtc,editPermission.IsAllowed
 FROM LocalUsers user LEFT JOIN LocalUsers manager ON manager.UserId=user.ParentUserId
+LEFT JOIN LocalUserPermissionOverrides editPermission ON editPermission.UserId=user.UserId AND editPermission.PermissionCode='EDIT_ISSUED_INVOICES'
 ORDER BY user.CreatedAtUtc,user.Username";
                 using (var reader = command.ExecuteReader())
-                    while (reader.Read()) users.Add(new UserAccountSummary
+                    while (reader.Read())
                     {
-                        UserId = reader.GetString(0), Username = reader.GetString(1), DisplayName = reader.GetString(2),
-                        Role = reader.GetString(3), ParentUserId = reader.GetString(4), ManagerDisplayName = reader.GetString(5),
-                        IsActive = reader.GetInt32(6) == 1,
-                        CreatedAtUtc = DateTime.Parse(reader.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-                    });
+                        string role = reader.GetString(3);
+                        bool? permissionOverride = reader.IsDBNull(8) ? (bool?)null : reader.GetInt32(8) == 1;
+                        users.Add(new UserAccountSummary
+                        {
+                            UserId = reader.GetString(0), Username = reader.GetString(1), DisplayName = reader.GetString(2),
+                            Role = role, ParentUserId = reader.GetString(4), ManagerDisplayName = reader.GetString(5),
+                            IsActive = reader.GetInt32(6) == 1,
+                            EditIssuedInvoicesOverride = permissionOverride,
+                            CanEditIssuedInvoices = EffectivePermissionForRole(role, AppPermission.EditIssuedInvoices, permissionOverride),
+                            CreatedAtUtc = DateTime.Parse(reader.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
+                        });
+                    }
             }
             return users;
         }
@@ -567,15 +590,23 @@ ORDER BY user.CreatedAtUtc,user.Username";
 
         internal static void UpdateUserAccess(string userId, string role, bool isActive)
         {
+            UpdateUserAccess(userId, role, isActive, null, false);
+        }
+
+        internal static void UpdateUserAccess(string userId, string role, bool isActive,
+            bool? editIssuedInvoicesOverride, bool updateEditIssuedInvoicesOverride)
+        {
             Demand(AppPermission.ManageUsers);
             ValidateRole(role);
             if (string.Equals(CurrentSession?.UserId, userId, StringComparison.Ordinal))
-                throw new InvalidOperationException("نقش و وضعیت حساب جاری را نمی‌توان از همین نشست تغییر داد.");
+                throw new InvalidOperationException("نقش، وضعیت و مجوزهای حساب جاری را نمی‌توان از همین نشست تغییر داد.");
             DemandCanManageUser(userId);
             if ((!isActive || role != "administrator") && IsLastGlobalAdministrator(userId))
                 throw new InvalidOperationException("نمی‌توان آخرین مدیر کل فعال را حذف یا غیرفعال کرد.");
 
-            string backup = RequireBackup("تغییر نقش یا وضعیت کاربر");
+            string backup = RequireBackup(updateEditIssuedInvoicesOverride
+                ? "تغییر نقش، وضعیت یا مجوز ویرایش فاکتور صادرشدهٔ کاربر"
+                : "تغییر نقش یا وضعیت کاربر");
             using (var connection = Database.Open())
             using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             using (var command = connection.CreateCommand())
@@ -594,6 +625,7 @@ ORDER BY user.CreatedAtUtc,user.Username";
                     previousRole = reader.GetString(0);
                     previousActive = reader.GetInt32(1) == 1;
                 }
+                bool? previousEditIssuedOverride = ReadPermissionOverride(connection, transaction, userId, AppPermission.EditIssuedInvoices);
                 command.Parameters.Clear();
                 command.CommandText = "UPDATE LocalUsers SET Role=@role,IsActive=@active,UpdatedAtUtc=@now WHERE UserId=@id";
                 command.Parameters.AddWithValue("@role", role);
@@ -606,6 +638,30 @@ ORDER BY user.CreatedAtUtc,user.Username";
                 if (previousActive != isActive)
                     InsertAudit(connection, transaction, userId, isActive ? "USER_ACTIVATED" : "USER_DEACTIVATED",
                         isActive ? "فعال‌سازی حساب" : "غیرفعال‌سازی حساب");
+
+                if (updateEditIssuedInvoicesOverride && previousEditIssuedOverride != editIssuedInvoicesOverride)
+                {
+                    command.Parameters.Clear();
+                    if (editIssuedInvoicesOverride.HasValue)
+                    {
+                        command.CommandText = @"INSERT OR REPLACE INTO LocalUserPermissionOverrides
+(UserId,PermissionCode,IsAllowed,UpdatedAtUtc) VALUES(@id,'EDIT_ISSUED_INVOICES',@allowed,@now)";
+                        command.Parameters.AddWithValue("@id", userId);
+                        command.Parameters.AddWithValue("@allowed", editIssuedInvoicesOverride.Value ? 1 : 0);
+                        command.Parameters.AddWithValue("@now", UtcNow());
+                        command.ExecuteNonQuery();
+                        InsertAudit(connection, transaction, userId, "USER_ISSUED_INVOICE_EDIT_ACCESS_CHANGED",
+                            editIssuedInvoicesOverride.Value ? "مجوز صریح ویرایش فاکتور صادرشده فعال شد" : "مجوز صریح ویرایش فاکتور صادرشده برداشته شد");
+                    }
+                    else
+                    {
+                        command.CommandText = "DELETE FROM LocalUserPermissionOverrides WHERE UserId=@id AND PermissionCode='EDIT_ISSUED_INVOICES'";
+                        command.Parameters.AddWithValue("@id", userId);
+                        command.ExecuteNonQuery();
+                        InsertAudit(connection, transaction, userId, "USER_ISSUED_INVOICE_EDIT_ACCESS_CHANGED",
+                            "مجوز ویرایش فاکتور صادرشده به دسترسی پیش‌فرض نقش بازگشت");
+                    }
+                }
                 transaction.Commit();
             }
         }
@@ -614,10 +670,11 @@ ORDER BY user.CreatedAtUtc,user.Username";
         {
             AuthenticatedUserSession session = CurrentSession;
             if (session == null) return false;
-            if (session.IsTestSession) return RoleAllows(session.Role, permission);
+            if (session.IsTestSession) return EffectivePermissionForRole(session.Role, permission, null);
 
             string username = "", displayName = "", role = "", parentUserId = "";
             bool active = false;
+            bool? explicitPermission = null;
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
@@ -634,6 +691,7 @@ ORDER BY user.CreatedAtUtc,user.Username";
                         active = reader.GetInt32(4) == 1;
                     }
                 }
+                explicitPermission = ReadPermissionOverride(connection, null, session.UserId, permission);
             }
             lock (SessionLock)
             {
@@ -650,7 +708,33 @@ ORDER BY user.CreatedAtUtc,user.Username";
                 currentSession.ParentUserId = parentUserId;
                 session = currentSession;
             }
-            return RoleAllows(session.Role, permission);
+            return EffectivePermissionForRole(session.Role, permission, explicitPermission);
+        }
+
+        private static bool? ReadPermissionOverride(SQLiteConnection connection, SQLiteTransaction transaction,
+            string userId, AppPermission permission)
+        {
+            if (permission != AppPermission.EditIssuedInvoices || string.IsNullOrWhiteSpace(userId)) return null;
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "SELECT IsAllowed FROM LocalUserPermissionOverrides WHERE UserId=@id AND PermissionCode='EDIT_ISSUED_INVOICES'";
+                command.Parameters.AddWithValue("@id", userId);
+                object value = command.ExecuteScalar();
+                return value == null || value == DBNull.Value ? (bool?)null : Convert.ToInt32(value, CultureInfo.InvariantCulture) == 1;
+            }
+        }
+
+        internal static bool DefaultPermissionForRole(string role, AppPermission permission)
+        {
+            return RoleAllows(role, permission);
+        }
+
+        internal static bool EffectivePermissionForRole(string role, AppPermission permission, bool? explicitOverride)
+        {
+            if (permission != AppPermission.EditIssuedInvoices) return RoleAllows(role, permission);
+            return RoleAllows(role, AppPermission.EditInvoices) &&
+                (explicitOverride ?? RoleAllows(role, AppPermission.EditIssuedInvoices));
         }
 
         internal static void Demand(AppPermission permission)

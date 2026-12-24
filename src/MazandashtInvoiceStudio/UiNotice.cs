@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio
     {
         internal MessageBoxResult ShowNotice(string message,string caption,MessageBoxButton buttons)
         {
-            bool reopenInvoiceTools=InvoiceToolsPopup?.IsOpen==true;
+            bool reopenInvoiceTools=InvoiceControls?.Visibility==Visibility.Visible;
             if(reopenInvoiceTools)CloseInvoiceTools_Click(this,new RoutedEventArgs());
             NoticeTitle.Text=caption;NoticeText.Text=message;NoticeButtons.Children.Clear();var frame=new DispatcherFrame();MessageBoxResult result=MessageBoxResult.Cancel;
             Action<string,MessageBoxResult> add=(label,value)=>{var button=new Button {Content=label,MinWidth=95};button.Click+=(s,e)=>{result=value;frame.Continue=false;};NoticeButtons.Children.Add(button);};

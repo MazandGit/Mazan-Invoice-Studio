@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -9,15 +10,110 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private bool CanEditInvoice()
-        {if(invoice!=null && invoice.Status=="پیش‌نویس")return true;ArchiveStatus.Text="سند صادرشده فقط برای مشاهده و چاپ است؛ فاکتور جدید ایجاد کنید.";return false;}
+        {
+            if (invoice == null) return false;
+            bool canEdit = UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                (invoice.Status == "پیش‌نویس" || UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices));
+            if (canEdit) return true;
+            ArchiveStatus.Text = !UserSecurityService.HasPermission(AppPermission.EditInvoices)
+                ? "این حساب مجوز ویرایش فاکتور ندارد."
+                : "ویرایش فاکتور صادرشده برای این حساب مجاز نیست؛ برای تغییر، مجوز صریح مدیر لازم است.";
+            return false;
+        }
+
         private void SetEditorState()
         {
-            bool edit=invoice.Status=="پیش‌نویس";if(!edit && InvoiceToolsPopup?.IsOpen==true)CloseInvoiceTools_Click(this,new RoutedEventArgs());InvoiceToolsToggleButton.IsEnabled=edit;InvoiceToolsMenuItem.IsEnabled=edit;InvoiceControls.IsEnabled=edit;TotalsAdjustments.IsEnabled=edit;InvoiceKindTabs.IsEnabled=edit;SaveDraftButton.IsEnabled=edit;DeleteInvoiceButton.IsEnabled=edit;RefreshInvoiceButton.IsEnabled=true;AddPaymentButton.IsEnabled=edit;ProductCombo.IsEnabled=edit;LinesGrid.IsReadOnly=!edit;PaymentsGrid.IsReadOnly=!edit;CustomerCombo.IsEnabled=edit;KindCombo.IsEnabled=edit;CurrencyButton.IsEnabled=edit;FinanceInvoiceButton.IsEnabled=edit;IssueDateBox.IsReadOnly=!edit;NotesBox.IsReadOnly=!edit;DriverPhoneBox.IsReadOnly=!edit;SaleSettlementFreightBox.IsReadOnly=!edit;SaleSettlementCommissionPercentBox.IsReadOnly=!edit;SaleSettlementCommissionAmountBox.IsReadOnly=!edit;SaleSettlementOtherCostBox.IsReadOnly=!edit;SaleNetAmountBox.IsReadOnly=!edit;SaleWithSettlementButton.IsEnabled=invoice.Options.Kind=="sale" && (edit || invoice.Options.SaleMode=="settlement");SendToFreightSellerButton.IsEnabled=invoice.Options.Kind=="sale" && !edit;IssuePrintButton.IsEnabled=edit;PrintButton.IsEnabled=!edit;PrintManagementButton.IsEnabled=!edit;PreviewManagementButton.IsEnabled=!edit;
+            if (invoice == null) return;
+            bool isDraft = invoice.Status == "پیش‌نویس";
+            bool canEdit = UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                (isDraft || UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices));
+            bool canManagePayments = UserSecurityService.HasPermission(AppPermission.ManagePayments);
+            bool canViewInvoices = UserSecurityService.HasPermission(AppPermission.ViewInvoices);
+            bool canEditWeighbridge = isDraft && canEdit &&
+                UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger);
+            bool hasLinkedWeighbridgeLine = invoice.Lines != null &&
+                invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
+            bool canIssue = isDraft && canEdit && UserSecurityService.HasPermission(AppPermission.IssueInvoices);
+            if (!canEdit && InvoiceControls?.Visibility == Visibility.Visible)
+                CloseInvoiceTools_Click(this, new RoutedEventArgs());
+
+            InvoiceToolsToggleButton.IsEnabled = canEdit;
+            InvoiceToolsMenuItem.IsEnabled = canEdit;
+            InvoiceVehiclePlateControl.IsReadOnly = !canEdit;
+            InvoiceDestinationCityBox.IsReadOnly = !canEdit;
+            OpenInvoiceDataPickerButton.IsEnabled = canEdit && isDraft;
+            QuickInvoiceWeighbridgeRowButton.IsEnabled = canEditWeighbridge;
+            UnlinkInvoiceWeighbridgeRowButton.IsEnabled = canEditWeighbridge;
+            InvoiceControls.IsEnabled = canEdit;
+            TotalsAdjustments.IsEnabled = canEdit;
+            InvoiceKindTabs.IsEnabled = canEdit && isDraft;
+            SaveDraftButton.IsEnabled = canEdit;
+            SaveDraftButton.ToolTip = isDraft ? "ذخیرهٔ پیش‌نویس · Ctrl+S" : "ذخیرهٔ تغییرات مجاز فاکتور صادرشده · Ctrl+S";
+            System.Windows.Automation.AutomationProperties.SetName(SaveDraftButton,
+                isDraft ? "ذخیره پیش‌نویس" : "ذخیره تغییرات فاکتور صادرشده");
+            SaveInvoiceMenuItem.Header = isDraft ? "ذخیره پیش‌نویس" : "ذخیره تغییرات فاکتور صادرشده";
+            SaveInvoiceMenuItem.IsEnabled = canEdit;
+            DeleteInvoiceButton.IsEnabled = isDraft && canEdit && UserSecurityService.HasPermission(AppPermission.DeleteDrafts);
+            DeleteInvoiceMenuItem.IsEnabled = DeleteInvoiceButton.IsEnabled;
+            IssueInvoiceMenuItem.IsEnabled = canIssue;
+            AddInvoiceLineMenuItem.IsEnabled = canEdit;
+            AddInvoicePaymentMenuItem.IsEnabled = canEdit && canManagePayments;
+            bool canUseSettlement = canManagePayments && UserSecurityService.HasPermission(AppPermission.ViewInvoices) &&
+                (!isDraft || canEdit);
+            SettleInvoiceMenuItem.IsEnabled = canUseSettlement;
+            SettleInvoiceButton.IsEnabled = canUseSettlement;
+            RefreshInvoiceButton.IsEnabled = true;
+            InvoiceMessageButton.IsEnabled = canViewInvoices;
+            InvoiceMessageMenuItem.IsEnabled = canViewInvoices;
+            InvoiceMessageButton.ToolTip = isDraft
+                ? "ارسال یا آماده‌سازی خلاصهٔ پیش‌نویس؛ متن و گیرنده را بازبینی کنید"
+                : "ارسال خلاصهٔ فاکتور ثبت‌شده با SMS، پیام‌رسان یا ایمیل";
+            AddPaymentButton.IsEnabled = canEdit && canManagePayments;
+            ProductCombo.IsEnabled = canEdit;
+            LinesGrid.IsReadOnly = !canEdit;
+            PaymentsGrid.IsReadOnly = !canEdit || !canManagePayments;
+            CustomerCombo.IsEnabled = canEdit;
+            KindCombo.IsEnabled = canEdit && isDraft;
+            CurrencyButton.IsEnabled = canEdit;
+            FinanceInvoiceButton.IsEnabled = canEdit;
+            SaleModeChoice.IsEnabled = canEdit && isDraft;
+            IssueDateBox.IsReadOnly = !canEdit;
+            NotesBox.IsReadOnly = !canEdit;
+            DriverNameBox.IsReadOnly = !canEdit;
+            DriverPhoneBox.IsReadOnly = !canEdit;
+            SaleSettlementFreightBox.IsReadOnly = !canEdit;
+            SaleSettlementCommissionPercentBox.IsReadOnly = !canEdit;
+            SaleSettlementCommissionAmountBox.IsReadOnly = !canEdit;
+            SaleSettlementOtherCostBox.IsReadOnly = !canEdit;
+            SaleNetAmountBox.IsReadOnly = !canEdit || !isDraft;
+            SaleWithSettlementButton.IsEnabled = invoice.Options.Kind == "sale" &&
+                (isDraft
+                    ? canEdit && UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger)
+                    : invoice.Options.SaleMode == "settlement" && hasLinkedWeighbridgeLine &&
+                      UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger));
+            SendToFreightSellerButton.IsEnabled = invoice.Options.Kind == "sale" && canViewInvoices;
+            SendToFreightSellerButton.ToolTip = isDraft
+                ? "پیش‌نمایش و ارسال خلاصهٔ بارِ پیش‌نویس همراه پلاک خودرو و شمارهٔ راننده به شمارهٔ طرف حساب؛ پیش از ارسال تأیید می‌گیرد"
+                : "خلاصهٔ وزن، پلاک خودرو و شمارهٔ رانندهٔ فاکتور ثبت‌شده را به شمارهٔ طرف حساب آماده یا ارسال می‌کند";
+            IssuePrintButton.IsEnabled = canIssue;
+            PrintButton.IsEnabled = !isDraft && UserSecurityService.HasPermission(AppPermission.ViewInvoices);
+            PrintManagementButton.IsEnabled = !isDraft && UserSecurityService.HasPermission(AppPermission.ViewInvoices);
+            PreviewManagementButton.IsEnabled = !isDraft && UserSecurityService.HasPermission(AppPermission.ViewInvoices);
             UpdatePaymentTemplateControls();
             UpdateBankAllocationButtons();
         }
         private void IssueOnly_Click(object sender,RoutedEventArgs e)
         {
+            if (invoice == null || invoice.Status != "پیش‌نویس")
+            {
+                ArchiveStatus.Text = "فقط پیش‌نویس فعال را می‌توان صادر کرد؛ سند صادرشده با این دکمه دوباره صادر نمی‌شود.";
+                return;
+            }
+            if (!UserSecurityService.HasPermission(AppPermission.EditInvoices) || !UserSecurityService.HasPermission(AppPermission.IssueInvoices))
+            {
+                UiNotice.Show("این حساب مجوز ویرایش و صدور فاکتور را ندارد.", "دسترسی محدود");
+                return;
+            }
             App.SetSmokeProgress("UI smoke: invoice issue: validation starting");
             if(!ValidateInvoice())
             {
@@ -40,6 +136,7 @@ namespace MazandashtInvoiceStudio
                 App.SetSmokeProgress("UI smoke: invoice issue: database save starting");
                 Database.SaveInvoice(invoice);
                 App.SetSmokeProgress("UI smoke: invoice issue: database save complete");
+                LoadInvoiceWeighbridgeRows();
                 LoadInvoiceBankTransactions();
                 App.SetSmokeProgress("UI smoke: invoice issue: bank transaction reload complete");
                 StatusText.Text=invoice.Status;SetEditorState();RefreshTotals();

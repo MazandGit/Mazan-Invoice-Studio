@@ -92,11 +92,13 @@ namespace MazandashtInvoiceStudio.Services
                 Aliases=new[]{"WEIGH.OTHER_COST_IRR","OtherCost","سایر هزینهها","هزینه جانبی","هزینه متفرقه"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.VEHICLE_PLATE", Title="شماره پلاک", DataType="Text", Width=20, PrintOrder=24,
                 Aliases=new[]{"WEIGH.VEHICLE_PLATE","VehiclePlate","Plate","پلاک","شماره پلاک","پلاک خودرو","پلاک ایرانی"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.STATUS", Title="وضعیت", DataType="Code", ListCode="WeighbridgeStatus", Width=18, PrintOrder=25,
+            new WeighbridgeColumnDefinition { Key="WEIGH.DESTINATION_CITY", Title="شهر مقصد", DataType="Text", Width=18, PrintOrder=25,
+                Aliases=new[]{"WEIGH.DESTINATION_CITY","DestinationCity","Destination City","شهر مقصد","شهر مقصد بار"} },
+            new WeighbridgeColumnDefinition { Key="WEIGH.STATUS", Title="وضعیت", DataType="Code", ListCode="WeighbridgeStatus", Width=18, PrintOrder=26,
                 Aliases=new[]{"WEIGH.STATUS","STATUS","Status","وضعیت","وضعیت کنترل","محاسبه نشده","در حال بررسی","تأییدشده"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.DESCRIPTION", Title="توضیحات", DataType="Text", Width=32, PrintOrder=26,
+            new WeighbridgeColumnDefinition { Key="WEIGH.DESCRIPTION", Title="توضیحات", DataType="Text", Width=32, PrintOrder=27,
                 Aliases=new[]{"WEIGH.DESCRIPTION","Notes","Description","توضیحات","ملاحظات","شرح"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.EXTRA_FIELD", Title="فیلد اضافهشونده", DataType="Text", Width=24, PrintOrder=27,
+            new WeighbridgeColumnDefinition { Key="WEIGH.EXTRA_FIELD", Title="فیلد اضافهشونده", DataType="Text", Width=24, PrintOrder=28,
                 Aliases=new[]{"WEIGH.EXTRA_FIELD","Extra","ExtraField","فیلد اضافه","ستون اضافه","فیلد سفارشی"} }
         }.ToList().AsReadOnly();
 
@@ -108,7 +110,7 @@ namespace MazandashtInvoiceStudio.Services
             "WEIGH.BASKET_TYPE_DISPLAY", "WEIGH.BASKET_COUNT", "WEIGH.GROSS_WEIGHT_KG", "WEIGH.CUMULATIVE_WEIGHT_KG",
             "WEIGH.MANUAL_TARE_KG", "WEIGH.TARE_TOTAL_KG", "WEIGH.NET_AFTER_TARE_KG", "WEIGH.LOSS_PERCENT",
             "WEIGH.TRADE_WEIGHT_KG", "WEIGH.AMOUNT_IRR", "WEIGH.TRANSPORT_COST_IRR", "WEIGH.OTHER_COST_IRR",
-            "WEIGH.VEHICLE_PLATE", "WEIGH.STATUS", "WEIGH.DESCRIPTION", "WEIGH.EXTRA_FIELD"
+            "WEIGH.VEHICLE_PLATE", "WEIGH.DESTINATION_CITY", "WEIGH.STATUS", "WEIGH.DESCRIPTION", "WEIGH.EXTRA_FIELD"
         };
 
         public static readonly string[] ModelBaskolPersianHeaders =

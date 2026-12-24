@@ -44,6 +44,12 @@ namespace MazandashtInvoiceStudio
         private void DeleteInvoice_Click(object sender, RoutedEventArgs e)
         {
             if (invoice == null) return;
+            if (!UserSecurityService.HasPermission(AppPermission.EditInvoices) ||
+                !UserSecurityService.HasPermission(AppPermission.DeleteDrafts))
+            {
+                UiNotice.Show("مجوز ویرایش فاکتورها و حذف پیش‌نویس برای این عملیات لازم است.", "عدم دسترسی");
+                return;
+            }
             if (!string.Equals(invoice.Status, "پیش‌نویس", StringComparison.Ordinal))
             {
                 UiNotice.Show("فاکتور صادرشده یا چاپ‌شده حذف نمی‌شود؛ نسخهٔ صادرشده برای حفظ سابقهٔ مالی باقی می‌ماند.", "حذف فاکتور");

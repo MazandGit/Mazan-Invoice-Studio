@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using MazandashtInvoiceStudio.Views;
 
@@ -55,9 +57,11 @@ namespace MazandashtInvoiceStudio.Services
                     new UTF8Encoding(true));
                 var importer = new BasketTransactionImportWindow(csv);
                 WaitForInitialization(importer.InitializationTask, TimeSpan.FromSeconds(30));
+                int basketDestinationCount = BasketTransactionImportWizard.MappingTargets.Count(pair => pair.Key != BasketTransactionImportWizard.ExtraFieldKey);
                 if (importer.FlowDirection != FlowDirection.RightToLeft || !importer.HasPreview ||
-                    !importer.CanStagePreview || importer.MappingGrid.Items.Count != BasketTransactionImportWizard.MappingTargets.Count - 1 || importer.PreviewGrid.ItemsSource == null)
-                    throw new InvalidOperationException("The basket file-import preview, column mapping, or RTL layout did not initialize.");
+                    !importer.CanStagePreview || importer.MappingCardsPanel.Children.Count != basketDestinationCount || importer.PreviewGrid.ItemsSource == null)
+                    throw new InvalidOperationException("The basket file-import preview, destination cards, or RTL layout did not initialize.");
+                AssertMappingCards(importer.MappingCardsPanel, basketDestinationCount, "basket ledger");
                 importer.Close();
 
                 File.WriteAllText(bankCsv,
@@ -66,14 +70,18 @@ namespace MazandashtInvoiceStudio.Services
                     new UTF8Encoding(true));
                 var bankImporter = new BankTransactionImportWindow(bankCsv);
                 WaitForInitialization(bankImporter.InitializationTask, TimeSpan.FromSeconds(30));
-                if (bankImporter.FlowDirection != FlowDirection.RightToLeft || !bankImporter.HasPreview || !bankImporter.CanStagePreview)
-                    throw new InvalidOperationException("The bank file-import preview or asynchronous initialization did not complete.");
+                int bankDestinationCount = BankTransactionImportWizard.MappingTargets.Count(pair => pair.Key != BankTransactionImportWizard.ExtraFieldKey);
+                if (bankImporter.FlowDirection != FlowDirection.RightToLeft || !bankImporter.HasPreview || !bankImporter.CanStagePreview ||
+                    bankImporter.MappingCardsPanel.Children.Count != bankDestinationCount)
+                    throw new InvalidOperationException("The bank file-import preview, destination cards, or asynchronous initialization did not complete.");
+                AssertMappingCards(bankImporter.MappingCardsPanel, bankDestinationCount, "bank ledger");
                 bankImporter.Close();
 
                 var users = new UserManagementWindow();
-                if (users.FlowDirection != FlowDirection.RightToLeft || users.UsersGrid.Columns.Count != 6 ||
+                if (users.FlowDirection != FlowDirection.RightToLeft || users.UsersGrid.Columns.Count != 7 ||
                     Convert.ToString(users.UsersGrid.Columns[1].Header) != "کاربر در ساختار" ||
-                    Convert.ToString(users.UsersGrid.Columns[2].Header) != "مدیر بالادست")
+                    Convert.ToString(users.UsersGrid.Columns[2].Header) != "مدیر بالادست" ||
+                    Convert.ToString(users.UsersGrid.Columns[4].Header) != "ویرایش فاکتور صادرشده")
                     throw new InvalidOperationException("The local user hierarchy/permission management view did not initialize in RTL.");
                 users.Close();
                 ledger.Close();
@@ -82,6 +90,26 @@ namespace MazandashtInvoiceStudio.Services
             {
                 try { if (File.Exists(csv)) File.Delete(csv); } catch { }
                 try { if (File.Exists(bankCsv)) File.Delete(bankCsv); } catch { }
+            }
+        }
+
+        private static void AssertMappingCards(WrapPanel panel, int expectedCount, string surface)
+        {
+            if (panel == null || panel.Children.Count != expectedCount)
+                throw new InvalidOperationException("The " + surface + " mapping cards do not match the fixed destination fields.");
+
+            foreach (UIElement element in panel.Children)
+            {
+                var card = element as Border;
+                var fields = card?.Child as StackPanel;
+                var targetHeader = fields != null && fields.Children.Count == 2 ? fields.Children[0] as Border : null;
+                var selector = fields != null && fields.Children.Count == 2 ? fields.Children[1] as ComboBox : null;
+                var headerBackground = targetHeader?.Background as SolidColorBrush;
+                if (card == null || targetHeader == null || selector == null ||
+                    !string.Equals(Convert.ToString(targetHeader.Tag), ImportMappingCardUi.FixedTargetHeaderTag, StringComparison.Ordinal) ||
+                    headerBackground == null || headerBackground.Color != ImportMappingCardUi.FixedTargetHeaderBackgroundColor ||
+                    selector.ItemsSource == null || selector.Items.Count < 2)
+                    throw new InvalidOperationException("The " + surface + " mapping card must show a fixed colored destination header above its source-column dropdown.");
             }
         }
 

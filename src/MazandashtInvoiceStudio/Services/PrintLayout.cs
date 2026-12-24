@@ -18,29 +18,32 @@ namespace MazandashtInvoiceStudio.Services
         {
             return bool.TryParse(ProfileSetting(key,fallback.ToString(CultureInfo.InvariantCulture)),out bool value)?value:fallback;
         }
-        internal static Size Paper()
+        internal static Size Paper(bool? landscapeOverride = null)
         {
             string paper=Database.GetSetting("PrintPaper","A4");double w=210,h=297;
             if(paper=="A5"){w=148;h=210;}else if(paper=="A3"){w=297;h=420;}else if(paper=="Letter"){w=215.9;h=279.4;}else if(paper=="Custom"){w=Number("PrintWidthMm",210);h=Number("PrintHeightMm",297);}
             if(w<80 || w>500 || h<80 || h>700)throw new ArgumentException("عرض کاغذ باید ۸۰ تا ۵۰۰ و ارتفاع ۸۰ تا ۷۰۰ میلی‌متر باشد.");
-            if(ProfileSetting("PrintOrientation","Portrait")=="Landscape"){double swap=w;w=h;h=swap;}
+            bool landscape=landscapeOverride ?? ProfileSetting("PrintOrientation","Portrait")=="Landscape";
+            if(landscape){double swap=w;w=h;h=swap;}
             return new Size(w*96/25.4,h*96/25.4);
         }
 
-        internal static string PaperDescription()
+        internal static string PaperDescription(bool? landscapeOverride = null)
         {
             string paper=Database.GetSetting("PrintPaper","A4");
             string name=paper=="Custom"?"سفارشی":paper;
-            string orientation=ProfileSetting("PrintOrientation","Portrait")=="Landscape"?"افقی":"عمودی";
-            Size size=Paper();
+            bool landscape=landscapeOverride ?? ProfileSetting("PrintOrientation","Portrait")=="Landscape";
+            string orientation=landscape?"افقی":"عمودی";
+            Size size=Paper(landscape);
             double widthMm=size.Width*25.4/96;
             double heightMm=size.Height*25.4/96;
             string dimensions=widthMm.ToString("0.##",CultureInfo.InvariantCulture)+" × "+heightMm.ToString("0.##",CultureInfo.InvariantCulture)+" mm";
             return "کاغذ: "+name+" · "+orientation+" · "+Core.PersianText.Digits(dimensions);
         }
-        internal static void Configure(System.Windows.Controls.PrintDialog dialog)
+        internal static void Configure(System.Windows.Controls.PrintDialog dialog, bool? landscapeOverride = null)
         {
-            var size=Paper();bool landscape=ProfileSetting("PrintOrientation","Portrait")=="Landscape";
+            bool landscape=landscapeOverride ?? ProfileSetting("PrintOrientation","Portrait")=="Landscape";
+            var size=Paper(landscape);
             dialog.PrintTicket.PageMediaSize=new PageMediaSize(landscape?size.Height:size.Width,landscape?size.Width:size.Height);
             dialog.PrintTicket.PageOrientation=landscape?PageOrientation.Landscape:PageOrientation.Portrait;
         }

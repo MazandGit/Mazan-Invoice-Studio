@@ -196,7 +196,10 @@ namespace MazandashtInvoiceStudio.Services
             foreach (InvoiceLine line in invoice.Lines.Where(item => !string.IsNullOrWhiteSpace(item.ProductName)))
                 lines.Add("• " + line.ProductName.Trim() + " · تعداد سبد: " + line.BasketCount.ToString(CultureInfo.InvariantCulture) +
                     " · وزن ارسالی: " + line.BillableNetWeight.ToString("#,0.###", CultureInfo.InvariantCulture) + " kg");
-            lines.Add("شمارهٔ راننده: " + (string.IsNullOrWhiteSpace(invoice.Options.DriverPhone) ? "ثبت نشده" : invoice.Options.DriverPhone.Trim()));
+            string vehiclePlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(invoice.Options.VehiclePlate);
+            lines.Add("پلاک خودرو: " + (string.IsNullOrWhiteSpace(vehiclePlate) ? "ثبت نشده" : vehiclePlate));
+            lines.Add("نام راننده: " + (string.IsNullOrWhiteSpace(invoice.Options.DriverName) ? "ثبت نشده" : invoice.Options.DriverName.Trim()));
+            lines.Add("موبایل راننده: " + (string.IsNullOrWhiteSpace(invoice.Options.DriverPhone) ? "ثبت نشده" : invoice.Options.DriverPhone.Trim()));
             string localizedSummary = PersianText.Digits(string.Join(Environment.NewLine, lines.Take(lines.Count - 1)));
             return localizedSummary + Environment.NewLine + lines[lines.Count - 1];
         }

@@ -79,8 +79,51 @@ namespace MazandashtInvoiceStudio
             invoice.Options.Kind="sale";invoice.Payments.Clear();TaxRateBox.Text="10";ApplyInvoiceTax_Click(this,new RoutedEventArgs());UpdatePolicyLabels();RefreshTotals();
             InvoiceScroll.ScrollToBottom();Pump();SaveWorkspaceImage("v011-visible-adjustments.png");
             if(line.LossPercent!=2.75m || !LinesGrid.Columns.Any(c=>Convert.ToString(c.Header).Contains("وزن افت")))throw new InvalidOperationException("Internal invoice-entry loss details were removed.");
-            invoice.Status="صادرشده";SetEditorState();if(TotalsAdjustments.IsEnabled)throw new InvalidOperationException("Issued invoice adjustment controls remained editable.");
+            AuthenticatedUserSession originalEditorPermissionSession=UserSecurityService.CurrentSession;
+            invoice.Status="صادرشده";
+            UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-issued-viewer",Role="operator",IsTestSession=true});
+            SetEditorState();
+            if(TotalsAdjustments.IsEnabled || SaveDraftButton.IsEnabled || !InvoiceVehiclePlateControl.IsReadOnly ||
+                !InvoiceDestinationCityBox.IsReadOnly || QuickInvoiceWeighbridgeRowButton.IsEnabled ||
+                !PaymentsGrid.IsReadOnly || AddPaymentButton.IsEnabled || AddInvoicePaymentMenuItem.IsEnabled ||
+                SettleInvoiceButton.IsEnabled || SettleInvoiceMenuItem.IsEnabled)
+                throw new InvalidOperationException("An operator without the explicit issued-invoice permission could edit an issued invoice or bypass payment authority.");
+            UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-issued-editor",Role="administrator",IsTestSession=true});
+            SetEditorState();
+            if(!TotalsAdjustments.IsEnabled || !SaveDraftButton.IsEnabled || PaymentsGrid.IsReadOnly ||
+                !AddPaymentButton.IsEnabled || !AddInvoicePaymentMenuItem.IsEnabled || !SettleInvoiceButton.IsEnabled ||
+                !SettleInvoiceMenuItem.IsEnabled || IssuePrintButton.IsEnabled || DeleteInvoiceButton.IsEnabled)
+                throw new InvalidOperationException("Issued-invoice edit permission did not enable safe editing without re-issuance or deletion.");
+            string settlementSmokeOriginalStatus=invoice.Status;
+            string settlementSmokeOriginalKind=invoice.Options.Kind;
+            string settlementSmokeOriginalMode=invoice.Options.SaleMode;
+            InvoiceLine settlementSmokeLine=invoice.Lines.FirstOrDefault();
+            string settlementSmokeOriginalLink=settlementSmokeLine?.WeighbridgeRecordId;
+            invoice.Options.Kind="sale";invoice.Options.SaleMode="settlement";
+            if(settlementSmokeLine!=null)settlementSmokeLine.WeighbridgeRecordId="V011-SETTLEMENT-SMOKE";
+            UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-settlement-operator",Role="operator",IsTestSession=true});
             invoice.Status="پیش‌نویس";SetEditorState();
+            if(!SaleWithSettlementButton.IsEnabled)
+                throw new InvalidOperationException("A permitted draft seller could not start the sale-with-settlement workflow.");
+            UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-settlement-viewer",Role="viewer",IsTestSession=true});
+            SetEditorState();
+            if(SaleWithSettlementButton.IsEnabled)
+                throw new InvalidOperationException("A read-only user could start the draft sale-with-settlement workflow.");
+            invoice.Status="صادرشده";SetEditorState();
+            if(SaleWithSettlementButton.IsEnabled)
+                throw new InvalidOperationException("A read-only user could open settlement editing on an issued invoice.");
+            UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-settlement-operator",Role="operator",IsTestSession=true});
+            SetEditorState();
+            if(!SaleWithSettlementButton.IsEnabled)
+                throw new InvalidOperationException("A user with weighbridge-settlement authority could not open the linked issued-sale analysis.");
+            invoice.Status=settlementSmokeOriginalStatus;
+            invoice.Options.Kind=settlementSmokeOriginalKind;
+            invoice.Options.SaleMode=settlementSmokeOriginalMode;
+            if(settlementSmokeLine!=null)settlementSmokeLine.WeighbridgeRecordId=settlementSmokeOriginalLink;
+            UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-issued-editor",Role="administrator",IsTestSession=true});
+            UpdatePolicyLabels();SetEditorState();
+            invoice.Status="پیش‌نویس";SetEditorState();
+            if(originalEditorPermissionSession!=null)UserSecurityService.ActivateSession(originalEditorPermissionSession);else UserSecurityService.ClearSession();
         }
 
         private void RunMonthlySalesReceiptSmoke()

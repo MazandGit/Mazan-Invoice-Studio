@@ -63,9 +63,14 @@ namespace MazandashtInvoiceStudio.Services
             var header=Table(usable*.24,usable*.52,usable*.24);var hr=new TableRow();header.RowGroups[0].Rows.Add(hr);
             var identity=new StackPanel {HorizontalAlignment=HorizontalAlignment.Center};identity.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/MazandashtInvoiceStudio;component/Assets/Logo_MazanDasht.png")),Width=a5?75:a4?120:100,Height=a5?53:a4?82:68,Stretch=Stretch.Uniform});
             var imageCell=new TableCell(new BlockUIContainer(identity)){Padding=new Thickness(2)};if(!purchase)hr.Cells.Add(imageCell);
-            var brand=new TableCell();brand.Blocks.Add(P(i.Options.IssuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+(i.Options.Kind=="sale" && i.Options.SaleMode!="cash"?" · "+mode:""),fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
+            string issuerName=string.IsNullOrWhiteSpace(i.Options.IssuerName)?Database.GetSetting("IssuerName","مازندشت"):i.Options.IssuerName.Trim();
+            string issuerDetails=BuildIssuerDetails(i.Options.IssuerDetails);
+            var brand=new TableCell();brand.Blocks.Add(P(issuerName,titleSize,true,TextAlignment.Center));brand.Blocks.Add(P(Database.GetSetting("IssuerSlogan","دقت در وزن، شفافیت در حساب"),fs-1,false,TextAlignment.Center));
+            string introduction=Database.GetSetting("IssuerDescription","همراه شما در خرید و فروش شفاف و دقیق محصولات کشاورزی.");
+            if(!string.IsNullOrWhiteSpace(introduction))brand.Blocks.Add(P(introduction,fs-2,false,TextAlignment.Center));
+            brand.Blocks.Add(P(Database.GetSetting(purchase?"PurchasePrintTitle":"SalePrintTitle",kind)+(i.Options.Kind=="sale" && i.Options.SaleMode!="cash"?" · "+mode:""),fs+2,true,TextAlignment.Center));string subtitle=Database.GetSetting("IssuerSubtitle","");
             if(!string.IsNullOrWhiteSpace(subtitle) && subtitle!="فاکتور فروش / خرید")brand.Blocks.Add(P(subtitle,fs-1,false,TextAlignment.Center));
-            if(!string.IsNullOrWhiteSpace(i.Options.IssuerDetails))brand.Blocks.Add(P(i.Options.IssuerDetails,fs-2,false,TextAlignment.Center));
+            if(!string.IsNullOrWhiteSpace(issuerDetails))brand.Blocks.Add(P(issuerDetails,fs-2,false,TextAlignment.Center));
             if(!purchase)hr.Cells.Add(brand);
             var meta=new TableCell();meta.Blocks.Add(Meta("شماره",i.InvoiceNumber,fs-1,true));meta.Blocks.Add(Meta("تاریخ",JalaliDate.Format(i.IssueDate),fs,true));meta.Blocks.Add(P("واحد مبالغ: "+i.Options.Currency,fs-1,true));meta.Blocks.Add(P("نسخه مالی: "+(i.SettlementRevision==0?"ثبت اولیه":i.SettlementRevision.ToString(CultureInfo.InvariantCulture)),fs-2,false));if(purchase){hr.Cells.Add(meta);hr.Cells.Add(brand);hr.Cells.Add(imageCell);}else hr.Cells.Add(meta);
             doc.Blocks.Add(header);
@@ -74,9 +79,19 @@ namespace MazandashtInvoiceStudio.Services
             string ourRole=i.Options.Kind=="purchase"?"خریدار":"فروشنده",partyRole=i.Options.Kind=="purchase"?"فروشنده":"خریدار";
             Brush partyAccent=mono?Brushes.Black:(purchase?PurchaseAccent:SaleAccent);
             Brush partyTint=mono?Brushes.White:(purchase?PurchaseTint:SaleTint);
-            pr.Cells.Add(PartyCard(ourRole,i.Options.IssuerName,"","",i.Options.IssuerDetails,partyAccent,partyTint,fs,padding));
             string partyPhone=Flag("PrintShowCustomerPhone")?i.CustomerPhone:"";
-            pr.Cells.Add(PartyCard(partyRole,i.CustomerName,i.CustomerCode,partyPhone,i.Options.PartyDetails,partyAccent,partyTint,fs,padding));
+            if(SamePartyName(i.CustomerName,issuerName))
+            {
+                string combinedDetails=CombineDetails(issuerDetails,i.Options.PartyDetails);
+                pr.Cells.Add(PartyCard("خریدار و فروشنده",issuerName,i.CustomerCode,partyPhone,combinedDetails,partyAccent,partyTint,fs,padding));
+            }
+            else
+            {
+                // In an RTL document the first cell is the prominent, right-hand card.
+                // Put the counterparty first: seller on purchase invoices, buyer on sales invoices.
+                pr.Cells.Add(PartyCard(partyRole,i.CustomerName,i.CustomerCode,partyPhone,i.Options.PartyDetails,partyAccent,partyTint,fs,padding));
+                pr.Cells.Add(PartyCard(ourRole,issuerName,"","",issuerDetails,partyAccent,partyTint,fs,padding));
+            }
             doc.Blocks.Add(parties);
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
@@ -357,6 +372,33 @@ namespace MazandashtInvoiceStudio.Services
             var paragraph=P("",size,bold);paragraph.Inlines.Clear();paragraph.Inlines.Add(new Run(PersianTypography.Digits(label+": ")));
             paragraph.Inlines.Add(new Span(new Run(PersianTypography.Digits(value??""))){FlowDirection=FlowDirection.LeftToRight});return paragraph;
         }
+        private static string BuildIssuerDetails(string snapshot)
+        {
+            if (!string.IsNullOrWhiteSpace(snapshot)) return snapshot.Trim();
+            return string.Join("\n", new[]
+            {
+                Database.GetSetting("IssuerAddress", ""),
+                string.IsNullOrWhiteSpace(Database.GetSetting("IssuerPhone", "")) ? "" : "تلفن: " + Database.GetSetting("IssuerPhone", ""),
+                Database.GetSetting("IssuerDetails", "")
+            }.Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim()).Distinct(StringComparer.Ordinal));
+        }
+
+        private static string CombineDetails(string first, string second)
+        {
+            return string.Join("\n", new[] { first ?? "", second ?? "" }
+                .SelectMany(value => value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                .Select(value => value.Trim()).Where(value => value.Length > 0).Distinct(StringComparer.Ordinal));
+        }
+
+        private static bool SamePartyName(string first, string second)
+        {
+            Func<string, string> key = value => new string((value ?? "").Trim().ToLowerInvariant()
+                .Select(character => character == 'ي' ? 'ی' : character == 'ك' ? 'ک' : character)
+                .Where(char.IsLetterOrDigit).ToArray());
+            string firstKey = key(first), secondKey = key(second);
+            return firstKey.Length > 0 && string.Equals(firstKey, secondKey, StringComparison.Ordinal);
+        }
+
         private static Paragraph P(string text,double size,bool bold,TextAlignment alignment=TextAlignment.Right)
         {
             var p=new Paragraph(new Run(PersianTypography.Digits(text??""))) {FontSize=Math.Max(8,size),FontWeight=bold?FontWeights.Bold:FontWeights.Normal,Margin=new Thickness(0,3,0,3),TextAlignment=alignment,LineStackingStrategy=LineStackingStrategy.BlockLineHeight};

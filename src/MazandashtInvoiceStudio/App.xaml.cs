@@ -19,6 +19,7 @@ namespace MazandashtInvoiceStudio
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            NumericSpinner.Install();
             bool upgradeFromV08=e.Args.Any(x=>string.Equals(x,"--upgrade-check-v08",StringComparison.OrdinalIgnoreCase));
             bool upgradeCheck=upgradeFromV08 || e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
             bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
@@ -137,6 +138,7 @@ namespace MazandashtInvoiceStudio
 
         private static void RunSmokeTest()
         {
+            NumericSpinner.RunSmoke();
             AssertSelfTestDataIsolation();
             SetSmokeProgress("self-test started; isolated database/archive path verified");
             decimal parsed;
@@ -270,7 +272,7 @@ namespace MazandashtInvoiceStudio
             foreach(var smoke in new Action[]
             {
                 RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
-                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
+                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkUpgradeSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
                 BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
                 MiscellaneousPurchaseSmoke.Run,ChequeRegisterSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
                 SalesProductReportUpgradeSmoke.Run,SalesProductReportSmoke.Run

@@ -91,8 +91,28 @@ namespace MazandashtInvoiceStudio
             if(stored.Lines[0].BasketId!=b || stored.Lines[0].TarePerBasket!=0.5m || stored.Lines[0].RoundingStep!=0m ||
                 stored.Lines[0].CargoNameSnapshot!="UI smoke cargo" || stored.Lines[0].GradeSnapshot!="درجهٔ ممتاز")
                 throw new InvalidOperationException("Catalog, grade or rounding snapshot roundtrip failed.");
+            string quickContactCode=AccountService.Save("پویان","آزمون فرم اصلی","09121112234","",role:"هر دو",
+                address:"نشانی فرم اصلی",details:"جزئیات فرم اصلی",email:"main-quick@example.com");
             OpenQuick("customer");Pump();
             if(QuickPanel.Visibility!=Visibility.Visible || CustomerFields.Visibility!=Visibility.Visible)throw new InvalidOperationException("Inline quick panel not visible.");
+            QuickName.Text="پویان";QuickLastName.Text="آزمون فرم اصلی";QuickPhone.Text="۰۹۱۲۱۱۱۲۲۳۴";
+            QuickAccountContact_LostFocus(this,new RoutedEventArgs());
+            if(matchedQuickAccount?.Code!=quickContactCode || QuickEmail.Text!="main-quick@example.com" ||
+                QuickAddress.Text!="نشانی فرم اصلی" || QuickDetails.Text!="جزئیات فرم اصلی")
+                throw new InvalidOperationException("The main quick-add form did not restore a matched account's supplemental fields.");
+            QuickDetails.Text="جزئیات ویرایش‌شده از فرم اصلی";
+            QuickSave_Click(this,new RoutedEventArgs());
+            Customer savedQuickAccount=AccountService.FindByPhoneOrName("پویان آزمون فرم اصلی","09121112234");
+            if(savedQuickAccount?.Code!=quickContactCode || savedQuickAccount.Details!="جزئیات ویرایش‌شده از فرم اصلی")
+                throw new InvalidOperationException("The main quick-add form did not update the same matched account.");
+            OpenQuick("customer");
+            QuickName.Text="پویان";QuickLastName.Text="آزمون فرم اصلی";QuickPhone.Text="09121112234";
+            QuickAccountContact_LostFocus(this,new RoutedEventArgs());
+            QuickName.Text="نام تازه";QuickLastName.Text="بدون تطبیق";QuickPhone.Text="09120001112";
+            QuickAccountContact_LostFocus(this,new RoutedEventArgs());
+            if(matchedQuickAccount!=null || matchedQuickDirectoryContact!=null)
+                throw new InvalidOperationException("Changing the main quick-add identity to an unmatched contact retained its prior account id.");
+            new MazandashtInvoiceStudio.Views.QuickAddWindow(QuickAddEntity.Account).RunAccountContactSmoke();
             QuickPanel.Visibility=Visibility.Collapsed;
             OpenQuick("basket");Pump();
             if(QuickPanel.Visibility!=Visibility.Visible || BasketFields.Visibility!=Visibility.Visible || PhoneFields.Visibility!=Visibility.Collapsed)

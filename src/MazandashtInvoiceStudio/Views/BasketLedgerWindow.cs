@@ -228,8 +228,11 @@ namespace MazandashtInvoiceStudio.Views
             basketBox = new ComboBox { Width = 190, IsEditable = true, Margin = new Thickness(2), MinHeight = 30, VerticalContentAlignment = VerticalAlignment.Center };
             RefreshBasketChoices();
             quantityBox = new TextBox { Width = 105, Margin = new Thickness(2), MinHeight = 30, VerticalContentAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+            NumericSpinner.Configure(quantityBox, 1m, 0m);
             unitPriceBox = new TextBox { Width = 120, Margin = new Thickness(2), MinHeight = 30, VerticalContentAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+            NumericSpinner.Configure(unitPriceBox, 1m, 0m);
             amountBox = new TextBox { Width = 120, Margin = new Thickness(2), MinHeight = 30, VerticalContentAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+            NumericSpinner.Configure(amountBox, 1m, 0m);
             currencyBox = new ComboBox { Width = 100, Margin = new Thickness(2), MinHeight = 30, VerticalContentAlignment = VerticalAlignment.Center };
             currencyBox.Items.Add("تومان");
             currencyBox.Items.Add("ریال");
@@ -651,6 +654,7 @@ namespace MazandashtInvoiceStudio.Views
             var nameBox = new TextBox { MaxLength = 60, MinHeight = 32, Padding = new Thickness(7, 4, 7, 4) };
             var valueBox = new TextBox
             {
+                Name = "BasketCustomFieldFreeText",
                 AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, MaxHeight = 180,
                 MaxLength = 20000, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(7, 5, 7, 5)
             };

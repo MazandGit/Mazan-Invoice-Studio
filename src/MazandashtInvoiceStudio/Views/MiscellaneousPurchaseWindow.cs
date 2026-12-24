@@ -129,6 +129,7 @@ namespace MazandashtInvoiceStudio.Views
             partyBox = PartyChoiceField(documentFields, 1, 0);
             descriptionBox = Field(documentFields, "یک شرح / دستهٔ هزینه", 1, 1, columnSpan: 2);
             totalBox = Field(documentFields, "مبلغ کل", 2, 0);
+            NumericSpinner.Configure(totalBox, 1m, 0m);
             notesBox = Field(documentFields, "توضیحات تکمیلی (اختیاری)", 2, 1, columnSpan: 2, acceptsReturn: true);
             summaryText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#315B49"), Margin = new Thickness(2, 8, 2, 0), FontWeight = FontWeights.SemiBold };
             documentPanel.Child = Stack(documentFields, summaryText);
@@ -160,6 +161,7 @@ namespace MazandashtInvoiceStudio.Views
             var paymentFields = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
             paymentMethodBox = ComboField("روش پرداخت", 120, paymentFields);
             paymentAmountBox = TextField("مبلغ پرداخت", 110, paymentFields);
+            NumericSpinner.Configure(paymentAmountBox, 1m, 0m);
             paymentStateBox = ComboField("وضعیت", 120, paymentFields);
             paymentDateBox = TextField("تاریخ پرداخت", 110, paymentFields);
             paymentDueDateBox = TextField("سررسید", 110, paymentFields);
@@ -201,6 +203,7 @@ namespace MazandashtInvoiceStudio.Views
             bankTransactionBox = new ComboBox { Width = 380, MinHeight = 31, Margin = new Thickness(3), DisplayMemberPath = "Label", VerticalContentAlignment = VerticalAlignment.Center };
             allocationTools.Children.Add(bankTransactionBox);
             bankAllocationAmountBox = TextField("مبلغ تخصیص", 125, allocationTools);
+            NumericSpinner.Configure(bankAllocationAmountBox, 1m, 0m);
             allocateBankButton = Button("تخصیص به همین سند"); unlinkBankButton = Button("لغو تخصیص منتخب");
             allocationTools.Children.Add(loadBankButton); allocationTools.Children.Add(allocateBankButton); allocationTools.Children.Add(unlinkBankButton);
             bankContent.Children.Add(allocationTools);

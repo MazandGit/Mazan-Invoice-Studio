@@ -23,10 +23,31 @@ namespace MazandashtInvoiceStudio
             if(invoice.Options.Kind!="purchase" || KindCombo.SelectedIndex!=1 || InvoiceKindTabs.SelectedIndex!=1 || InvoiceHeading.Text!="فاکتور خرید")throw new InvalidOperationException("The New Invoice action did not default to purchase.");
             var saleHeaderInvoice=new Invoice {InvoiceNumber="SALE-HEADER-100",Options=NewPolicy("sale")};
             var saleHeaderDocument=InvoiceDocument.Printable(saleHeaderInvoice);string saleHeaderText=new TextRange(saleHeaderDocument.ContentStart,saleHeaderDocument.ContentEnd).Text;
-            if(!saleHeaderText.Contains("فاکتور فروش"))throw new InvalidOperationException("The sale invoice print header was not preserved.");
+            string slogan = Database.GetSetting("IssuerSlogan", "دقت در وزن، شفافیت در حساب");
+            string introduction = Database.GetSetting("IssuerDescription", "همراه شما در خرید و فروش شفاف و دقیق محصولات کشاورزی.");
+            if(!saleHeaderText.Contains("فاکتور فروش") || saleHeaderDocument.FlowDirection!=FlowDirection.RightToLeft ||
+                !string.IsNullOrWhiteSpace(slogan) && !saleHeaderText.Contains(slogan) ||
+                !string.IsNullOrWhiteSpace(introduction) && !saleHeaderText.Contains(introduction))
+                throw new InvalidOperationException("The sale invoice print header must preserve its Persian RTL direction, issuer slogan and short introduction.");
+            string issuer = Database.GetSetting("IssuerName", "مازندشت");
+            var samePartyInvoice = new Invoice
+            {
+                InvoiceNumber = "COMPANY-SAME-PARTY-SMOKE",
+                CustomerName = issuer,
+                CustomerCode = "COMPANY-PRIMARY",
+                Options = NewPolicy("sale")
+            };
+            samePartyInvoice.Options.PartyDetails = "نشانی: نشانی مشترک مجموعه";
+            var samePartyDocument = InvoiceDocument.Build(samePartyInvoice);
+            string samePartyText = new TextRange(samePartyDocument.ContentStart, samePartyDocument.ContentEnd).Text;
+            var samePartyCards = samePartyDocument.Blocks.OfType<Table>().Skip(1).First();
+            if (samePartyCards.RowGroups[0].Rows[0].Cells.Count != 1 ||
+                !samePartyText.Contains("خریدار و فروشنده: " + issuer) ||
+                samePartyText.Contains("خریدار: " + issuer) || samePartyText.Contains("فروشنده: " + issuer))
+                throw new InvalidOperationException("When the issuer is also the account party, print must combine the roles instead of duplicating the company.");
             LoadDraft(activeInvoice);KindCombo.SelectedIndex=0;
             invoice.CustomerName="طرف حساب آزمایشی";CustomerCombo.Text=invoice.CustomerName;
-            invoice.Options.PartyDetails="نشانی آزمایشی | شناسه ملی: ۰۰۰۰۰۰۰۰۰۰ | کدپستی: ۰۰۰۰۰۰۰۰۰۰";
+            invoice.Options.PartyDetails="نشانی: نشانی آزمایشی\nایمیل: seller@example.com\nکد ملی: ۰۰۰۰۰۰۰۰۰۰\nکدپستی: ۰۰۰۰۰۰۰۰۰۰";
             invoice.Options.IssuerDetails="مرکز خرید و فروش محصولات کشاورزی | تلفن: ۰۱۱۰۰۰۰۰۰۰۰";
             invoice.Options.SaleMode="consignment";invoice.Options.OwnerName="صاحب بار آزمایشی";
             TaxRateBox.Text="9";ApplyInvoiceTax_Click(this,new RoutedEventArgs());invoice.Options.Freight=123;
@@ -74,18 +95,33 @@ namespace MazandashtInvoiceStudio
             if(Math.Abs(header.RowGroups[0].Rows[0].Cells[1].Blocks.OfType<Paragraph>().First().FontSize-23*.85)>.001)
                 throw new InvalidOperationException("Configured title font size was ignored.");
             var partyCards=configured.Blocks.OfType<Table>().Skip(1).First();
-            if(partyCards.RowGroups[0].Rows[0].Cells.Count!=2 || partyCards.RowGroups[0].Rows[0].Cells.Any(cell=>cell.BorderThickness.Left<1) ||
-                !configuredText.Contains("طرف حساب آزمایشی") || !configuredText.Contains("مازندشت"))
-                throw new InvalidOperationException("Printed buyer and seller details were not rendered in separate framed cards.");
+            string firstSalePartyCardText = new TextRange(partyCards.RowGroups[0].Rows[0].Cells[0].ContentStart,
+                partyCards.RowGroups[0].Rows[0].Cells[0].ContentEnd).Text;
+            if(configured.FlowDirection!=FlowDirection.RightToLeft || partyCards.RowGroups[0].Rows[0].Cells.Count!=2 ||
+                partyCards.RowGroups[0].Rows[0].Cells.Any(cell=>cell.BorderThickness.Left<1) ||
+                !firstSalePartyCardText.Contains("خریدار: طرف حساب آزمایشی") ||
+                !configuredText.Contains("فروشنده: مازندشت") ||
+                !configuredText.Contains("نشانی: نشانی آزمایشی") || !configuredText.Contains("ایمیل: seller@example.com") ||
+                !configuredText.Contains("کد ملی: ۰۰۰۰۰۰۰۰۰۰") || !configuredText.Contains("کدپستی: ۰۰۰۰۰۰۰۰۰۰"))
+                throw new InvalidOperationException("Sale printing must show the complete buyer and issuer cards at the top in Persian RTL order.");
             var configuredItems=configured.Blocks.OfType<Table>().Skip(2).First();
             double ratio=configuredItems.Columns[1].Width.Value/configuredItems.Columns[0].Width.Value;
             if(Math.Abs(ratio-82d/18)>.001)throw new InvalidOperationException("Paper-specific print column widths were ignored.");
-            invoice.CustomerPhone=previousPhone;
             Database.SetSetting("PrintShowCustomerPhone","True");Database.SetSetting("PrintTitleFontSize",previousPrintTitleFont);
             Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintTitleFontSize","A5"),previousA5TitleFont);
             KindCombo.SelectedIndex=1;invoice.Options.SaleMode="cash";UpdatePolicyLabels();
             var purchase=InvoiceDocument.Printable(invoice);string purchaseText=new TextRange(purchase.ContentStart,purchase.ContentEnd).Text;
-            if(!purchaseText.Contains("فاکتور خرید") || !purchaseText.Contains("فروشنده: طرف حساب آزمایشی") || !purchaseText.Contains("خریدار: "+invoice.Options.IssuerName))throw new InvalidOperationException("Purchase print must identify the counterparty as seller and our business as buyer.");
+            var purchasePartyCards=purchase.Blocks.OfType<Table>().Skip(1).First();
+            string firstPurchasePartyCardText=new TextRange(purchasePartyCards.RowGroups[0].Rows[0].Cells[0].ContentStart,
+                purchasePartyCards.RowGroups[0].Rows[0].Cells[0].ContentEnd).Text;
+            if(purchase.FlowDirection!=FlowDirection.RightToLeft || !purchaseText.Contains("فاکتور خرید") ||
+                !firstPurchasePartyCardText.Contains("فروشنده: طرف حساب آزمایشی") ||
+                !purchaseText.Contains("خریدار: "+invoice.Options.IssuerName) ||
+                !purchaseText.Contains("نشانی: نشانی آزمایشی") || !purchaseText.Contains("ایمیل: seller@example.com") ||
+                !purchaseText.Contains("کد ملی: ۰۰۰۰۰۰۰۰۰۰") || !purchaseText.Contains("کدپستی: ۰۰۰۰۰۰۰۰۰۰") ||
+                !purchaseText.Contains("۰۹۱۱۹۹۹۸۸۷۷") && !purchaseText.Contains("09119998877"))
+                throw new InvalidOperationException("Purchase printing must show the complete seller, buyer and contact details at the top in Persian RTL order.");
+            invoice.CustomerPhone=previousPhone;
             ExcelArchive.Upsert(invoice);
             using(var book=new ClosedXML.Excel.XLWorkbook(ExcelArchive.EffectivePath)) {if(!book.Worksheets.Contains("خرید") || book.Worksheet("فاکتورها").Cell(1,27).GetString()!="مالیات")throw new InvalidOperationException("Extended Excel archive missing purchase/tax fields.");}
             if(LinesGrid.Columns.Any(c=>c.Visibility==Visibility.Visible && c.ActualWidth<35))throw new InvalidOperationException("Column layout collapsed under workspace scaling.");

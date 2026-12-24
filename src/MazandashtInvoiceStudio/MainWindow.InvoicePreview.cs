@@ -27,7 +27,10 @@ namespace MazandashtInvoiceStudio
             };
             var layout = new DockPanel { FlowDirection = FlowDirection.RightToLeft, LastChildFill = true };
             var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8), VerticalAlignment = VerticalAlignment.Center };
-            var printButton = new Button { Content = "چاپ…", MinWidth = 100, MinHeight = 39, Margin = new Thickness(3), Padding = new Thickness(12, 6, 12, 6), Background = new SolidColorBrush(Color.FromRgb(23, 107, 91)), Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
+            Action afterPrint = markPrintedAfterJob ? (Action)(() => RecordInvoicePrintSubmission(previewInvoice)) : null;
+            var printButton = CreatePreviewPrintButton(document, "Invoice " + (previewInvoice.InvoiceNumber ?? ""), afterPrint);
+            printButton.MinHeight = 39;
+            printButton.Padding = new Thickness(12, 6, 12, 6);
             var imageButton = new Button { Content = "ذخیرهٔ تصویر PNG", MinWidth = 150, MinHeight = 39, Margin = new Thickness(3), Padding = new Thickness(12, 6, 12, 6) };
             var pdfButton = new Button { Content = "ذخیرهٔ PDF", MinWidth = 120, MinHeight = 39, Margin = new Thickness(3), Padding = new Thickness(12, 6, 12, 6) };
             var hint = new TextBlock
@@ -52,22 +55,17 @@ namespace MazandashtInvoiceStudio
                 Document = document,
                 Height = Math.Max(500, ActualHeight - 220),
                 MinWidth = 620,
-                Zoom = 85
+                Zoom = 85,
+                Tag = new PrintPreviewMetadata
+                {
+                    IsPrintable = !string.Equals(previewInvoice.Status, "پیش‌نویس", StringComparison.Ordinal),
+                    AfterPrint = afterPrint
+                }
             };
             AddPreviewZoomControls(toolbar, viewer, document);
             layout.Children.Add(viewer);
             window.Content = layout;
 
-            printButton.Click += (sender, args) =>
-            {
-                try
-                {
-                    if (!PrintFlowDocument(document, "Invoice " + (previewInvoice.InvoiceNumber ?? ""))) return;
-                    if (markPrintedAfterJob) RecordInvoicePrintSubmission(previewInvoice);
-                    UiNotice.Show("سند به صف چاپ ویندوز ارسال شد.", "چاپ فاکتور");
-                }
-                catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ فاکتور انجام نشد"); }
-            };
             imageButton.Click += (sender, args) => ExportInvoicePreviewImage(document, previewInvoice);
             pdfButton.Click += (sender, args) => ExportInvoicePreviewPdf(document, previewInvoice);
             ShowInlineWindow(window);
@@ -116,15 +114,30 @@ namespace MazandashtInvoiceStudio
 
         private void RecordInvoicePrintSubmission(Invoice previewInvoice)
         {
-            Invoice saved = Database.LoadInvoiceByUid(previewInvoice.Uid);
-            if (saved == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
-            saved.Status = "ارسال‌شده برای چاپ";
-            Database.SaveInvoice(saved);
-            invoice = saved;
-            LoadDraft(saved);
-            try { ExcelArchive.Upsert(saved); }
-            catch (Exception ex) { ArchiveStatus.Text = "چاپ ارسال شد؛ همگام‌سازی آرشیو Excel ناموفق بود: " + ex.Message; }
-            StatusText.Text = saved.Status;
+            if (previewInvoice == null || string.IsNullOrWhiteSpace(previewInvoice.Uid) || previewInvoice.Status == "پیش‌نویس") return;
+            try
+            {
+                Database.RecordInvoicePrintSubmission(previewInvoice.Uid);
+                Invoice saved = Database.LoadInvoiceByUid(previewInvoice.Uid);
+                if (saved == null) throw new InvalidOperationException("فاکتور پس از ثبت ارسال به چاپ پیدا نشد.");
+                if (invoice != null && string.Equals(invoice.Uid, saved.Uid, StringComparison.Ordinal))
+                {
+                    invoice = saved;
+                    LoadDraft(saved);
+                }
+                else if (ArchiveStatus != null)
+                {
+                    ArchiveStatus.Text = "فاکتور به صف چاپ ارسال شد؛ سند جاری تغییر نکرد.";
+                }
+                try { ExcelArchive.Upsert(saved); }
+                catch (Exception ex) { ArchiveStatus.Text = "چاپ ارسال شد؛ همگام‌سازی آرشیو Excel ناموفق بود: " + ex.Message; }
+                if (StatusText != null && invoice != null && string.Equals(invoice.Uid, saved.Uid, StringComparison.Ordinal))
+                    StatusText.Text = saved.Status;
+            }
+            catch (Exception ex)
+            {
+                if (ArchiveStatus != null) ArchiveStatus.Text = "سند چاپ شد، اما وضعیت فاکتور به‌روزرسانی نشد: " + ex.Message;
+            }
         }
 
         private static string SafeInvoiceFileName(Invoice invoiceValue)

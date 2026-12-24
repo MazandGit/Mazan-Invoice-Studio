@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -106,6 +107,201 @@ namespace MazandashtInvoiceStudio.Services
                 UserCredentialResult viewer = UserSecurityService.CreateUser("viewer", "مشاهده‌گر آزمون", "viewer", "ViewerPass12345");
                 Assert(UserSecurityService.UserCount() == 4 && UserSecurityService.LoadUsers().Count == 4,
                     "Local user management failed to round-trip all accounts.");
+                var defaultIssuedInvoicePermissions = UserSecurityService.LoadUsers().ToDictionary(user => user.Username, StringComparer.OrdinalIgnoreCase);
+                Assert(defaultIssuedInvoicePermissions["accountant"].CanEditIssuedInvoices &&
+                    !defaultIssuedInvoicePermissions["operator"].CanEditIssuedInvoices &&
+                    !defaultIssuedInvoicePermissions["viewer"].CanEditIssuedInvoices,
+                    "Issued-invoice edit access did not follow the role defaults.");
+                var issuedPermissionFixture = new Invoice
+                {
+                    InvoiceNumber = "ISSUED-EDIT-PERMISSION-SMOKE",
+                    CustomerName = "طرف حساب آزمون مجوز",
+                    Status = "صادرشده",
+                    Options = new InvoiceOptions { Kind = "purchase", Currency = "تومان" }
+                };
+                Database.SaveInvoice(issuedPermissionFixture);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                bool issuedEditDeniedByDefault = false;
+                try
+                {
+                    Invoice deniedEdit = Database.LoadInvoiceByUid(issuedPermissionFixture.Uid);
+                    deniedEdit.Notes = "تغییر بدون مجوز";
+                    Database.SaveInvoice(deniedEdit);
+                }
+                catch (UnauthorizedAccessException) { issuedEditDeniedByDefault = true; }
+                Assert(issuedEditDeniedByDefault && Database.LoadInvoiceByUid(issuedPermissionFixture.Uid).Notes == "",
+                    "The invoice persistence layer accepted an issued-invoice edit without the explicit permission.");
+                Database.RecordInvoicePrintSubmission(issuedPermissionFixture.Uid);
+                Database.RecordInvoicePrintSubmission(issuedPermissionFixture.Uid);
+                Assert(Database.LoadInvoiceByUid(issuedPermissionFixture.Uid).Status == "ارسال‌شده برای چاپ",
+                    "A read-only invoice user could not record a print submission without issued-invoice edit permission.");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(1) FROM InvoiceHistory WHERE InvoiceUid=@uid AND Event='PRINT_SUBMITTED'";
+                    command.Parameters.AddWithValue("@uid", issuedPermissionFixture.Uid);
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 2,
+                        "Repeated print submissions were not retained in invoice history.");
+                }
+                UserSecurityService.ActivateSession(administrator.Session);
+                UserSecurityService.UpdateUserAccess(operatorUser.Session.UserId, "operator", true, true, true);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                Assert(UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                    UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices),
+                    "An explicit issued-invoice edit grant was not enforced for an invoice editor.");
+                Invoice permittedEdit = Database.LoadInvoiceByUid(issuedPermissionFixture.Uid);
+                permittedEdit.Notes = "تغییر مجاز";
+                Database.SaveInvoice(permittedEdit);
+                Assert(Database.LoadInvoiceByUid(issuedPermissionFixture.Uid).Notes == "تغییر مجاز",
+                    "The invoice persistence layer rejected an explicitly permitted issued-invoice edit.");
+                bool issuedDowngradeRejected = false;
+                try
+                {
+                    Invoice downgraded = Database.LoadInvoiceByUid(issuedPermissionFixture.Uid);
+                    downgraded.Status = "پیش‌نویس";
+                    Database.SaveInvoice(downgraded);
+                }
+                catch (InvalidOperationException) { issuedDowngradeRejected = true; }
+                bool printedStatusRegressionRejected = false;
+                try
+                {
+                    Invoice regressed = Database.LoadInvoiceByUid(issuedPermissionFixture.Uid);
+                    regressed.Status = "صادرشده";
+                    Database.SaveInvoice(regressed);
+                }
+                catch (InvalidOperationException) { printedStatusRegressionRejected = true; }
+                Assert(issuedDowngradeRejected && printedStatusRegressionRejected &&
+                    Database.LoadInvoiceByUid(issuedPermissionFixture.Uid).Status == "ارسال‌شده برای چاپ",
+                    "An issued invoice was downgraded or moved backward from the print-submitted status.");
+
+                UserSecurityService.ActivateSession(administrator.Session);
+                var issuedSaleSnapshotFixture = new Invoice
+                {
+                    InvoiceNumber = "ISSUED-SALE-SNAPSHOT-PERMISSION-SMOKE",
+                    CustomerName = "فروش آزمون Snapshot",
+                    Status = "صادرشده",
+                    ManualNetAmount = 1250m,
+                    Options = new InvoiceOptions { Kind = "sale", Currency = "تومان" }
+                };
+                Database.SaveInvoice(issuedSaleSnapshotFixture);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                bool issuedKindChangeRejected = false;
+                try
+                {
+                    Invoice changedKind = Database.LoadInvoiceByUid(issuedSaleSnapshotFixture.Uid);
+                    changedKind.Options.Kind = "purchase";
+                    Database.SaveInvoice(changedKind);
+                }
+                catch (InvalidOperationException) { issuedKindChangeRejected = true; }
+                bool issuedSnapshotChangeRejected = false;
+                try
+                {
+                    Invoice changedSnapshot = Database.LoadInvoiceByUid(issuedSaleSnapshotFixture.Uid);
+                    changedSnapshot.InvoiceAmountSnapshot = 1251m;
+                    Database.SaveInvoice(changedSnapshot);
+                }
+                catch (InvalidOperationException) { issuedSnapshotChangeRejected = true; }
+                bool issuedManualAmountChangeRejected = false;
+                try
+                {
+                    Invoice changedManualAmount = Database.LoadInvoiceByUid(issuedSaleSnapshotFixture.Uid);
+                    changedManualAmount.ManualNetAmount = 1251m;
+                    Database.SaveInvoice(changedManualAmount);
+                }
+                catch (InvalidOperationException) { issuedManualAmountChangeRejected = true; }
+                Invoice unchangedSaleSnapshot = Database.LoadInvoiceByUid(issuedSaleSnapshotFixture.Uid);
+                Assert(issuedKindChangeRejected && issuedSnapshotChangeRejected && issuedManualAmountChangeRejected &&
+                    unchangedSaleSnapshot.Options.Kind == "sale" && unchangedSaleSnapshot.ManualNetAmount == 1250m &&
+                    unchangedSaleSnapshot.InvoiceAmountSnapshot == 1250m,
+                    "The issued-invoice edit permission changed the invoice kind, manual sale amount, or immutable amount snapshot.");
+
+                UserSecurityService.ActivateSession(administrator.Session);
+                var paymentPermissionFixture = new Invoice
+                {
+                    InvoiceNumber = "ISSUED-PAYMENT-PERMISSION-SMOKE",
+                    CustomerName = "طرف حساب آزمون پرداخت",
+                    Status = "صادرشده",
+                    Options = new InvoiceOptions { Kind = "purchase", Currency = "تومان" }
+                };
+                paymentPermissionFixture.Payments.Add(new Payment
+                {
+                    Method = "نقدی", Amount = 25m, PaymentDate = DateTime.Today, ConfirmationState = "confirmed"
+                });
+                Database.SaveInvoice(paymentPermissionFixture);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                Assert(!UserSecurityService.HasPermission(AppPermission.ManagePayments),
+                    "The operator unexpectedly received independent payment-management authority.");
+                Invoice nonPaymentEdit = Database.LoadInvoiceByUid(paymentPermissionFixture.Uid);
+                nonPaymentEdit.Notes = "یادداشت مجاز بدون تغییر پرداخت";
+                Database.SaveInvoice(nonPaymentEdit);
+                bool paymentEditDenied = false;
+                try
+                {
+                    Invoice changedPayment = Database.LoadInvoiceByUid(paymentPermissionFixture.Uid);
+                    changedPayment.Payments[0].Amount = 26m;
+                    Database.SaveInvoice(changedPayment);
+                }
+                catch (UnauthorizedAccessException) { paymentEditDenied = true; }
+                Invoice unchangedPayment = Database.LoadInvoiceByUid(paymentPermissionFixture.Uid);
+                bool settlementPaymentEditDenied = false;
+                try
+                {
+                    SettlementSession unauthorizedSettlement = PaymentSettlementService.Load(paymentPermissionFixture.Uid);
+                    unauthorizedSettlement.Invoice.Payments[0].Amount = 27m;
+                    PaymentSettlementService.Save(unauthorizedSettlement);
+                }
+                catch (UnauthorizedAccessException) { settlementPaymentEditDenied = true; }
+                Invoice unchangedPaymentAfterSettlement = Database.LoadInvoiceByUid(paymentPermissionFixture.Uid);
+                Assert(paymentEditDenied && settlementPaymentEditDenied && unchangedPayment.Payments.Count == 1 &&
+                    unchangedPayment.Payments[0].Amount == 25m && unchangedPayment.Notes == "یادداشت مجاز بدون تغییر پرداخت" &&
+                    unchangedPaymentAfterSettlement.Payments[0].Amount == 25m,
+                    "An issued-invoice editor without ManagePayments changed payment data or could not save unrelated authorized edits.");
+
+                UserSecurityService.ActivateSession(administrator.Session);
+                var draftDeletePermissionFixture = new Invoice
+                {
+                    InvoiceNumber = "DRAFT-DELETE-PERMISSION-SMOKE",
+                    CustomerName = "طرف حساب آزمون حذف",
+                    Status = "پیش‌نویس"
+                };
+                Database.SaveInvoice(draftDeletePermissionFixture);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                bool draftDeletionDenied = false;
+                try { Database.DeleteDraftInvoice(draftDeletePermissionFixture.Uid); }
+                catch (UnauthorizedAccessException) { draftDeletionDenied = true; }
+                Assert(draftDeletionDenied && Database.LoadInvoiceByUid(draftDeletePermissionFixture.Uid) != null,
+                    "An invoice editor without DeleteDrafts deleted a draft.");
+                UserSecurityService.ActivateSession(administrator.Session);
+                Database.DeleteDraftInvoice(draftDeletePermissionFixture.Uid);
+
+                UserSecurityService.ActivateSession(administrator.Session);
+                UserSecurityService.UpdateUserAccess(operatorUser.Session.UserId, "operator", true, false, true);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                Assert(!UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices),
+                    "An explicit issued-invoice edit denial did not override the role default.");
+                bool explicitIssuedEditDenied = false;
+                try
+                {
+                    Invoice deniedByOverride = Database.LoadInvoiceByUid(issuedPermissionFixture.Uid);
+                    deniedByOverride.Notes = "تغییر پس از منع صریح";
+                    Database.SaveInvoice(deniedByOverride);
+                }
+                catch (UnauthorizedAccessException) { explicitIssuedEditDenied = true; }
+                Assert(explicitIssuedEditDenied && Database.LoadInvoiceByUid(issuedPermissionFixture.Uid).Notes == "تغییر مجاز",
+                    "An explicit issued-invoice edit denial was not enforced by the invoice persistence layer.");
+                UserSecurityService.ActivateSession(administrator.Session);
+                UserSecurityService.UpdateUserAccess(operatorUser.Session.UserId, "operator", true, null, true);
+                UserSecurityService.ActivateSession(operatorUser.Session);
+                Assert(!UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices),
+                    "Removing an explicit issued-invoice edit rule did not restore the role default.");
+                UserSecurityService.ActivateSession(administrator.Session);
+                UserSecurityService.UpdateUserAccess(viewer.Session.UserId, "viewer", true, true, true);
+                UserSecurityService.ActivateSession(viewer.Session);
+                Assert(!UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                    !UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices),
+                    "An issued-invoice override bypassed the base invoice-edit permission.");
+                UserSecurityService.ActivateSession(administrator.Session);
+                UserSecurityService.UpdateUserAccess(viewer.Session.UserId, "viewer", true, null, true);
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())
                 {
@@ -184,6 +380,7 @@ namespace MazandashtInvoiceStudio.Services
                     UserSecurityService.HasPermission(AppPermission.ImportBasketLedger) &&
                     UserSecurityService.HasPermission(AppPermission.ViewEmployeeLedger) &&
                     UserSecurityService.HasPermission(AppPermission.EditEmployeeLedger) &&
+                    UserSecurityService.HasPermission(AppPermission.ManagePayments) &&
                     !UserSecurityService.HasPermission(AppPermission.ManageEmployees) &&
                     !UserSecurityService.HasPermission(AppPermission.ManageUsers),
                     "Accountant permissions were not least-privilege separated, including the employee work ledger.");
@@ -278,6 +475,9 @@ namespace MazandashtInvoiceStudio.Services
                     command.CommandText = "SELECT COUNT(*) FROM LocalUserAudit WHERE EventType IN ('FIRST_ADMIN_CREATED','USER_CREATED','PASSWORD_RESET')";
                     Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) >= 5,
                         "Local account management changes were not audited.");
+                    command.CommandText = "SELECT COUNT(*) FROM LocalUserAudit WHERE EventType='USER_ISSUED_INVOICE_EDIT_ACCESS_CHANGED'";
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) >= 5,
+                        "Issued-invoice edit permission grants, denials and inheritance resets were not audited.");
                 }
                 Assert(UserSecurityService.HasActiveAdministrator(), "A local administrator is not active after recovery.");
             }

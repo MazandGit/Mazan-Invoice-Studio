@@ -110,6 +110,8 @@ ORDER BY i.UpdatedAt DESC,i.InvoiceNumber,p.Id";
 
         internal static PendingPaymentTransferResult Transfer(Invoice target, PendingPaymentCandidate candidate)
         {
+            UserSecurityService.Demand(AppPermission.EditInvoices);
+            UserSecurityService.Demand(AppPermission.ManagePayments);
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (candidate == null || candidate.Payment == null) throw new ArgumentNullException(nameof(candidate));
             if (string.IsNullOrWhiteSpace(target.Uid) || string.IsNullOrWhiteSpace(candidate.SourceInvoiceUid) ||

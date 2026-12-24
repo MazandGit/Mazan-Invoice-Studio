@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -18,7 +19,7 @@ namespace MazandashtInvoiceStudio
 
         private void InvoicePartySelectionChanged()
         {
-            if (invoice == null || restoringWeighbridgeParty) return;
+            if (invoice == null || restoringWeighbridgeParty || loadingInvoice) return;
             Customer selected = CustomerCombo.SelectedItem as Customer;
             string selectedCode = selected == null ? "" : selected.Code ?? "";
             bool hasLinkedRow = invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
@@ -44,7 +45,7 @@ namespace MazandashtInvoiceStudio
                 invoice.CustomerCode = selected.Code;
                 invoice.CustomerName = selected.Name;
                 invoice.CustomerPhone = selected.Phone;
-                if (CustomerCombo.IsKeyboardFocusWithin) invoice.Options.PartyDetails = selected.Details;
+                invoice.Options.PartyDetails = PartyDetailsFor(selected);
             }
             else if (CustomerCombo.IsKeyboardFocusWithin && !hasLinkedRow && !hasBankAllocations)
             {
@@ -52,10 +53,13 @@ namespace MazandashtInvoiceStudio
                 invoice.CustomerCode = "";
                 invoice.CustomerPhone = "";
                 invoice.CustomerName = CustomerCombo.Text.Trim();
+                invoice.Options.PartyDetails = "";
             }
 
             LoadInvoiceWeighbridgeRows();
         }
+
+        private static string PartyDetailsFor(Customer customer) => ContactDetailsFormatter.ForParty(customer);
 
         private bool InvoiceWeighbridgeKindChangeAllowed(string nextKind)
         {
@@ -70,18 +74,21 @@ namespace MazandashtInvoiceStudio
                 UiNotice.Show("نوع خرید/فروش با جهت تراکنش بانکی پیوندخورده سازگار نیست. ابتدا تخصیص بانکی را لغو کنید.", "تغییر نوع فاکتور");
                 return false;
             }
-            InvoiceLine linkedLine = invoice.Lines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
-            if (linkedLine == null) return true;
-            WeighbridgeLedgerRecord source = WeighbridgeLedgerService.LoadRows()
-                .FirstOrDefault(row => string.Equals(row.RecordId, linkedLine.WeighbridgeRecordId, StringComparison.Ordinal));
+            List<InvoiceLine> linkedLines = invoice.Lines
+                .Where(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)).ToList();
+            if (linkedLines.Count == 0) return true;
+            List<WeighbridgeLedgerRecord> sourceRows = WeighbridgeLedgerService.LoadRows();
             string expectedOperation = string.Equals(nextKind, "purchase", StringComparison.Ordinal) ? "خرید" : "فروش";
-            if (source != null && string.Equals(source.OperationDisplay, expectedOperation, StringComparison.Ordinal)) return true;
+            bool allLinksMatch = linkedLines.All(line => sourceRows.Any(row =>
+                string.Equals(row.RecordId, line.WeighbridgeRecordId, StringComparison.Ordinal) &&
+                string.Equals(row.OperationDisplay, expectedOperation, StringComparison.Ordinal)));
+            if (allLinksMatch) return true;
 
             loadingPolicy = true;
             KindCombo.SelectedIndex = string.Equals(invoice.Options.Kind, "purchase", StringComparison.Ordinal) ? 1 : 0;
             InvoiceKindTabs.SelectedIndex = KindCombo.SelectedIndex;
             loadingPolicy = false;
-            UiNotice.Show("نوع خرید/فروش با عملیات ردیف باسکول پیوندخورده سازگار نیست. ابتدا پیوند را لغو کنید.", "تغییر نوع فاکتور");
+            UiNotice.Show("نوع خرید/فروش با یکی از ردیف‌های باسکول پیوندخورده سازگار نیست. ابتدا پیوند ناسازگار را لغو کنید.", "تغییر نوع فاکتور");
             return false;
         }
 
@@ -91,7 +98,12 @@ namespace MazandashtInvoiceStudio
             refreshingInvoiceWeighbridgeRows = true;
             try
             {
-                InvoiceLine linked = invoice.Lines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
+                List<InvoiceLine> linkedLines = invoice.Lines
+                    .Where(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)).ToList();
+                InvoiceLine selectedLine = LinesGrid?.SelectedItem as InvoiceLine;
+                InvoiceLine linked = selectedLine != null && !string.IsNullOrWhiteSpace(selectedLine.WeighbridgeRecordId)
+                    ? selectedLine
+                    : linkedLines.FirstOrDefault();
                 string accountCode = (CustomerCombo.SelectedItem as Customer)?.Code;
                 if (string.IsNullOrWhiteSpace(accountCode) && linked != null) accountCode = invoice.CustomerCode;
                 var rows = WeighbridgeInvoiceLinkService.LoadRowsForAccount(accountCode, invoice.Uid, invoice.Options?.Kind);
@@ -103,8 +115,9 @@ namespace MazandashtInvoiceStudio
 
                 if (linked != null)
                 {
-                    InvoiceWeighbridgeStatus.Text = "ردیف پیوندخورده: " + linked.WeighbridgeRecordId +
-                        " · سبدِ حمل فقط برای کسر تاره از وزن محصول استفاده می‌شود و تراکنش دفتر سبد نمی‌سازد؛ ویرایش نام/نوع سبد، تعداد و وزن با ذخیرهٔ پیش‌نویس به همان ردیف باسکول منتقل می‌شود.";
+                    InvoiceWeighbridgeStatus.Text = "ردیف باسکول پیوندخورده: " + linkedLines.Count.ToString(CultureInfo.InvariantCulture) +
+                        " · انتخاب فعلی «" + linked.WeighbridgeRecordId + "» · سبد حمل فقط برای کسر تاره از وزن محصول است و تراکنش دفتر سبد نمی‌سازد." +
+                        " ویرایش قلم پیوندخورده با ذخیره به همان ردیف باسکول منتقل می‌شود.";
                 }
                 else if (string.IsNullOrWhiteSpace(accountCode))
                 {
@@ -135,18 +148,34 @@ namespace MazandashtInvoiceStudio
         private void UpdateInvoiceWeighbridgeButtons()
         {
             if (invoice == null || InvoiceWeighbridgePanel == null) return;
-            bool editable = invoice.Status == "پیش‌نویس";
+            bool editable = invoice.Status == "پیش‌نویس" && UserSecurityService.HasPermission(AppPermission.EditInvoices);
+            bool canEditWeighbridge = editable && UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger);
             OpenInvoiceDataPickerButton.IsEnabled = editable;
             bool hasLink = invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
             Customer account = CustomerCombo.SelectedItem as Customer;
             bool registeredAccountMatchesInvoice = account != null &&
                 !string.IsNullOrWhiteSpace(account.Code) &&
                 string.Equals(account.Code, invoice.CustomerCode, StringComparison.Ordinal);
-            AddInvoiceWeighbridgeRowButton.IsEnabled = editable && !hasLink && registeredAccountMatchesInvoice &&
-                InvoiceWeighbridgeRowsCombo.SelectedItem is WeighbridgeLedgerRecord;
-            QuickInvoiceWeighbridgeRowButton.IsEnabled = editable && !hasLink && registeredAccountMatchesInvoice;
-            UnlinkInvoiceWeighbridgeRowButton.IsEnabled = editable && hasLink;
+            WeighbridgeLedgerRecord selectedRecord = InvoiceWeighbridgeRowsCombo.SelectedItem as WeighbridgeLedgerRecord;
+            bool operationConfirmed = invoice.Options != null && !invoice.Options.KindUnconfirmed &&
+                (invoice.Options.Kind == "purchase" || invoice.Options.Kind == "sale");
+            AddInvoiceWeighbridgeRowButton.IsEnabled = canEditWeighbridge && CanAttachInvoiceWeighbridgeRecord(selectedRecord);
+            QuickInvoiceWeighbridgeRowButton.IsEnabled = canEditWeighbridge && operationConfirmed && registeredAccountMatchesInvoice;
+            UnlinkInvoiceWeighbridgeRowButton.IsEnabled = canEditWeighbridge && hasLink;
             RefreshInvoiceWeighbridgeRowsButton.IsEnabled = true;
+        }
+
+        private void InvoiceLineSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (invoice == null) return;
+            InvoiceLine selectedLine = LinesGrid?.SelectedItem as InvoiceLine;
+            if (selectedLine != null && !string.IsNullOrWhiteSpace(selectedLine.WeighbridgeRecordId))
+            {
+                var rows = InvoiceWeighbridgeRowsCombo.ItemsSource as IEnumerable<WeighbridgeLedgerRecord>;
+                InvoiceWeighbridgeRowsCombo.SelectedItem = rows?.FirstOrDefault(row =>
+                    string.Equals(row.RecordId, selectedLine.WeighbridgeRecordId, StringComparison.Ordinal));
+            }
+            UpdateInvoiceWeighbridgeButtons();
         }
 
         private void InvoiceWeighbridgeRows_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -198,6 +227,9 @@ namespace MazandashtInvoiceStudio
             AddInvoicePickerColumn(weighGrid, "عملیات", nameof(WeighbridgeLedgerRecord.OperationDisplay), 95);
             AddInvoicePickerColumn(weighGrid, "طرف حساب", nameof(WeighbridgeLedgerRecord.AccountDisplay), 150);
             AddInvoicePickerColumn(weighGrid, "محصول", nameof(WeighbridgeLedgerRecord.ProductDisplay), 145);
+            AddInvoicePickerPlateColumn(weighGrid, "پلاک ایرانی");
+            AddInvoicePickerColumn(weighGrid, "شهر مقصد", nameof(WeighbridgeLedgerRecord.DestinationCity), 110);
+            AddInvoicePickerColumn(weighGrid, "فاکتور پیوندخورده", nameof(WeighbridgeLedgerRecord.InvoiceNumber), 125);
             AddInvoicePickerColumn(weighGrid, "نوع سبد حمل", nameof(WeighbridgeLedgerRecord.BasketTypeDisplay), 120);
             AddInvoicePickerColumn(weighGrid, "تعداد سبد", nameof(WeighbridgeLedgerRecord.BasketCount), 75);
             AddInvoicePickerColumn(weighGrid, "تارهٔ دستی هر سبد (kg)", nameof(WeighbridgeLedgerRecord.ManualTareKg), 125);
@@ -302,12 +334,10 @@ namespace MazandashtInvoiceStudio
                 LoadInvoiceWeighbridgeRows();
                 weighGrid.ItemsSource = InvoiceWeighbridgeRowsCombo.ItemsSource;
                 weighStatus.Text = InvoiceWeighbridgeStatus.Text;
-                addWeigh.IsEnabled = invoice != null && invoice.Status == "پیش‌نویس" &&
-                    !invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)) &&
-                    weighGrid.SelectedItem is WeighbridgeLedgerRecord;
+                addWeigh.IsEnabled = CanAttachInvoiceWeighbridgeRecord(weighGrid.SelectedItem as WeighbridgeLedgerRecord);
             };
-            weighGrid.SelectionChanged += (s, args) => addWeigh.IsEnabled = invoice.Status == "پیش‌نویس" &&
-                !invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)) && weighGrid.SelectedItem is WeighbridgeLedgerRecord;
+            weighGrid.SelectionChanged += (s, args) =>
+                addWeigh.IsEnabled = CanAttachInvoiceWeighbridgeRecord(weighGrid.SelectedItem as WeighbridgeLedgerRecord);
             // Keep the application wording explicit in the status; the internal status text may have been set by a prior refresh.
             refreshWeighRows();
             refreshWeigh.Click += (s, args) => refreshWeighRows();
@@ -432,7 +462,9 @@ namespace MazandashtInvoiceStudio
                 else if (selected.CanTransfer)
                 {
                     paymentAction.Content = "انتقال به پیش‌نویس جاری…";
-                    paymentAction.IsEnabled = invoice.Status == "پیش‌نویس";
+                    paymentAction.IsEnabled = invoice.Status == "پیش‌نویس" &&
+                        UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                        UserSecurityService.HasPermission(AppPermission.ManagePayments);
                 }
                 else
                 {
@@ -474,7 +506,12 @@ namespace MazandashtInvoiceStudio
                 }
                 if (selected.CanTransfer)
                 {
-                    if (!CanEditInvoice() || !CommitGrid(PaymentsGrid)) return;
+                    if (!CanEditInvoice() || !UserSecurityService.HasPermission(AppPermission.ManagePayments))
+                    {
+                        paymentStatus.Text = "برای انتقال پرداختِ در انتظار، مجوز مدیریت پرداخت‌ها لازم است.";
+                        return;
+                    }
+                    if (!CommitGrid(PaymentsGrid)) return;
                     string confirmation = "پرداختِ در انتظار «" + selected.MethodLabel + " · " + selected.AmountLabel + " " + selected.SourceCurrency +
                         "» از پیش‌نویس «" + selected.SourceInvoiceNumber + "» به «" + invoice.InvoiceNumber +
                         "» منتقل می‌شود. ردیف از سند مبدأ برداشته و در مقصد همچنان در انتظار می‌ماند؛ سابقهٔ هر دو سند و نسخهٔ پشتیبان ثبت می‌شود. ادامه می‌دهید؟";
@@ -544,28 +581,64 @@ namespace MazandashtInvoiceStudio
             });
         }
 
+        private static void AddInvoicePickerPlateColumn(DataGrid grid, string title)
+        {
+            var template = new DataTemplate();
+            var plate = new FrameworkElementFactory(typeof(IranianPlateControl));
+            plate.SetValue(IranianPlateControl.IsReadOnlyProperty, true);
+            plate.SetBinding(IranianPlateControl.PlateProperty,
+                new System.Windows.Data.Binding(nameof(WeighbridgeLedgerRecord.VehiclePlate)) { Mode = BindingMode.OneWay });
+            template.VisualTree = plate;
+            grid.Columns.Add(new DataGridTemplateColumn
+            {
+                Header = title, CellTemplate = template, IsReadOnly = true,
+                Width = new DataGridLength(194), MinWidth = 186
+            });
+        }
+
         private void InvoiceWeighbridgeAdd_Click(object sender, RoutedEventArgs e)
         {
             TryAddInvoiceWeighbridgeRecord(InvoiceWeighbridgeRowsCombo.SelectedItem as WeighbridgeLedgerRecord);
         }
 
+        private bool CanAttachInvoiceWeighbridgeRecord(WeighbridgeLedgerRecord record)
+        {
+            if (invoice == null || invoice.Status != "پیش‌نویس" || invoice.Options == null || invoice.Options.KindUnconfirmed || record == null)
+                return false;
+            string expectedOperation = invoice.Options.Kind == "purchase" ? "خرید" :
+                invoice.Options.Kind == "sale" ? "فروش" : "";
+            Customer account = CustomerCombo.SelectedItem as Customer;
+            return !string.IsNullOrWhiteSpace(expectedOperation) && account != null &&
+                !string.IsNullOrWhiteSpace(account.Code) &&
+                string.Equals(account.Code, invoice.CustomerCode, StringComparison.Ordinal) &&
+                string.Equals(account.Code, record.AccountCode, StringComparison.Ordinal) &&
+                string.Equals(record.OperationDisplay, expectedOperation, StringComparison.Ordinal) &&
+                (string.IsNullOrWhiteSpace(record.InvoiceUid) || string.Equals(record.InvoiceUid, invoice.Uid, StringComparison.Ordinal)) &&
+                !string.IsNullOrWhiteSpace(record.PayloadHash) &&
+                !invoice.Lines.Any(line => string.Equals(line.WeighbridgeRecordId, record.RecordId, StringComparison.Ordinal));
+        }
+
         private bool TryAddInvoiceWeighbridgeRecord(WeighbridgeLedgerRecord record)
         {
             if (!CanEditInvoice()) return false;
-            if (invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)))
+            if (!UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger))
             {
-                ArchiveStatus.Text = "در هر فاکتور فقط یک ردیف باسکول پیوند می‌خورد؛ ابتدا پیوند فعلی را لغو کنید.";
+                UiNotice.Show("مجوز ویرایش دفتر باسکول برای پیوند ردیف لازم است.", "دسترسی محدود");
                 return false;
             }
             if (record == null)
             {
-                ArchiveStatus.Text = "ابتدا یک ردیف آزاد باسکول را انتخاب کنید.";
+                ArchiveStatus.Text = "ابتدا یک ردیف باسکول را انتخاب کنید.";
                 return false;
             }
-            Customer account = CustomerCombo.SelectedItem as Customer;
-            if (account == null || !string.Equals(account.Code, record.AccountCode, StringComparison.Ordinal))
+            if (invoice.Lines.Any(line => string.Equals(line.WeighbridgeRecordId, record.RecordId, StringComparison.Ordinal)))
             {
-                ArchiveStatus.Text = "برای پیوند، طرف حساب ثبت‌شده و کد حساب یکسان را انتخاب کنید.";
+                ArchiveStatus.Text = "این ردیف باسکول از قبل به یکی از اقلام همین فاکتور پیوند خورده است.";
+                return false;
+            }
+            if (!CanAttachInvoiceWeighbridgeRecord(record))
+            {
+                ArchiveStatus.Text = "برای پیوند، فاکتور باید پیش‌نویس باشد و طرف حساب و نوع عملیات ردیف باسکول با آن سازگار باشند.";
                 return false;
             }
             if (!CommitGrid(LinesGrid)) return false;
@@ -591,6 +664,9 @@ namespace MazandashtInvoiceStudio
         private InvoiceLine AttachWeighbridgeRecord(WeighbridgeLedgerRecord record)
         {
             if (record == null) throw new ArgumentNullException(nameof(record));
+            if (invoice?.Options == null || invoice.Options.KindUnconfirmed ||
+                (invoice.Options.Kind != "purchase" && invoice.Options.Kind != "sale"))
+                throw new InvalidOperationException("نوع خرید/فروش فاکتور را پیش از پیوند باسکول تأیید کنید.");
             if (string.IsNullOrWhiteSpace(invoice.CustomerCode) ||
                 !string.Equals(invoice.CustomerCode, record.AccountCode, StringComparison.Ordinal))
                 throw new InvalidOperationException("ردیف باسکول به طرف حساب انتخاب‌شده تعلق ندارد.");
@@ -601,8 +677,18 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("این ردیف قبلاً به فاکتور دیگری پیوند خورده است.");
             if (string.IsNullOrWhiteSpace(record.PayloadHash))
                 throw new InvalidOperationException("مهر یکپارچگی ردیف باسکول در دسترس نیست؛ فهرست را بازخوانی کنید.");
+            if (invoice.Lines.Any(item => string.Equals(item.WeighbridgeRecordId, record.RecordId, StringComparison.Ordinal)))
+                throw new InvalidOperationException("این ردیف باسکول از قبل به یکی از اقلام همین فاکتور پیوند خورده است.");
 
-            InvoiceLine line = invoice.Lines.FirstOrDefault(item => string.IsNullOrWhiteSpace(item.ProductName));
+            InvoiceLine selectedLine = LinesGrid?.SelectedItem as InvoiceLine;
+            InvoiceLine line = selectedLine != null && invoice.Lines.Contains(selectedLine) &&
+                string.IsNullOrWhiteSpace(selectedLine.WeighbridgeRecordId)
+                ? selectedLine
+                : invoice.Lines.FirstOrDefault(item => string.IsNullOrWhiteSpace(item.WeighbridgeRecordId) &&
+                    string.Equals((item.ProductName ?? "").Trim(), (record.ProductDisplay ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+            if (line == null)
+                line = invoice.Lines.FirstOrDefault(item => string.IsNullOrWhiteSpace(item.WeighbridgeRecordId) &&
+                    string.IsNullOrWhiteSpace(item.ProductName));
             if (line == null)
             {
                 line = new InvoiceLine();
@@ -622,7 +708,27 @@ namespace MazandashtInvoiceStudio
         private void InvoiceWeighbridgeUnlink_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEditInvoice()) return;
-            InvoiceLine linked = invoice.Lines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
+            if (invoice.Status != "پیش‌نویس" || !UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger))
+            {
+                UiNotice.Show("لغو پیوند فقط در پیش‌نویس و با مجوز ویرایش دفتر باسکول مجاز است.", "دسترسی محدود");
+                return;
+            }
+            InvoiceLine selectedLine = LinesGrid?.SelectedItem as InvoiceLine;
+            WeighbridgeLedgerRecord selectedRecord = InvoiceWeighbridgeRowsCombo.SelectedItem as WeighbridgeLedgerRecord;
+            InvoiceLine linked = selectedLine != null && !string.IsNullOrWhiteSpace(selectedLine.WeighbridgeRecordId)
+                ? selectedLine
+                : selectedRecord == null ? null : invoice.Lines.FirstOrDefault(line =>
+                    string.Equals(line.WeighbridgeRecordId, selectedRecord.RecordId, StringComparison.Ordinal));
+            if (linked == null)
+            {
+                List<InvoiceLine> linkedLines = invoice.Lines.Where(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)).ToList();
+                if (linkedLines.Count == 1) linked = linkedLines[0];
+                else if (linkedLines.Count > 1)
+                {
+                    ArchiveStatus.Text = "برای لغو پیوند، قلم فاکتور یا ردیف باسکول موردنظر را انتخاب کنید.";
+                    return;
+                }
+            }
             if (linked == null) return;
             if (UiNotice.Show("تغییرات ردیف پیوندخورده ابتدا ذخیره، سپس پیوند آن از همین فاکتور برداشته می‌شود. ادامه می‌دهید?",
                     "لغو پیوند باسکول", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -656,21 +762,29 @@ namespace MazandashtInvoiceStudio
         private void InvoiceWeighbridgeQuickAdd_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEditInvoice()) return;
-            if (invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)))
+            if (invoice.Status != "پیش‌نویس" || !UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger))
             {
-                ArchiveStatus.Text = "این فاکتور یک ردیف باسکول دارد؛ ابتدا پیوند فعلی را لغو کنید.";
+                UiNotice.Show("ثبت سریع باسکول فقط در پیش‌نویس و با مجوز ویرایش دفتر باسکول مجاز است.", "دسترسی محدود");
+                return;
+            }
+            if (invoice.Options == null || invoice.Options.KindUnconfirmed ||
+                (invoice.Options.Kind != "purchase" && invoice.Options.Kind != "sale"))
+            {
+                UiNotice.Show("نوع خرید/فروش فاکتور را پیش از ثبت باسکول تأیید کنید.", "تأیید نوع فاکتور");
                 return;
             }
             Customer account = CustomerCombo.SelectedItem as Customer;
-            if (account == null || string.IsNullOrWhiteSpace(account.Code))
+            if (account == null || string.IsNullOrWhiteSpace(account.Code) ||
+                !string.Equals(account.Code, invoice.CustomerCode, StringComparison.Ordinal))
             {
-                UiNotice.Show("برای ثبت سریع باسکول، طرف حساب را از فهرست حساب‌های ثبت‌شده انتخاب کنید.", "طرف حساب لازم است");
+                UiNotice.Show("برای ثبت سریع باسکول، طرف حساب ثبت‌شدهٔ همین فاکتور را انتخاب کنید.", "طرف حساب لازم است");
                 CustomerCombo.Focus();
                 return;
             }
 
             WeighbridgeLedgerEntry entry = WeighbridgeInvoiceLinkService.CreateQuickEntry(
-                account.Code, account.Name, invoice.Options.Kind, DateTime.Now);
+                account.Code, account.Name, invoice.Options.Kind, DateTime.Now,
+                invoice.Options.VehiclePlate, invoice.Options.DestinationCity);
             PromptQuickWeighbridgeEntry(entry, completed =>
             {
                 if (completed != null) SaveQuickWeighbridgeEntry(completed, account);
@@ -679,17 +793,17 @@ namespace MazandashtInvoiceStudio
 
         private void SaveQuickWeighbridgeEntry(WeighbridgeLedgerEntry entry, Customer account)
         {
+            if (invoice == null || invoice.Status != "پیش‌نویس" || !CanEditInvoice() ||
+                !UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger)) return;
             if (!CommitGrid(LinesGrid)) return;
             InvoiceLine attachedLine = null;
             bool invoiceSaved = false;
             try
             {
-                string backup = WeighbridgeLedgerService.SaveManual(entry);
+                string backup = WeighbridgeLedgerService.SaveManual(entry, out string recordId);
                 WeighbridgeLedgerRecord record = WeighbridgeLedgerService.LoadRows().FirstOrDefault(row =>
-                    string.Equals(row.EventDateFA, entry.EventDateFA, StringComparison.Ordinal) &&
-                    string.Equals(row.EventTime, entry.EventTime, StringComparison.Ordinal) &&
-                    string.Equals(row.AccountCode, account.Code, StringComparison.Ordinal));
-                if (record == null) throw new InvalidOperationException("ردیف باسکول ثبت شد اما برای پیوند دوباره خوانده نشد؛ آن را از فهرست دفتر انتخاب کنید.");
+                    string.Equals(row.RecordId, recordId, StringComparison.Ordinal));
+                if (record == null) throw new InvalidOperationException("ردیف باسکول با شناسهٔ بازگشتی ثبت شد اما برای پیوند دوباره خوانده نشد؛ آن را از فهرست دفتر انتخاب کنید.");
 
                 attachedLine = AttachWeighbridgeRecord(record);
                 if (!ValidateInvoice())
@@ -729,7 +843,7 @@ namespace MazandashtInvoiceStudio
         private void PromptQuickWeighbridgeEntry(WeighbridgeLedgerEntry defaults, Action<WeighbridgeLedgerEntry> completed)
         {
             var body = new StackPanel { Margin = new Thickness(14) };
-            body.Children.Add(Label("طرف حساب به‌صورت خودکار از فاکتور گرفته می‌شود؛ تاریخ و ساعت جاری آماده شده‌اند. ثبت باسکول به‌تنهایی سند مالی یا پرداخت نمی‌سازد."));
+            body.Children.Add(Label("طرف حساب، پلاک خودرو و شهر مقصد از فاکتور پیش‌پر شده‌اند؛ تاریخ و ساعت جاری نیز آماده‌اند. ثبت باسکول به‌تنهایی سند مالی یا پرداخت نمی‌سازد."));
 
             TextBox date = Edit(defaults.EventDateFA);
             TextBox time = Edit(defaults.EventTime);
@@ -745,16 +859,22 @@ namespace MazandashtInvoiceStudio
 
             TextBox product = Edit("");
             TextBox basketCount = Edit("0");
+            NumericSpinner.Configure(basketCount, 1m, 0m);
             TextBox grossWeight = Edit("");
-            TextBox vehiclePlate = Edit("");
+            NumericSpinner.Configure(grossWeight, 0.1m, 0m);
+            var vehiclePlate = new IranianPlateControl { Plate = defaults.VehiclePlate ?? "", MinWidth = 279, Margin = new Thickness(2) };
+            TextBox destinationCity = Edit(defaults.DestinationCity ?? "", 34);
+            destinationCity.MaxLength = 100;
             TextBox group = Edit("");
             TextBox subgroup = Edit("");
             TextBox transportCost = Edit("");
+            NumericSpinner.Configure(transportCost, 1m, 0m);
             TextBox description = Edit("", 65);
             body.Children.Add(Label("محصول *")); body.Children.Add(product);
             body.Children.Add(Label("تعداد سبد")); body.Children.Add(basketCount);
             body.Children.Add(Label("وزن باسکول · کیلوگرم *")); body.Children.Add(grossWeight);
-            body.Children.Add(Label("پلاک ایرانی * · نمونه ۱۲ ب ۳۴۵ ۶۷")); body.Children.Add(vehiclePlate);
+            body.Children.Add(Label("پلاک ایرانی * · چهار بخش گرافیکی")); body.Children.Add(vehiclePlate);
+            body.Children.Add(Label("شهر مقصد (پیش‌فرض از فاکتور)")); body.Children.Add(destinationCity);
             body.Children.Add(Label("گروه / زیرگروه محصول (اختیاری)")); body.Children.Add(group); body.Children.Add(subgroup);
             body.Children.Add(Label("هزینه حمل · فقط در باسکول، ریال (اختیاری)")); body.Children.Add(transportCost);
             body.Children.Add(Label("شرح (اختیاری)")); body.Children.Add(description);
@@ -780,7 +900,7 @@ namespace MazandashtInvoiceStudio
                 if (!LocalizedNumberParser.TryParseDecimal(grossWeight.Text, out gross) || gross <= 0m)
                 { error.Text = "وزن باسکول باید عددی بیشتر از صفر باشد."; grossWeight.Focus(); return; }
                 string normalizedPlate;
-                try { normalizedPlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(vehiclePlate.Text); }
+                try { normalizedPlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(vehiclePlate.Plate); }
                 catch (Exception ex) { error.Text = ex.Message; vehiclePlate.Focus(); return; }
                 if (string.IsNullOrWhiteSpace(transportCost.Text)) transportAmount = 0m;
                 else if (!LocalizedNumberParser.TryParseDecimal(transportCost.Text, out transportAmount) || transportAmount < 0m)
@@ -797,6 +917,7 @@ namespace MazandashtInvoiceStudio
                     BasketCount = count.ToString("0.############################", CultureInfo.InvariantCulture),
                     GrossWeight = gross.ToString("0.############################", CultureInfo.InvariantCulture),
                     VehiclePlate = normalizedPlate,
+                    DestinationCity = destinationCity.Text.Trim(),
                     ProductGroupDisplay = group.Text.Trim(),
                     ProductSubgroupDisplay = subgroup.Text.Trim(),
                     TransportCost = string.IsNullOrWhiteSpace(transportCost.Text) ? "" : transportAmount.ToString("0.############################", CultureInfo.InvariantCulture),

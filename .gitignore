@@ -1,5 +1,8 @@
 # Visual Studio / MSBuild
 .vs/
+
+# Local Python validation environment
+.venv/
 **/bin/
 **/obj/
 *.user

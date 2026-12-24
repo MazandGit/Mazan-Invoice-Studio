@@ -27,6 +27,21 @@ namespace MazandashtInvoiceStudio
             return false;
         }
 
+        private static T FindLogicalChildByName<T>(DependencyObject parent, string name) where T : FrameworkElement
+        {
+            if (parent == null) return null;
+            if (parent is T candidate && string.Equals(candidate.Name, name, StringComparison.Ordinal)) return candidate;
+            foreach (object child in LogicalTreeHelper.GetChildren(parent))
+            {
+                if (child is DependencyObject dependency)
+                {
+                    T match = FindLogicalChildByName<T>(dependency, name);
+                    if (match != null) return match;
+                }
+            }
+            return null;
+        }
+
         internal void RunWorkspaceSmoke()
         {
             App.SetSmokeProgress("UI smoke: workspace: opening settings hub");
@@ -59,7 +74,7 @@ namespace MazandashtInvoiceStudio
                 topMenuSurface == null || topMenuSurface.Color != Color.FromRgb(21, 63, 53))
                 throw new InvalidOperationException("Popup and context-menu text must remain dark on light surfaces, while the main menu keeps light text on its dark surface.");
             if(!ClockWidget.IsVisible || string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) ||
-                InvoiceToolsPopup.IsOpen || InvoiceToolsToggleButton.Visibility!=Visibility.Collapsed || CurrentInvoiceMenuItem.Visibility!=Visibility.Collapsed || InvoiceOperationsMenu.Visibility!=Visibility.Collapsed || InvoiceToolsMenuItem.Visibility!=Visibility.Collapsed)
+                InvoiceControls.Visibility!=Visibility.Collapsed || InvoiceToolsToggleButton.Visibility!=Visibility.Collapsed || CurrentInvoiceMenuItem.Visibility!=Visibility.Collapsed || InvoiceOperationsMenu.Visibility!=Visibility.Collapsed || InvoiceToolsMenuItem.Visibility!=Visibility.Collapsed)
                 throw new InvalidOperationException("The independent clock disappeared or the contextual invoice tools remained open in another workspace.");
             string[] tabIdentities=tabs.Items.OfType<TabItem>().Select(tab=>Convert.ToString(tab.Tag)).ToArray();
             Style tabStyle=Application.Current.Resources[typeof(TabItem)] as Style;
@@ -99,6 +114,17 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Quick weighbridge registration must remain beside the invoice line grid, not in the right tools column.");
             var communicationSettings=((TabItem)tabs.Items[5]).Content as DockPanel;
             if(communicationSettings==null || InvoiceCommunicationService.Channels.Count!=9)throw new InvalidOperationException("Channel-specific communication settings are missing.");
+            var communicationChannel=FindLogicalChildByName<ComboBox>(communicationSettings,"CommunicationChannelSelector");
+            var communicationMode=FindLogicalChildByName<ComboBox>(communicationSettings,"CommunicationModeSelector");
+            var communicationMethod=FindLogicalChildByName<ComboBox>(communicationSettings,"CommunicationHttpMethodSelector");
+            var communicationEndpoint=FindLogicalChildByName<TextBox>(communicationSettings,"CommunicationEndpointField");
+            var communicationRequest=FindLogicalChildByName<TextBox>(communicationSettings,"CommunicationRequestTemplateField");
+            var communicationApiSecret=FindLogicalChildByName<PasswordBox>(communicationSettings,"CommunicationApiSecretField");
+            if(communicationSettings.FlowDirection!=FlowDirection.RightToLeft || communicationChannel?.FlowDirection!=FlowDirection.RightToLeft ||
+                communicationMode?.FlowDirection!=FlowDirection.RightToLeft || communicationMethod?.FlowDirection!=FlowDirection.LeftToRight ||
+                communicationEndpoint?.FlowDirection!=FlowDirection.LeftToRight || communicationRequest?.FlowDirection!=FlowDirection.LeftToRight ||
+                communicationApiSecret?.FlowDirection!=FlowDirection.LeftToRight)
+                throw new InvalidOperationException("Communication settings did not keep Persian controls RTL while preserving endpoint, method, request-template, and secret fields as LTR.");
             var definitions=((TabItem)tabs.Items[0]).Content as TabControl;
             string[] baseDataSections={"حساب اشخاص","سبدها","انواع مرکبات / نوع بار","محصولات (ترکیب مرکبات و سبد)","بانک‌ها","روش‌های پرداخت"};
             if(definitions==null || definitions.Items.Count!=baseDataSections.Length ||
@@ -159,6 +185,14 @@ namespace MazandashtInvoiceStudio
                 throw new InvalidOperationException("Switching tabs did not refresh newly registered cargo/basket choices.");
             definitions.SelectedIndex=1;Pump();
             if(basketGrid.Items.Count!=basketRows+1)throw new InvalidOperationException("Switching tabs discarded an unsaved definition row.");
+            App.SetSmokeProgress("UI smoke: workspace: numeric spinner presentation");
+            TaxRateBox.ApplyTemplate();
+            var taxSpinnerUp=TaxRateBox.Template.FindName("PART_NumericSpinnerUp",TaxRateBox) as RepeatButton;
+            var taxSpinnerDown=TaxRateBox.Template.FindName("PART_NumericSpinnerDown",TaxRateBox) as RepeatButton;
+            if(!NumericSpinner.GetIsEnabled(TaxRateBox)||taxSpinnerUp==null||taxSpinnerDown==null||
+                taxSpinnerUp.Visibility!=Visibility.Visible||taxSpinnerDown.Visibility!=Visibility.Visible||
+                !taxSpinnerUp.IsEnabled||!taxSpinnerDown.IsEnabled)
+                throw new InvalidOperationException("Numeric invoice inputs must display both enabled up/down stepper arrows.");
             App.SetSmokeProgress("UI smoke: workspace: default financial policy");
             string policyKey="DefaultInvoicePolicy."+invoice.Options.Kind;string originalPolicy=Database.GetSetting(policyKey,"");bool hadOriginalPolicy;
             using(var connection=Database.Open())using(var command=connection.CreateCommand()){command.CommandText="SELECT COUNT(*) FROM Settings WHERE Key=@key";command.Parameters.AddWithValue("@key",policyKey);hadOriginalPolicy=Convert.ToInt32(command.ExecuteScalar())>0;}
@@ -202,11 +236,58 @@ namespace MazandashtInvoiceStudio
                 "; notice="+(issuanceNotice??"none"));
             Pump();
             if(issuanceNotice!=null)throw new InvalidOperationException("Invoice issuance was blocked: "+issuanceNotice);
-            if(invoice.Status!="صادرشده" || !LinesGrid.IsReadOnly || !PrintButton.IsEnabled || !PrintManagementButton.IsEnabled || !PreviewManagementButton.IsEnabled)throw new InvalidOperationException("Issuance did not persist, lock editing, or enable the customer and management print modes.");
-            if(ProductCombo.IsEnabled)throw new InvalidOperationException("Issued invoice still allows product selection.");
-            int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted editing.");
-            var messagePanel=(DockPanel)BuildInvoiceCommunicationPanel(invoice);var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();var messageFields=(StackPanel)messageScroll.Content;var messageText=messageFields.Children.OfType<TextBox>().Last();
-            if(!messageText.Text.Contains(PersianText.Digits(invoice.InvoiceNumber)))throw new InvalidOperationException("Invoice communication composer does not include the Persian-formatted invoice number.");
+            if(invoice.Status!="صادرشده" || !PrintButton.IsEnabled || !PrintManagementButton.IsEnabled || !PreviewManagementButton.IsEnabled)
+                throw new InvalidOperationException("Issuance did not persist or enable the customer and management print modes.");
+            IssueOnly_Click(this,new RoutedEventArgs());
+            IssuePrint_Click(this,new RoutedEventArgs());
+            if(invoice.Status!="صادرشده")
+                throw new InvalidOperationException("An issued invoice was reissued or changed status through an issue/print handler.");
+            AuthenticatedUserSession issuedEditSmokeSession=UserSecurityService.CurrentSession;
+            try
+            {
+                UserSecurityService.ActivateSession(new AuthenticatedUserSession
+                {UserId="workspace-issued-operator",Username="workspace-issued-operator",DisplayName="اپراتور آزمون",Role="operator",IsTestSession=true});
+                SetEditorState();
+                if (!InvoiceMessageButton.IsEnabled || !InvoiceMessageMenuItem.IsEnabled)
+                    throw new InvalidOperationException("Invoice messaging was hidden after issuance for a user who has invoice-view permission.");
+                if(!LinesGrid.IsReadOnly || ProductCombo.IsEnabled || SaveDraftButton.IsEnabled || TotalsAdjustments.IsEnabled ||
+                    !PaymentsGrid.IsReadOnly || AddPaymentButton.IsEnabled || AddInvoicePaymentMenuItem.IsEnabled ||
+                    SettleInvoiceButton.IsEnabled || SettleInvoiceMenuItem.IsEnabled)
+                    throw new InvalidOperationException("Issued invoice remained editable without the explicit issued-invoice permission or payment authority.");
+                int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());
+                if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted an edit from a user without the explicit permission.");
+            }
+            finally
+            {
+                if(issuedEditSmokeSession!=null)UserSecurityService.ActivateSession(issuedEditSmokeSession);else UserSecurityService.ClearSession();
+            }
+            SetEditorState();
+            if(LinesGrid.IsReadOnly || !ProductCombo.IsEnabled || !SaveDraftButton.IsEnabled || !TotalsAdjustments.IsEnabled ||
+                PaymentsGrid.IsReadOnly || !AddPaymentButton.IsEnabled || !AddInvoicePaymentMenuItem.IsEnabled ||
+                !SettleInvoiceButton.IsEnabled || !SettleInvoiceMenuItem.IsEnabled ||
+                IssuePrintButton.IsEnabled || DeleteInvoiceButton.IsEnabled)
+                throw new InvalidOperationException("The permitted issued-invoice editor did not enable safe edits while keeping payment authority separate from re-issuance and deletion.");
+            var messagePanel=(DockPanel)BuildInvoiceCommunicationPanel(invoice);
+            var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();
+            var messageFields=(StackPanel)messageScroll.Content;
+            var messageCard=messageFields.Children.OfType<Border>().Single();
+            var messageText=messageCard.Child as TextBox;
+            var recipientField=messageFields.Children.OfType<StackPanel>().SelectMany(field=>field.Children.OfType<TextBox>()).Single();
+            var messageHeader=messagePanel.Children.OfType<Border>().First();
+            var messageHeaderLabels=(StackPanel)messageHeader.Child;
+            var messageContext=messageHeaderLabels.Children.OfType<TextBlock>().ElementAt(1);
+            var messageFooter=messagePanel.Children.OfType<WrapPanel>().Single();
+            var messageSendButton=messageFooter.Children.OfType<Button>().First();
+            var messageChannel=((StackPanel)messageFields.Children[0]).Children.OfType<ComboBox>().Single();
+            bool expectedPurchaseMessage=invoice.Options.Kind=="purchase";
+            if(messagePanel.FlowDirection!=FlowDirection.RightToLeft || messageFields.FlowDirection!=FlowDirection.RightToLeft ||
+                messageText==null || messageText.FlowDirection!=FlowDirection.RightToLeft || messageText.TextAlignment!=TextAlignment.Right ||
+                recipientField.FlowDirection!=FlowDirection.LeftToRight || recipientField.TextAlignment!=TextAlignment.Left ||
+                messageChannel==null || messageChannel.FlowDirection!=FlowDirection.RightToLeft ||
+                messageSendButton.FlowDirection!=FlowDirection.RightToLeft ||
+                !messageText.Text.Contains(PersianText.Digits(invoice.InvoiceNumber)) ||
+                !messageContext.Text.Contains(expectedPurchaseMessage?"خرید و پرداخت به فروشنده":"فروش و دریافت از خریدار"))
+                throw new InvalidOperationException("The issued invoice composer lost its tab-specific context, persisted summary, or correct RTL/LTR control directions.");
             App.SetSmokeProgress("UI smoke: workspace: invoice preview and exports");
             Preview_Click(this,new RoutedEventArgs());Pump();var invoicePreview=InlineContent.Content as DockPanel;var invoiceToolbar=invoicePreview?.Children.OfType<WrapPanel>().SingleOrDefault();var previewButtons=invoiceToolbar?.Children.OfType<Button>().Select(button=>Convert.ToString(button.Content)).ToArray();
             if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Count!=1 || previewButtons==null || !previewButtons.Contains("چاپ…") || !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF") || !previewButtons.Contains("تناسب با پهنای صفحه") || !invoiceToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")))throw new InvalidOperationException("Read-only invoice preview, print action, paper-size label, fit-to-width zoom or PNG/PDF export controls failed.");InlineClose_Click(this,new RoutedEventArgs());
@@ -272,9 +353,32 @@ namespace MazandashtInvoiceStudio
             App.SetSmokeProgress("UI smoke: workspace: invoice book analysis tab count read ("+invoiceAnalysisItemCount+"); reading grid name");
             string invoiceGridName=invoiceGrid?.Name;
             App.SetSmokeProgress("UI smoke: workspace: invoice book checks ready");
+            string[] invoiceContextHeaders=invoiceGrid?.ContextMenu?.Items.OfType<MenuItem>()
+                .Select(item=>Convert.ToString(item.Header)).ToArray();
             if(invoiceBook==null||invoiceBookItemCount!=2||invoiceGridSource==null||invoiceAnalysisItemCount!=3||
-                !string.Equals(invoiceGridName,"InvoiceBookGrid",StringComparison.Ordinal))
-                throw new InvalidOperationException("The invoice book did not provide a searchable register and monthly, product-volume and sales-product analysis tabs.");
+                !string.Equals(invoiceGridName,"InvoiceBookGrid",StringComparison.Ordinal)||invoiceContextHeaders==null||
+                !invoiceContextHeaders.Contains("بازکردن فاکتور منتخب")||!invoiceContextHeaders.Contains("بازخوانی دفتر فاکتورها"))
+                throw new InvalidOperationException("The invoice book did not provide its searchable register, analysis tabs, or row-level open/refresh context menu.");
+            if(InlineActionBar.Visibility!=Visibility.Visible||!PrintInlinePageButton.IsEnabled||
+                !System.Windows.Automation.AutomationProperties.GetName(PrintInlinePageButton).Contains("چاپ"))
+                throw new InvalidOperationException("The report book did not expose the fixed bottom print action.");
+            App.SetSmokeProgress("UI smoke: workspace: opening report print preview");
+            PrintInlinePage_Click(this,new RoutedEventArgs());Pump();
+            var reportPreviewViewer=ReportPrintDocument.FindActivePageViewer(InlineContent.Content as FrameworkElement);
+            if(reportPreviewViewer==null||!InlineTitle.Text.Contains("پیش‌نمایش چاپ")||InlineActionBar.Visibility!=Visibility.Visible)
+                throw new InvalidOperationException("The fixed report action did not open a paginated preview while preserving the pinned operation bar.");
+            var reportPreviewLayout=System.Windows.LogicalTreeHelper.GetParent(reportPreviewViewer) as DockPanel;
+            var reportPreviewToolbar=reportPreviewLayout?.Children.OfType<WrapPanel>().SingleOrDefault();
+            var reportZoomSlider=reportPreviewToolbar?.Children.OfType<Slider>().SingleOrDefault();
+            if(reportZoomSlider==null)throw new InvalidOperationException("The report print preview omitted its interactive zoom slider.");
+            double reportZoomBefore=reportPreviewViewer.Zoom;
+            double reportZoomTarget=reportZoomBefore<190?Math.Min(200,reportZoomBefore+10):Math.Max(35,reportZoomBefore-10);
+            reportZoomSlider.Value=reportZoomTarget;
+            if(Math.Abs(reportPreviewViewer.Zoom-reportZoomTarget)>.1)
+                throw new InvalidOperationException("The zoom control did not apply the selected scale to the report print preview.");
+            CloseInlineSubpage();Pump();
+            if(!ReferenceEquals(InlineContent.Content,invoiceBook))
+                throw new InvalidOperationException("Returning from report print preview did not restore the previous report tab.");
             App.SetSmokeProgress("UI smoke: workspace: invoice book checks passed; closing book");
             InlineClose_Click(this,new RoutedEventArgs());
             App.SetSmokeProgress("UI smoke: workspace: invoice book closed");
@@ -429,10 +533,15 @@ namespace MazandashtInvoiceStudio
                 var add = actions?.Children.OfType<Button>().SingleOrDefault(button => Convert.ToString(button.Content).Contains("افزودن"));
                 var transport = actions?.Children.OfType<Button>().SingleOrDefault(button => Convert.ToString(button.Content).Contains("هزینهٔ حمل"));
                 var confirm = grid?.Columns.SingleOrDefault(column => Convert.ToString(column.Header) == "ثبت");
+                var ledgerContextMenu = grid?.ContextMenu;
+                var ledgerContextItems = ledgerContextMenu?.Items.OfType<MenuItem>().ToArray();
                 if (tabs == null || ledger == null || grid == null || !grid.IsReadOnly ||
                     add == null || add.Visibility != Visibility.Collapsed ||
                     transport == null || transport.Visibility != Visibility.Collapsed ||
                     confirm == null || confirm.Visibility != Visibility.Collapsed ||
+                    ledgerContextItems == null || !ledgerContextItems.Any(item => Convert.ToString(item.Header) == "بررسی و ثبت این ردیف" && !item.IsEnabled) ||
+                    !ledgerContextItems.Any(item => Convert.ToString(item.Header) == "افزودن ردیف مستقل" && !item.IsEnabled) ||
+                    !ledgerContextItems.Any(item => Convert.ToString(item.Header) == "بارگذاری مجدد دفتر" && item.IsEnabled) ||
                     grid.Items.OfType<WeighbridgeLedgerUiRow>().Any(row => row.IsDraft || row.CanEdit))
                     throw new InvalidOperationException("A view-only user could edit a weighbridge record through the linked source view.");
 

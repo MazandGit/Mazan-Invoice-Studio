@@ -28,12 +28,14 @@ namespace MazandashtInvoiceStudio
         private void UpdatePaymentTemplateControls()
         {
             if (SavePaymentTemplateButton == null || ApplyPaymentTemplateButton == null || DeletePaymentButton == null) return;
-            bool editable = invoice != null && invoice.Status == "پیش‌نویس";
+            bool editable = invoice != null && invoice.Status == "پیش‌نویس" &&
+                UserSecurityService.HasPermission(AppPermission.EditInvoices);
+            bool canManagePayments = UserSecurityService.HasPermission(AppPermission.ManagePayments);
             bool hasTemplate = invoice != null && PaymentTemplateService.HasTemplate(invoice.Options.Kind, invoice.Options.Currency);
-            SavePaymentTemplateButton.IsEnabled = editable && invoice.Payments.Count > 0;
-            ApplyPaymentTemplateButton.IsEnabled = editable && hasTemplate;
-            DeletePaymentButton.IsEnabled = editable && PaymentsGrid.SelectedItem is Payment;
-            AutoApplyPaymentsCheck.IsEnabled = invoice != null;
+            SavePaymentTemplateButton.IsEnabled = editable && canManagePayments && invoice.Payments.Count > 0;
+            ApplyPaymentTemplateButton.IsEnabled = editable && canManagePayments && hasTemplate;
+            DeletePaymentButton.IsEnabled = editable && canManagePayments && PaymentsGrid.SelectedItem is Payment;
+            AutoApplyPaymentsCheck.IsEnabled = canManagePayments;
         }
 
         private void PaymentsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePaymentTemplateControls();
@@ -41,6 +43,11 @@ namespace MazandashtInvoiceStudio
         private void AutoApplyPayments_Changed(object sender, RoutedEventArgs e)
         {
             if (updatingPaymentTemplatePreference || invoice == null || !IsLoaded) return;
+            if (!UserSecurityService.HasPermission(AppPermission.ManagePayments))
+            {
+                LoadPaymentTemplatePreference();
+                return;
+            }
             try
             {
                 Database.SetSetting(PaymentTemplateService.AutoApplySettingKey(invoice.Options.Kind, invoice.Options.Currency),
@@ -59,6 +66,11 @@ namespace MazandashtInvoiceStudio
         private void SavePaymentTemplate_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEditInvoice()) return;
+            if (!UserSecurityService.HasPermission(AppPermission.ManagePayments))
+            {
+                UiNotice.Show("مجوز مدیریت پرداخت‌ها برای ذخیرهٔ الگوی پرداخت لازم است.", "عدم دسترسی");
+                return;
+            }
             if (!CommitGrid(PaymentsGrid)) return;
             if (!TryReadIssueDate(out DateTime invoiceDate)) return;
             if (invoice.Payments.Count == 0)
@@ -83,6 +95,11 @@ namespace MazandashtInvoiceStudio
         private void ApplyPaymentTemplate_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEditInvoice()) return;
+            if (!UserSecurityService.HasPermission(AppPermission.ManagePayments))
+            {
+                UiNotice.Show("مجوز مدیریت پرداخت‌ها برای افزودن ردیف‌های الگو لازم است.", "عدم دسترسی");
+                return;
+            }
             if (!CommitGrid(PaymentsGrid)) return;
             if (!PaymentTemplateService.HasTemplate(invoice.Options.Kind, invoice.Options.Currency))
             {
@@ -102,6 +119,9 @@ namespace MazandashtInvoiceStudio
 
         private void AddPaymentTemplateRows()
         {
+            if (invoice == null || invoice.Status != "پیش‌نویس" ||
+                !UserSecurityService.HasPermission(AppPermission.EditInvoices) ||
+                !UserSecurityService.HasPermission(AppPermission.ManagePayments)) return;
             var rows = PaymentTemplateService.CreatePayments(invoice.IssueDate, invoice.Options.Kind, invoice.Options.Currency);
             if (rows.Count == 0) return;
             foreach (Payment payment in rows) invoice.Payments.Add(payment);
@@ -115,6 +135,11 @@ namespace MazandashtInvoiceStudio
         private void DeletePayment_Click(object sender, RoutedEventArgs e)
         {
             if (!CanEditInvoice()) return;
+            if (!UserSecurityService.HasPermission(AppPermission.ManagePayments))
+            {
+                UiNotice.Show("مجوز مدیریت پرداخت‌ها برای حذف ردیف لازم است.", "عدم دسترسی");
+                return;
+            }
             if (!CommitGrid(PaymentsGrid)) return;
             var selected = PaymentsGrid.SelectedItem as Payment;
             if (selected == null)

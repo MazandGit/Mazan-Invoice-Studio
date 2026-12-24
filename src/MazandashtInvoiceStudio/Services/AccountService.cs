@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Mail;
+using MazandashtInvoiceStudio.Models;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -37,6 +40,13 @@ namespace MazandashtInvoiceStudio.Services
             if(value.Length!=11||!value.StartsWith("09",StringComparison.Ordinal)||value.Any(ch=>ch<'0'||ch>'9'))throw new ArgumentException("شماره موبایل الزامی است؛ شماره ۱۱ رقمی با ۰۹ وارد کنید.");
             return value;
         }
+        internal static bool PhonesEqual(string left, string right)
+        {
+            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+                return string.IsNullOrWhiteSpace(left) && string.IsNullOrWhiteSpace(right);
+            try { return string.Equals(Mobile(left), Mobile(right), StringComparison.Ordinal); }
+            catch (ArgumentException) { return string.Equals(Digits(left), Digits(right), StringComparison.Ordinal); }
+        }
         internal static string Email(string text)
         {
             string value=(text??"").Trim();
@@ -59,6 +69,65 @@ namespace MazandashtInvoiceStudio.Services
             if(value[9]-'0'!=(rem<2?rem:11-rem))throw new ArgumentException("رقم کنترل کد ملی صحیح نیست؛ کد را اصلاح کنید یا خالی بگذارید.");
             return value;
         }
+        internal static Customer FindByPhoneOrName(string displayName, string phone, int excludeId = 0)
+        {
+            string name = (displayName ?? "").Trim();
+            string normalizedPhone = "";
+            if (!string.IsNullOrWhiteSpace(phone))
+            {
+                try { normalizedPhone = Mobile(phone); }
+                catch (ArgumentException) { }
+            }
+
+            using (var connection = Database.Open())
+            {
+                if (normalizedPhone.Length > 0)
+                {
+                    List<Customer> byPhone = ReadContactMatches(connection,
+                        "Phone=@phone", "@phone", normalizedPhone, excludeId);
+                    if (byPhone.Count == 1) return byPhone[0];
+                    if (byPhone.Count > 1)
+                    {
+                        List<Customer> namedMatches = byPhone.Where(item =>
+                            string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+                        return namedMatches.Count == 1 ? namedMatches[0] : null;
+                    }
+                }
+                if (name.Length == 0) return null;
+                List<Customer> byName = ReadContactMatches(connection,
+                    "Name=@name COLLATE NOCASE", "@name", name, excludeId);
+                return byName.Count == 1 ? byName[0] : null;
+            }
+        }
+
+        private static List<Customer> ReadContactMatches(SQLiteConnection connection, string predicate,
+            string parameterName, string value, int excludeId)
+        {
+            var matches = new List<Customer>();
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = @"SELECT Id,Code,Name,FirstName,LastName,Phone,Email,Address,Details,NationalId,PartyRole
+FROM Customers WHERE " + predicate + " AND Id<>@exclude ORDER BY Name,Code";
+                command.Parameters.AddWithValue(parameterName, value);
+                command.Parameters.AddWithValue("@exclude", excludeId);
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        matches.Add(new Customer
+                        {
+                            Id = reader.GetInt32(0), Code = reader.GetString(1), Name = reader.GetString(2),
+                            FirstName = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                            LastName = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                            Phone = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                            Email = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                            Address = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                            Details = reader.IsDBNull(8) ? "" : reader.GetString(8),
+                            NationalId = reader.IsDBNull(9) ? "" : reader.GetString(9),
+                            PartyRole = reader.IsDBNull(10) ? "نامشخص" : reader.GetString(10)
+                        });
+            }
+            return matches;
+        }
+
         internal static string Save(string first,string last,string phone,string national,int id=0,string role="هر دو",string address="",string details="",string legacyName=null,string email="")
         {
             first=(first??"").Trim();last=(last??"").Trim();
@@ -85,7 +154,9 @@ namespace MazandashtInvoiceStudio.Services
                 q.Parameters.Clear();
                 q.CommandText=id>0?"UPDATE Customers SET Name=@name,FirstName=@first,LastName=@last,Phone=@phone,NationalId=@national,PartyRole=@role,Address=@address,Details=@details,Email=@email WHERE Id=@id":"INSERT INTO Customers(Code,Name,FirstName,LastName,Phone,NationalId,PartyRole,Address,Details,Email) VALUES(@code,@name,@first,@last,@phone,@national,@role,@address,@details,@email)";
                 q.Parameters.AddWithValue("@id",id);q.Parameters.AddWithValue("@code",code);q.Parameters.AddWithValue("@name",keepLegacy?legacyName.Trim():first+" "+last);q.Parameters.AddWithValue("@first",first);q.Parameters.AddWithValue("@last",last);q.Parameters.AddWithValue("@phone",phone);q.Parameters.AddWithValue("@national",national);q.Parameters.AddWithValue("@role",role);q.Parameters.AddWithValue("@address",(address??"").Trim());q.Parameters.AddWithValue("@details",(details??"").Trim());q.Parameters.AddWithValue("@email",email);
-                q.ExecuteNonQuery();tx.Commit();return code;
+                q.ExecuteNonQuery();
+                ContactDirectoryService.SyncAccount(c, tx, code);
+                tx.Commit();return code;
             }
         }
     }

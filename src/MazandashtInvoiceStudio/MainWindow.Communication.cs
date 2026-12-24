@@ -28,17 +28,25 @@ namespace MazandashtInvoiceStudio
                 UiNotice.Show("ابتدا یک فاکتور باز کنید.", "ارسال پیام صورتحساب");
                 return;
             }
-            if (string.Equals(invoice.Status, "پیش‌نویس", StringComparison.Ordinal))
+            if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
             {
-                UiNotice.Show("برای ارسال پیام صورتحساب، ابتدا فاکتور را ثبت و صادر کنید.", "ارسال پیام صورتحساب");
+                UiNotice.Show("برای دیدن و ارسال خلاصهٔ فاکتور، مجوز مشاهدهٔ فاکتورها لازم است.", "دسترسی محدود");
                 return;
             }
 
-            Invoice saved;
+            Invoice messageInvoice;
             try
             {
-                saved = Database.LoadInvoiceByUid(invoice.Uid);
-                if (saved == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
+                if (string.Equals(invoice.Status, "پیش‌نویس", StringComparison.Ordinal))
+                {
+                    if (!TryRefreshDraftForMessage()) return;
+                    messageInvoice = invoice;
+                }
+                else
+                {
+                    messageInvoice = Database.LoadInvoiceByUid(invoice.Uid);
+                    if (messageInvoice == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
+                }
             }
             catch (Exception ex)
             {
@@ -46,30 +54,101 @@ namespace MazandashtInvoiceStudio
                 return;
             }
 
-            ShowInline(BuildInvoiceCommunicationPanel(saved), "ارسال پیام صورتحساب · " + saved.InvoiceNumber);
+            string context = InvoiceMessageContextTitle(messageInvoice);
+            try { ShowInline(BuildInvoiceCommunicationPanel(messageInvoice), context + " · " + (messageInvoice.InvoiceNumber ?? "")); }
+            catch (Exception ex) { UiNotice.Show(ex.Message, "ساخت پنل پیام فاکتور"); }
+        }
+
+        private bool TryRefreshDraftForMessage()
+        {
+            if (!CommitGrid(LinesGrid) || !CommitGrid(PaymentsGrid)) return false;
+            if (!TryReadDraftNumber(DiscountBox, "تخفیف", out decimal discount) ||
+                !TryReadDraftNumber(ExtraCostBox, "هزینهٔ اضافی", out decimal extraCost) ||
+                !TryReadDraftNumber(TaxRateBox, "ارزش افزوده", out decimal stagedTax)) return false;
+            if (discount < 0m || extraCost < 0m ||
+                (invoice.Options.DiscountMode == "percent" && discount > 100m))
+            {
+                UiNotice.Show("تخفیف و هزینهٔ اضافی باید نامنفی باشند و درصد تخفیف از صد بیشتر نباشد.", "بررسی پیش‌نویس");
+                return false;
+            }
+            if (stagedTax < 0m || stagedTax > 100m)
+            {
+                UiNotice.Show("نرخ ارزش افزوده باید بین صفر تا صد باشد.", "بررسی پیش‌نویس");
+                TaxRateBox.Focus();
+                return false;
+            }
+            decimal appliedTax = invoice.Options.TaxEnabled ? invoice.Options.TaxPercent : 0m;
+            if (stagedTax != appliedTax)
+            {
+                UiNotice.Show("نرخ ارزش افزودهٔ واردشده هنوز روی فاکتور اعمال نشده است؛ ابتدا «اعمال» را بزنید یا مقدار فیلد را با نرخ ثبت‌شده هماهنگ کنید.", "بررسی پیش‌نویس");
+                TaxRateBox.Focus();
+                return false;
+            }
+            if (!TryApplySaleSettlementFields()) return false;
+
+            if (CustomerCombo.SelectedItem is Customer selected)
+            {
+                invoice.CustomerId = selected.Id;
+                invoice.CustomerCode = selected.Code;
+                invoice.CustomerName = selected.Name;
+                invoice.CustomerPhone = selected.Phone;
+            }
+            else
+            {
+                invoice.CustomerId = 0;
+                invoice.CustomerCode = "";
+                invoice.CustomerName = (CustomerCombo.Text ?? "").Trim();
+                invoice.CustomerPhone = "";
+            }
+            invoice.InvoiceNumber = (InvoiceNumberBox.Text ?? "").Trim();
+            if (!JalaliDate.TryParse(IssueDateBox.Text, invoice.IssueDate, out DateTime issueDate))
+            {
+                ShowIssueDateError("تاریخ شمسی برای خلاصهٔ پیام معتبر نیست؛ نمونه: ۱۴۰۵/۰۵/۰۸ یا ۰۵۰۸.");
+                IssueDateBox.Focus();
+                IssueDateBox.SelectAll();
+                return false;
+            }
+            ClearIssueDateError();
+            invoice.IssueDate = issueDate;
+            invoice.Options.DriverName = (DriverNameBox?.Text ?? "").Trim();
+            invoice.Options.DriverPhone = (DriverPhoneBox?.Text ?? "").Trim();
+            invoice.Options.VehiclePlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(InvoiceVehiclePlateControl?.Plate);
+            invoice.Options.DestinationCity = (InvoiceDestinationCityBox?.Text ?? "").Trim();
+            invoice.Notes = NotesBox?.Text ?? "";
+            RefreshTotals();
+            return true;
         }
 
         private void SendToFreightSeller_Click(object sender, RoutedEventArgs e)
         {
-            if (invoice == null || invoice.Options.Kind != "sale")
+            if (invoice == null || invoice.Options == null || invoice.Options.Kind != "sale")
             {
                 UiNotice.Show("ارسال خلاصهٔ بارفروشی فقط برای فاکتور فروش است.", "ارسال به بارفروش");
                 return;
             }
-            if (string.Equals(invoice.Status, "پیش‌نویس", StringComparison.Ordinal))
+            if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
             {
-                UiNotice.Show("برای ارسال به بارفروش، ابتدا فاکتور فروش را ثبت و صادر کنید.", "ارسال به بارفروش");
+                UiNotice.Show("برای دیدن و ارسال خلاصهٔ بار، مجوز مشاهدهٔ فاکتورها لازم است.", "دسترسی محدود");
                 return;
             }
 
-            Invoice saved;
+            Invoice messageInvoice;
+            bool isDraft = string.Equals(invoice.Status, "پیش‌نویس", StringComparison.Ordinal);
             try
             {
-                saved = Database.LoadInvoiceByUid(invoice.Uid);
-                if (saved == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
-                if (string.IsNullOrWhiteSpace(saved.CustomerPhone))
-                    throw new InvalidOperationException("شمارهٔ طرف حساب در فاکتور ثبت نشده است؛ شمارهٔ همان طرف حساب را تکمیل و فاکتور تازه صادر کنید.");
-                if (string.IsNullOrWhiteSpace(saved.Options?.DriverPhone))
+                if (isDraft)
+                {
+                    if (!TryRefreshDraftForMessage()) return;
+                    messageInvoice = invoice;
+                }
+                else
+                {
+                    messageInvoice = Database.LoadInvoiceByUid(invoice.Uid);
+                    if (messageInvoice == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
+                }
+                if (string.IsNullOrWhiteSpace(messageInvoice.CustomerPhone))
+                    throw new InvalidOperationException("شمارهٔ طرف حساب در فاکتور ثبت نشده است؛ یک طرف حساب دارای شماره انتخاب کنید.");
+                if (!isDraft && string.IsNullOrWhiteSpace(messageInvoice.Options?.DriverPhone))
                 {
                     DriverPhoneBox.Focus();
                     throw new InvalidOperationException("شمارهٔ راننده در این فاکتور ثبت نشده است و فاکتور صادرشده قابل ویرایش نیست؛ فاکتور فروش تازه را با شمارهٔ راننده ثبت کنید.");
@@ -81,53 +160,171 @@ namespace MazandashtInvoiceStudio
                 return;
             }
 
-            ShowInline(BuildInvoiceCommunicationPanel(saved, true), "ارسال به بارفروش · " + saved.InvoiceNumber);
+            try { ShowInline(BuildInvoiceCommunicationPanel(messageInvoice, true), "ارسال به بارفروش · " + (messageInvoice.InvoiceNumber ?? "")); }
+            catch (Exception ex) { UiNotice.Show(ex.Message, "ساخت پنل ارسال بار"); }
         }
 
-        private FrameworkElement BuildInvoiceCommunicationPanel(Invoice saved, bool dispatchToFreightSeller = false)
+        private static string InvoiceMessageContextTitle(Invoice messageInvoice)
         {
+            if (messageInvoice?.Options == null || messageInvoice.Options.KindUnconfirmed) return "ارسال پیام به طرف حساب";
+            if (messageInvoice.Options.Kind == "purchase") return "ارسال پیام خرید به فروشنده";
+            return messageInvoice.Options.SaleMode == "settlement"
+                ? "ارسال پیام فروش با صافی به خریدار"
+                : "ارسال پیام فروش به خریدار";
+        }
+
+        private FrameworkElement BuildInvoiceCommunicationPanel(Invoice contextInvoice, bool dispatchToFreightSeller = false)
+        {
+            if (contextInvoice == null) throw new ArgumentNullException(nameof(contextInvoice));
+            bool isDraft = string.Equals(contextInvoice.Status, "پیش‌نویس", StringComparison.Ordinal);
+            bool kindConfirmed = contextInvoice.Options != null && !contextInvoice.Options.KindUnconfirmed;
+            bool isPurchase = kindConfirmed && contextInvoice.Options.Kind == "purchase";
+            bool isSale = kindConfirmed && contextInvoice.Options.Kind == "sale";
+            bool isSettlementSale = isSale && contextInvoice.Options.SaleMode == "settlement";
+            string tabTitle = !kindConfirmed ? "نوع خرید/فروش نیازمند تعیین" :
+                isPurchase ? "خرید و پرداخت به فروشنده" : "فروش و دریافت از خریدار";
+            string panelTitle = dispatchToFreightSeller ? "ارسال خلاصهٔ بار به بارفروش" :
+                !kindConfirmed ? "پیام به طرف حساب" :
+                isPurchase ? "پیام خرید به فروشنده" :
+                isSettlementSale ? "پیام فروش با صافی به خریدار" : "پیام فروش به خریدار";
+            string stageTitle = isDraft ? "پیش‌نویسِ در حال ثبت" : "فاکتور ثبت‌شده";
+            Color accentColor = dispatchToFreightSeller ? Color.FromRgb(38, 96, 82) :
+                !kindConfirmed ? Color.FromRgb(84, 99, 91) :
+                isPurchase ? Color.FromRgb(45, 89, 125) :
+                isSettlementSale ? Color.FromRgb(139, 101, 30) : Color.FromRgb(23, 107, 91);
+            Color surfaceColor = dispatchToFreightSeller ? Color.FromRgb(238, 248, 244) :
+                !kindConfirmed ? Color.FromRgb(244, 247, 245) :
+                isPurchase ? Color.FromRgb(239, 246, 251) :
+                isSettlementSale ? Color.FromRgb(255, 249, 235) : Color.FromRgb(237, 247, 241);
+            Color borderColor = dispatchToFreightSeller ? Color.FromRgb(183, 215, 199) :
+                !kindConfirmed ? Color.FromRgb(205, 218, 209) :
+                isPurchase ? Color.FromRgb(190, 211, 229) :
+                isSettlementSale ? Color.FromRgb(227, 205, 151) : Color.FromRgb(187, 215, 198);
+            var accent = new SolidColorBrush(accentColor);
+            var softSurface = new SolidColorBrush(surfaceColor);
+            var softBorder = new SolidColorBrush(borderColor);
+
             string defaultChannel = Database.GetSetting("InvoiceCommunication.LastChannel", "sms");
             if (dispatchToFreightSeller && defaultChannel != "sms" && defaultChannel != "whatsapp") defaultChannel = "sms";
             if (InvoiceCommunicationService.FindChannel(defaultChannel) == null) defaultChannel = "sms";
 
-            var root = new DockPanel { Margin = new Thickness(14), FlowDirection = FlowDirection.RightToLeft };
-            var heading = new StackPanel { Margin = new Thickness(4, 0, 4, 10) };
-            heading.Children.Add(new TextBlock
+            var root = new DockPanel { Name = "InvoiceCommunicationPanel", Margin = new Thickness(14), FlowDirection = FlowDirection.RightToLeft };
+            var heading = new Border
             {
-                Text = dispatchToFreightSeller ? "ارسال خلاصهٔ بار به بارفروش" : "ارسال خلاصهٔ صورتحساب",
+                Background = softSurface,
+                BorderBrush = softBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 11, 14, 11),
+                Margin = new Thickness(2, 0, 2, 10),
+                FlowDirection = FlowDirection.RightToLeft
+            };
+            var headingContent = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
+            headingContent.Children.Add(new TextBlock
+            {
+                Name = "InvoiceCommunicationHeading",
+                Text = panelTitle,
                 FontSize = 21,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(23, 72, 56))
+                Foreground = accent,
+                TextAlignment = TextAlignment.Right
             });
-            heading.Children.Add(new TextBlock
+            headingContent.Children.Add(new TextBlock
             {
-                Text = dispatchToFreightSeller
-                    ? "گیرنده از شمارهٔ طرف حساب همین فاکتور قفل شده است؛ متن شامل وزن ارسالی و شمارهٔ راننده است و پیش از ارسال قابل بازبینی است. تصویر یا PDF پیوست نمی‌شود."
-                    : "متن خلاصه پیش‌فرض است؛ تصویر یا PDF به‌صورت خودکار پیوست نمی‌شود. برای هر کانال، ارسال مستقیم API یا بازکردن برنامهٔ مقصد را جداگانه تنظیم کنید.",
+                Name = "InvoiceCommunicationContextText",
+                Text = "مرحلهٔ " + stageTitle + " · زبانهٔ «" + tabTitle + "»" + (isSettlementSale ? " · حالت فروش با صافی" : ""),
+                Margin = new Thickness(0, 4, 0, 0),
+                FontWeight = FontWeights.SemiBold,
+                Foreground = accent,
+                TextAlignment = TextAlignment.Right,
+                TextWrapping = TextWrapping.Wrap
+            });
+            headingContent.Children.Add(new TextBlock
+            {
+                Text = isDraft
+                    ? "متن بر اساس اطلاعات جاری فرم ساخته می‌شود؛ پیش‌نویس هنوز ثبت و صادر نشده است. گیرنده و جزئیات را پیش از ارسال بازبینی کنید."
+                    : dispatchToFreightSeller
+                        ? "گیرنده از شمارهٔ طرف حساب همین فاکتور قفل شده است؛ خلاصه شامل وزن ارسالی، پلاک و نام و موبایل راننده است. تصویر یا PDF پیوست نمی‌شود."
+                        : "خلاصه بر اساس زبانهٔ فعال و طرف حساب همان فاکتور ساخته شده است؛ فایل یا PDF خودکار پیوست نمی‌شود.",
                 TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Right,
                 Foreground = new SolidColorBrush(Color.FromRgb(83, 103, 93)),
                 Margin = new Thickness(0, 4, 0, 0)
             });
+            heading.Child = headingContent;
             DockPanel.SetDock(heading, Dock.Top);
             root.Children.Add(heading);
 
-            var footer = new WrapPanel { Margin = new Thickness(0, 10, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            var sendButton = new Button { MinWidth = 190, MinHeight = 42, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(3), Background = new SolidColorBrush(Color.FromRgb(23, 107, 91)), Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
-            var settingsButton = new Button { Content = "تنظیمات کانال‌ها", MinWidth = 132, MinHeight = 40, Margin = new Thickness(3), Padding = new Thickness(12, 6, 12, 6) };
-            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 5, 8, 5), Foreground = new SolidColorBrush(Color.FromRgb(61, 83, 70)) };
+            var footer = new WrapPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(0, 10, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var sendButton = new Button
+            {
+                Name = "InvoiceCommunicationSendButton",
+                FlowDirection = FlowDirection.RightToLeft,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                MinWidth = 190,
+                MinHeight = 42,
+                Padding = new Thickness(14, 7, 14, 7),
+                Margin = new Thickness(3),
+                Background = accent,
+                BorderBrush = accent,
+                Foreground = Brushes.White,
+                FontWeight = FontWeights.SemiBold
+            };
+            System.Windows.Automation.AutomationProperties.SetName(sendButton, panelTitle);
+            var settingsButton = new Button
+            {
+                Content = "تنظیمات کانال‌ها",
+                FlowDirection = FlowDirection.RightToLeft,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                MinWidth = 132,
+                MinHeight = 40,
+                Margin = new Thickness(3),
+                Padding = new Thickness(12, 6, 12, 6)
+            };
+            var status = new TextBlock
+            {
+                Name = "InvoiceCommunicationStatusText",
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 5, 8, 5),
+                Foreground = new SolidColorBrush(Color.FromRgb(61, 83, 70))
+            };
             footer.Children.Add(sendButton);
             footer.Children.Add(settingsButton);
             footer.Children.Add(status);
             DockPanel.SetDock(footer, Dock.Bottom);
             root.Children.Add(footer);
 
-            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            var content = new StackPanel { Margin = new Thickness(3, 0, 8, 2), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var scroll = new ScrollViewer
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            var content = new StackPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(3, 0, 8, 2),
+                MaxWidth = 900,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
             scroll.Content = content;
             root.Children.Add(scroll);
 
             var channelBox = new ComboBox
             {
+                Name = "InvoiceCommunicationChannelSelector",
+                FlowDirection = FlowDirection.RightToLeft,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 ItemsSource = InvoiceCommunicationService.Channels
                     .Where(channel => !dispatchToFreightSeller || channel.Key == "sms" || channel.Key == "whatsapp").ToList(),
                 DisplayMemberPath = "Title",
@@ -136,22 +333,77 @@ namespace MazandashtInvoiceStudio
                 Height = 36,
                 SelectedValue = defaultChannel
             };
-            var recipientBox = new TextBox { MinHeight = 36, FlowDirection = FlowDirection.LeftToRight, TextAlignment = TextAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center, IsReadOnly = dispatchToFreightSeller };
-            var messageBox = new TextBox { MinHeight = 230, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 14, Padding = new Thickness(10), FlowDirection = FlowDirection.RightToLeft, IsReadOnly = dispatchToFreightSeller };
-            messageBox.Text = dispatchToFreightSeller
-                ? InvoiceCommunicationService.BuildSaleDispatchSummary(saved)
-                : InvoiceCommunicationService.BuildSummary(saved);
-            var channelInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 5, 4, 10), Foreground = new SolidColorBrush(Color.FromRgb(72, 98, 82)) };
+            var recipientBox = new TextBox
+            {
+                Name = "InvoiceCommunicationRecipientField",
+                MinHeight = 36,
+                FlowDirection = FlowDirection.LeftToRight,
+                TextAlignment = TextAlignment.Left,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                IsReadOnly = dispatchToFreightSeller
+            };
+            var messageBox = new TextBox
+            {
+                Name = "InvoiceCommunicationMessageField",
+                MinHeight = 230,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontSize = 14,
+                Padding = new Thickness(10),
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
+                IsReadOnly = dispatchToFreightSeller
+            };
+            string message = dispatchToFreightSeller
+                ? InvoiceCommunicationService.BuildSaleDispatchSummary(contextInvoice)
+                : InvoiceCommunicationService.BuildSummary(contextInvoice);
+            messageBox.Text = isDraft
+                ? "پیش‌نویس · جهت بازبینی؛ هنوز ثبت و صادر نشده است." + Environment.NewLine + message
+                : message;
+            var channelInfo = new TextBlock
+            {
+                Name = "InvoiceCommunicationChannelInfo",
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Right,
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(4, 5, 4, 10),
+                Foreground = new SolidColorBrush(Color.FromRgb(72, 98, 82))
+            };
 
             content.Children.Add(CommunicationField("کانال ارسال", channelBox));
-            content.Children.Add(CommunicationField(dispatchToFreightSeller ? "گیرنده · شمارهٔ طرف حساب همین فاکتور" : "گیرنده · شماره، شناسهٔ کاربری یا نشانی ایمیل", recipientBox));
-            content.Children.Add(new TextBlock { Text = dispatchToFreightSeller ? "پیش‌نمایش متن ارسال بار" : "متن پیام (قابل ویرایش)", Margin = new Thickness(4, 10, 4, 3), FontWeight = FontWeights.SemiBold });
-            content.Children.Add(messageBox);
+            content.Children.Add(CommunicationField(dispatchToFreightSeller
+                ? "گیرنده · شمارهٔ طرف حساب همین فاکتور"
+                : !kindConfirmed ? "گیرنده · شماره، شناسه یا نشانی ایمیل طرف حساب"
+                : isPurchase ? "گیرنده · شماره، شناسه یا ایمیل فروشنده" : "گیرنده · شماره، شناسه یا ایمیل خریدار", recipientBox));
+            content.Children.Add(new TextBlock
+            {
+                Name = "InvoiceCommunicationMessageLabel",
+                Text = dispatchToFreightSeller ? "پیش‌نمایش متن ارسال بار" :
+                    !kindConfirmed ? "متن پیام صورتحساب (قابل ویرایش)" :
+                    isDraft ? "متن پیام پیش‌نویس (قابل ویرایش)" : isPurchase ? "متن پیام خرید (قابل ویرایش)" : "متن پیام فروش (قابل ویرایش)",
+                Margin = new Thickness(4, 10, 4, 3),
+                FontWeight = FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Right,
+                FlowDirection = FlowDirection.RightToLeft
+            });
+            var messageCard = new Border
+            {
+                Background = Brushes.White,
+                BorderBrush = softBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(3),
+                Child = messageBox,
+                FlowDirection = FlowDirection.RightToLeft
+            };
+            content.Children.Add(messageCard);
             content.Children.Add(channelInfo);
 
             string previousSuggested = dispatchToFreightSeller
-                ? saved.CustomerPhone ?? ""
-                : InvoiceCommunicationService.DefaultRecipient(defaultChannel, saved);
+                ? contextInvoice.CustomerPhone ?? ""
+                : InvoiceCommunicationService.DefaultRecipient(defaultChannel, contextInvoice);
             recipientBox.Text = previousSuggested;
 
             Action updateChannel = () =>
@@ -161,21 +413,27 @@ namespace MazandashtInvoiceStudio
                 string current = recipientBox.Text ?? "";
                 if (dispatchToFreightSeller)
                 {
-                    recipientBox.Text = saved.CustomerPhone ?? "";
-                    previousSuggested = saved.CustomerPhone ?? "";
+                    recipientBox.Text = contextInvoice.CustomerPhone ?? "";
+                    previousSuggested = contextInvoice.CustomerPhone ?? "";
                 }
                 else
                 {
                     if (string.IsNullOrWhiteSpace(current) || string.Equals(current, previousSuggested, StringComparison.Ordinal))
-                        recipientBox.Text = InvoiceCommunicationService.DefaultRecipient(key, saved);
-                    previousSuggested = InvoiceCommunicationService.DefaultRecipient(key, saved);
+                        recipientBox.Text = InvoiceCommunicationService.DefaultRecipient(key, contextInvoice);
+                    previousSuggested = InvoiceCommunicationService.DefaultRecipient(key, contextInvoice);
                 }
                 Database.SetSetting("InvoiceCommunication.LastChannel", key);
                 InvoiceCommunicationSettings config = InvoiceCommunicationService.Load(key);
                 channelInfo.Text = InvoiceCommunicationService.ModeLabel(config);
+                if (isDraft) channelInfo.Text += " ارسال مستقیم هم بر عهدهٔ شماست؛ پیش از تأیید، متن را بازبینی کنید.";
                 if (key == "whatsapp") channelInfo.Text += " شمارهٔ واتساپ را با کد کشور وارد کنید؛ علامت + و فاصله‌ها هنگام بازکردن پیوند حذف می‌شوند.";
                 if (key == "telegram" && config.Mode == "app") channelInfo.Text += " در حالت اشتراک‌گذاری تلگرام، انتخاب گیرنده را می‌توانید در خود برنامه انجام دهید.";
-                sendButton.Content = config.Mode == "http" ? "ارسال مستقیم از API" : config.Mode == "smtp" ? "ارسال ایمیل مستقیم" : "بازکردن برنامه با متن آماده";
+                sendButton.Content = config.Mode == "http"
+                    ? isDraft ? "ارسال پیش‌نویس با API" : "ارسال مستقیم با API"
+                    : config.Mode == "smtp" ? "ارسال ایمیل مستقیم" : "بازکردن برنامه با متن آماده";
+                System.Windows.Automation.AutomationProperties.SetName(sendButton,
+                    panelTitle + " · " + Convert.ToString(sendButton.Content));
+                sendButton.ToolTip = isDraft ? "پس از تأیید، خلاصهٔ پیش‌نویس ارسال یا در برنامهٔ مقصد آماده می‌شود." : panelTitle;
             };
             channelBox.SelectionChanged += (s, args) => updateChannel();
             updateChannel();
@@ -183,31 +441,46 @@ namespace MazandashtInvoiceStudio
             settingsButton.Click += (s, args) => ShowSettingsHub(5);
             sendButton.Click += async (s, args) =>
             {
+                if (!UserSecurityService.HasPermission(AppPermission.ViewInvoices))
+                {
+                    status.Text = "برای ارسال خلاصهٔ فاکتور، مجوز مشاهدهٔ فاکتورها لازم است.";
+                    return;
+                }
                 string channelKey = Convert.ToString(channelBox.SelectedValue);
                 string recipient = (recipientBox.Text ?? "").Trim();
-                string message = messageBox.Text ?? "";
+                string messageText = messageBox.Text ?? "";
                 if (string.IsNullOrWhiteSpace(channelKey)) { status.Text = "یک کانال ارسال انتخاب کنید."; return; }
-                if (dispatchToFreightSeller && !string.Equals(recipient, (saved.CustomerPhone ?? "").Trim(), StringComparison.Ordinal))
+                if (dispatchToFreightSeller && !string.Equals(recipient, (contextInvoice.CustomerPhone ?? "").Trim(), StringComparison.Ordinal))
                 {
                     status.Text = "گیرندهٔ پیام باید شمارهٔ طرف حساب همین فاکتور باشد.";
+                    return;
+                }
+                if (dispatchToFreightSeller && string.IsNullOrWhiteSpace(contextInvoice.Options?.DriverPhone))
+                {
+                    status.Text = "برای ارسال خلاصهٔ بار، ابتدا شمارهٔ راننده را در همین فاکتور ثبت کنید.";
                     return;
                 }
                 InvoiceCommunicationSettings config = InvoiceCommunicationService.Load(channelKey);
                 bool recipientOptional = channelKey == "telegram" && config.Mode == "app";
                 if (string.IsNullOrWhiteSpace(recipient) && !recipientOptional) { status.Text = "گیرنده را وارد کنید."; recipientBox.Focus(); return; }
-                if (string.IsNullOrWhiteSpace(message)) { status.Text = "متن خلاصهٔ پیام خالی است."; messageBox.Focus(); return; }
+                if (string.IsNullOrWhiteSpace(messageText)) { status.Text = "متن خلاصهٔ پیام خالی است."; messageBox.Focus(); return; }
+                if (isDraft && UiNotice.Show(
+                    "این پیام از پیش‌نویسی ساخته شده که هنوز ثبت و صادر نشده است. گیرنده، مبلغ و متن را بررسی کنید؛ ارسال ادامه یابد؟",
+                    "تأیید ارسال پیام پیش‌نویس", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
 
                 sendButton.IsEnabled = false;
                 try
                 {
+                    ContactDirectoryService.RememberCommunicationRecipient(contextInvoice.CustomerName, recipient, channelKey);
                     if (config.Mode == "http")
                     {
-                        await InvoiceCommunicationService.SendHttpAsync(config, recipient, message, saved);
+                        await InvoiceCommunicationService.SendHttpAsync(config, recipient, messageText, contextInvoice);
                         status.Text = "درگاه HTTP پاسخ 2xx داد؛ برنامه بدنهٔ پاسخ را نمی‌خواند و پذیرش/تحویل نهایی را تأیید نمی‌کند. پاسخ API و وضعیت/هزینه را در پنل سرویس بررسی کنید؛ هیچ فایلی پیوست نشد.";
                     }
                     else if (config.Mode == "smtp" && channelKey == "email")
                     {
-                        await InvoiceCommunicationService.SendSmtpAsync(config, recipient, InvoiceCommunicationService.Subject(saved), message);
+                        await InvoiceCommunicationService.SendSmtpAsync(config, recipient, InvoiceCommunicationService.Subject(contextInvoice), messageText);
                         status.Text = "ایمیل از طریق SMTP ارسال شد؛ هیچ فایلی پیوست نشد.";
                     }
                     else
@@ -217,10 +490,10 @@ namespace MazandashtInvoiceStudio
                             try { new MailAddress(recipient); }
                             catch (FormatException) { throw new InvalidOperationException("نشانی گیرندهٔ ایمیل معتبر نیست."); }
                         }
-                        try { Clipboard.SetText(message); }
+                        try { Clipboard.SetText(messageText); }
                         catch { status.Text = "متن آماده شد، اما کپی در کلیپ‌بورد ممکن نشد؛ متن را از کادر بالا کپی کنید."; }
 
-                        string address = InvoiceCommunicationService.BuildLaunchUri(config, recipient, message, saved);
+                        string address = InvoiceCommunicationService.BuildLaunchUri(config, recipient, messageText, contextInvoice);
                         if (string.IsNullOrWhiteSpace(address))
                         {
                             status.Text = "متن در کلیپ‌بورد آماده شد؛ برای این کانال پیوند برنامه را در تنظیمات وارد کنید.";
@@ -234,7 +507,7 @@ namespace MazandashtInvoiceStudio
                             try
                             {
                                 Process.Start(new ProcessStartInfo { FileName = address, UseShellExecute = true });
-                                status.Text = "متن خلاصه در کلیپ‌بورد کپی شد و پیوند برنامه باز شد؛ در صورت نیاز متن را در کادر پیام جای‌گذاری کنید.";
+                                status.Text = "متن خلاصه در کلیپ‌بورد کپی شد و پیوند برنامه باز شد؛ در صورت نیاز متن را در برنامهٔ مقصد جای‌گذاری کنید.";
                             }
                             catch
                             {
@@ -256,11 +529,13 @@ namespace MazandashtInvoiceStudio
         private FrameworkElement CommunicationSettingsPanel()
         {
             var root = new DockPanel { Margin = new Thickness(12), FlowDirection = FlowDirection.RightToLeft };
-            var intro = new StackPanel { Margin = new Thickness(4, 2, 4, 12) };
-            intro.Children.Add(new TextBlock { Text = "تنظیمات کانال‌های ارتباطی", FontSize = 21, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(23, 72, 56)) });
+            var intro = new StackPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(4, 2, 4, 12) };
+            intro.Children.Add(new TextBlock { Text = "تنظیمات کانال‌های ارتباطی", FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right, FontSize = 21, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(23, 72, 56)) });
             intro.Children.Add(new TextBlock
             {
                 Text = "برای هر کانال تنظیم جداگانه دارید: SMS با درگاه HTTP عمومی، پیام‌رسان‌ها با API دلخواه یا بازکردن برنامه، و ایمیل با API، SMTP یا برنامهٔ ایمیل. کلیدها و گذرواژه‌ها با DPAPI برای کاربر جاری ویندوز رمزگذاری می‌شوند؛ آن‌ها را در گفتگو یا فایل تنظیمات وارد نکنید.",
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(80, 100, 90)),
                 Margin = new Thickness(0, 5, 0, 0)
@@ -268,16 +543,16 @@ namespace MazandashtInvoiceStudio
             DockPanel.SetDock(intro, Dock.Top);
             root.Children.Add(intro);
 
-            var bottom = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-            var saveButton = new Button { Content = "ذخیرهٔ این کانال", MinWidth = 150, MinHeight = 40, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7), Background = new SolidColorBrush(Color.FromRgb(23, 107, 91)), Foreground = Brushes.White };
-            var saveStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 4, 9, 4) };
+            var bottom = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(0, 10, 0, 0) };
+            var saveButton = new Button { Content = "ذخیرهٔ این کانال", FlowDirection = FlowDirection.RightToLeft, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, MinWidth = 150, MinHeight = 40, Margin = new Thickness(3), Padding = new Thickness(12, 7, 12, 7), Background = new SolidColorBrush(Color.FromRgb(23, 107, 91)), Foreground = Brushes.White };
+            var saveStatus = new TextBlock { FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 4, 9, 4) };
             bottom.Children.Add(saveButton);
             bottom.Children.Add(saveStatus);
             DockPanel.SetDock(bottom, Dock.Bottom);
             root.Children.Add(bottom);
 
-            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            var fields = new StackPanel { Margin = new Thickness(4, 0, 8, 0), MaxWidth = 950 };
+            var scroll = new ScrollViewer { FlowDirection = FlowDirection.LeftToRight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var fields = new StackPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(4, 0, 8, 0), MaxWidth = 950 };
             scroll.Content = fields;
             root.Children.Add(scroll);
 
@@ -285,30 +560,31 @@ namespace MazandashtInvoiceStudio
             var modeBox = new ComboBox { Name = "CommunicationModeSelector", MinWidth = 260, Height = 36, DisplayMemberPath = "Title", SelectedValuePath = "Value" };
             var launchBox = new TextBox { Name = "CommunicationLaunchUriField", MinHeight = 56, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FlowDirection = FlowDirection.LeftToRight };
             var endpointBox = new TextBox { Name = "CommunicationEndpointField", MinHeight = 36, FlowDirection = FlowDirection.LeftToRight };
-            var methodBox = new ComboBox { Name = "CommunicationHttpMethodSelector", ItemsSource = new[] { "GET", "POST", "PUT", "PATCH" }, MinWidth = 120, Height = 34 };
+            var methodBox = new ComboBox { Name = "CommunicationHttpMethodSelector", ItemsSource = new[] { "GET", "POST", "PUT", "PATCH" }, FlowDirection = FlowDirection.LeftToRight, MinWidth = 120, Height = 34 };
             var contentTypeBox = new TextBox { Name = "CommunicationContentTypeField", MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
             var authHeaderNameBox = new TextBox { Name = "CommunicationAuthHeaderNameField", MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
             var authHeaderPrefixBox = new TextBox { Name = "CommunicationAuthHeaderPrefixField", MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
-            var apiSecretBox = new PasswordBox { Name = "CommunicationApiSecretField", MinHeight = 34 };
-            var clearApiSecretCheck = new CheckBox { Content = "کلید API ذخیره‌شده حذف شود", Margin = new Thickness(4, 5, 4, 5) };
-            var apiSecretStatus = new TextBlock { Name = "CommunicationApiSecretStatus", Foreground = new SolidColorBrush(Color.FromRgb(82, 105, 91)), Margin = new Thickness(4, 2, 4, 6), TextWrapping = TextWrapping.Wrap };
+            var apiSecretBox = new PasswordBox { Name = "CommunicationApiSecretField", FlowDirection = FlowDirection.LeftToRight, MinHeight = 34 };
+            var clearApiSecretCheck = new CheckBox { Content = "کلید API ذخیره‌شده حذف شود", FlowDirection = FlowDirection.RightToLeft, HorizontalContentAlignment = HorizontalAlignment.Right, Margin = new Thickness(4, 5, 4, 5) };
+            var apiSecretStatus = new TextBlock { Name = "CommunicationApiSecretStatus", FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right, Foreground = new SolidColorBrush(Color.FromRgb(82, 105, 91)), Margin = new Thickness(4, 2, 4, 6), TextWrapping = TextWrapping.Wrap };
             var requestBox = new TextBox { Name = "CommunicationRequestTemplateField", MinHeight = 145, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FlowDirection = FlowDirection.LeftToRight, FontFamily = new FontFamily("Consolas") };
 
             var smtpHostBox = new TextBox { MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
-            var smtpPortBox = new TextBox { MinHeight = 34, FlowDirection = FlowDirection.LeftToRight, Text = "587" };
+            var smtpPortBox = new TextBox { Name = "CommunicationSmtpPortField", MinHeight = 34, FlowDirection = FlowDirection.LeftToRight, Text = "587", MaxLength = 5 };
+            NumericSpinner.Configure(smtpPortBox, 1m, 1m, 65535m);
             var smtpFromBox = new TextBox { MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
             var smtpUserBox = new TextBox { MinHeight = 34, FlowDirection = FlowDirection.LeftToRight };
-            var smtpPasswordBox = new PasswordBox { MinHeight = 34 };
-            var smtpSslCheck = new CheckBox { Content = "استفاده از اتصال رمزگذاری‌شده", IsChecked = true, Margin = new Thickness(4, 7, 4, 7) };
-            var clearSmtpPasswordCheck = new CheckBox { Content = "گذرواژهٔ SMTP ذخیره‌شده حذف شود", Margin = new Thickness(4, 5, 4, 5) };
-            var smtpSecretStatus = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(82, 105, 91)), Margin = new Thickness(4, 2, 4, 6), TextWrapping = TextWrapping.Wrap };
+            var smtpPasswordBox = new PasswordBox { FlowDirection = FlowDirection.LeftToRight, MinHeight = 34 };
+            var smtpSslCheck = new CheckBox { Content = "استفاده از اتصال رمزگذاری‌شده", FlowDirection = FlowDirection.RightToLeft, HorizontalContentAlignment = HorizontalAlignment.Right, IsChecked = true, Margin = new Thickness(4, 7, 4, 7) };
+            var clearSmtpPasswordCheck = new CheckBox { Content = "گذرواژهٔ SMTP ذخیره‌شده حذف شود", FlowDirection = FlowDirection.RightToLeft, HorizontalContentAlignment = HorizontalAlignment.Right, Margin = new Thickness(4, 5, 4, 5) };
+            var smtpSecretStatus = new TextBlock { FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right, Foreground = new SolidColorBrush(Color.FromRgb(82, 105, 91)), Margin = new Thickness(4, 2, 4, 6), TextWrapping = TextWrapping.Wrap };
 
             fields.Children.Add(CommunicationField("کانال", channelBox,
                 "کانال را انتخاب کنید؛ تنظیمات هر کانال مستقل ذخیره می‌شود. هنگام رفتن به کانال بعدی، تغییرات کانال قبلی ذخیره می‌شود."));
             fields.Children.Add(CommunicationField("روش ارسال این کانال", modeBox,
                 "«برنامه» متن را کپی و پیوند را باز می‌کند؛ «API» متن را مستقیم می‌فرستد. برای ایمیل، SMTP هم در دسترس است."));
 
-            var setupGuideText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(53, 77, 64)) };
+            var setupGuideText = new TextBlock { FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(53, 77, 64)) };
             var setupGuide = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(235, 245, 238)),
@@ -321,19 +597,21 @@ namespace MazandashtInvoiceStudio
             };
             fields.Children.Add(setupGuide);
 
-            var appPanel = new StackPanel();
+            var appPanel = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
             appPanel.Children.Add(CommunicationField("پیوند بازکردن برنامه / صفحهٔ کانال", launchBox,
                 "پیوند رسمی برنامه یا صفحهٔ مقصد را وارد کنید. متن پیش از بازشدن در کلیپ‌بورد کپی می‌شود؛ در برنامهٔ مقصد آن را بازبینی و دستی ارسال کنید."));
             appPanel.Children.Add(new TextBlock
             {
                 Text = "متغیرهای پیوند: {{recipient_url}}، {{message_url}}، {{subject_url}} و {{invoice_number}}. از واردکردن کلید API در این فیلد خودداری کنید.",
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(87, 104, 95)),
                 Margin = new Thickness(4, 3, 4, 10)
             });
             fields.Children.Add(appPanel);
 
-            var apiPanel = new StackPanel();
+            var apiPanel = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
             apiPanel.Children.Add(CommunicationField("نشانی API · HTTP/HTTPS؛ می‌توانید از {{token}} در مسیر استفاده کنید", endpointBox,
                 "نشانی کامل و مسیر ارسال را دقیقاً از مستندات همان ارائه‌دهنده کپی کنید. HTTPS را ترجیح دهید؛ اگر توکن در مسیر لازم است فقط {{token}} بگذارید، نه مقدار واقعی توکن."));
             apiPanel.Children.Add(CommunicationField("روش HTTP", methodBox,
@@ -353,13 +631,15 @@ namespace MazandashtInvoiceStudio
             apiPanel.Children.Add(new TextBlock
             {
                 Text = "متغیرهای قابل استفاده: {{recipient}}، {{phone}}، {{message}}، {{invoice_number}}، {{customer}}، {{amount}}، {{currency}}، {{subject}} و {{token}}. قالب نمونهٔ عمومی: {\"to\":\"{{recipient}}\",\"message\":\"{{message}}\"}؛ نام فیلدهای این نمونه برای همهٔ سرویس‌ها درست نیست. کلید واقعی را در قالب ننویسید. در حالت application/x-www-form-urlencoded، مقدار متغیرها URL-encode می‌شود.",
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(87, 104, 95)),
                 Margin = new Thickness(4, 3, 4, 10)
             });
             fields.Children.Add(apiPanel);
 
-            var smtpPanel = new StackPanel();
+            var smtpPanel = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
             smtpPanel.Children.Add(CommunicationField("سرور SMTP", smtpHostBox,
                 "نام میزبان SMTP را از بخش تنظیمات ارسال ایمیل ارائه‌دهنده بردارید؛ فقط نام میزبان را وارد کنید، نه نشانی وب."));
             smtpPanel.Children.Add(CommunicationField("درگاه SMTP", smtpPortBox,
@@ -513,8 +793,35 @@ namespace MazandashtInvoiceStudio
 
         private static FrameworkElement CommunicationField(string title, Control control, string help = null)
         {
-            var panel = new StackPanel { Margin = new Thickness(4, 5, 4, 7) };
-            panel.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3), FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(49, 70, 59)) });
+            var panel = new StackPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(4, 5, 4, 7)
+            };
+            if (control.ReadLocalValue(FrameworkElement.FlowDirectionProperty) == DependencyProperty.UnsetValue)
+                control.FlowDirection = FlowDirection.RightToLeft;
+            if (control is TextBox textBox && control.FlowDirection == FlowDirection.RightToLeft)
+                textBox.TextAlignment = TextAlignment.Right;
+            if (control is ComboBox comboBox)
+                comboBox.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            if (control is ButtonBase button)
+            {
+                button.HorizontalContentAlignment = HorizontalAlignment.Center;
+                button.VerticalContentAlignment = VerticalAlignment.Center;
+            }
+            if (control is CheckBox checkBox)
+                checkBox.HorizontalContentAlignment = HorizontalAlignment.Right;
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = title,
+                FlowDirection = FlowDirection.RightToLeft,
+                TextAlignment = TextAlignment.Right,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 3),
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromRgb(49, 70, 59))
+            });
             panel.Children.Add(control);
             if (!string.IsNullOrWhiteSpace(help))
             {
@@ -522,6 +829,8 @@ namespace MazandashtInvoiceStudio
                 panel.Children.Add(new TextBlock
                 {
                     Text = help,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    TextAlignment = TextAlignment.Right,
                     TextWrapping = TextWrapping.Wrap,
                     FontSize = 11,
                     Margin = new Thickness(0, 3, 0, 0),

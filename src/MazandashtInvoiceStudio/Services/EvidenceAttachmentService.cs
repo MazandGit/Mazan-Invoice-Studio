@@ -419,6 +419,8 @@ FROM WeighbridgeSettlementLines WHERE RecordID=@id ORDER BY SortOrder,Id";
         {
             if (ownerType == EvidenceOwnerType.Weighbridge)
                 UserSecurityService.Demand(write ? AppPermission.EditWeighbridgeLedger : AppPermission.ViewWeighbridgeLedger);
+            else if (ownerType == EvidenceOwnerType.Payment)
+                UserSecurityService.Demand(write ? AppPermission.ManagePayments : AppPermission.ViewInvoices);
             else if (ownerType == EvidenceOwnerType.MiscPurchasePayment)
                 UserSecurityService.Demand(write ? AppPermission.EditMiscPurchases : AppPermission.ViewMiscPurchases);
         }
@@ -643,7 +645,7 @@ FROM WeighbridgeRows w LEFT JOIN Invoices i ON i.Uid=w.InvoiceUid WHERE w.Record
                 invoiceLines.CommandText = @"SELECT l.SortOrder,l.ProductName,l.BasketName,COALESCE(l.BasketCount,0),
 COALESCE(l.BillableNetWeightExact,CAST(l.BillableNetWeight AS TEXT)),
 COALESCE(l.PriceExact,CAST(l.Price AS TEXT))
-FROM InvoiceLines l JOIN WeighbridgeRows w ON w.InvoiceUid=l.InvoiceUid
+FROM InvoiceLines l JOIN WeighbridgeRows w ON w.RecordID=l.WeighbridgeRecordId
 WHERE w.RecordID=@id ORDER BY l.SortOrder,l.Id";
                 invoiceLines.Parameters.AddWithValue("@id", recordId);
                 using (var reader = invoiceLines.ExecuteReader())

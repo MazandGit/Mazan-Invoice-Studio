@@ -55,7 +55,7 @@ namespace MazandashtInvoiceStudio
         private readonly ComboBox encodingBox;
         private readonly ComboBox numberFormatBox;
         private readonly CheckBox evaluateFormulasBox;
-        private readonly DataGrid mappingGrid;
+        private readonly WrapPanel mappingCardsPanel;
         private readonly DataGrid previewGrid;
         private readonly TextBlock statusText;
         private readonly Button previewButton;
@@ -105,6 +105,7 @@ namespace MazandashtInvoiceStudio
 
         public BankTransactionImportResult Result { get; private set; }
         internal event Action<BankTransactionImportResult> ImportCompleted;
+        internal WrapPanel MappingCardsPanel => mappingCardsPanel;
         internal bool HasPreview => plan != null && previewGrid.ItemsSource != null;
         internal bool CanStagePreview => stageButton.IsEnabled;
 
@@ -205,7 +206,7 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(settings);
 
             tabs = new TabControl { Margin = new Thickness(0, 2, 0, 8) };
-            mappingGrid = CreateMappingGrid();
+            mappingCardsPanel = CreateMappingCardsPanel();
             previewGrid = new DataGrid
             {
                 Name = "BankStatementPreviewGrid",
@@ -222,7 +223,14 @@ namespace MazandashtInvoiceStudio
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             previewGrid.AutoGeneratingColumn += PreviewGrid_AutoGeneratingColumn;
-            tabs.Items.Add(new TabItem { Header = "نگاشت ستون‌های فایل", Content = mappingGrid, Tag = "imports" });
+            var mappingScroll = new ScrollViewer
+            {
+                Content = mappingCardsPanel,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(4)
+            };
+            tabs.Items.Add(new TabItem { Header = "نگاشت ستون‌های فایل", Content = mappingScroll, Tag = "imports" });
             tabs.Items.Add(new TabItem { Header = "پیش‌نمایش ردیف‌ها", Content = previewGrid, Tag = "imports" });
             Grid.SetRow(tabs, 1);
             root.Children.Add(tabs);
@@ -281,7 +289,6 @@ namespace MazandashtInvoiceStudio
             numberFormatBox.SelectionChanged += (sender, args) => schedulePreview();
             evaluateFormulasBox.Checked += (sender, args) => schedulePreview();
             evaluateFormulasBox.Unchecked += (sender, args) => schedulePreview();
-            mappingGrid.CellEditEnding += (sender, args) => schedulePreview();
             previewButton.Click += async (sender, args) => { previewTimer.Stop(); await BuildPreviewAsync(); };
             stageButton.Click += (sender, args) => StageCurrentSheet();
             batchPreviewButton.Click += async (sender, args) => await BuildBatchPreviewAsync();
@@ -320,44 +327,13 @@ namespace MazandashtInvoiceStudio
             return new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 2, 2, 2) };
         }
 
-        private DataGrid CreateMappingGrid()
+        private WrapPanel CreateMappingCardsPanel()
         {
-            var grid = new DataGrid
+            return new WrapPanel
             {
-                Name = "BankStatementMappingGrid",
-                AutoGenerateColumns = false,
-                CanUserAddRows = false,
-                CanUserDeleteRows = false,
-                SelectionMode = DataGridSelectionMode.Single,
-                HeadersVisibility = DataGridHeadersVisibility.Column,
-                RowHeight = 34,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Name = "BankStatementMappingCards",
                 Margin = new Thickness(2)
             };
-            grid.Columns.Add(new DataGridTextColumn
-            {
-                Header = "فیلد ثابت دفتر بانکی",
-                Binding = new Binding(nameof(BankTransactionColumnMapping.TargetLabel)),
-                IsReadOnly = true,
-                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = 230
-            });
-            grid.Columns.Add(new DataGridComboBoxColumn
-            {
-                Header = "انتخاب ستون مبدأ",
-                ItemsSource = new[] { new BankTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" } },
-                DisplayMemberPath = nameof(BankTransactionMappingTarget.Label),
-                SelectedValuePath = nameof(BankTransactionMappingTarget.Key),
-                SelectedValueBinding = new Binding(nameof(BankTransactionColumnMapping.SourceHeader))
-                {
-                    Mode = BindingMode.TwoWay,
-                    UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
-                },
-                Width = new DataGridLength(340),
-                MinWidth = 260
-            });
-            return grid;
         }
 
         private string SelectedSheet()
@@ -431,7 +407,7 @@ namespace MazandashtInvoiceStudio
             sourceReadSignature = "";
             mappingSignature = "";
             mappingRows.Clear();
-            mappingGrid.ItemsSource = null;
+            mappingCardsPanel.Children.Clear();
             InvalidateCurrentPreview();
             statusText.Text = "در حال تشخیص ردیف سرستون شیت…";
             try
@@ -564,7 +540,6 @@ namespace MazandashtInvoiceStudio
                 };
                 sourceChoices.AddRange(sourceSnapshot.Columns.Cast<DataColumn>().Select(column =>
                     new BankTransactionMappingTarget { Key = column.ColumnName, Label = column.ColumnName }));
-                ((DataGridComboBoxColumn)mappingGrid.Columns[1]).ItemsSource = sourceChoices;
 
                 bool sameMappingSource = string.Equals(signature, mappingSignature, StringComparison.Ordinal) &&
                     mappingRows.Count == destinations.Length;
@@ -579,16 +554,27 @@ namespace MazandashtInvoiceStudio
                         TargetLabel = destination.Value,
                         SourceHeader = fixedSelections[destination.Key]
                     }).ToList();
+                    mappingCardsPanel.Children.Clear();
                     foreach (BankTransactionColumnMapping row in mappingRows)
+                    {
                         row.PropertyChanged += MappingRow_PropertyChanged;
-                    mappingGrid.ItemsSource = mappingRows;
+                        var selector = new ComboBox
+                        {
+                            ItemsSource = sourceChoices,
+                            DisplayMemberPath = nameof(BankTransactionMappingTarget.Label),
+                            SelectedValuePath = nameof(BankTransactionMappingTarget.Key),
+                            MinWidth = 220,
+                            DataContext = row
+                        };
+                        selector.SetBinding(ComboBox.SelectedValueProperty, new Binding(nameof(BankTransactionColumnMapping.SourceHeader))
+                        {
+                            Mode = BindingMode.TwoWay,
+                            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+                        });
+                        mappingCardsPanel.Children.Add(ImportMappingCardUi.Create(row.TargetLabel, selector, 270));
+                    }
                     mappingSignature = signature;
                     tabs.SelectedIndex = 0;
-                }
-                else
-                {
-                    mappingGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-                    mappingGrid.CommitEdit(DataGridEditingUnit.Row, true);
                 }
 
                 string currency = Convert.ToString(currencyBox.SelectedItem, CultureInfo.InvariantCulture);

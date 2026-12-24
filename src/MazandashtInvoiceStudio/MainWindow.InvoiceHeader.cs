@@ -12,6 +12,9 @@ namespace MazandashtInvoiceStudio
     public partial class MainWindow
     {
         private bool syncingSaleSettlementInputs;
+        private bool syncingDriverContact;
+        private bool driverContactEdited;
+        private string autoFilledDriverPlate = "";
 
         private void InvoiceKindTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -115,8 +118,11 @@ namespace MazandashtInvoiceStudio
             if (invoice == null || syncingSaleSettlementInputs) return;
             UpdateSettlementCommissionFromModel();
             syncingSaleSettlementInputs = true;
+            syncingDriverContact = true;
             try
             {
+                if (DriverNameBox != null && !DriverNameBox.IsKeyboardFocusWithin)
+                    DriverNameBox.Text = invoice.Options.DriverName ?? "";
                 if (DriverPhoneBox != null && !DriverPhoneBox.IsKeyboardFocusWithin)
                     DriverPhoneBox.Text = invoice.Options.DriverPhone ?? "";
                 if (SaleSettlementFreightBox != null && !SaleSettlementFreightBox.IsKeyboardFocusWithin)
@@ -130,7 +136,11 @@ namespace MazandashtInvoiceStudio
                 if (SaleNetAmountBox != null && !SaleNetAmountBox.IsKeyboardFocusWithin)
                     SaleNetAmountBox.Text = invoice.ManualNetAmount.HasValue ? Number(invoice.ManualNetAmount.Value) : "";
             }
-            finally { syncingSaleSettlementInputs = false; }
+            finally
+            {
+                syncingDriverContact = false;
+                syncingSaleSettlementInputs = false;
+            }
         }
 
         private bool TryReadSettlementValue(TextBox box, string caption, out decimal value)
@@ -224,8 +234,15 @@ namespace MazandashtInvoiceStudio
                 UiNotice.Show("جریان فروش با صافی فقط برای فاکتور فروش فعال است.", "فروش با صافی");
                 return;
             }
-            if (invoice.Status == "پیش‌نویس")
+            bool isDraft = invoice.Status == "پیش‌نویس";
+            if (isDraft)
             {
+                if (!CanEditInvoice()) return;
+                if (!UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger))
+                {
+                    UiNotice.Show("مجوز تغییر دفتر باسکول برای آغاز فروش با صافی لازم است.", "دسترسی محدود");
+                    return;
+                }
                 SaleModeChoice.SelectedIndex = 2;
                 if (!TryApplySaleSettlementFields() || !TrySaveDraft(showSuccessNotice: false)) return;
             }
@@ -234,10 +251,20 @@ namespace MazandashtInvoiceStudio
                 UiNotice.Show("فاکتور صادرشده قابل تبدیل به فروش با صافی نیست؛ فاکتور فروش تازه باز کنید.", "فروش با صافی");
                 return;
             }
+            else if (!UserSecurityService.HasPermission(AppPermission.EditWeighbridgeLedger))
+            {
+                UiNotice.Show("این حساب اجازهٔ بازبینی یا تغییر صافی ردیف باسکول را ندارد.", "دسترسی محدود");
+                return;
+            }
 
             InvoiceLine linkedLine = invoice.Lines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
             if (linkedLine == null)
             {
+                if (!isDraft)
+                {
+                    ArchiveStatus.Text = "فاکتور صادرشده پیوند باسکول ندارد؛ پس از صدور، ردیف جدید به آن پیوند نمی‌خورد.";
+                    return;
+                }
                 ArchiveStatus.Text = "روش فروش با صافی فعال و پیش‌نویس ذخیره شد؛ ابتدا ردیف باسکول فروش را به فاکتور پیوند دهید.";
                 OpenInvoiceDataPicker_Click(this, new RoutedEventArgs());
                 return;
@@ -246,10 +273,108 @@ namespace MazandashtInvoiceStudio
             OpenWeighbridgeSettlementEditor(linkedLine.WeighbridgeRecordId);
         }
 
+        private void InvoiceVehiclePlate_Changed(object sender, EventArgs e)
+        {
+            if (invoice == null || loadingInvoice || invoice.Options == null) return;
+            try
+            {
+                string normalized = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(InvoiceVehiclePlateControl?.Plate);
+                invoice.Options.VehiclePlate = normalized;
+                ApplyDriverForPlate(normalized);
+            }
+            catch (FormatException)
+            {
+                invoice.Options.VehiclePlate = InvoiceVehiclePlateControl?.Plate ?? "";
+            }
+        }
+
+        private void ApplyDriverForPlate(string plate)
+        {
+            string normalized;
+            try { normalized = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(plate); }
+            catch (FormatException) { return; }
+
+            if (string.Equals(normalized, autoFilledDriverPlate, StringComparison.Ordinal) && !driverContactEdited) return;
+            if (!string.Equals(normalized, autoFilledDriverPlate, StringComparison.Ordinal) &&
+                !string.IsNullOrWhiteSpace(autoFilledDriverPlate) && !driverContactEdited)
+            {
+                SetDriverContactFields("", "");
+                autoFilledDriverPlate = "";
+            }
+            if (normalized.Length == 0) return;
+            if (!string.IsNullOrWhiteSpace(DriverNameBox?.Text) || !string.IsNullOrWhiteSpace(DriverPhoneBox?.Text)) return;
+
+            VehicleDriverRecord driver = VehicleDriverService.Find(normalized);
+            if (driver == null) return;
+            SetDriverContactFields(driver.DriverName, driver.DriverPhone);
+            autoFilledDriverPlate = normalized;
+            driverContactEdited = false;
+        }
+
+        private void RestoreDriverContactForInvoice()
+        {
+            string plate;
+            try { plate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(InvoiceVehiclePlateControl?.Plate); }
+            catch (FormatException) { plate = ""; }
+            autoFilledDriverPlate = string.IsNullOrWhiteSpace(DriverNameBox?.Text) && string.IsNullOrWhiteSpace(DriverPhoneBox?.Text)
+                ? "" : plate;
+            driverContactEdited = false;
+            if (autoFilledDriverPlate.Length == 0 && plate.Length > 0) ApplyDriverForPlate(plate);
+        }
+
+        private void SetDriverContactFields(string name, string phone)
+        {
+            bool previous = syncingDriverContact;
+            syncingDriverContact = true;
+            try
+            {
+                string normalizedName = name ?? "";
+                string normalizedPhone = phone ?? "";
+                if (DriverNameBox != null) DriverNameBox.Text = normalizedName;
+                if (DriverPhoneBox != null) DriverPhoneBox.Text = normalizedPhone;
+                if (invoice?.Options != null)
+                {
+                    invoice.Options.DriverName = normalizedName.Trim();
+                    invoice.Options.DriverPhone = normalizedPhone.Trim();
+                }
+            }
+            finally { syncingDriverContact = previous; }
+        }
+
+        private void DriverContact_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (invoice?.Options == null || loadingInvoice || syncingDriverContact ||
+                DriverNameBox?.IsReadOnly == true || DriverPhoneBox?.IsReadOnly == true) return;
+            string name = (DriverNameBox?.Text ?? "").Trim();
+            string phone = (DriverPhoneBox?.Text ?? "").Trim();
+            if (name.Length == 0 && phone.Length == 0) return;
+            ContactDirectoryRecord match = ContactDirectoryService.FindByPhoneOrName(name, phone);
+            if (match == null) return;
+            if (name.Length > 0 && !string.Equals(name, match.DisplayName, StringComparison.OrdinalIgnoreCase) &&
+                !match.DisplayName.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)) return;
+            if (name.Length > 0 && phone.Length > 0) return;
+            SetDriverContactFields(name.Length == 0 ? match.DisplayName : name,
+                phone.Length == 0 ? match.Phone : phone);
+        }
+
+        private void DriverName_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (invoice?.Options == null || loadingInvoice || syncingDriverContact) return;
+            invoice.Options.DriverName = DriverNameBox.Text.Trim();
+            driverContactEdited = true;
+        }
+
+        private void InvoiceDestinationCity_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (invoice != null && !loadingInvoice && invoice.Options != null)
+                invoice.Options.DestinationCity = InvoiceDestinationCityBox.Text.Trim();
+        }
+
         private void DriverPhone_Changed(object sender, TextChangedEventArgs e)
         {
-            if (invoice != null && !syncingSaleSettlementInputs)
-                invoice.Options.DriverPhone = DriverPhoneBox.Text.Trim();
+            if (invoice?.Options == null || loadingInvoice || syncingDriverContact || syncingSaleSettlementInputs) return;
+            invoice.Options.DriverPhone = DriverPhoneBox.Text.Trim();
+            driverContactEdited = true;
         }
 
         private void SaleSettlementInputs_Changed(object sender, TextChangedEventArgs e)

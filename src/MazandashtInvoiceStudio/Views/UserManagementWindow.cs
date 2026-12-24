@@ -25,6 +25,9 @@ namespace MazandashtInvoiceStudio.Views
         private readonly PasswordBox passwordBox;
         private readonly ComboBox roleBox;
         private readonly CheckBox activeCheck;
+        private readonly CheckBox editIssuedInvoicesCheck;
+        private readonly Button inheritIssuedInvoiceAccessButton;
+        private readonly TextBlock issuedInvoiceAccessHint;
         private readonly TextBlock status;
         private readonly Button saveButton;
         private TextBox recoveryCodeBox;
@@ -67,6 +70,7 @@ namespace MazandashtInvoiceStudio.Views
             AddColumn("کاربر در ساختار", nameof(UserAccountSummary.TreeDisplayName), 210);
             AddColumn("مدیر بالادست", nameof(UserAccountSummary.ManagerLabel), 170);
             AddColumn("نقش", nameof(UserAccountSummary.RoleLabel), 130);
+            AddColumn("ویرایش فاکتور صادرشده", nameof(UserAccountSummary.EditIssuedInvoicesLabel), 190);
             AddColumn("وضعیت", nameof(UserAccountSummary.ActiveLabel), 90);
             AddColumn("ایجاد", nameof(UserAccountSummary.CreatedAtLabel), 150);
             Grid.SetRow(usersGrid, 2); root.Children.Add(usersGrid);
@@ -103,12 +107,31 @@ namespace MazandashtInvoiceStudio.Views
             var clear = new Button { Content = "حساب تازه", MinWidth = 90, Height = 35, Margin = new Thickness(2), Padding = new Thickness(8, 2, 8, 2) };
             clear.Click += (sender, args) => BeginNewUser(); actions.Children.Add(clear);
             Grid.SetRow(actions, 1); Grid.SetColumn(actions, 2); editor.Children.Add(actions);
+            editIssuedInvoicesCheck = new CheckBox
+            {
+                Content = "ویرایش فاکتورهای صادرشده",
+                IsThreeState = true,
+                IsEnabled = false,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 5, 5, 3),
+                ToolTip = "تیک: مجاز؛ بدون تیک: ممنوع؛ حالت خط‌چین: مطابق نقش کاربر. هر تغییر در پایگاه داده ممیزی می‌شود."
+            };
+            editIssuedInvoicesCheck.Checked += (sender, args) => RefreshIssuedInvoiceEditHint();
+            editIssuedInvoicesCheck.Unchecked += (sender, args) => RefreshIssuedInvoiceEditHint();
+            editIssuedInvoicesCheck.Indeterminate += (sender, args) => RefreshIssuedInvoiceEditHint();
+            Grid.SetRow(editIssuedInvoicesCheck, 2); Grid.SetColumn(editIssuedInvoicesCheck, 0); editor.Children.Add(editIssuedInvoicesCheck);
+            issuedInvoiceAccessHint = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#506B5D"), Margin = new Thickness(5, 5, 5, 3), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(issuedInvoiceAccessHint, 2); Grid.SetColumn(issuedInvoiceAccessHint, 1); editor.Children.Add(issuedInvoiceAccessHint);
+            inheritIssuedInvoiceAccessButton = new Button { Content = "مطابق نقش", MinWidth = 96, Height = 32, Margin = new Thickness(3), IsEnabled = false,
+                ToolTip = "لغو دسترسی صریح و استفاده از مجوز پیش‌فرض نقش انتخاب‌شده" };
+            inheritIssuedInvoiceAccessButton.Click += (sender, args) => { editIssuedInvoicesCheck.IsChecked = null; RefreshIssuedInvoiceEditHint(); };
+            Grid.SetRow(inheritIssuedInvoiceAccessButton, 2); Grid.SetColumn(inheritIssuedInvoiceAccessButton, 2); editor.Children.Add(inheritIssuedInvoiceAccessButton);
             var help = new TextBlock
             {
-                Text = "ایجاد حساب، تهیهٔ پشتیبان می‌کند و کد بازیابی یک‌باره را نمایش می‌دهد. هر حساب با مدیر جاری به‌عنوان مدیر مستقیم در درخت ذخیره می‌شود؛ مدیر زیرمجموعه فقط افراد زیرشاخهٔ خودش را می‌بیند و ویرایش می‌کند. نقش و وضعیت در تراکنش ممیزی‌شده ذخیره می‌شود؛ حساب جاری و آخرین مدیر کل فعال محافظت می‌شوند.",
+                Text = "ایجاد حساب، تهیهٔ پشتیبان می‌کند و کد بازیابی یک‌باره را نمایش می‌دهد. مدیر/حسابدار به‌طور پیش‌فرض مجاز به ویرایش سند صادرشده‌اند؛ اپراتور/مشاهده‌گر به‌طور پیش‌فرض مجاز نیستند. مدیر می‌تواند برای هر کاربر اجازهٔ صریح یا منع صریح ثبت کند، یا دسترسی را به نقش بسپارد. هر حساب با مدیر جاری به‌عنوان مدیر مستقیم در درخت ذخیره می‌شود؛ نقش، وضعیت و دسترسی در تراکنش ممیزی‌شده ذخیره می‌شوند.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#52665A"), Margin = new Thickness(3, 4, 3, 0)
             };
-            Grid.SetRow(help, 2); Grid.SetColumnSpan(help, 4); editor.Children.Add(help);
+            Grid.SetRow(help, 3); Grid.SetColumnSpan(help, 4); editor.Children.Add(help);
             Grid.SetRow(editor, 1); root.Children.Add(editor);
 
             var footer = new StackPanel { Margin = new Thickness(2) };
@@ -129,6 +152,8 @@ namespace MazandashtInvoiceStudio.Views
             footer.Children.Add(recoveryRow);
             Grid.SetRow(footer, 3); root.Children.Add(footer);
             Content = root;
+            roleBox.SelectionChanged += (sender, args) => RefreshIssuedInvoiceEditHint();
+            RefreshIssuedInvoiceEditHint();
             usersGrid.SelectionChanged += UsersGrid_SelectionChanged;
             LoadUsers();
             BeginNewUser();
@@ -141,10 +166,12 @@ namespace MazandashtInvoiceStudio.Views
                 if (usersGrid.SelectedItem is UserAccountSummary selected)
                 {
                     RoleChoice role = roleBox.SelectedItem as RoleChoice;
-                    UserSecurityService.UpdateUserAccess(selected.UserId, role?.Code ?? "viewer", activeCheck.IsChecked == true);
+                    bool? editIssuedOverride = editIssuedInvoicesCheck.IsChecked;
+                    UserSecurityService.UpdateUserAccess(selected.UserId, role?.Code ?? "viewer", activeCheck.IsChecked == true,
+                        editIssuedOverride, true);
                     LoadUsers();
-                    status.Text = "نقش و وضعیت کاربر با پشتیبان و رویداد ممیزی ذخیره شد.";
                     BeginNewUser();
+                    status.Text = "نقش، وضعیت و دسترسی ویرایش فاکتور صادرشده با پشتیبان و رویداد ممیزی ذخیره شد.";
                     return;
                 }
 
@@ -173,10 +200,17 @@ namespace MazandashtInvoiceStudio.Views
                 passwordBox.Clear(); passwordBox.IsEnabled = false;
                 roleBox.SelectedItem = roleBox.Items.Cast<RoleChoice>().FirstOrDefault(item => item.Code == user.Role);
                 activeCheck.IsChecked = user.IsActive;
+                editIssuedInvoicesCheck.IsChecked = user.EditIssuedInvoicesOverride;
                 bool isCurrent = string.Equals(UserSecurityService.CurrentSession?.UserId, user.UserId, StringComparison.Ordinal);
-                roleBox.IsEnabled = !isCurrent; activeCheck.IsEnabled = !isCurrent;
-                saveButton.Content = "ذخیرهٔ دسترسی"; saveButton.IsEnabled = !isCurrent;
-                status.Text = isCurrent ? "حساب جاری محافظت می‌شود؛ برای تغییر آن با حساب مدیر دیگری وارد شوید." : "کاربر انتخاب‌شده را ویرایش کنید.";
+                bool canManage = UserSecurityService.HasPermission(AppPermission.ManageUsers) && !isCurrent;
+                roleBox.IsEnabled = canManage; activeCheck.IsEnabled = canManage;
+                editIssuedInvoicesCheck.IsEnabled = canManage;
+                inheritIssuedInvoiceAccessButton.IsEnabled = canManage;
+                saveButton.Content = "ذخیرهٔ دسترسی"; saveButton.IsEnabled = canManage;
+                status.Text = isCurrent ? "حساب جاری محافظت می‌شود؛ برای تغییر آن با حساب مدیر دیگری وارد شوید." :
+                    canManage ? "کاربر انتخاب‌شده را ویرایش کنید. تغییرات پس از تهیهٔ پشتیبان و ثبت ممیزی اعمال می‌شوند." :
+                    "برای مدیریت این حساب و مجوزها، دسترسی مدیریت کاربران لازم است.";
+                RefreshIssuedInvoiceEditHint();
             }
             finally { loading = false; }
         }
@@ -184,6 +218,24 @@ namespace MazandashtInvoiceStudio.Views
         private void LoadUsers()
         {
             usersGrid.ItemsSource = UserSecurityService.LoadUsers();
+        }
+
+        private void RefreshIssuedInvoiceEditHint()
+        {
+            if (issuedInvoiceAccessHint == null || roleBox == null || editIssuedInvoicesCheck == null) return;
+            RoleChoice selectedRole = roleBox.SelectedItem as RoleChoice;
+            string role = selectedRole?.Code ?? "viewer";
+            bool defaultAllowed = UserSecurityService.DefaultPermissionForRole(role, AppPermission.EditIssuedInvoices);
+            bool canEditInvoices = UserSecurityService.DefaultPermissionForRole(role, AppPermission.EditInvoices);
+            bool? overrideValue = editIssuedInvoicesCheck.IsChecked;
+            if (!canEditInvoices)
+                issuedInvoiceAccessHint.Text = overrideValue == true
+                    ? "این نقش اجازهٔ پایهٔ ویرایش فاکتور ندارد؛ مجوز صادرشده تا زمان اعطای آن بی‌اثر است."
+                    : "نقش «" + UserSecurityService.RoleLabel(role) + "» اجازهٔ پایهٔ ویرایش فاکتور ندارد؛ این مجوز به‌تنهایی دسترسی نمی‌دهد.";
+            else if (!overrideValue.HasValue)
+                issuedInvoiceAccessHint.Text = "دسترسی نقش «" + UserSecurityService.RoleLabel(role) + "»: " + (defaultAllowed ? "مجاز" : "ممنوع") + "؛ مجوز صریحی ثبت نمی‌شود.";
+            else
+                issuedInvoiceAccessHint.Text = "دسترسی مؤثر: " + (overrideValue.Value ? "مجاز" : "ممنوع") + "؛ این تنظیم بر نقش تقدم دارد.";
         }
 
         private void BeginNewUser()
@@ -196,9 +248,13 @@ namespace MazandashtInvoiceStudio.Views
                 usernameBox.Text = ""; usernameBox.IsReadOnly = false;
                 displayNameBox.Text = ""; displayNameBox.IsReadOnly = false;
                 passwordBox.Clear(); passwordBox.IsEnabled = true;
-                roleBox.IsEnabled = true; roleBox.SelectedIndex = 3;
+                roleBox.IsEnabled = UserSecurityService.HasPermission(AppPermission.ManageUsers); roleBox.SelectedIndex = 3;
                 activeCheck.IsEnabled = false; activeCheck.IsChecked = true;
-                saveButton.Content = "ایجاد حساب"; saveButton.IsEnabled = true;
+                editIssuedInvoicesCheck.IsChecked = null; editIssuedInvoicesCheck.IsEnabled = false;
+                inheritIssuedInvoiceAccessButton.IsEnabled = false;
+                saveButton.Content = "ایجاد حساب"; saveButton.IsEnabled = UserSecurityService.HasPermission(AppPermission.ManageUsers);
+                status.Text = saveButton.IsEnabled ? "حساب جدید با دسترسی‌های پیش‌فرض نقش ایجاد می‌شود." : "برای ایجاد یا مدیریت حساب، دسترسی مدیریت کاربران لازم است.";
+                RefreshIssuedInvoiceEditHint();
             }
             finally { loading = false; }
         }

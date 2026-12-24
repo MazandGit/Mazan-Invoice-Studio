@@ -212,6 +212,7 @@ namespace MazandashtInvoiceStudio.Services
                 ["WEIGH.GROSS_WEIGHT_KG"] = entry.GrossWeight ?? "",
                 ["WEIGH.AMOUNT_IRR"] = entry.Amount ?? "",
                 ["WEIGH.VEHICLE_PLATE"] = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(entry.VehiclePlate),
+                ["WEIGH.DESTINATION_CITY"] = (entry.DestinationCity ?? "").Trim(),
                 ["WEIGH.TRANSPORT_COST_IRR"] = entry.TransportCost ?? "",
                 ["WEIGH.DESCRIPTION"] = entry.Description ?? ""
             };

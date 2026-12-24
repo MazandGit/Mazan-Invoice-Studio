@@ -467,6 +467,24 @@ namespace MazandashtInvoiceStudio
             };
             open.Click += (sender, args) => openSelected();
             grid.MouseDoubleClick += (sender, args) => openSelected();
+            var openContextItem = new MenuItem { Header = "بازکردن فاکتور منتخب" };
+            var refreshContextItem = new MenuItem { Header = "بازخوانی دفتر فاکتورها" };
+            openContextItem.Click += (sender, args) => openSelected();
+            refreshContextItem.Click += (sender, args) => refresh.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            var invoiceContextMenu = new ContextMenu();
+            invoiceContextMenu.Items.Add(openContextItem);
+            invoiceContextMenu.Items.Add(refreshContextItem);
+            grid.ContextMenu = invoiceContextMenu;
+            grid.ContextMenuOpening += (sender, args) =>
+            {
+                DataGridRow rowContainer = Ancestor<DataGridRow>(args.OriginalSource as DependencyObject);
+                if (rowContainer?.Item is DataRowView row)
+                    grid.SelectedItem = row;
+                else
+                    grid.SelectedItem = null;
+                openContextItem.IsEnabled = grid.SelectedItem is DataRowView;
+                refreshContextItem.IsEnabled = true;
+            };
             newSale.Click += (sender, args) => StartInvoiceEntry("sale");
             newPurchase.Click += (sender, args) => StartInvoiceEntry("purchase");
             sync.Click += (sender, args) =>

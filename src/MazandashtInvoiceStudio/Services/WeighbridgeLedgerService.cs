@@ -21,6 +21,7 @@ namespace MazandashtInvoiceStudio.Services
         public string GrossWeight { get; set; }
         public string Amount { get; set; }
         public string VehiclePlate { get; set; }
+        public string DestinationCity { get; set; }
         public string TransportCost { get; set; }
         public string Description { get; set; }
         public IDictionary<string, string> ExtraFields { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -44,11 +45,13 @@ namespace MazandashtInvoiceStudio.Services
         public string GrossWeight { get; set; }
         public string Amount { get; set; }
         public string VehiclePlate { get; set; }
+        public string DestinationCity { get; set; }
         public string CumulativeOutboundWeight { get; set; }
         public string TransportCost { get; set; }
         public string Description { get; set; }
         public string WorkflowStatus { get; set; }
         public string InvoiceUid { get; set; }
+        public string InvoiceNumber { get; set; }
         public bool HasSettlementImage { get; set; }
         public string PayloadHash { get; set; }
         public IDictionary<string, string> ExtraFields { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -59,6 +62,8 @@ namespace MazandashtInvoiceStudio.Services
             OperationDisplay,
             AccountDisplay,
             ProductDisplay,
+            string.IsNullOrWhiteSpace(VehiclePlate) ? "" : "پلاک " + VehiclePlate,
+            string.IsNullOrWhiteSpace(DestinationCity) ? "" : "مقصد " + DestinationCity,
             (string.IsNullOrWhiteSpace(BasketTypeDisplay) ? "نوع سبد ثبت‌نشده" : "سبد حمل " + BasketTypeDisplay) +
                 " · تعداد " + BasketCount + " · تارهٔ دستی " + (string.IsNullOrWhiteSpace(ManualTareKg) ? "ثبت‌نشده" : ManualTareKg + " kg") +
                 " · وزن " + GrossWeight + " کیلو",
@@ -81,7 +86,8 @@ namespace MazandashtInvoiceStudio.Services
             {
                 command.CommandText = @"SELECT RecordID,EventDateFA,EventTime,OperationDisplay,AccountCode,AccountDisplay,
 ProductDisplay,BasketCountExact,GrossWeightExact,PayloadJson,PayloadHash,WorkflowStatus,InvoiceUid,
-EXISTS(SELECT 1 FROM EvidenceAttachments e WHERE e.OwnerType='WEIGHBRIDGE' AND e.OwnerId=WeighbridgeRows.RecordID AND e.AttachmentKind='SETTLEMENT')
+EXISTS(SELECT 1 FROM EvidenceAttachments e WHERE e.OwnerType='WEIGHBRIDGE' AND e.OwnerId=WeighbridgeRows.RecordID AND e.AttachmentKind='SETTLEMENT'),
+COALESCE((SELECT InvoiceNumber FROM Invoices WHERE Uid=WeighbridgeRows.InvoiceUid),'')
 FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                 using (var reader = command.ExecuteReader())
                 {
@@ -105,13 +111,15 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                             ProductGroupDisplay = Value(payload, "WEIGH.PRODUCT_GROUP_DISPLAY"),
                             ProductSubgroupDisplay = Value(payload, "WEIGH.PRODUCT_SUBGROUP_DISPLAY"),
                             VehiclePlate = Value(payload, "WEIGH.VEHICLE_PLATE"),
+                            DestinationCity = Value(payload, "WEIGH.DESTINATION_CITY"),
                             TransportCost = Value(payload, "WEIGH.TRANSPORT_COST_IRR"),
                             Description = Value(payload, "WEIGH.DESCRIPTION"),
                             ExtraFields = ExtraValues(payload),
                             PayloadHash = reader.GetString(10),
                             WorkflowStatus = reader.GetString(11),
                             InvoiceUid = reader.IsDBNull(12) ? "" : reader.GetString(12),
-                            HasSettlementImage = Convert.ToInt32(reader[13], CultureInfo.InvariantCulture) == 1
+                            HasSettlementImage = Convert.ToInt32(reader[13], CultureInfo.InvariantCulture) == 1,
+                            InvoiceNumber = reader.GetString(14)
                         });
                     }
                 }

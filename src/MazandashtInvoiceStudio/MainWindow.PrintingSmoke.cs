@@ -1,6 +1,11 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Data;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -116,10 +121,140 @@ namespace MazandashtInvoiceStudio
             }
         }
 
+        private static void RunReportPrintDocumentSmoke()
+        {
+            var rows = new DataTable();
+            rows.Columns.Add("Reference");
+            rows.Columns.Add("Category");
+            rows.Columns.Add("Amount", typeof(decimal));
+            rows.Columns.Add("Description");
+            rows.Columns.Add("IssueDate", typeof(DateTime));
+            rows.Columns.Add("State");
+            rows.Columns.Add("Quantity", typeof(int));
+            rows.Columns.Add("HiddenSecret");
+            for (int index = 1; index <= 160; index++)
+                rows.Rows.Add("RPT-" + index.ToString("D3", CultureInfo.InvariantCulture), "گروه آزمون", index * 125.5m,
+                    "توضیح گزارش چندصفحه‌ای برای ردیف " + index.ToString(CultureInfo.InvariantCulture), DateTime.Today.AddDays(-index),
+                    "تأییدشده", index, "SECRET-REPORT-VALUE");
+
+            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, ItemsSource = rows.DefaultView };
+            foreach (DataColumn column in rows.Columns)
+                grid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = column.ColumnName == "HiddenSecret" ? "اطلاعات پنهان" : column.ColumnName,
+                    Binding = new Binding(column.ColumnName),
+                    SortMemberPath = column.ColumnName,
+                    Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                    Visibility = column.ColumnName == "HiddenSecret" ? Visibility.Collapsed : Visibility.Visible
+                });
+            var tabs = new TabControl();
+            tabs.Items.Add(new TabItem { Header = "گزارش دیگر", Content = new TextBlock { Text = "این زبانه نباید چاپ شود." } });
+            tabs.Items.Add(new TabItem { Header = "گزارش فعال", Content = grid });
+            tabs.SelectedIndex = 1;
+
+            FlowDocument document = ReportPrintDocument.Printable(tabs, "گزارش آزمون چاپ");
+            string printedText = new TextRange(document.ContentStart, document.ContentEnd).Text;
+            if (!printedText.Contains("گزارش آزمون چاپ") || !printedText.Contains("RPT-001") || !printedText.Contains("RPT-160") ||
+                printedText.Contains("SECRET-REPORT-VALUE") || printedText.Contains("اطلاعات پنهان") || printedText.Contains("این زبانه نباید چاپ شود."))
+                throw new InvalidOperationException("Report printing omitted the first/last visible rows, included a hidden column, or printed an inactive tab.");
+            if (document.PageWidth <= document.PageHeight)
+                throw new InvalidOperationException("A report with seven visible columns did not select landscape page orientation.");
+            var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 2)
+                throw new InvalidOperationException("A long report was not paginated into multiple printable pages.");
+
+            var wideRows = new DataTable();
+            for (int column = 0; column < 11; column++) wideRows.Columns.Add("WideColumn" + column.ToString(CultureInfo.InvariantCulture));
+            for (int row = 1; row <= 20; row++)
+            {
+                var values = new object[wideRows.Columns.Count];
+                values[0] = "WIDE-ROW-" + row.ToString("D2", CultureInfo.InvariantCulture);
+                values[1] = "KEY-DATE-" + row.ToString("D2", CultureInfo.InvariantCulture);
+                for (int column = 2; column < values.Length; column++)
+                    values[column] = "WIDE-COL-" + column.ToString("D2", CultureInfo.InvariantCulture) + "-ROW-" + row.ToString("D2", CultureInfo.InvariantCulture);
+                wideRows.Rows.Add(values);
+            }
+            var wideGrid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, ItemsSource = wideRows.DefaultView };
+            foreach (DataColumn column in wideRows.Columns)
+                wideGrid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = column.ColumnName,
+                    Binding = new Binding(column.ColumnName),
+                    SortMemberPath = column.ColumnName,
+                    Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+                });
+            FlowDocument wideDocument = ReportPrintDocument.Printable(wideGrid, "گزارش عریض آزمون");
+            string wideText = new TextRange(wideDocument.ContentStart, wideDocument.ContentEnd).Text;
+            if (!wideText.Contains("WIDE-ROW-20") || !wideText.Contains("WIDE-COL-10-ROW-20") ||
+                !wideText.Contains("ستون‌های کلیدی تکرار شده‌اند"))
+                throw new InvalidOperationException("Horizontal report bands did not retain the key columns and every data column.");
+            var widePaginator = ((IDocumentPaginatorSource)wideDocument).DocumentPaginator;
+            widePaginator.ComputePageCount();
+            if (widePaginator.PageCount < 2)
+                throw new InvalidOperationException("A wide report did not split into printable landscape bands.");
+        }
+
+        private static void RunTextOnlyPagePrintSmoke()
+        {
+            var page = new StackPanel();
+            page.Children.Add(new TextBlock { Text = "محتوای صفحهٔ بدون جدول برای چاپ" });
+            page.Children.Add(new Label { Content = "مشتری" });
+            page.Children.Add(new TextBox { Text = "مشتری آزمون چاپ" });
+            var choice = new ComboBox();
+            choice.Items.Add("گزینهٔ انتخاب‌شده");
+            choice.SelectedIndex = 0;
+            page.Children.Add(choice);
+            page.Children.Add(new CheckBox { Content = "فعال", IsChecked = true });
+
+            FlowDocument document = ReportPrintDocument.Printable(page, "صفحهٔ متن‌محور");
+            string printedText = new TextRange(document.ContentStart, document.ContentEnd).Text;
+            if (!printedText.Contains("محتوای صفحهٔ بدون جدول برای چاپ") || !printedText.Contains("مشتری آزمون چاپ") ||
+                !printedText.Contains("گزینهٔ انتخاب‌شده") || !printedText.Contains("☑ فعال"))
+                throw new InvalidOperationException("The fixed print action did not include visible text and field values on a page without a DataGrid.");
+        }
+
+        private static void RunPreviewZoomControlsSmoke()
+        {
+            var document = new FlowDocument { PageWidth = 600, PageHeight = 800, PagePadding = new Thickness(20) };
+            document.Blocks.Add(new Paragraph(new Run("Zoom smoke")));
+            var viewer = new FlowDocumentPageViewer { Document = document, Zoom = 80, Width = 800, Height = 600 };
+            var toolbar = new WrapPanel();
+            AddPreviewZoomControls(toolbar, viewer, document);
+            Button plus = toolbar.Children.OfType<Button>().Single(button => Convert.ToString(button.Content) == "+");
+            Button minus = toolbar.Children.OfType<Button>().Single(button => Convert.ToString(button.Content) == "−");
+            Button fit = toolbar.Children.OfType<Button>().Single(button => Convert.ToString(button.Content) == "تناسب با پهنای صفحه");
+            Slider slider = toolbar.Children.OfType<Slider>().Single();
+
+            double initial = viewer.Zoom;
+            plus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if (viewer.Zoom <= initial) throw new InvalidOperationException("The print-preview zoom-in button did not enlarge the page.");
+            slider.Value = 140;
+            if (Math.Abs(viewer.Zoom - 140) > 0.1) throw new InvalidOperationException("The print-preview zoom slider did not apply its selected value.");
+            minus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if (Math.Abs(viewer.Zoom - 130) > 0.1) throw new InvalidOperationException("The print-preview zoom-out button did not reduce the page scale.");
+
+            viewer.Measure(new Size(800, 600));
+            viewer.Arrange(new Rect(0, 0, 800, 600));
+            viewer.UpdateLayout();
+            fit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if (double.IsNaN(viewer.Zoom) || double.IsInfinity(viewer.Zoom) || viewer.Zoom < 35 || viewer.Zoom > 200)
+                throw new InvalidOperationException("The print-preview fit-to-width control produced an invalid scale.");
+            if (viewer.ActualWidth >= 120)
+            {
+                double expectedFit = Math.Max(35, Math.Min(200, Math.Max(100, viewer.ActualWidth - 56) / document.PageWidth * 100));
+                if (Math.Abs(viewer.Zoom - expectedFit) > 0.1)
+                    throw new InvalidOperationException("The print-preview fit-to-width control did not fit the page to the viewer width.");
+            }
+        }
+
         private void RunManagementPrintDocumentsSmoke()
         {
             RunPrintPaperSizeSmoke();
             RunPrintColumnProfileSmoke();
+            RunReportPrintDocumentSmoke();
+            RunTextOnlyPagePrintSmoke();
+            RunPreviewZoomControlsSmoke();
             string previousSignatures = Database.GetSetting("PrintShowSignatures", "True");
             try
             {
