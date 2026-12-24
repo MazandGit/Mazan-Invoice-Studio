@@ -39,11 +39,15 @@ namespace MazandashtInvoiceStudio
             };
             samePartyInvoice.Options.PartyDetails = "نشانی: نشانی مشترک مجموعه";
             var samePartyDocument = InvoiceDocument.Build(samePartyInvoice);
-            string samePartyText = new TextRange(samePartyDocument.ContentStart, samePartyDocument.ContentEnd).Text;
             var samePartyCards = samePartyDocument.Blocks.OfType<Table>().Skip(1).First();
+            var samePartyHeadings = samePartyCards.RowGroups[0].Rows[0].Cells
+                .SelectMany(cell => cell.Blocks.OfType<Paragraph>())
+                .Select(paragraph => new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text.Trim())
+                .ToArray();
             if (samePartyCards.RowGroups[0].Rows[0].Cells.Count != 1 ||
-                !samePartyText.Contains("خریدار و فروشنده: " + issuer) ||
-                samePartyText.Contains("خریدار: " + issuer) || samePartyText.Contains("فروشنده: " + issuer))
+                !samePartyHeadings.Any(heading => heading.StartsWith("خریدار و فروشنده: " + issuer, StringComparison.Ordinal)) ||
+                samePartyHeadings.Any(heading => heading.StartsWith("خریدار: " + issuer, StringComparison.Ordinal) ||
+                    heading.StartsWith("فروشنده: " + issuer, StringComparison.Ordinal)))
                 throw new InvalidOperationException("When the issuer is also the account party, print must combine the roles instead of duplicating the company.");
             LoadDraft(activeInvoice);KindCombo.SelectedIndex=0;
             invoice.CustomerName="طرف حساب آزمایشی";CustomerCombo.Text=invoice.CustomerName;
