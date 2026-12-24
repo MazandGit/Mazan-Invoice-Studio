@@ -1133,9 +1133,15 @@ namespace MazandashtInvoiceStudio
                 command.Parameters.AddWithValue("@id", available.RecordId);
                 using (var reader = command.ExecuteReader())
                 {
-                    if (!reader.Read() || reader.GetString(0) != entry.AccountCode || reader.GetString(1) != "4" ||
-                        reader.GetString(2) != "100.625" || reader.GetString(3) != "محاسبه نشده" || reader.GetString(4) != invoice.Uid)
-                        throw new InvalidOperationException("Editing the linked invoice line did not update its original weighbridge DB row while keeping draft status.");
+                    if (!reader.Read())
+                        throw new InvalidOperationException("Editing the linked invoice line removed its original weighbridge DB row.");
+                    string storedAccountCode=reader.GetString(0),storedBasketCount=reader.GetString(1),storedGrossWeight=reader.GetString(2),
+                        storedWorkflowStatus=reader.GetString(3),storedInvoiceUid=reader.IsDBNull(4)?"<null>":reader.GetString(4);
+                    if (storedAccountCode != entry.AccountCode || storedBasketCount != "4" || storedGrossWeight != "100.625" ||
+                        storedWorkflowStatus != WeighbridgeInvoiceLinkService.DraftLinkedWorkflowStatus || storedInvoiceUid != invoice.Uid)
+                        throw new InvalidOperationException("Editing the linked invoice line did not preserve the draft-linked weighbridge row. Account="+
+                            storedAccountCode+"; baskets="+storedBasketCount+"; gross="+storedGrossWeight+"; status="+storedWorkflowStatus+
+                            "; invoice="+storedInvoiceUid+"; expected-invoice="+invoice.Uid);
                 }
             }
 
