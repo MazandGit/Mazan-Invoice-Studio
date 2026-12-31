@@ -136,14 +136,8 @@ WHERE RecordID=@id AND PayloadHash=@beforeHash";
                             if (update.ExecuteNonQuery() != 1)
                                 throw new InvalidOperationException("ردیف باسکول هنگام انتقال فیلد قدیمی راننده تغییر کرد؛ مهاجرت انجام نشد.");
                         }
-                        using (var updateSnapshot = connection.CreateCommand())
-                        {
-                            updateSnapshot.Transaction = transaction;
-                            updateSnapshot.CommandText = "UPDATE InvoiceLines SET WeighbridgePayloadHashSnapshot=@hash WHERE WeighbridgeRecordId=@id";
-                            updateSnapshot.Parameters.AddWithValue("@hash", afterHash);
-                            updateSnapshot.Parameters.AddWithValue("@id", row.RecordId);
-                            updateSnapshot.ExecuteNonQuery();
-                        }
+                        // InvoiceLines projects its weighbridge hash from WeighbridgeRows when loaded;
+                        // updating the canonical payload row above is sufficient.
                         WeighbridgeImportService.InsertEvent(connection, transaction, new WeighbridgeImportOperation
                         {
                             RecordId = row.RecordId,
