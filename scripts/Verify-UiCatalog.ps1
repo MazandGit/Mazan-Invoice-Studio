@@ -34,8 +34,8 @@ $expectedCoreIcons = @(
     'IconPreview', 'IconReport', 'IconConfirm', 'IconPrint', 'IconSendMessage', 'IconPrintReport',
     'IconMoney', 'IconCurrency', 'IconRefresh', 'IconDelete', 'IconMonitor', 'IconMinimize', 'IconClose', 'IconHome'
 )
-$dashboardFeedIcons = @('IconWeather', 'IconNews')
-$expectedIcons = @($expectedCoreIcons + $dashboardFeedIcons)
+$supplementalIcons = @('IconWeather', 'IconNews', 'IconUndo')
+$expectedIcons = @($expectedCoreIcons + $supplementalIcons)
 $actualIcons = @(
     $appXaml.SelectNodes('//p:DrawingImage[@x:Key]', $appNamespaces) |
         ForEach-Object { $_.GetAttribute('Key', $xNamespace) }
@@ -43,9 +43,9 @@ $actualIcons = @(
 $duplicateIcons = @($actualIcons | Group-Object | Where-Object { $_.Count -gt 1 })
 $missingIcons = @($expectedIcons | Where-Object { $_ -notin $actualIcons })
 $unexpectedIcons = @($actualIcons | Where-Object { $_ -notin $expectedIcons })
-$expectedIconCount = $expectedCoreIcons.Count + $dashboardFeedIcons.Count
+$expectedIconCount = $expectedCoreIcons.Count + $supplementalIcons.Count
 if ($actualIcons.Count -ne $expectedIconCount -or $duplicateIcons.Count -gt 0 -or $missingIcons.Count -gt 0 -or $unexpectedIcons.Count -gt 0) {
-    throw "DrawingImage catalog mismatch. Actual=$($actualIcons.Count); Expected=$expectedIconCount ($($expectedCoreIcons.Count) illustrated core icons + $($dashboardFeedIcons.Count) dashboard feed icons); Missing=$($missingIcons -join ', '); Unexpected=$($unexpectedIcons -join ', ')."
+    throw "DrawingImage catalog mismatch. Actual=$($actualIcons.Count); Expected=$expectedIconCount ($($expectedCoreIcons.Count) illustrated core icons + $($supplementalIcons.Count) supplemental icons); Missing=$($missingIcons -join ', '); Unexpected=$($unexpectedIcons -join ', ')."
 }
 
 $expectedNavigation = @(
@@ -87,9 +87,17 @@ foreach ($icon in $expectedIcons) {
     if (!$catalogMarkdown.Contains(('`' + $icon + '`'))) { throw "UI catalog documentation is missing icon key $icon." }
 }
 
+$returnButtonMatches = @($namedButtons | Where-Object { $_.GetAttribute('Name', $xNamespace) -eq 'ReturnInvoiceToDraftButton' })
+if ($returnButtonMatches.Count -ne 1) { throw "Expected one invoice return action button; found $($returnButtonMatches.Count)." }
+$returnImage = $returnButtonMatches[0].SelectSingleNode('.//p:Image[@Source]', $windowNamespaces)
+$returnIconMatch = if ($returnImage) { [regex]::Match($returnImage.GetAttribute('Source'), '\{StaticResource\s+(Icon[A-Za-z]+)\}') } else { $null }
+if (!$returnIconMatch -or !$returnIconMatch.Success -or $returnIconMatch.Groups[1].Value -ne 'IconUndo') {
+    throw 'The pre-print invoice return action must use the cataloged IconUndo resource.'
+}
+
 $designDoc = Get-Content $designDocPath -Raw
 $readme = Get-Content $readmePath -Raw
 if (!$designDoc.Contains('../ui-catalog/MindMazan_Pages_and_Icons_FA.png')) { throw 'The design system document does not embed the UI catalog image.' }
 if (!$readme.Contains('ui-catalog/README_FA.md')) { throw 'README.md does not link to the maintained UI catalog.' }
 
-Write-Host "UI catalog check passed: 8 navigation destinations, $expectedIconCount DrawingImage resources ($($expectedCoreIcons.Count) illustrated core icons and $($dashboardFeedIcons.Count) dashboard feed icons), docs and image are synchronized."
+Write-Host "UI catalog check passed: 8 navigation destinations, $expectedIconCount DrawingImage resources ($($expectedCoreIcons.Count) illustrated core icons and $($supplementalIcons.Count) supplemental icons), docs and image are synchronized."

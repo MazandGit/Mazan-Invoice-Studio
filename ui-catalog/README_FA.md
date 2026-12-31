@@ -2,7 +2,7 @@
 
 ![نقشهٔ هشت مقصد ناوبری و اطلس ۲۸ آیکن برنامه](MindMazan_Pages_and_Icons_FA.png)
 
-این اطلس یک **مرجع طراحی و توسعه** است؛ تصویر واقعی اجرای برنامه، راهنمای کاربر یا فایل منبع آیکن‌ها نیست. تصویر، ۲۸ آیکن اصلی و عمومی را نشان می‌دهد؛ دو آیکن اختصاصی فید داشبورد نیز به‌صورت منابع مکمل XAML مستند شده‌اند. تعریف‌های اجرایی در XAML باقی می‌مانند و این سند باید همراه تغییر ناوبری یا آیکن‌ها بازبینی شود.
+این اطلس یک **مرجع طراحی و توسعه** است؛ تصویر واقعی اجرای برنامه، راهنمای کاربر یا فایل منبع آیکن‌ها نیست. تصویر، ۲۸ آیکن اصلی و عمومی را نشان می‌دهد؛ سه منبع مکمل XAML نیز جداگانه مستند شده‌اند: دو آیکن فید داشبورد و آیکن بازگرداندن فاکتور به پیش‌نویس. تعریف‌های اجرایی در XAML باقی می‌مانند و این سند باید همراه تغییر ناوبری یا آیکن‌ها بازبینی شود.
 
 ## مقصدهای ناوبری اصلی
 
@@ -21,13 +21,13 @@
 
 ## کلیدهای آیکن
 
-برنامه ۳۰ منبع `DrawingImage` دارد: ۲۸ آیکن اصلیِ نشان‌داده‌شده در تصویر بالا و دو آیکن مکمل مخصوص فید داشبورد. کلیدها باید دقیقاً با `x:Key` در `App.xaml` مطابقت داشته باشند:
+برنامه ۳۱ منبع `DrawingImage` دارد: ۲۸ آیکن اصلیِ نشان‌داده‌شده در تصویر بالا و سه منبع مکمل (دو آیکن فید داشبورد و یک آیکن بازگرداندن فاکتور). کلیدها باید دقیقاً با `x:Key` در `App.xaml` مطابقت داشته باشند:
 
 - **ناوبری و دفترها:** `IconHome`، `IconAdd`، `IconInvoice`، `IconBank`، `IconBasket`، `IconPeople`، `IconSettings`، `IconInfo`
 - **داده و محیط کار:** `IconArchive`، `IconImport`، `IconProduct`، `IconCitrus`، `IconJournal`
-- **عملیات و بازبینی:** `IconSave`، `IconPreview`، `IconReport`، `IconConfirm`، `IconPrint`، `IconSendMessage`، `IconPrintReport`، `IconMoney`، `IconCurrency`، `IconRefresh`، `IconDelete`
+- **عملیات و بازبینی:** `IconSave`، `IconPreview`، `IconReport`، `IconConfirm`، `IconPrint`، `IconSendMessage`، `IconPrintReport`، `IconMoney`، `IconCurrency`، `IconRefresh`، `IconDelete`، `IconUndo`
 - **پنجره و نمایش:** `IconFullscreen`، `IconMonitor`، `IconMinimize`، `IconClose`
-- **فیدهای داشبورد (منابع مکمل خارج از تصویر اطلس):** `IconWeather`، `IconNews`
+- **منابع مکمل خارج از تصویر اطلس:** `IconWeather`، `IconNews` (فید داشبورد)؛ `IconUndo` (بازگشت محدود فاکتور صادرشده به پیش‌نویس)
 
 ## منبع حقیقت و نگهداری
 
