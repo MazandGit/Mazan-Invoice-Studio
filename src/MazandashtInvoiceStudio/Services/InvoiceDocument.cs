@@ -105,7 +105,7 @@ namespace MazandashtInvoiceStudio.Services
             if(Flag("PrintShowAmount"))columns.Add(new Column {Title="مبلغ ردیف",Style=8,Width=110,Value=l=>Money(i,l.Amount)});
             string paperWidths=Database.GetSetting(PrintColumnLayout.SettingKey(paperName),"");
             var widths=PrintColumnLayout.Parse(paperWidths,PrintColumnLayout.DefaultWidths(paperName));
-            foreach(var c in columns)if(c.Style!=-1)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
+            foreach(var c in columns)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
             // Resolve each column's persisted font, size and color once per document, not once per printed cell.
             var columnStyles=columns.ToDictionary(c=>c.Style,c=>BuildColumnStyle(i,c.Style,a5,mono,printFontSize));
             var items=Table(columns.Select(c=>usable*c.Width/columns.Sum(x=>x.Width)).ToArray());items.Margin=new Thickness(0,8,0,0);var ih=new TableRow();items.RowGroups[0].Rows.Add(ih);
