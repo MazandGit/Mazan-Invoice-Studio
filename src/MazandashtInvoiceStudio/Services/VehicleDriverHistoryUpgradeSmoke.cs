@@ -142,7 +142,8 @@ BEGIN SELECT RAISE(ABORT,'synthetic vehicle-driver history migration rollback');
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
-                    command.CommandText = "DROP TABLE IF EXISTS VehicleDriverHistory; DELETE FROM SchemaMigrations WHERE Version=26";
+                    command.CommandText = "DROP TABLE IF EXISTS VehicleDriverHistory; DELETE FROM SchemaMigrations WHERE Version>=@historyVersion";
+                    command.Parameters.AddWithValue("@historyVersion", VehicleDriverHistoryUpgrade.Version);
                     command.ExecuteNonQuery();
                 }
                 using (var command = connection.CreateCommand())

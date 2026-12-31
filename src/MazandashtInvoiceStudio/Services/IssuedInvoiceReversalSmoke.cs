@@ -54,21 +54,44 @@ namespace MazandashtInvoiceStudio.Services
 
         private static void VerifyDataVersionDetectsExternalCommit()
         {
-            using (var observer = Database.Open())
+            string fixtureKey = "REVERSAL-DATA-VERSION-" + Guid.NewGuid().ToString("N");
+            try
             {
-                long before = ReadDataVersion(observer);
-                using (var writer = Database.Open())
-                using (var command = writer.CreateCommand())
+                using (var observer = Database.Open())
                 {
-                    command.CommandText = "INSERT INTO Settings(Key,Value) VALUES(@key,@value)";
-                    command.Parameters.AddWithValue("@key", "REVERSAL-DATA-VERSION-" + Guid.NewGuid().ToString("N"));
-                    command.Parameters.AddWithValue("@value", "external commit fixture");
+                    long before = ReadDataVersion(observer);
+                    using (var writer = Database.Open())
+                    using (var command = writer.CreateCommand())
+                    {
+                        command.CommandText = "INSERT INTO Settings(Key,Value) VALUES(@key,@value)";
+                        command.Parameters.AddWithValue("@key", fixtureKey);
+                        command.Parameters.AddWithValue("@value", "external commit fixture");
+                        command.ExecuteNonQuery();
+                    }
+
+                    long after = ReadDataVersion(observer);
+                    Assert(after != before,
+                        "SQLite data_version did not report a committed write made through another database connection.");
+                }
+            }
+            finally
+            {
+                using (var cleanup = Database.Open())
+                using (var command = cleanup.CreateCommand())
+                {
+                    command.CommandText = "DELETE FROM Settings WHERE Key=@key";
+                    command.Parameters.AddWithValue("@key", fixtureKey);
                     command.ExecuteNonQuery();
                 }
+            }
 
-                long after = ReadDataVersion(observer);
-                Assert(after != before,
-                    "SQLite data_version did not report a committed write made through another database connection.");
+            using (var verifyCleanup = Database.Open())
+            using (var command = verifyCleanup.CreateCommand())
+            {
+                command.CommandText = "SELECT COUNT(*) FROM Settings WHERE Key=@key";
+                command.Parameters.AddWithValue("@key", fixtureKey);
+                Assert(Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 0,
+                    "The data_version smoke fixture left its temporary Settings row behind.");
             }
         }
 
