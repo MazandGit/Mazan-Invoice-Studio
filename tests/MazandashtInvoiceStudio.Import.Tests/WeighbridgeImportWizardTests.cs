@@ -280,7 +280,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
             Assert.AreEqual(1, plan.ValidRows);
             Assert.AreEqual(1, plan.MergedRows);
             Assert.AreEqual("شرح پیوست", plan.ResolvedRows.Rows[0][Column("WEIGH.DESCRIPTION")]);
-            Assert.AreEqual("راننده ب", plan.ResolvedRows.Rows[0]["EXTRA_1"]);
+            Assert.AreEqual("راننده ب", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_NAME")]);
             Assert.AreEqual("1, 2", plan.ResolvedRows.Rows[0][WeighbridgeImportWizard.ResolvedSourceRowsColumn]);
         }
 
