@@ -81,16 +81,17 @@ namespace MazandashtInvoiceStudio
                 paper => Database.GetSetting(PrintColumnLayout.SettingKey(paper), ""));
             var profiles = new[]
             {
-                Tuple.Create("A4", new double[] {24,160,32,45,52,66,84}),
-                Tuple.Create("A5", new double[] {22,90,28,36,44,50,62}),
-                Tuple.Create("A3", new double[] {30,210,40,50,60,70,80}),
-                Tuple.Create("Letter", new double[] {25,145,34,46,58,69,83}),
-                Tuple.Create("Custom", new double[] {28,190,38,48,56,68,82})
+                Tuple.Create("A4", new double[] {24,160,32,45,52,66,84,50}),
+                Tuple.Create("A5", new double[] {22,90,28,36,44,50,62,35}),
+                Tuple.Create("A3", new double[] {30,210,40,50,60,70,80,55}),
+                Tuple.Create("Letter", new double[] {25,145,34,46,58,69,83,52}),
+                Tuple.Create("Custom", new double[] {28,190,38,48,56,68,82,54})
             };
             try
             {
                 var invoice = new Invoice {InvoiceNumber = "PRINT-PROFILE-SMOKE", CustomerName = "آزمون چیدمان چاپ"};
-                invoice.Lines.Add(new InvoiceLine {ProductName = "قلم نمونه", GrossWeight = 12m, Price = 100m});
+                invoice.Lines.Add(new InvoiceLine {ProductName = "قلم نمونه", GrossWeight = 12m, Price = 100m,
+                    WeighbridgeEventDateFA = "1404/09/22"});
                 foreach (var profile in profiles)
                 {
                     Database.SetSetting("PrintPaper", profile.Item1);
@@ -100,8 +101,10 @@ namespace MazandashtInvoiceStudio
                     var items = document.Blocks.OfType<Table>().Skip(2).First();
                     double actual = items.Columns[1].Width.Value / items.Columns[0].Width.Value;
                     double expected = profile.Item2[1] / profile.Item2[0];
-                    if (Math.Abs(actual - expected) > .001)
-                        throw new InvalidOperationException("The " + profile.Item1 + " print page did not use its own column-width profile.");
+                    double actualDate = items.Columns[2].Width.Value / items.Columns[0].Width.Value;
+                    double expectedDate = profile.Item2[2] / profile.Item2[0];
+                    if (Math.Abs(actual - expected) > .001 || Math.Abs(actualDate - expectedDate) > .001)
+                        throw new InvalidOperationException("The " + profile.Item1 + " print page did not use its own product and weighbridge-event-date column widths.");
                 }
 
                 Database.SetSetting("PrintPaper", "A4");
@@ -110,8 +113,10 @@ namespace MazandashtInvoiceStudio
                 var defaultDocument = InvoiceDocument.Build(invoice);
                 var defaultItems = defaultDocument.Blocks.OfType<Table>().Skip(2).First();
                 double defaultRatio = defaultItems.Columns[1].Width.Value / defaultItems.Columns[0].Width.Value;
-                if (Math.Abs(defaultRatio - defaults[1] / defaults[0]) > .001)
-                    throw new InvalidOperationException("The settings fallback does not match the printed default column widths.");
+                double defaultDateRatio = defaultItems.Columns[2].Width.Value / defaultItems.Columns[0].Width.Value;
+                if (Math.Abs(defaultRatio - defaults[1] / defaults[0]) > .001 ||
+                    Math.Abs(defaultDateRatio - defaults[2] / defaults[0]) > .001)
+                    throw new InvalidOperationException("The settings fallback does not match the printed default product and event-date widths.");
             }
             finally
             {
@@ -291,7 +296,8 @@ namespace MazandashtInvoiceStudio
                     TarePerBasket = .3m,
                     LossPercent = 1.2m,
                     Price = 1234.56m,
-                    WeighbridgeRecordId = "WB-PRINT-01"
+                    WeighbridgeRecordId = "WB-PRINT-01",
+                    WeighbridgeEventDateFA = "1404/09/22"
                 };
                 internalInvoice.Lines.Add(line);
                 internalInvoice.ApplyRounding();
@@ -336,7 +342,8 @@ namespace MazandashtInvoiceStudio
                 if (!managementText.Contains("نسخهٔ داخلی مدیریت") || !managementText.Contains("تنظیمات محاسبهٔ اعمال‌شده") ||
                     !managementText.Contains("ریز کامل هر ردیف فاکتور") || !managementText.Contains("وزن خالص دقیق") || !managementText.Contains("قاعدهٔ گردکردن") || !managementText.Contains("فی مؤثر پس از تسهیم") ||
                     !managementText.Contains("اثر وزن قابل‌محاسبه بر مبلغ") || !managementText.Contains("اثر تنظیم اعشار در فی") || !managementText.Contains("اثر ثبت قدیمی در ماندهٔ فعلی") || !managementText.Contains("CHK-PRINT-۰۲") ||
-                    !managementText.Contains("BANK-PRINT-۱۷") || !managementText.Contains("تحلیل تطبیقی اسناد طرف‌حساب") || !managementText.Contains("تعداد سبد") || !counterpartyAnalysis.Contains("میانگین ۱ فاکتور پیشین") || !managementText.Contains("مدیر / مافوق حسابدار"))
+                    !managementText.Contains("BANK-PRINT-۱۷") || !managementText.Contains("تحلیل تطبیقی اسناد طرف‌حساب") || !managementText.Contains("تعداد سبد") ||
+                    !managementText.Contains("تاریخ رویداد باسکول: ۱۴۰۴/۰۹/۲۲") || !counterpartyAnalysis.Contains("میانگین ۱ فاکتور پیشین") || !managementText.Contains("مدیر / مافوق حسابدار"))
                     throw new InvalidOperationException("Management print omitted one-row line details, counterparty analysis, payment rows, bank allocations, or reviewer signatures.");
                 var detailedLineTables = management.Blocks.OfType<Table>()
                     .Where(table => new TextRange(table.ContentStart, table.ContentEnd).Text.Contains("بار آزمایشی مدیریت"))
@@ -348,7 +355,8 @@ namespace MazandashtInvoiceStudio
                 FlowDocument customer = InvoiceDocument.Printable(internalInvoice);
                 string customerText = new TextRange(customer.ContentStart, customer.ContentEnd).Text;
                 if (!customerText.Contains("مغایرت یا شرط متفاوت را پیش از امضا") || customerText.Contains("نسخهٔ داخلی مدیریت") ||
-                    customerText.Contains("فی مؤثر پس از تسهیم") || !customerText.Contains("نوع سبد: سبد معیار"))
+                    customerText.Contains("فی مؤثر پس از تسهیم") || !customerText.Contains("نوع سبد: سبد معیار") ||
+                    !customerText.Contains("تاریخ باسکول") || !customerText.Contains("۱۴۰۴/۰۹/۲۲"))
                     throw new InvalidOperationException("Customer print did not keep its separate wording, show the saved basket type, and hide internal-only calculations.");
                 string signatureSetting = Database.GetSetting("PrintShowSignatures", "True");
                 try

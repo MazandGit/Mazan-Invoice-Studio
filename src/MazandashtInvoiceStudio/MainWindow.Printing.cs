@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio
         private sealed class PrintPreviewMetadata
         {
             internal bool IsPrintable;
+            internal Action BeforePrint;
             internal Action AfterPrint;
         }
 
@@ -50,7 +51,16 @@ namespace MazandashtInvoiceStudio
                     Zoom = 85
                 };
                 AddPreviewZoomControls(toolbar, viewer, document);
-                toolbar.Children.Add(CreatePreviewPrintButton(document, "Management Invoice " + saved.InvoiceNumber));
+                Action beforePrint = () => RecordInvoicePrintAttempt(saved);
+                Action afterPrint = () => RecordInvoicePrintSubmission(saved);
+                viewer.Tag = new PrintPreviewMetadata
+                {
+                    IsPrintable = true,
+                    BeforePrint = beforePrint,
+                    AfterPrint = afterPrint
+                };
+                toolbar.Children.Add(CreatePreviewPrintButton(document, "Management Invoice " + saved.InvoiceNumber,
+                    afterPrint, beforePrint: beforePrint));
                 DockPanel.SetDock(toolbar, Dock.Top);
                 layout.Children.Add(toolbar);
                 layout.Children.Add(viewer);
@@ -71,7 +81,9 @@ namespace MazandashtInvoiceStudio
             {
                 Invoice saved = Database.LoadInvoiceByUid(invoice.Uid);
                 if (saved == null) throw new InvalidOperationException("سند ثبت‌شده پیدا نشد.");
-                PrintFlowDocument(ManagementPrintDocument.Printable(saved), "Management Invoice " + saved.InvoiceNumber);
+                if (PrintFlowDocument(ManagementPrintDocument.Printable(saved), "Management Invoice " + saved.InvoiceNumber,
+                    beforePrint: () => RecordInvoicePrintAttempt(saved)))
+                    RecordInvoicePrintSubmission(saved);
             }
             catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ مدیریتی انجام نشد"); }
         }
@@ -208,7 +220,8 @@ namespace MazandashtInvoiceStudio
             ShowInlineWindow(window);
         }
 
-        internal static Button CreatePreviewPrintButton(FlowDocument document, string jobName, Action afterPrint = null, bool? landscapeOverride = null)
+        internal static Button CreatePreviewPrintButton(FlowDocument document, string jobName, Action afterPrint = null,
+            bool? landscapeOverride = null, Action beforePrint = null)
         {
             var print = new Button
             {
@@ -223,7 +236,7 @@ namespace MazandashtInvoiceStudio
             {
                 try
                 {
-                    if (!PrintFlowDocument(document, jobName, landscapeOverride)) return;
+                    if (!PrintFlowDocument(document, jobName, landscapeOverride, beforePrint)) return;
                     afterPrint?.Invoke();
                     UiNotice.Show("سند به صف چاپ ویندوز ارسال شد.", "چاپ پیش‌نمایش");
                 }
@@ -373,7 +386,8 @@ namespace MazandashtInvoiceStudio
                     }
                     bool? landscapeOverride = ReportPrintDocument.TryGetLandscape(activeDocument, out bool reportLandscape)
                         ? reportLandscape : (bool?)null;
-                    if (!PrintFlowDocument(activeDocument, "Report " + InlineTitle.Text, landscapeOverride)) return;
+                    if (!PrintFlowDocument(activeDocument, "Report " + InlineTitle.Text, landscapeOverride,
+                        previewMetadata?.BeforePrint)) return;
                     previewMetadata?.AfterPrint?.Invoke();
                     UiNotice.Show("سند به صف چاپ ویندوز ارسال شد.", "چاپ صفحهٔ جاری");
                     return;
@@ -388,7 +402,8 @@ namespace MazandashtInvoiceStudio
             catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ صفحهٔ جاری انجام نشد"); }
         }
 
-        internal static bool PrintFlowDocument(FlowDocument document, string jobName, bool? landscapeOverride = null)
+        internal static bool PrintFlowDocument(FlowDocument document, string jobName, bool? landscapeOverride = null,
+            Action beforePrint = null)
         {
             if (document == null) throw new ArgumentNullException(nameof(document));
             var dialog = new PrintDialog();
@@ -399,6 +414,7 @@ namespace MazandashtInvoiceStudio
             if (dialog.PrintableAreaWidth < document.PageWidth - document.PagePadding.Left - document.PagePadding.Right ||
                 dialog.PrintableAreaHeight < document.PageHeight - document.PagePadding.Top - document.PagePadding.Bottom)
                 throw new InvalidOperationException("اندازه کاغذ و فضای قابل چاپ چاپگر را بررسی کنید.");
+            beforePrint?.Invoke();
             dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, jobName);
             return true;
         }

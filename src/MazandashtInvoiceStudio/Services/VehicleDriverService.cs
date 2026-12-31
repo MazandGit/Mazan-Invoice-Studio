@@ -3,6 +3,7 @@ using System.Data;
 using System.Data.SQLite;
 using System.Globalization;
 using System.Linq;
+using MazandashtInvoiceStudio.Services;
 
 namespace MazandashtInvoiceStudio.Services
 {
@@ -13,6 +14,10 @@ namespace MazandashtInvoiceStudio.Services
         internal string DriverPhone;
     }
 
+    /// <summary>
+    /// Stores distinct plate/driver combinations and returns the most recently used one.
+    /// VehicleDrivers is retained as a compatibility cache; the history table is authoritative.
+    /// </summary>
     internal static class VehicleDriverService
     {
         internal static VehicleDriverRecord Find(string plate)
@@ -22,7 +27,9 @@ namespace MazandashtInvoiceStudio.Services
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = "SELECT VehiclePlate,DriverName,DriverPhone FROM VehicleDrivers WHERE VehiclePlate=@plate";
+                command.CommandText = @"SELECT VehiclePlate,DriverName,DriverPhone
+FROM VehicleDriverHistory WHERE VehiclePlate=@plate
+ORDER BY LastSeenAt DESC,Id DESC LIMIT 1";
                 command.Parameters.AddWithValue("@plate", normalized);
                 using (var reader = command.ExecuteReader())
                     if (reader.Read())
@@ -50,6 +57,8 @@ namespace MazandashtInvoiceStudio.Services
             string plate, string driverName, string driverPhone)
         {
             if (connection == null) throw new ArgumentNullException(nameof(connection));
+            if (transaction == null) throw new ArgumentNullException(nameof(transaction));
+
             string normalizedPlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(plate);
             if (normalizedPlate.Length == 0) return;
 
@@ -60,23 +69,45 @@ namespace MazandashtInvoiceStudio.Services
             if (driverPhone.Length > 0) driverPhone = AccountService.Mobile(driverPhone);
             if (driverName.Length == 0 && driverPhone.Length == 0) return;
 
-            string currentName = "", currentPhone = "";
-            using (var lookup = connection.CreateCommand())
-            {
-                lookup.Transaction = transaction;
-                lookup.CommandText = "SELECT DriverName,DriverPhone FROM VehicleDrivers WHERE VehiclePlate=@plate";
-                lookup.Parameters.AddWithValue("@plate", normalizedPlate);
-                using (var reader = lookup.ExecuteReader())
-                    if (reader.Read())
-                    {
-                        currentName = reader.IsDBNull(0) ? "" : reader.GetString(0);
-                        currentPhone = reader.IsDBNull(1) ? "" : reader.GetString(1);
-                    }
-            }
-            if (driverName.Length == 0) driverName = currentName;
-            if (driverPhone.Length == 0) driverPhone = currentPhone;
-
             string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            using (var touch = connection.CreateCommand())
+            {
+                touch.Transaction = transaction;
+                touch.CommandText = @"UPDATE VehicleDriverHistory SET LastSeenAt=@lastSeen
+WHERE VehiclePlate=@plate AND DriverName=@name COLLATE NOCASE AND DriverPhone=@phone";
+                touch.Parameters.AddWithValue("@lastSeen", now);
+                touch.Parameters.AddWithValue("@plate", normalizedPlate);
+                touch.Parameters.AddWithValue("@name", driverName);
+                touch.Parameters.AddWithValue("@phone", driverPhone);
+                if (touch.ExecuteNonQuery() == 0)
+                {
+                    using (var insert = connection.CreateCommand())
+                    {
+                        insert.Transaction = transaction;
+                        insert.CommandText = @"INSERT OR IGNORE INTO VehicleDriverHistory
+(VehiclePlate,DriverName,DriverPhone,FirstSeenAt,LastSeenAt)
+VALUES(@plate,@name,@phone,@firstSeen,@lastSeen)";
+                        insert.Parameters.AddWithValue("@plate", normalizedPlate);
+                        insert.Parameters.AddWithValue("@name", driverName);
+                        insert.Parameters.AddWithValue("@phone", driverPhone);
+                        insert.Parameters.AddWithValue("@firstSeen", now);
+                        insert.Parameters.AddWithValue("@lastSeen", now);
+                        insert.ExecuteNonQuery();
+                    }
+                    using (var refresh = connection.CreateCommand())
+                    {
+                        refresh.Transaction = transaction;
+                        refresh.CommandText = @"UPDATE VehicleDriverHistory SET LastSeenAt=@lastSeen
+WHERE VehiclePlate=@plate AND DriverName=@name COLLATE NOCASE AND DriverPhone=@phone";
+                        refresh.Parameters.AddWithValue("@lastSeen", now);
+                        refresh.Parameters.AddWithValue("@plate", normalizedPlate);
+                        refresh.Parameters.AddWithValue("@name", driverName);
+                        refresh.Parameters.AddWithValue("@phone", driverPhone);
+                        refresh.ExecuteNonQuery();
+                    }
+                }
+            }
+
             using (var update = connection.CreateCommand())
             {
                 update.Transaction = transaction;
@@ -101,8 +132,17 @@ namespace MazandashtInvoiceStudio.Services
             }
 
             string displayName = driverName.Length > 0 ? driverName : "رانندهٔ پلاک " + normalizedPlate;
-            ContactDirectoryService.Upsert(connection, transaction, "driver", normalizedPlate, displayName,
+            ContactDirectoryService.Upsert(connection, transaction, "driver",
+                BuildContactSourceKey(normalizedPlate, driverName, driverPhone), displayName,
                 driverPhone, null, null, "پلاک خودرو: " + normalizedPlate, null, "راننده");
+        }
+
+        internal static string BuildContactSourceKey(string plate, string driverName, string driverPhone)
+        {
+            string normalizedPlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(plate);
+            string identityName = (driverName ?? "").Trim().ToLowerInvariant();
+            string identityPhone = (driverPhone ?? "").Trim();
+            return normalizedPlate + " | " + identityName + " | " + identityPhone;
         }
     }
 }

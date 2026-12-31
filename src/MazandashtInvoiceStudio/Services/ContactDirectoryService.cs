@@ -29,7 +29,7 @@ namespace MazandashtInvoiceStudio.Services
         {
             if (connection == null) throw new ArgumentNullException(nameof(connection));
             sourceType = CleanRequired(sourceType, "نوع مخاطب", 40);
-            sourceKey = CleanRequired(sourceKey, "شناسه مخاطب", 200);
+            sourceKey = CleanRequired(sourceKey, "شناسه مخاطب", 400);
             displayName = Clean(displayName, "نام مخاطب", 200);
             phone = CleanOptional(phone, "شماره تماس", 100);
             email = CleanOptional(email, "ایمیل", 254);

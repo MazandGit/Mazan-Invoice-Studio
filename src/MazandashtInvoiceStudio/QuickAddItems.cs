@@ -121,4 +121,5 @@ namespace MazandashtInvoiceStudio
         internal string Name { get; set; } = "";
         internal object Item { get; set; }
     }
+
 }

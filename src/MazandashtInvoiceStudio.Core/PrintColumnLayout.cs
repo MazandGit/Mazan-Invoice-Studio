@@ -5,8 +5,8 @@ namespace MazandashtInvoiceStudio.Core
 {
     public static class PrintColumnLayout
     {
-        private static readonly double[] A4Widths = {34,180,58,70,75,72,88};
-        private static readonly double[] A5Widths = {18,82,32,42,42,38,48};
+        private static readonly double[] A4Widths = {34,180,58,58,70,75,72,88};
+        private static readonly double[] A5Widths = {18,82,36,32,42,42,38,48};
 
         public static string SettingKey(string paper)
         {
@@ -41,19 +41,31 @@ namespace MazandashtInvoiceStudio.Core
         public static string DefaultWidthsText(string paper) =>
             string.Join(",", Array.ConvertAll(DefaultWidths(paper), value => value.ToString("0.##", CultureInfo.InvariantCulture)));
 
-        // Paper settings always describe all seven logical columns, including hidden ones.
+        // Paper settings always describe all eight logical columns, including hidden ones.
+        // Seven-value settings from previous releases describe row/product/count/gross/net/price/amount.
+        // The event-date column was inserted before count, so shift those legacy widths right by one
+        // after product and use the paper default for date until the user saves the profile again.
         public static double[] Parse(string setting, double[] fallback)
         {
-            if (fallback == null || fallback.Length != 7) throw new ArgumentException("Seven fallback widths are required.", nameof(fallback));
+            if (fallback == null || fallback.Length != 8) throw new ArgumentException("Eight fallback widths are required.", nameof(fallback));
             var parts = (setting ?? "").Split(',');
-            var result = new double[7];
-            if (parts.Length != 7) return (double[])fallback.Clone();
-            for (int i = 0; i < result.Length; i++)
+            if (parts.Length != 7 && parts.Length != 8) return (double[])fallback.Clone();
+            var parsed = new double[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
             {
-                if (!double.TryParse(parts[i], NumberStyles.Number, CultureInfo.InvariantCulture, out result[i]) ||
-                    double.IsNaN(result[i]) || double.IsInfinity(result[i]) || result[i] < 12 || result[i] > 400)
+                if (!double.TryParse(parts[i], NumberStyles.Number, CultureInfo.InvariantCulture, out parsed[i]) ||
+                    double.IsNaN(parsed[i]) || double.IsInfinity(parsed[i]) || parsed[i] < 12 || parsed[i] > 400)
                     return (double[])fallback.Clone();
             }
+            var result = (double[])fallback.Clone();
+            if (parts.Length == 8)
+            {
+                Array.Copy(parsed, result, parsed.Length);
+                return result;
+            }
+            result[0] = parsed[0];
+            result[1] = parsed[1];
+            Array.Copy(parsed, 2, result, 3, parsed.Length - 2);
             return result;
         }
 
@@ -63,11 +75,12 @@ namespace MazandashtInvoiceStudio.Core
             {
                 case -1: return 0;
                 case 0: return 1;
-                case 2: return 2;
-                case 3: return 3;
-                case 6: return 4;
-                case 7: return 5;
-                case 8: return 6;
+                case 11: return 2;
+                case 2: return 3;
+                case 3: return 4;
+                case 6: return 5;
+                case 7: return 6;
+                case 8: return 7;
                 default: throw new ArgumentOutOfRangeException(nameof(style));
             }
         }

@@ -102,12 +102,18 @@ namespace MazandashtInvoiceStudio.Import.Tests
                 IXLWorksheet weighbridge = book.Worksheet("دفتر باسکول");
                 Assert.IsTrue(weighbridge.Column(1).IsHidden, "Hidden unique row id column is visible.");
                 CollectionAssert.Contains(weighbridge.Row(1).Cells().Select(c => c.GetString()).ToArray(), "شناسه یکتای پنهان");
-                CollectionAssert.Contains(weighbridge.Row(1).Cells().Select(c => c.GetString()).ToArray(), "وزن باسکول (kg)");
+                string[] weighbridgeHeaders = weighbridge.Row(1).Cells().Select(c => c.GetString()).ToArray();
+                CollectionAssert.Contains(weighbridgeHeaders, "وزن باسکول (kg)");
+                CollectionAssert.Contains(weighbridgeHeaders, "نام راننده");
+                CollectionAssert.Contains(weighbridgeHeaders, "موبایل راننده");
                 IXLWorksheet company = book.Worksheet("شرکت عامل");
                 CollectionAssert.Contains(company.Column(2).CellsUsed().Select(c => c.GetString()).ToArray(), "شناسه ملی");
                 IXLWorksheet mapping = book.Worksheet("نگاشت ستونها");
-                CollectionAssert.Contains(mapping.Column(2).CellsUsed().Select(c => c.GetString()).ToArray(), "WEIGH.RECORD_ID");
-                CollectionAssert.Contains(mapping.Column(2).CellsUsed().Select(c => c.GetString()).ToArray(), "WEIGH.EXTRA_FIELD");
+                string[] mappingKeys = mapping.Column(2).CellsUsed().Select(c => c.GetString()).ToArray();
+                CollectionAssert.Contains(mappingKeys, "WEIGH.RECORD_ID");
+                CollectionAssert.Contains(mappingKeys, "WEIGH.DRIVER_NAME");
+                CollectionAssert.Contains(mappingKeys, "WEIGH.DRIVER_PHONE");
+                CollectionAssert.Contains(mappingKeys, "WEIGH.EXTRA_FIELD");
                 IXLWorksheet events = book.Worksheet("رویدادها و تراکنشها");
                 CollectionAssert.Contains(events.Row(1).Cells().Select(c => c.GetString()).ToArray(), "هشدار");
             }

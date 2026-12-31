@@ -62,6 +62,8 @@ namespace MazandashtInvoiceStudio.Services
         {
             if (string.IsNullOrWhiteSpace(accountCode))
                 throw new ArgumentException("کد طرف حساب برای ثبت سریع باسکول الزامی است.", nameof(accountCode));
+            string normalizedPlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(vehiclePlate);
+            VehicleDriverRecord savedDriver = normalizedPlate.Length == 0 ? null : VehicleDriverService.Find(normalizedPlate);
             return new WeighbridgeLedgerEntry
             {
                 EventDateFA = JalaliDate.Format(localNow.Date),
@@ -69,7 +71,9 @@ namespace MazandashtInvoiceStudio.Services
                 OperationDisplay = OperationForKind(invoiceKind),
                 AccountCode = accountCode.Trim(),
                 AccountDisplay = accountDisplay ?? "",
-                VehiclePlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(vehiclePlate),
+                VehiclePlate = normalizedPlate,
+                DriverName = savedDriver?.DriverName ?? "",
+                DriverPhone = savedDriver?.DriverPhone ?? "",
                 DestinationCity = (destinationCity ?? "").Trim()
             };
         }
@@ -140,6 +144,7 @@ namespace MazandashtInvoiceStudio.Services
                     line.WeighbridgeRecordId = created.RecordId;
                     line.WeighbridgePayloadHashSnapshot = created.PayloadHash;
                     line.WeighbridgeInvoiceUidSnapshot = invoice.Uid;
+                    line.WeighbridgeEventDateFA = created.EventDate;
                 }
 
                 if (!string.IsNullOrWhiteSpace(line.WeighbridgeRecordId) && string.IsNullOrWhiteSpace(line.ProductName))
@@ -182,7 +187,9 @@ namespace MazandashtInvoiceStudio.Services
                 ["WEIGH.MANUAL_TARE_KG"] = Canonical(line.TarePerBasket),
                 ["WEIGH.GROSS_WEIGHT_KG"] = grossWeight,
                 ["WEIGH.AMOUNT_IRR"] = "",
-                ["WEIGH.VEHICLE_PLATE"] = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(invoice.Options.VehiclePlate),
+                ["WEIGH.VEHICLE_PLATE"] = "",
+                ["WEIGH.DRIVER_NAME"] = "",
+                ["WEIGH.DRIVER_PHONE"] = "",
                 ["WEIGH.DESTINATION_CITY"] = (invoice.Options.DestinationCity ?? "").Trim(),
                 ["WEIGH.TRANSPORT_COST_IRR"] = "",
                 ["WEIGH.DESCRIPTION"] = ""
@@ -223,7 +230,8 @@ VALUES(@id,@date,@time,@operation,@account,@accountDisplay,@product,@basket,@gro
                 WorkflowStatus = DraftLinkedWorkflowStatus, InvoiceUid = invoice.Uid, Payload = payload
             };
             WriteEvent(connection, transaction, row, "WEIGH_INVOICE_AUTO_CREATE",
-                "ایجاد ردیف باسکول برای قلم خرید در فاکتور " + (invoice.InvoiceNumber ?? ""), hash, now);
+                "ایجاد ردیف باسکول برای قلم خرید در فاکتور " + (invoice.InvoiceNumber ?? "") +
+                    " [InvoiceUid=" + invoice.Uid + "]", hash, now);
             return row;
         }
 
@@ -283,6 +291,9 @@ VALUES(@id,@date,@time,@operation,@account,@accountDisplay,@product,@basket,@gro
                 storedPayloadGrossWeight != line.GrossWeight || basketTypeChanged;
             bool invoiceIssued = IsIssued(invoice.Status);
             bool statusChanged = invoiceIssued && row.WorkflowStatus != InvoicedWorkflowStatus;
+            bool newlyLinked = !linkedToThisInvoice;
+            if (newlyLinked || string.IsNullOrWhiteSpace(line.WeighbridgeEventDateFA))
+                line.WeighbridgeEventDateFA = row.EventDate ?? "";
 
             if (row.WorkflowStatus == InvoicedWorkflowStatus)
             {
@@ -292,7 +303,6 @@ VALUES(@id,@date,@time,@operation,@account,@accountDisplay,@product,@basket,@gro
                     throw new InvalidOperationException("ردیف باسکول فاکتورشده فقط در مرحلهٔ اصلاح سند قابل تغییر است؛ تغییری ذخیره نشد.");
                 return;
             }
-            bool newlyLinked = !linkedToThisInvoice;
             if (row.WorkflowStatus == DraftLinkedWorkflowStatus && !linkedToThisInvoice)
                 throw new InvalidOperationException("ردیف پیوندخوردهٔ پیش‌نویس ابتدا باید از همان فاکتور جدا شود.");
             if (!newlyLinked && !payloadChanged && !statusChanged) return;
@@ -349,6 +359,7 @@ WHERE RecordID=@id AND PayloadHash=@beforeHash AND WorkflowStatus=@oldStatus
                     : payloadChanged
                         ? "ویرایش ردیف پیوندخوردهٔ باسکول از فاکتور " + invoice.InvoiceNumber
                         : "پیوند ردیف باسکول به پیش‌نویس فاکتور " + invoice.InvoiceNumber;
+                description += " [InvoiceUid=" + invoice.Uid + "]";
                 WriteEvent(connection, transaction, row, eventType, description, afterHash, now);
             }
             line.WeighbridgePayloadHashSnapshot = afterHash;
@@ -381,7 +392,8 @@ WHERE RecordID=@id AND InvoiceUid=@invoiceUid AND PayloadHash=@hash AND Workflow
                     throw new InvalidOperationException("ردیف باسکول هم‌زمان تغییر کرده است؛ لغو پیوند انجام نشد.");
             }
             WriteEvent(connection, transaction, row, "WEIGH_INVOICE_UNLINK",
-                "لغو پیوند ردیف باسکول از پیش‌نویس فاکتور " + invoice.InvoiceNumber,
+                "لغو پیوند ردیف باسکول از پیش‌نویس فاکتور " + invoice.InvoiceNumber +
+                    " [InvoiceUid=" + invoice.Uid + "]",
                 row.PayloadHash, now);
         }
 

@@ -149,6 +149,7 @@ BEGIN SELECT RAISE(ABORT,'synthetic bank-ledger rollback fixture'); END";
             SalesInvoiceNetAmountUpgrade.Migrate();
             WeighbridgeInvoiceLinkUpgrade.Migrate();
             ContactBookUpgrade.Migrate();
+            VehicleDriverHistoryUpgrade.Migrate();
             Assert(SchemaVersion() == Database.CurrentSchemaVersion, "The isolated bank smoke database did not reach the current schema.");
         }
 

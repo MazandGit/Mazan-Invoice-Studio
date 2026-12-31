@@ -96,6 +96,8 @@ namespace MazandashtInvoiceStudio.Services
             var columns=new List<Column> {
                 new Column {Title="ردیف",Style=-1,Width=42,Value=l=>l.RowNumber.ToString(CultureInfo.InvariantCulture)},
                 new Column {Title="شرح کالا / نوع بار",Style=0,Width=180,Value=l=>string.IsNullOrWhiteSpace(l.BasketName)?l.ProductName:(l.ProductName??"")+" · نوع سبد: "+l.BasketName} };
+            if(i.Lines.Any(line=>!string.IsNullOrWhiteSpace(line.WeighbridgeEventDateFA)))
+                columns.Add(new Column {Title="تاریخ باسکول",Style=11,Width=58,Value=l=>string.IsNullOrWhiteSpace(l.WeighbridgeEventDateFA)?"—":l.WeighbridgeEventDateLabel});
             if(Flag("PrintShowBasketCount"))columns.Add(new Column {Title="تعداد سبد",Style=2,Width=65,Value=l=>Money(i,l.BasketCount)});
             if(Flag("PrintShowGrossWeight"))columns.Add(new Column {Title="وزن باسکول",Style=3,Width=90,Value=l=>ExactWeight(l.GrossWeight)});
             columns.Add(new Column {Title="وزن خالص",Style=6,Width=90,Value=l=>ExactWeight(l.BillableNetWeight)});
@@ -103,7 +105,7 @@ namespace MazandashtInvoiceStudio.Services
             if(Flag("PrintShowAmount"))columns.Add(new Column {Title="مبلغ ردیف",Style=8,Width=110,Value=l=>Money(i,l.Amount)});
             string paperWidths=Database.GetSetting(PrintColumnLayout.SettingKey(paperName),"");
             var widths=PrintColumnLayout.Parse(paperWidths,PrintColumnLayout.DefaultWidths(paperName));
-            foreach(var c in columns)if(c.Style<10)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
+            foreach(var c in columns)if(c.Style!=-1)c.Width=widths[PrintColumnLayout.PaperIndex(c.Style)];
             // Resolve each column's persisted font, size and color once per document, not once per printed cell.
             var columnStyles=columns.ToDictionary(c=>c.Style,c=>BuildColumnStyle(i,c.Style,a5,mono,printFontSize));
             var items=Table(columns.Select(c=>usable*c.Width/columns.Sum(x=>x.Width)).ToArray());items.Margin=new Thickness(0,8,0,0);var ih=new TableRow();items.RowGroups[0].Rows.Add(ih);

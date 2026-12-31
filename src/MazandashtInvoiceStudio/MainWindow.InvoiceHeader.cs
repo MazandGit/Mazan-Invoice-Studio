@@ -38,6 +38,9 @@ namespace MazandashtInvoiceStudio
             PanelDiscountLabel.Text = invoice.Options.DiscountMode == "percent" ? "تخفیف ٪" : "تخفیف مبلغی";
             bool purchase = invoice.Options.Kind == "purchase";
             bool settlementSale = !purchase && invoice.Options.SaleMode == "settlement";
+            if (InvoiceVehicleDriverPanel != null)
+                InvoiceVehicleDriverPanel.Visibility = purchase ? Visibility.Collapsed : Visibility.Visible;
+            if (purchase) ClearInvoiceVehicleDriverFields();
             InvoiceKindTabs.SelectedIndex = purchase ? 1 : 0;
             SaleModeChoice.SelectedIndex = invoice.Options.SaleMode == "consignment" ? 1 :
                 invoice.Options.SaleMode == "settlement" ? 2 : 0;
@@ -76,7 +79,7 @@ namespace MazandashtInvoiceStudio
 
             if (InvoiceWeighbridgeTitle != null)
                 InvoiceWeighbridgeTitle.Text = purchase
-                    ? "دفتر باسکول خرید · ردیف ورودی به قلم خرید متصل می‌شود؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود."
+                    ? "دفتر باسکول خرید · ردیف ورودی به قلم خرید متصل می‌شود؛ پلاک و راننده برای هر ردیف جداگانه و اختیاری ثبت می‌شوند و در سربرگ فاکتور خرید ذخیره نمی‌شوند."
                     : settlementSale
                         ? "دفتر باسکول فروش · ردیف می‌تواند برای ثبت وزن/سبد به قلم پیوند بخورد؛ نتیجهٔ تحلیل صافی فقط گزارش است و مبلغ یا صدور فاکتور را تعیین نمی‌کند."
                         : "دفتر باسکول فروش · ردیف خروجی به قلم فروش متصل می‌شود؛ وضعیت فاکتورشده پس از صدور ثبت می‌شود.";
@@ -85,6 +88,19 @@ namespace MazandashtInvoiceStudio
             if (SaleSettlementPanel != null) SaleSettlementPanel.Visibility = settlementSale ? Visibility.Visible : Visibility.Collapsed;
             if (SaleWithSettlementButton != null) SaleWithSettlementButton.Visibility = purchase ? Visibility.Collapsed : Visibility.Visible;
             SyncSaleSettlementFieldsFromInvoice();
+        }
+
+        private void ClearInvoiceVehicleDriverFields()
+        {
+            if (invoice?.Options == null) return;
+            invoice.Options.VehiclePlate = "";
+            invoice.Options.DriverName = "";
+            invoice.Options.DriverPhone = "";
+            autoFilledDriverPlate = "";
+            driverContactEdited = false;
+            if (InvoiceVehiclePlateControl != null && InvoiceVehiclePlateControl.Plate.Length > 0)
+                InvoiceVehiclePlateControl.Plate = "";
+            SetDriverContactFields("", "");
         }
 
         private decimal CalculatedSettlementCommissionAmount()

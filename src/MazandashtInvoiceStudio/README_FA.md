@@ -10,7 +10,7 @@
 - ماشین‌حساب: WPF/`net48` مستقل در `../MazandashtCalculator`؛ پروژهٔ اصلی آن را در خروجی کنار برنامه کپی می‌کند. تاریخچه و فرمول‌های ماندگار آن در sidecar کاربرمحور `CalculatorData.db` و پشتیبان‌های جدا ذخیره می‌شوند، نه در `invoices.db`؛ متغیرها فقط در حافظهٔ نشست جاری‌اند.
 - ذخیره‌سازی: SQLite از طریق `System.Data.SQLite.Core`؛ آرشیو XLSX از طریق ClosedXML.
 - آزمون‌های Core و Import روی `net8.0` اجرا می‌شوند.
-- schema فعلی در کد `19` است. migrationهای بعدی باید افزایشی، قابل retry، دارای کنترل نسخه و همراه پشتیبان قبل از تغییر داده باشند؛ Grade به‌عنوان snapshot مستقل ثبت می‌شود و مقدار تاریخیِ ناموجود حدس زده نمی‌شود.
+- schema جاری در کد `27` است (`Database.CurrentSchemaVersion` ← `InvoiceLineEventDateUpgrade.Version`). `SalesProductReportUpgrade` نسخهٔ migration `19` است، نه schema فعلی؛ زنجیرهٔ بعدی v22 تا v27 در [فرهنگ داده و تنظیمات](../../docs/DATA_AND_SETTINGS_FA.md) مستند شده است. migrationهای افزایشی باید کنترل نسخه، پشتیبان، حفظ داده و رفتار retry/rollback روشن داشته باشند؛ Grade تاریخیِ ناموجود حدس زده نمی‌شود.
 
 ## قراردادهای غیرقابل‌تغییر
 

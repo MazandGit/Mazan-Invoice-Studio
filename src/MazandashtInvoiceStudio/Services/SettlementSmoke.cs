@@ -95,6 +95,7 @@ DROP TABLE IF EXISTS RegisterColumns;
 DROP INDEX IF EXISTS IX_ContactDirectory_Name;
 DROP INDEX IF EXISTS IX_ContactDirectory_Phone;
 DROP TABLE IF EXISTS ContactDirectory;
+DROP TABLE IF EXISTS VehicleDriverHistory;
 DROP TABLE IF EXISTS VehicleDrivers;
 DELETE FROM SchemaMigrations WHERE Version>=7;";
                     q.ExecuteNonQuery();

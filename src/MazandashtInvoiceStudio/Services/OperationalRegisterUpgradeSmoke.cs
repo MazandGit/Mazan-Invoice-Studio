@@ -21,8 +21,8 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", fixture);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
                 Database.Initialize();
-                Assert(Database.CurrentSchemaVersion == ContactBookUpgrade.Version,
-                    "The isolated database did not reach the latest schema version after the v25 contact-directory and driver-memory upgrade.");
+                Assert(Database.CurrentSchemaVersion == InvoiceLineEventDateUpgrade.Version,
+                    "The isolated database did not reach v27 after the v25 contact-directory, v26 driver-history and v27 event-date snapshot upgrades.");
 
                 using (var connection = Database.Open())
                 using (var command = connection.CreateCommand())

@@ -46,11 +46,21 @@ namespace MazandashtInvoiceStudio.Models
                 weighbridgeRecordId = value ?? "";
                 Changed();
                 Changed(nameof(WeighbridgeLinkDisplay));
+                if (string.IsNullOrWhiteSpace(weighbridgeRecordId) && !string.IsNullOrWhiteSpace(weighbridgeEventDateFA))
+                    WeighbridgeEventDateFA = "";
             }
         }
         public string WeighbridgeLinkDisplay => string.IsNullOrWhiteSpace(WeighbridgeRecordId) ? "" : "پیوند به دفتر باسکول";
         public string WeighbridgePayloadHashSnapshot { get; set; }
         public string WeighbridgeInvoiceUidSnapshot { get; set; }
+        private string weighbridgeEventDateFA = "";
+        public string WeighbridgeEventDateFA
+        {
+            get => weighbridgeEventDateFA;
+            set { weighbridgeEventDateFA = (value ?? "").Trim(); Changed(); Changed(nameof(WeighbridgeEventDateLabel)); }
+        }
+        public string WeighbridgeEventDateLabel => string.IsNullOrWhiteSpace(WeighbridgeEventDateFA)
+            ? "—" : PersianText.Digits(WeighbridgeEventDateFA);
         private bool calculateDecimals=true;
         private string productName = "";
         private string basketName = "";

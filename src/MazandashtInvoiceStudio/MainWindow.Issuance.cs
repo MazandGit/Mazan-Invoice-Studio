@@ -34,12 +34,16 @@ namespace MazandashtInvoiceStudio
             bool hasLinkedWeighbridgeLine = invoice.Lines != null &&
                 invoice.Lines.Any(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId));
             bool canIssue = isDraft && canEdit && UserSecurityService.HasPermission(AppPermission.IssueInvoices);
+            bool canReturnToDraft = !isDraft && string.Equals(invoice.Status, "صادرشده", StringComparison.Ordinal) &&
+                UserSecurityService.HasPermission(AppPermission.EditInvoices) &&
+                UserSecurityService.HasPermission(AppPermission.EditIssuedInvoices);
             if (!canEdit && InvoiceControls?.Visibility == Visibility.Visible)
                 CloseInvoiceTools_Click(this, new RoutedEventArgs());
 
             InvoiceToolsToggleButton.IsEnabled = canEdit;
             InvoiceToolsMenuItem.IsEnabled = canEdit;
             InvoiceVehiclePlateControl.IsReadOnly = !canEdit;
+            if (InvoiceVehicleDriverPanel != null) InvoiceVehicleDriverPanel.IsEnabled = canEdit && invoice.Options.Kind == "sale";
             InvoiceDestinationCityBox.IsReadOnly = !canEdit;
             OpenInvoiceDataPickerButton.IsEnabled = canEdit && isDraft;
             QuickInvoiceWeighbridgeRowButton.IsEnabled = canEditWeighbridge;
@@ -55,6 +59,8 @@ namespace MazandashtInvoiceStudio
             SaveInvoiceMenuItem.IsEnabled = canEdit;
             DeleteInvoiceButton.IsEnabled = isDraft && canEdit && UserSecurityService.HasPermission(AppPermission.DeleteDrafts);
             DeleteInvoiceMenuItem.IsEnabled = DeleteInvoiceButton.IsEnabled;
+            ReturnInvoiceToDraftButton.IsEnabled = canReturnToDraft;
+            ReturnInvoiceToDraftMenuItem.IsEnabled = canReturnToDraft;
             IssueInvoiceMenuItem.IsEnabled = canIssue;
             AddInvoiceLineMenuItem.IsEnabled = canEdit;
             AddInvoicePaymentMenuItem.IsEnabled = canEdit && canManagePayments;

@@ -132,8 +132,8 @@ INSERT INTO Employees(Id,EmployeeCode,FirstName,LastName,IsActive) VALUES(1,'EMP
         {
             Assert(BusinessOperationsUpgrade.Version == 20 && OperationalRegisterUpgrade.Version == 21 &&
                 SalesInvoiceNetAmountUpgrade.Version == 23 && WeighbridgeInvoiceLinkUpgrade.Version == 24 &&
-                Database.CurrentSchemaVersion == ContactBookUpgrade.Version,
-                "The application schema-version chain does not retain v20/v21/v23/v24 and the current v25 contact-directory upgrade.");
+                Database.CurrentSchemaVersion == InvoiceLineEventDateUpgrade.Version,
+                "The application schema-version chain does not retain v20/v21/v23/v24/v25/v26 and the current v27 invoice-line event-date snapshot upgrade.");
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {

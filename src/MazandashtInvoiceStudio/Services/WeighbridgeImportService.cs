@@ -20,7 +20,7 @@ namespace MazandashtInvoiceStudio.Services
     public static class WeighbridgeImportService
     {
         private const string InitialWorkflowStatus = "محاسبه نشده";
-        private const string ExtraFieldPrefix = "EXTRA:";
+        internal const string ExtraFieldPrefix = "EXTRA:";
 
         [DataContract]
         private sealed class PayloadField
@@ -194,8 +194,6 @@ namespace MazandashtInvoiceStudio.Services
             recordId = null;
             if (entry == null) throw new ArgumentNullException(nameof(entry));
             ValidateAmountPolicy(entry.OperationDisplay, entry.Amount);
-            if (WeighbridgeColumnCatalog.IsCargoOperation(entry.OperationDisplay) && string.IsNullOrWhiteSpace(entry.VehiclePlate))
-                throw new InvalidOperationException("برای عملیات خرید و فروش، شماره پلاک ایرانی الزامی است.");
             var values = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["WEIGH.EVENT_DATE"] = entry.EventDateFA ?? "",
@@ -212,6 +210,8 @@ namespace MazandashtInvoiceStudio.Services
                 ["WEIGH.GROSS_WEIGHT_KG"] = entry.GrossWeight ?? "",
                 ["WEIGH.AMOUNT_IRR"] = entry.Amount ?? "",
                 ["WEIGH.VEHICLE_PLATE"] = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(entry.VehiclePlate),
+                ["WEIGH.DRIVER_NAME"] = (entry.DriverName ?? "").Trim(),
+                ["WEIGH.DRIVER_PHONE"] = (entry.DriverPhone ?? "").Trim(),
                 ["WEIGH.DESTINATION_CITY"] = (entry.DestinationCity ?? "").Trim(),
                 ["WEIGH.TRANSPORT_COST_IRR"] = entry.TransportCost ?? "",
                 ["WEIGH.DESCRIPTION"] = entry.Description ?? ""
@@ -377,6 +377,11 @@ namespace MazandashtInvoiceStudio.Services
 
                     InsertEvent(connection, transaction, operation, eventType, actor, committedAt,
                         operation.ExpectedPayloadHash, afterHash, warning);
+                    if (operation.Action != WeighbridgeImportAction.Reject)
+                        VehicleDriverService.Save(connection, transaction,
+                            Value(operation.Payload, "WEIGH.VEHICLE_PLATE"),
+                            Value(operation.Payload, "WEIGH.DRIVER_NAME"),
+                            Value(operation.Payload, "WEIGH.DRIVER_PHONE"));
                 }
 
                 transaction.Commit();

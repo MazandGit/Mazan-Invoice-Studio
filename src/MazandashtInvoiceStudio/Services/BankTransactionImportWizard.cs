@@ -21,6 +21,7 @@ namespace MazandashtInvoiceStudio.Services
         public string Result { get; set; } = "";
         public bool AlreadyImported { get; set; }
         public bool HasConflict { get; set; }
+        public string IdentityReviewWarning { get; set; } = "";
     }
 
     public sealed class BankTransactionImportPlan
@@ -29,6 +30,9 @@ namespace MazandashtInvoiceStudio.Services
         public string SourceSheet { get; set; } = "";
         public int HeaderRowNumber { get; set; }
         public string Currency { get; set; } = "";
+        public int SkippedTemplateRows { get; set; }
+        public int DuplicateExternalIdRows { get; set; }
+        public int DuplicateExternalIdGroups { get; set; }
         public List<BankTransactionImportRecord> Rows { get; } = new List<BankTransactionImportRecord>();
         public DataTable Preview { get; } = CreatePreviewTable();
         public bool HasErrors { get; set; }
@@ -200,10 +204,16 @@ namespace MazandashtInvoiceStudio.Services
                 HeaderRowNumber = headerRowNumber,
                 Currency = selectedCurrency
             };
+            bool bankStatementLayout = IsBankStatementLayout(source);
 
             for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
             {
                 DataRow sourceRow = source.Rows[rowIndex];
+                if (bankStatementLayout && !HasBankStatementTransactionEvidence(sourceRow, selectedMapping))
+                {
+                    plan.SkippedTemplateRows++;
+                    continue;
+                }
                 int sourceRowNumber = sourceRowNumbers != null && rowIndex < sourceRowNumbers.Length
                     ? sourceRowNumbers[rowIndex]
                     : headerRowNumber + rowIndex + 1;
@@ -211,6 +221,9 @@ namespace MazandashtInvoiceStudio.Services
                 var descriptionParts = new List<string>();
                 string rawDescription = MappedValue(sourceRow, selectedMapping, DescriptionKey);
                 if (!string.IsNullOrWhiteSpace(rawDescription)) descriptionParts.Add(rawDescription.Trim());
+                string rawConfirmation = MappedValue(sourceRow, selectedMapping, ConfirmationStateKey);
+                string externalId = MappedValue(sourceRow, selectedMapping, ExternalIdKey);
+                if (string.IsNullOrWhiteSpace(externalId)) externalId = ExtractSmsKey(sourceRow);
 
                 var transaction = new BankTransaction
                 {
@@ -228,8 +241,8 @@ namespace MazandashtInvoiceStudio.Services
                     GroupName = MappedValue(sourceRow, selectedMapping, GroupKey),
                     SubgroupName = MappedValue(sourceRow, selectedMapping, SubgroupKey),
                     Reference = MappedValue(sourceRow, selectedMapping, ReferenceKey),
-                    ExternalTransactionId = MappedValue(sourceRow, selectedMapping, ExternalIdKey),
-                    ConfirmationState = NormalizeConfirmation(MappedValue(sourceRow, selectedMapping, ConfirmationStateKey))
+                    ExternalTransactionId = externalId,
+                    ConfirmationState = NormalizeConfirmation(rawConfirmation)
                 };
 
                 string rawCurrency = MappedValue(sourceRow, selectedMapping, CurrencyKey);
@@ -295,7 +308,8 @@ namespace MazandashtInvoiceStudio.Services
 
                 if (!string.IsNullOrWhiteSpace(rawDirection) && explicitDirection.Length == 0)
                     AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, DirectDirectionKey), rawDirection, "جهت");
-                string rawConfirmation = MappedValue(sourceRow, selectedMapping, ConfirmationStateKey);
+                if (!string.IsNullOrWhiteSpace(rawConfirmation))
+                    descriptionParts.Add("وضعیت تأیید مبدأ: " + rawConfirmation.Trim());
                 if (!string.IsNullOrWhiteSpace(rawConfirmation) && string.IsNullOrWhiteSpace(transaction.ConfirmationState))
                     AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, ConfirmationStateKey), rawConfirmation, "وضعیت تأیید");
 
@@ -364,7 +378,54 @@ namespace MazandashtInvoiceStudio.Services
                         transaction.CompletionLabel,
                         record.Result);
             }
+            ReconcileDuplicateExternalIds(plan);
             return plan;
+        }
+
+        internal static void ReconcileDuplicateExternalIds(BankTransactionImportPlan plan)
+        {
+            if (plan == null) throw new ArgumentNullException(nameof(plan));
+            plan.DuplicateExternalIdRows = 0;
+            plan.DuplicateExternalIdGroups = 0;
+            var rowIndexes = new Dictionary<BankTransactionImportRecord, int>();
+            for (int index = 0; index < plan.Rows.Count; index++)
+            {
+                BankTransactionImportRecord record = plan.Rows[index];
+                rowIndexes[record] = index;
+                record.IdentityReviewWarning = "";
+                if (index < plan.Preview.Rows.Count)
+                    plan.Preview.Rows[index]["هشدار واردسازی"] = record.Transaction?.ImportWarnings ?? "";
+            }
+
+            var duplicateIdentities = plan.Rows
+                .Where(record => record.Transaction != null && !string.IsNullOrWhiteSpace(record.Transaction.ExternalTransactionId))
+                .GroupBy(record => Pack(new[] { record.Transaction.Bank, record.Transaction.ExternalTransactionId }), StringComparer.Ordinal)
+                .Where(group => group.Count() > 1);
+
+            foreach (var group in duplicateIdentities)
+            {
+                plan.DuplicateExternalIdGroups++;
+                plan.DuplicateExternalIdRows += group.Count();
+                bool keepLegacyExternalKey = true;
+                foreach (BankTransactionImportRecord record in group)
+                {
+                    // Keep the first row on the pre-existing bank+external-id key for backward
+                    // compatibility; later same-id rows receive stable physical-row identities.
+                    record.SourceKey = keepLegacyExternalKey
+                        ? CreateSourceKey(record.Transaction)
+                        : CreateRowSourceKey(record.Transaction);
+                    record.Transaction.SourceKey = record.SourceKey;
+                    record.IdentityReviewWarning = "شناسهٔ بیرونی در چند ردیف مبدأ تکرار شده است؛ ردیف‌ها جدا نگه داشته شده‌اند و بازبینی لازم است.";
+                    int previewIndex = rowIndexes[record];
+                    if (previewIndex < plan.Preview.Rows.Count)
+                    {
+                        string warnings = string.Join("؛ ", new[] { record.Transaction.ImportWarnings, record.IdentityReviewWarning }
+                            .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.Ordinal));
+                        plan.Preview.Rows[previewIndex]["هشدار واردسازی"] = warnings;
+                    }
+                    keepLegacyExternalKey = false;
+                }
+            }
         }
 
         internal static void RefreshPreview(BankTransactionImportPlan plan, int index)
@@ -417,6 +478,53 @@ namespace MazandashtInvoiceStudio.Services
                     WeighbridgeColumnCatalog.NormalizeHeader(alias), StringComparison.Ordinal))) return definition;
             }
             return null;
+        }
+
+        private static bool IsBankStatementLayout(DataTable source)
+        {
+            var targets = new HashSet<string>(source.Columns.Cast<DataColumn>()
+                .Select(column => Match(column.ColumnName)?.Key)
+                .Where(key => !string.IsNullOrWhiteSpace(key)), StringComparer.Ordinal);
+            return targets.Contains(ConfirmationStateKey) && targets.Contains(SourceRowKey) &&
+                targets.Contains(BankKey) && targets.Contains(OperationKey) &&
+                targets.Contains(DepositKey) && targets.Contains(WithdrawalKey) && targets.Contains(BalanceKey);
+        }
+
+        private static bool HasBankStatementTransactionEvidence(DataRow row, IDictionary<string, string> mapping)
+        {
+            string[] evidenceTargets =
+            {
+                DateKey, TimeKey, OperationKey, AccountCodeKey, AccountNameKey, GroupKey, SubgroupKey,
+                DepositKey, WithdrawalKey, DirectAmountKey, DirectDirectionKey, ReferenceKey, ExternalIdKey, DescriptionKey
+            };
+            foreach (string target in evidenceTargets)
+                if (!string.IsNullOrWhiteSpace(MappedValue(row, mapping, target))) return true;
+
+            // These raw source inputs can identify a genuine but incomplete event. Deliberately do not
+            // count template defaults or formula-only helper/status/code columns as transaction evidence.
+            string[] sourceEvidenceHeaders =
+            {
+                "تاریخ ورودی", "ساعت ورودی", "اطلاعات منبع", "نوع تراکنش منبع", "کارمزد"
+            };
+            var normalizedEvidenceHeaders = new HashSet<string>(sourceEvidenceHeaders
+                .Select(WeighbridgeColumnCatalog.NormalizeHeader), StringComparer.Ordinal);
+            foreach (DataColumn column in row.Table.Columns)
+            {
+                if (normalizedEvidenceHeaders.Contains(WeighbridgeColumnCatalog.NormalizeHeader(column.ColumnName)) &&
+                    !string.IsNullOrWhiteSpace(Text(row[column]))) return true;
+            }
+            return false;
+        }
+
+        private static string ExtractSmsKey(DataRow row)
+        {
+            DataColumn sourceInfo = row.Table.Columns.Cast<DataColumn>().FirstOrDefault(column =>
+                WeighbridgeColumnCatalog.NormalizeHeader(column.ColumnName) ==
+                WeighbridgeColumnCatalog.NormalizeHeader("اطلاعات منبع"));
+            if (sourceInfo == null) return "";
+            Match match = Regex.Match(Text(row[sourceInfo]),
+                @"(?i)SMSKEY\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9._-]*)");
+            return match.Success ? match.Groups[1].Value.Trim() : "";
         }
 
         private static string HeaderFor(IDictionary<string, string> mapping, string target)
@@ -650,7 +758,8 @@ namespace MazandashtInvoiceStudio.Services
         {
             string value = NormalizeValue(raw);
             if (new[] { "confirmed", "تاییدشده", "تایید", "وصولشده", "تاییدشد" }.Contains(value)) return "confirmed";
-            if (new[] { "pending", "درانتظار", "درانتظارتایید", "معلق" }.Contains(value)) return "pending";
+            if (new[] { "pending", "درانتظار", "درانتظارتایید", "معلق", "تاییدنشده", "جدیدبانکی", "نیازمندبررسی", "مغایرتبانکی" }.Contains(value) ||
+                value.StartsWith("تاییدنشد", StringComparison.Ordinal)) return "pending";
             return "";
         }
 
@@ -679,11 +788,15 @@ namespace MazandashtInvoiceStudio.Services
 
         private static string CreateSourceKey(BankTransaction transaction)
         {
-            string identity = !string.IsNullOrWhiteSpace(transaction.ExternalTransactionId)
-                ? Pack(new[] { "external", transaction.Bank, transaction.ExternalTransactionId })
-                : Pack(new[] { "row", transaction.SourceFileName, transaction.SourceSheet,
-                    transaction.SourceRowNumber.ToString(CultureInfo.InvariantCulture) });
-            return Hash(identity);
+            if (!string.IsNullOrWhiteSpace(transaction.ExternalTransactionId))
+                return Hash(Pack(new[] { "external", transaction.Bank, transaction.ExternalTransactionId }));
+            return CreateRowSourceKey(transaction);
+        }
+
+        private static string CreateRowSourceKey(BankTransaction transaction)
+        {
+            return Hash(Pack(new[] { "row", transaction.SourceFileName, transaction.SourceSheet,
+                transaction.SourceRowNumber.ToString(CultureInfo.InvariantCulture) }));
         }
 
         private static void SetAmount(BankTransaction transaction, string direction, decimal amount, string exact)

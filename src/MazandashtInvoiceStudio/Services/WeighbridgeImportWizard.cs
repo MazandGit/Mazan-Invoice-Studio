@@ -445,6 +445,12 @@ namespace MazandashtInvoiceStudio.Services
             }
             if (definition.Key == "WEIGH.OPERATION_DISPLAY") return NormalizeOperation(value);
             if (definition.Key == "WEIGH.VEHICLE_PLATE") return WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(value);
+            if (definition.Key == "WEIGH.DRIVER_NAME")
+            {
+                if (value.Length > 200) throw new FormatException("نام راننده حداکثر ۲۰۰ نویسه باشد.");
+                return value;
+            }
+            if (definition.Key == "WEIGH.DRIVER_PHONE") return NormalizeDriverPhone(value);
 
             if (definition.DataType == "Decimal" || definition.DataType == "Currency" || definition.DataType == "Integer")
             {
@@ -458,6 +464,17 @@ namespace MazandashtInvoiceStudio.Services
                 return number.ToString("0.############################", CultureInfo.InvariantCulture);
             }
             return value;
+        }
+
+        internal static string NormalizeDriverPhone(string value)
+        {
+            string phone = AsciiDigits((value ?? "").Trim()).Replace(" ", "").Replace("-", "");
+            if (phone.Length == 0) return "";
+            if (phone.StartsWith("+98", StringComparison.Ordinal)) phone = "0" + phone.Substring(3);
+            else if (phone.StartsWith("0098", StringComparison.Ordinal)) phone = "0" + phone.Substring(4);
+            if (phone.Length != 11 || !phone.StartsWith("09", StringComparison.Ordinal) || phone.Any(ch => ch < '0' || ch > '9'))
+                throw new FormatException("موبایل راننده باید خالی باشد یا شمارهٔ ۱۱ رقمی با ۰۹ باشد.");
+            return phone;
         }
 
         private static string NormalizeOperation(string value)

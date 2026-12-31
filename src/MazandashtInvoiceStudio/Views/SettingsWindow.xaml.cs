@@ -28,7 +28,7 @@ namespace MazandashtInvoiceStudio
         {
             InitializeComponent();
             NumericSpinner.ConfigureVector(ColumnWidthsBox, 1m, 12m, 400m);
-            ColumnWidthsBox.ToolTip = "برای ویرایش هر عرض، نشانگر را داخل عدد بگذارید و از فلش‌های بالا/پایین یا کلیدهای ↑/↓ استفاده کنید؛ هر یک از ۷ عدد مستقل می‌ماند.";
+            ColumnWidthsBox.ToolTip = "برای ویرایش هر عرض، نشانگر را داخل عدد بگذارید و از فلش‌های بالا/پایین یا کلیدهای ↑/↓ استفاده کنید؛ هر یک از ۸ عدد مستقل می‌ماند.";
             RegisterOperationBookCombo.SelectedIndex = 0;
             SaleTitleBox.Text=Database.GetSetting("SalePrintTitle","فاکتور فروش");
             PurchaseTitleBox.Text=Database.GetSetting("PurchasePrintTitle","فاکتور خرید");
@@ -167,8 +167,14 @@ namespace MazandashtInvoiceStudio
                 SectionGap = PaperSetting("PrintSectionGapMm", paper, "2"),
                 SignatureGap = PaperSetting("PrintSignatureGapMm", paper, "12"),
                 FitOnePage = PaperSetting("PrintFitOnePage", paper, "False"),
-                ColumnWidths = string.IsNullOrWhiteSpace(configuredWidths) ? PrintColumnLayout.DefaultWidthsText(paper) : configuredWidths
+                ColumnWidths = NormalizeColumnWidthsForPaper(configuredWidths, paper)
             };
+        }
+
+        private static string NormalizeColumnWidthsForPaper(string configuredWidths, string paper)
+        {
+            double[] values = PrintColumnLayout.Parse(configuredWidths, PrintColumnLayout.DefaultWidths(paper));
+            return string.Join(",", values.Select(value => value.ToString("0.##", CultureInfo.InvariantCulture)));
         }
 
         private PrintPaperProfile CapturePaperProfile()
@@ -211,7 +217,7 @@ namespace MazandashtInvoiceStudio
                 return;
             }
             string configured = Database.GetSetting(PrintColumnLayout.SettingKey(paper), "");
-            ColumnWidthsBox.Text = string.IsNullOrWhiteSpace(configured) ? PrintColumnLayout.DefaultWidthsText(paper) : configured;
+            ColumnWidthsBox.Text = NormalizeColumnWidthsForPaper(configured, paper);
         }
 
         private void PaperCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -282,12 +288,12 @@ namespace MazandashtInvoiceStudio
             normalized = "";
             error = "";
             string[] parts = (text ?? "").Split(',');
-            if (parts.Length != 7)
+            if (parts.Length != 8)
             {
-                error = "باید دقیقاً ۷ عرض ستون وارد شود؛ مثال: 34,180,58,70,75,72,88";
+                error = "باید دقیقاً ۸ عرض ستون وارد شود؛ مثال: 34,180,58,58,70,75,72,88";
                 return false;
             }
-            var values = new decimal[7];
+            var values = new decimal[8];
             for (int i = 0; i < parts.Length; i++)
             {
                 if (!LocalizedNumberParser.TryParseDecimal(parts[i], out values[i]) || values[i] < 12m || values[i] > 400m)
@@ -572,7 +578,7 @@ namespace MazandashtInvoiceStudio
                         SectionGap = index.ToString(CultureInfo.InvariantCulture),
                         SignatureGap = (5 + index).ToString(CultureInfo.InvariantCulture),
                         FitOnePage = (index % 2 != 0).ToString(CultureInfo.InvariantCulture),
-                        ColumnWidths = string.Join(",", Enumerable.Range(0, 7).Select(column => (12 + index + column).ToString(CultureInfo.InvariantCulture)))
+                        ColumnWidths = string.Join(",", Enumerable.Range(0, 8).Select(column => (12 + index + column).ToString(CultureInfo.InvariantCulture)))
                     };
                     printPaperProfileDrafts[paper] = independentProfiles[paper];
                 }

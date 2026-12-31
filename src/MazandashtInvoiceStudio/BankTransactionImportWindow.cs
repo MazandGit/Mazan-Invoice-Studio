@@ -196,7 +196,7 @@ namespace MazandashtInvoiceStudio
 
             var info = new TextBlock
             {
-                Text = "برای CSV/TSV/TXT، جداکننده و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ در Excel می‌توانید محاسبهٔ فرمول را روشن یا خاموش کنید. مقصدهای دفتر ثابت‌اند و نگاشت هر فیلد با فهرست کشویی انجام می‌شود؛ پیش‌نمایش خودکار به‌روز می‌شود. ماندهٔ صورت‌حساب فقط در «ماندهٔ مبدأ» می‌ماند؛ ماندهٔ محاسباتی را خود دفتر می‌سازد و وارد نمی‌کنیم. اعداد فارسی و قالب اروپایی خوانده می‌شوند؛ ستون‌های بدون نگاشت در شرح حفظ می‌شوند.",
+                Text = "برای CSV/TSV/TXT، جداکننده و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ در Excel می‌توانید محاسبهٔ فرمول را روشن یا خاموش کنید. مقصدهای دفتر ثابت‌اند و نگاشت هر فیلد با فهرست کشویی انجام می‌شود؛ پیش‌نمایش خودکار به‌روز می‌شود. در قالب شناخته‌شدهٔ صورت‌حساب بانکی، ردیف‌های بی‌نشانهٔ تراکنش کنار گذاشته می‌شوند و شمارشان نمایش داده می‌شود؛ وضعیت/ردیف نمایشی و خروجی کدهای کمکیِ فرمولی به‌تنهایی نشانه نیستند و ردیف ناقصِ دارای نشانه برای بازبینی می‌ماند. ماندهٔ صورت‌حساب فقط در «ماندهٔ مبدأ» می‌ماند؛ ماندهٔ محاسباتی را خود دفتر می‌سازد و وارد نمی‌کنیم. اعداد فارسی و قالب اروپایی خوانده می‌شوند؛ ستون‌های بدون نگاشت در شرح حفظ می‌شوند.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(65, 87, 78)),
                 Margin = new Thickness(3, 4, 3, 0)
@@ -604,6 +604,13 @@ namespace MazandashtInvoiceStudio
                     "؛ ناقص " + PersianText.Digits(incomplete.ToString(CultureInfo.InvariantCulture)) +
                     "؛ تکراری " + PersianText.Digits(plan.Rows.Count(row => row.AlreadyImported).ToString(CultureInfo.InvariantCulture)) +
                     "؛ تعارض مبدأ " + PersianText.Digits(plan.Rows.Count(row => row.HasConflict).ToString(CultureInfo.InvariantCulture)) +
+                    (plan.DuplicateExternalIdRows > 0
+                        ? "؛ شناسهٔ بیرونی تکراری " + PersianText.Digits(plan.DuplicateExternalIdRows.ToString(CultureInfo.InvariantCulture)) +
+                          " ردیف در " + PersianText.Digits(plan.DuplicateExternalIdGroups.ToString(CultureInfo.InvariantCulture)) + " گروه، برای بازبینی"
+                        : "") +
+                    (plan.SkippedTemplateRows > 0
+                        ? "؛ ردیف‌های قالبیِ فاقد نشانهٔ تراکنش نادیده‌گرفته‌شده " + PersianText.Digits(plan.SkippedTemplateRows.ToString(CultureInfo.InvariantCulture))
+                        : "") +
                     ". ردیف‌های تکراری بدون تغییر می‌مانند و تعارض‌ها جایگزین نمی‌شوند؛ پس از بازبینی، شیت را به صف بیفزایید." +
                     (plan.Rows.Count > ImportPreviewRows.MaximumDisplayedRows
                         ? " جدول، " + PersianText.Digits(ImportPreviewRows.MaximumDisplayedRows.ToString(CultureInfo.InvariantCulture)) +
@@ -646,7 +653,13 @@ namespace MazandashtInvoiceStudio
             batchGeneration++;
             batchPlan = null;
             stagedSheetLabels.Add(Path.GetFileName(filePath) + (sheet.Length == 0 ? "" : " / " + sheet) +
-                " · " + PersianText.Digits(staged.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " ردیف");
+                " · " + PersianText.Digits(staged.Rows.Count.ToString(CultureInfo.InvariantCulture)) + " ردیف" +
+                (staged.SkippedTemplateRows > 0
+                    ? " · قالب نادیده: " + PersianText.Digits(staged.SkippedTemplateRows.ToString(CultureInfo.InvariantCulture))
+                    : "") +
+                (staged.DuplicateExternalIdRows > 0
+                    ? " · شناسهٔ تکراری: " + PersianText.Digits(staged.DuplicateExternalIdRows.ToString(CultureInfo.InvariantCulture))
+                    : ""));
             plan = null;
             stageButton.IsEnabled = false;
             batchPreviewButton.IsEnabled = stagedPlans.Count > 0;
@@ -673,7 +686,8 @@ namespace MazandashtInvoiceStudio
                     {
                         SourceFileName = Path.GetFileName(filePath),
                         SourceSheet = string.Join("، ", staged.Select(item => item.SourceSheet)
-                            .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.Ordinal))
+                            .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.Ordinal)),
+                        SkippedTemplateRows = staged.Sum(item => item.SkippedTemplateRows)
                     };
                     foreach (BankTransactionImportPlan item in staged) result.Rows.AddRange(item.Rows);
                     foreach (BankTransactionImportPlan item in staged)
@@ -685,6 +699,7 @@ namespace MazandashtInvoiceStudio
                             result.Preview.ImportRow(row);
                         }
                     }
+                    BankTransactionImportWizard.ReconcileDuplicateExternalIds(result);
                     BankTransactionImportService.Analyze(result);
                     return result;
                 });
@@ -698,6 +713,13 @@ namespace MazandashtInvoiceStudio
                     PersianText.Digits(batchPlan.IncompleteRows.ToString(CultureInfo.InvariantCulture)) + "؛ تکراری " +
                     PersianText.Digits(batchPlan.Rows.Count(item => item.AlreadyImported).ToString(CultureInfo.InvariantCulture)) +
                     "؛ تعارض " + PersianText.Digits(batchPlan.Rows.Count(item => item.HasConflict).ToString(CultureInfo.InvariantCulture)) +
+                    (batchPlan.DuplicateExternalIdRows > 0
+                        ? "؛ شناسهٔ بیرونی تکراری " + PersianText.Digits(batchPlan.DuplicateExternalIdRows.ToString(CultureInfo.InvariantCulture)) +
+                          " ردیف در " + PersianText.Digits(batchPlan.DuplicateExternalIdGroups.ToString(CultureInfo.InvariantCulture)) + " گروه، برای بازبینی"
+                        : "") +
+                    (batchPlan.SkippedTemplateRows > 0
+                        ? "؛ ردیف‌های قالبیِ فاقد نشانهٔ تراکنش نادیده‌گرفته‌شده " + PersianText.Digits(batchPlan.SkippedTemplateRows.ToString(CultureInfo.InvariantCulture))
+                        : "") +
                     ". هر ردیف مستقل می‌ماند؛ تکرار شناسه بدون تغییر رد و تعارض‌ها جایگزین نمی‌شوند." +
                     (batchPlan.Rows.Count > ImportPreviewRows.MaximumDisplayedRows
                         ? " جدول، " + PersianText.Digits(ImportPreviewRows.MaximumDisplayedRows.ToString(CultureInfo.InvariantCulture)) +

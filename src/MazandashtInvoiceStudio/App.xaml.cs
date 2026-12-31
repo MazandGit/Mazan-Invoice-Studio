@@ -217,14 +217,48 @@ namespace MazandashtInvoiceStudio
                 Path.Combine(smokeDataDirectory, "ci-smoke-backup.db"));
             if (!IsInsideDirectory(backup, smokeDataDirectory))
                 throw new InvalidOperationException("The backup/restore smoke test escaped its isolated data directory.");
+
+            // Mutate the live database after taking the snapshot. Restore must replace the full database,
+            // not merge the backup into the changed state.
+            exactInvoice.Lines[0].Price = 0.2m;
+            Database.SaveInvoice(exactInvoice);
+            var postBackupInvoice = new Invoice
+            {
+                InvoiceNumber = Database.ReserveNextInvoiceNumber(DateTime.Today),
+                CustomerName = "Post-backup Restore Smoke Test",
+                CustomerCode = "CI-POST-BACKUP",
+                Status = "پیش‌نویس"
+            };
+            postBackupInvoice.Lines.Add(new InvoiceLine { ProductName = "Post-backup Product", GrossWeight = 1m, Price = 1m });
+            Database.SaveInvoice(postBackupInvoice);
+            string restoreBackupDirectory = DatabaseBackupService.BackupDirectory;
+            var existingRestoreSafetyCopies = new System.Collections.Generic.HashSet<string>(
+                Directory.Exists(restoreBackupDirectory)
+                    ? Directory.GetFiles(restoreBackupDirectory, "BeforeRestore-*.db")
+                    : Array.Empty<string>(),
+                StringComparer.OrdinalIgnoreCase);
+
             DatabaseBackupService.RestoreBackup(backup, true);
             loaded = Database.LoadInvoiceByUid(invoice.Uid);
             exactLoaded = Database.LoadInvoiceByUid(exactInvoice.Uid);
-            if (loaded == null || exactLoaded == null || exactLoaded.Lines[0].Amount != 0.02m)
-                throw new InvalidOperationException("SQLite backup/restore smoke test failed.");
-            string[] restoreSafetyCopies = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeRestore-*.db");
-            if (restoreSafetyCopies.Length == 0 || restoreSafetyCopies.Any(path => !IsInsideDirectory(path, smokeDataDirectory)))
-                throw new InvalidOperationException("Restore did not keep its safety copy inside the isolated test directory.");
+            if (loaded == null || exactLoaded == null || exactLoaded.Lines[0].Price != 0.1m ||
+                exactLoaded.Lines[0].Amount != 0.02m || Database.LoadInvoiceByUid(postBackupInvoice.Uid) != null)
+                throw new InvalidOperationException("SQLite backup/restore did not replace post-backup edits and rows with the isolated snapshot.");
+            string[] newRestoreSafetyCopies = Directory.GetFiles(restoreBackupDirectory, "BeforeRestore-*.db")
+                .Where(path => !existingRestoreSafetyCopies.Contains(path)).ToArray();
+            if (newRestoreSafetyCopies.Length != 1 || newRestoreSafetyCopies.Any(path => !IsInsideDirectory(path, smokeDataDirectory)))
+                throw new InvalidOperationException("Restore did not create exactly one safety copy inside the isolated test directory.");
+            using (var safetyCopy = new SQLiteConnection("Data Source=" + newRestoreSafetyCopies[0] + ";Version=3;Read Only=True;Pooling=False;"))
+            {
+                safetyCopy.Open();
+                using (var command = safetyCopy.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM Invoices WHERE Uid=@uid";
+                    command.Parameters.AddWithValue("@uid", postBackupInvoice.Uid);
+                    if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 1)
+                        throw new InvalidOperationException("Restore safety copy did not preserve the post-backup database state.");
+                }
+            }
 
             string isolatedExcelPath = ExcelArchive.EffectivePath;
             if (!IsInsideDirectory(isolatedExcelPath, smokeDataDirectory))
@@ -271,8 +305,8 @@ namespace MazandashtInvoiceStudio
             RunLegacyMigrationSmokeTest();
             foreach(var smoke in new Action[]
             {
-                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
-                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkUpgradeSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
+                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,VehicleDriverHistoryUpgradeSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
+                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,IssuedInvoiceReversalSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkUpgradeSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
                 BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
                 MiscellaneousPurchaseSmoke.Run,ChequeRegisterSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
                 SalesProductReportUpgradeSmoke.Run,SalesProductReportSmoke.Run

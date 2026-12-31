@@ -258,7 +258,8 @@ namespace MazandashtInvoiceStudio
                     throw new InvalidOperationException("Invoice messaging was hidden after issuance for a user who has invoice-view permission.");
                 if(!LinesGrid.IsReadOnly || ProductCombo.IsEnabled || SaveDraftButton.IsEnabled || TotalsAdjustments.IsEnabled ||
                     !PaymentsGrid.IsReadOnly || AddPaymentButton.IsEnabled || AddInvoicePaymentMenuItem.IsEnabled ||
-                    SettleInvoiceButton.IsEnabled || SettleInvoiceMenuItem.IsEnabled)
+                    SettleInvoiceButton.IsEnabled || SettleInvoiceMenuItem.IsEnabled ||
+                    ReturnInvoiceToDraftButton.IsEnabled || ReturnInvoiceToDraftMenuItem.IsEnabled)
                     throw new InvalidOperationException("Issued invoice remained editable without the explicit issued-invoice permission or payment authority.");
                 int rows=invoice.Lines.Count;AddLine_Click(this,new RoutedEventArgs());
                 if(invoice.Lines.Count!=rows)throw new InvalidOperationException("Issued document accepted an edit from a user without the explicit permission.");
@@ -271,8 +272,16 @@ namespace MazandashtInvoiceStudio
             if(LinesGrid.IsReadOnly || !ProductCombo.IsEnabled || !SaveDraftButton.IsEnabled || !TotalsAdjustments.IsEnabled ||
                 PaymentsGrid.IsReadOnly || !AddPaymentButton.IsEnabled || !AddInvoicePaymentMenuItem.IsEnabled ||
                 !SettleInvoiceButton.IsEnabled || !SettleInvoiceMenuItem.IsEnabled ||
-                IssuePrintButton.IsEnabled || DeleteInvoiceButton.IsEnabled)
+                IssuePrintButton.IsEnabled || DeleteInvoiceButton.IsEnabled ||
+                !ReturnInvoiceToDraftButton.IsEnabled || !ReturnInvoiceToDraftMenuItem.IsEnabled)
                 throw new InvalidOperationException("The permitted issued-invoice editor did not enable safe edits while keeping payment authority separate from re-issuance and deletion.");
+            string returnActionOriginalStatus=invoice.Status;
+            invoice.Status="ارسال‌شده برای چاپ";
+            SetEditorState();
+            if(ReturnInvoiceToDraftButton.IsEnabled || ReturnInvoiceToDraftMenuItem.IsEnabled)
+                throw new InvalidOperationException("The pre-print return action stayed enabled after the invoice entered the print-submitted state.");
+            invoice.Status=returnActionOriginalStatus;
+            SetEditorState();
             var messagePanel=(DockPanel)BuildInvoiceCommunicationPanel(invoice);
             var messageScroll=messagePanel.Children.OfType<ScrollViewer>().Single();
             var messageFields=(StackPanel)messageScroll.Content;
@@ -295,11 +304,34 @@ namespace MazandashtInvoiceStudio
                 !messageContext.Text.Contains(expectedPurchaseMessage?"خرید و پرداخت به فروشنده":"فروش و دریافت از خریدار"))
                 throw new InvalidOperationException("The issued invoice composer lost its tab-specific context, persisted summary, or correct RTL/LTR control directions.");
             App.SetSmokeProgress("UI smoke: workspace: invoice preview and exports");
-            Preview_Click(this,new RoutedEventArgs());Pump();var invoicePreview=InlineContent.Content as DockPanel;var invoiceToolbar=invoicePreview?.Children.OfType<WrapPanel>().SingleOrDefault();var previewButtons=invoiceToolbar?.Children.OfType<Button>().Select(button=>Convert.ToString(button.Content)).ToArray();
-            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(window=>window.IsVisible)!=1 || previewButtons==null || !previewButtons.Contains("چاپ…") || !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF") || !previewButtons.Contains("تناسب با پهنای صفحه") || !invoiceToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")))throw new InvalidOperationException("Read-only invoice preview, print action, paper-size label, fit-to-width zoom or PNG/PDF export controls failed.");InlineClose_Click(this,new RoutedEventArgs());
+            Preview_Click(this,new RoutedEventArgs());Pump();
+            var invoicePreview=InlineContent.Content as DockPanel;
+            var invoiceToolbar=invoicePreview?.Children.OfType<WrapPanel>().SingleOrDefault();
+            var invoicePreviewViewer=invoicePreview?.Children.OfType<FlowDocumentPageViewer>().SingleOrDefault();
+            var invoicePreviewMetadata=invoicePreviewViewer?.Tag as PrintPreviewMetadata;
+            var previewButtons=invoiceToolbar?.Children.OfType<Button>().Select(button=>Convert.ToString(button.Content)).ToArray();
+            if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(window=>window.IsVisible)!=1 ||
+                previewButtons==null || !previewButtons.Contains("چاپ…") || !previewButtons.Contains("ذخیرهٔ تصویر PNG") ||
+                !previewButtons.Contains("ذخیرهٔ PDF") || !previewButtons.Contains("تناسب با پهنای صفحه") ||
+                !invoiceToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")) ||
+                invoicePreviewMetadata==null || !invoicePreviewMetadata.IsPrintable ||
+                invoicePreviewMetadata.BeforePrint==null || invoicePreviewMetadata.AfterPrint==null)
+                throw new InvalidOperationException("The issued invoice preview did not expose its print/export controls and the durable print-submission callback needed to disable later pre-print correction.");
+            InlineClose_Click(this,new RoutedEventArgs());
             App.SetSmokeProgress("UI smoke: workspace: management preview");
-            PreviewManagement_Click(this,new RoutedEventArgs());Pump();var managementPreview=InlineContent.Content as DockPanel;var managementViewer=managementPreview?.Children.OfType<FlowDocumentPageViewer>().SingleOrDefault();var managementDocument=managementViewer?.Document as System.Windows.Documents.FlowDocument;var managementToolbar=managementPreview?.Children.OfType<WrapPanel>().SingleOrDefault();
-            if(managementDocument==null || managementToolbar==null || !new System.Windows.Documents.TextRange(managementDocument.ContentStart,managementDocument.ContentEnd).Text.Contains("نسخهٔ داخلی مدیریت") || !managementToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="تناسب با پهنای صفحه") || !managementToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="چاپ…") || !managementToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")))throw new InvalidOperationException("Internal management preview, print button, paper-size label, or fit-to-width zoom controls did not open.");InlineClose_Click(this,new RoutedEventArgs());
+            PreviewManagement_Click(this,new RoutedEventArgs());Pump();
+            var managementPreview=InlineContent.Content as DockPanel;
+            var managementViewer=managementPreview?.Children.OfType<FlowDocumentPageViewer>().SingleOrDefault();
+            var managementDocument=managementViewer?.Document as System.Windows.Documents.FlowDocument;
+            var managementMetadata=managementViewer?.Tag as PrintPreviewMetadata;
+            var managementToolbar=managementPreview?.Children.OfType<WrapPanel>().SingleOrDefault();
+            if(managementDocument==null || managementToolbar==null || !new System.Windows.Documents.TextRange(managementDocument.ContentStart,managementDocument.ContentEnd).Text.Contains("نسخهٔ داخلی مدیریت") ||
+                managementMetadata==null || !managementMetadata.IsPrintable || managementMetadata.BeforePrint==null || managementMetadata.AfterPrint==null ||
+                !managementToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="تناسب با پهنای صفحه") ||
+                !managementToolbar.Children.OfType<Button>().Any(button=>Convert.ToString(button.Content)=="چاپ…") ||
+                !managementToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")))
+                throw new InvalidOperationException("Internal management preview, print button, paper-size label, or fit-to-width zoom controls did not open.");
+            InlineClose_Click(this,new RoutedEventArgs());
             App.SetSmokeProgress("UI smoke: workspace: settlement controls");
             Settlement_Click(this,new RoutedEventArgs());Pump();var settlementPanel=InlineContent.Content as StackPanel;var settlementGrids=settlementPanel?.Children.OfType<DataGrid>().ToArray();
             if(settlementGrids==null || settlementGrids.Length<2 || !settlementGrids[0].Columns.Any(column=>Convert.ToString(column.Header)=="رسید") || !settlementGrids[0].Columns.Any(column=>Convert.ToString(column.Header)=="چاپ") || !settlementGrids[1].Columns.Any(column=>Convert.ToString(column.Header)=="برگه") || !settlementGrids[1].Columns.Any(column=>Convert.ToString(column.Header)=="چاپ"))

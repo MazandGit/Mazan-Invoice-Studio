@@ -223,6 +223,7 @@ namespace MazandashtInvoiceStudio.Services
                 if (!string.IsNullOrWhiteSpace(line.BasketName)) title += "\nنوع سبد: " + line.BasketName;
                 string lineIdentity = "ردیف " + PersianText.Digits(index.ToString(CultureInfo.InvariantCulture)) + " · " + title +
                     "\nتعداد سبد: " + PersianText.Digits(line.BasketCount.ToString(CultureInfo.InvariantCulture)) +
+                    "\nتاریخ رویداد باسکول: " + (string.IsNullOrWhiteSpace(line.WeighbridgeEventDateFA) ? "ثبت نشده" : PersianText.Digits(line.WeighbridgeEventDateFA)) +
                     "\nتارهٔ هر سبد: " + InternalPrintLayout.Weight(line.TarePerBasket) +
                     "\nوزن کل سبد: " + InternalPrintLayout.Weight(line.BasketTareTotal);
                 string gross = "وزن باسکول: " + InternalPrintLayout.Weight(line.GrossWeight) +

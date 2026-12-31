@@ -86,14 +86,16 @@ namespace MazandashtInvoiceStudio
             if(TotalsAdjustments.IsEnabled || SaveDraftButton.IsEnabled || !InvoiceVehiclePlateControl.IsReadOnly ||
                 !InvoiceDestinationCityBox.IsReadOnly || QuickInvoiceWeighbridgeRowButton.IsEnabled ||
                 !PaymentsGrid.IsReadOnly || AddPaymentButton.IsEnabled || AddInvoicePaymentMenuItem.IsEnabled ||
-                SettleInvoiceButton.IsEnabled || SettleInvoiceMenuItem.IsEnabled)
+                SettleInvoiceButton.IsEnabled || SettleInvoiceMenuItem.IsEnabled ||
+                ReturnInvoiceToDraftButton.IsEnabled || ReturnInvoiceToDraftMenuItem.IsEnabled)
                 throw new InvalidOperationException("An operator without the explicit issued-invoice permission could edit an issued invoice or bypass payment authority.");
             UserSecurityService.ActivateSession(new AuthenticatedUserSession {UserId="v011-issued-editor",Role="administrator",IsTestSession=true});
             SetEditorState();
             if(!TotalsAdjustments.IsEnabled || !SaveDraftButton.IsEnabled || PaymentsGrid.IsReadOnly ||
                 !AddPaymentButton.IsEnabled || !AddInvoicePaymentMenuItem.IsEnabled || !SettleInvoiceButton.IsEnabled ||
-                !SettleInvoiceMenuItem.IsEnabled || IssuePrintButton.IsEnabled || DeleteInvoiceButton.IsEnabled)
-                throw new InvalidOperationException("Issued-invoice edit permission did not enable safe editing without re-issuance or deletion.");
+                !SettleInvoiceMenuItem.IsEnabled || IssuePrintButton.IsEnabled || DeleteInvoiceButton.IsEnabled ||
+                !ReturnInvoiceToDraftButton.IsEnabled || !ReturnInvoiceToDraftMenuItem.IsEnabled)
+                throw new InvalidOperationException("Issued-invoice permission did not expose the separately guarded pre-print return action while keeping re-issuance and deletion disabled.");
             string settlementSmokeOriginalStatus=invoice.Status;
             string settlementSmokeOriginalKind=invoice.Options.Kind;
             string settlementSmokeOriginalMode=invoice.Options.SaleMode;

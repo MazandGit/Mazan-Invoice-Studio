@@ -21,6 +21,8 @@ namespace MazandashtInvoiceStudio.Services
         public string GrossWeight { get; set; }
         public string Amount { get; set; }
         public string VehiclePlate { get; set; }
+        public string DriverName { get; set; }
+        public string DriverPhone { get; set; }
         public string DestinationCity { get; set; }
         public string TransportCost { get; set; }
         public string Description { get; set; }
@@ -45,6 +47,8 @@ namespace MazandashtInvoiceStudio.Services
         public string GrossWeight { get; set; }
         public string Amount { get; set; }
         public string VehiclePlate { get; set; }
+        public string DriverName { get; set; }
+        public string DriverPhone { get; set; }
         public string DestinationCity { get; set; }
         public string CumulativeOutboundWeight { get; set; }
         public string TransportCost { get; set; }
@@ -63,6 +67,8 @@ namespace MazandashtInvoiceStudio.Services
             AccountDisplay,
             ProductDisplay,
             string.IsNullOrWhiteSpace(VehiclePlate) ? "" : "پلاک " + VehiclePlate,
+            string.IsNullOrWhiteSpace(DriverName) ? "" : "راننده " + DriverName,
+            string.IsNullOrWhiteSpace(DriverPhone) ? "" : "موبایل " + DriverPhone,
             string.IsNullOrWhiteSpace(DestinationCity) ? "" : "مقصد " + DestinationCity,
             (string.IsNullOrWhiteSpace(BasketTypeDisplay) ? "نوع سبد ثبت‌نشده" : "سبد حمل " + BasketTypeDisplay) +
                 " · تعداد " + BasketCount + " · تارهٔ دستی " + (string.IsNullOrWhiteSpace(ManualTareKg) ? "ثبت‌نشده" : ManualTareKg + " kg") +
@@ -111,6 +117,8 @@ FROM WeighbridgeRows ORDER BY EventDateFA,EventTime,RecordID";
                             ProductGroupDisplay = Value(payload, "WEIGH.PRODUCT_GROUP_DISPLAY"),
                             ProductSubgroupDisplay = Value(payload, "WEIGH.PRODUCT_SUBGROUP_DISPLAY"),
                             VehiclePlate = Value(payload, "WEIGH.VEHICLE_PLATE"),
+                            DriverName = Value(payload, "WEIGH.DRIVER_NAME"),
+                            DriverPhone = Value(payload, "WEIGH.DRIVER_PHONE"),
                             DestinationCity = Value(payload, "WEIGH.DESTINATION_CITY"),
                             TransportCost = Value(payload, "WEIGH.TRANSPORT_COST_IRR"),
                             Description = Value(payload, "WEIGH.DESCRIPTION"),

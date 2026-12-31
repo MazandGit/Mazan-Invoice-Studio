@@ -90,9 +90,33 @@ namespace MazandashtInvoiceStudio.Import.Tests
             Assert.AreEqual("خرید", plan.Preview.Rows[0][Column("WEIGH.OPERATION_DISPLAY")]);
             Assert.AreEqual("100.125001", plan.Preview.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")]);
             Assert.AreEqual("3", plan.Preview.Rows[0][Column("WEIGH.BASKET_COUNT")]);
-            DataColumn extra = plan.Preview.Columns.Cast<DataColumn>().Single(column => column.ExtendedProperties["ExtraField"] as bool? == true);
-            Assert.AreEqual("فیلد اضافی · Driver", extra.Caption);
-            Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][extra.ColumnName]);
+            Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_NAME")]);
+        }
+
+        [TestMethod]
+        public void DriverNameAndMobileAreOptionalCanonicalRowFields()
+        {
+            var source = StandardRows(ValidRow(driver: "راننده الف"));
+            source.Columns.Add("Driver Phone");
+            source.Rows[0]["Driver Phone"] = "";
+            var mapping = WeighbridgeImportWizard.SuggestMapping(source);
+            var plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.GlobalErrors.Concat(plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
+            Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_NAME")]);
+            Assert.AreEqual("", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_PHONE")]);
+
+            source.Rows[0]["Driver Phone"] = "+98 912 123 4567";
+            plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.GlobalErrors.Concat(plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
+            Assert.AreEqual("09121234567", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_PHONE")]);
+
+            source.Rows[0]["Driver Phone"] = "123";
+            plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            Assert.IsTrue(plan.HasErrors, "A non-empty driver mobile must be validated even though the field is optional.");
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "موبایل");
         }
 
         [TestMethod]

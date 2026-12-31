@@ -699,6 +699,7 @@ namespace MazandashtInvoiceStudio
             line.WeighbridgeRecordId = record.RecordId;
             line.WeighbridgePayloadHashSnapshot = record.PayloadHash;
             line.WeighbridgeInvoiceUidSnapshot = record.InvoiceUid ?? "";
+            line.WeighbridgeEventDateFA = record.EventDateFA ?? "";
             WeighbridgeInvoiceProductResolver.ApplyToLine(line, record, Catalog.Products(), Catalog.Baskets(),
                 invoice.RoundingUnit, invoice.RoundingDirection, invoice.Options.CalculateDecimals);
             if (previousCargoId.HasValue && previousCargoId != line.CargoId) line.GradeSnapshot = "";
@@ -843,7 +844,7 @@ namespace MazandashtInvoiceStudio
         private void PromptQuickWeighbridgeEntry(WeighbridgeLedgerEntry defaults, Action<WeighbridgeLedgerEntry> completed)
         {
             var body = new StackPanel { Margin = new Thickness(14) };
-            body.Children.Add(Label("طرف حساب، پلاک خودرو و شهر مقصد از فاکتور پیش‌پر شده‌اند؛ تاریخ و ساعت جاری نیز آماده‌اند. ثبت باسکول به‌تنهایی سند مالی یا پرداخت نمی‌سازد."));
+            body.Children.Add(Label("طرف حساب، تاریخ و ساعت آماده‌اند. ثبت پلاک و مشخصات راننده برای هر ردیف باسکول اختیاری است؛ با واردکردن پلاک، آخرین رانندهٔ شناخته‌شده پیشنهاد می‌شود. این ثبت به‌تنهایی سند مالی یا پرداخت نمی‌سازد."));
 
             TextBox date = Edit(defaults.EventDateFA);
             TextBox time = Edit(defaults.EventTime);
@@ -863,6 +864,56 @@ namespace MazandashtInvoiceStudio
             TextBox grossWeight = Edit("");
             NumericSpinner.Configure(grossWeight, 0.1m, 0m);
             var vehiclePlate = new IranianPlateControl { Plate = defaults.VehiclePlate ?? "", MinWidth = 279, Margin = new Thickness(2) };
+            TextBox driverName = Edit(defaults.DriverName ?? "", 34);
+            driverName.MaxLength = 200;
+            TextBox driverPhone = Edit(defaults.DriverPhone ?? "", 34);
+            driverPhone.MaxLength = 20;
+            driverPhone.FlowDirection = FlowDirection.LeftToRight;
+            driverPhone.TextAlignment = TextAlignment.Left;
+            string autoFilledDriverPlate = "";
+            string autoFilledDriverName = "";
+            string autoFilledDriverPhone = "";
+            bool applyingDriverLookup = false;
+            bool driverWasEdited = false;
+            if (!string.IsNullOrWhiteSpace(defaults.DriverName) || !string.IsNullOrWhiteSpace(defaults.DriverPhone))
+            {
+                autoFilledDriverPlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(defaults.VehiclePlate);
+                autoFilledDriverName = defaults.DriverName ?? "";
+                autoFilledDriverPhone = defaults.DriverPhone ?? "";
+            }
+            Action lookupDriverForPlate = () =>
+            {
+                string normalized;
+                try { normalized = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(vehiclePlate.Plate); }
+                catch (FormatException) { return; }
+                if (string.Equals(normalized, autoFilledDriverPlate, StringComparison.Ordinal)) return;
+                if (autoFilledDriverPlate.Length > 0 && !driverWasEdited &&
+                    string.Equals(driverName.Text, autoFilledDriverName, StringComparison.Ordinal) &&
+                    string.Equals(driverPhone.Text, autoFilledDriverPhone, StringComparison.Ordinal))
+                {
+                    applyingDriverLookup = true;
+                    driverName.Text = "";
+                    driverPhone.Text = "";
+                    applyingDriverLookup = false;
+                    autoFilledDriverPlate = "";
+                    autoFilledDriverName = "";
+                    autoFilledDriverPhone = "";
+                }
+                if (normalized.Length == 0 || driverWasEdited ||
+                    !string.IsNullOrWhiteSpace(driverName.Text) || !string.IsNullOrWhiteSpace(driverPhone.Text)) return;
+                VehicleDriverRecord savedDriver = VehicleDriverService.Find(normalized);
+                if (savedDriver == null) return;
+                applyingDriverLookup = true;
+                driverName.Text = savedDriver.DriverName ?? "";
+                driverPhone.Text = savedDriver.DriverPhone ?? "";
+                applyingDriverLookup = false;
+                autoFilledDriverPlate = normalized;
+                autoFilledDriverName = driverName.Text;
+                autoFilledDriverPhone = driverPhone.Text;
+            };
+            vehiclePlate.PlateChanged += (sender, args) => lookupDriverForPlate();
+            driverName.TextChanged += (sender, args) => { if (!applyingDriverLookup) driverWasEdited = true; };
+            driverPhone.TextChanged += (sender, args) => { if (!applyingDriverLookup) driverWasEdited = true; };
             TextBox destinationCity = Edit(defaults.DestinationCity ?? "", 34);
             destinationCity.MaxLength = 100;
             TextBox group = Edit("");
@@ -873,7 +924,9 @@ namespace MazandashtInvoiceStudio
             body.Children.Add(Label("محصول *")); body.Children.Add(product);
             body.Children.Add(Label("تعداد سبد")); body.Children.Add(basketCount);
             body.Children.Add(Label("وزن باسکول · کیلوگرم *")); body.Children.Add(grossWeight);
-            body.Children.Add(Label("پلاک ایرانی * · چهار بخش گرافیکی")); body.Children.Add(vehiclePlate);
+            body.Children.Add(Label("پلاک ایرانی (اختیاری) · چهار بخش گرافیکی")); body.Children.Add(vehiclePlate);
+            body.Children.Add(Label("نام راننده (اختیاری)")); body.Children.Add(driverName);
+            body.Children.Add(Label("موبایل راننده (اختیاری)")); body.Children.Add(driverPhone);
             body.Children.Add(Label("شهر مقصد (پیش‌فرض از فاکتور)")); body.Children.Add(destinationCity);
             body.Children.Add(Label("گروه / زیرگروه محصول (اختیاری)")); body.Children.Add(group); body.Children.Add(subgroup);
             body.Children.Add(Label("هزینه حمل · فقط در باسکول، ریال (اختیاری)")); body.Children.Add(transportCost);
@@ -917,6 +970,8 @@ namespace MazandashtInvoiceStudio
                     BasketCount = count.ToString("0.############################", CultureInfo.InvariantCulture),
                     GrossWeight = gross.ToString("0.############################", CultureInfo.InvariantCulture),
                     VehiclePlate = normalizedPlate,
+                    DriverName = driverName.Text.Trim(),
+                    DriverPhone = driverPhone.Text.Trim(),
                     DestinationCity = destinationCity.Text.Trim(),
                     ProductGroupDisplay = group.Text.Trim(),
                     ProductSubgroupDisplay = subgroup.Text.Trim(),
@@ -1033,6 +1088,10 @@ namespace MazandashtInvoiceStudio
         internal void RunWeighbridgeInvoiceSmoke()
         {
             ShowInvoiceEditor();
+            DataGridColumn eventDateColumn = LinesGrid.Columns.SingleOrDefault(column =>
+                string.Equals(Convert.ToString(column.Header, CultureInfo.InvariantCulture), "تاریخ باسکول", StringComparison.Ordinal));
+            if (eventDateColumn == null || eventDateColumn.Visibility != Visibility.Visible || !eventDateColumn.IsReadOnly)
+                throw new InvalidOperationException("The invoice grid did not expose the saved weighbridge event date as a read-only column.");
             DateTime now = DateTime.Now.AddMinutes(20);
             var entry = WeighbridgeInvoiceLinkService.CreateQuickEntry("WB-UI-SMOKE", "حساب آزمایشی پیوند باسکول", "purchase", now);
             Basket transportBasket = Catalog.Baskets().FirstOrDefault();
@@ -1082,13 +1141,15 @@ namespace MazandashtInvoiceStudio
             InvoiceWeighbridgeRowsCombo.SelectedItem = available;
             AddInvoiceWeighbridgeRowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (!invoice.Lines.Any(line => line.WeighbridgeRecordId == available.RecordId && line.BasketCount == 3 &&
-                line.GrossWeight == 100.125m && line.BasketName == transportBasket.Name && line.TarePerBasket == transportBasket.TareKg))
-                throw new InvalidOperationException("The invoice UI did not attach the selected weighbridge row with its saved basket type and catalog tare.");
+                line.GrossWeight == 100.125m && line.BasketName == transportBasket.Name && line.TarePerBasket == transportBasket.TareKg &&
+                line.WeighbridgeEventDateFA == available.EventDateFA))
+                throw new InvalidOperationException("The invoice UI did not attach the selected weighbridge basket count, event-date snapshot, basket type and catalog tare.");
             PullForm();
             Database.SaveInvoice(invoice);
             Invoice saved = Database.LoadInvoiceByUid(invoice.Uid);
-            if (saved == null || saved.Lines.Count != 1 || saved.Lines[0].WeighbridgeRecordId != available.RecordId)
-                throw new InvalidOperationException("The invoice UI lost the selected weighbridge link during persistence.");
+            if (saved == null || saved.Lines.Count != 1 || saved.Lines[0].WeighbridgeRecordId != available.RecordId ||
+                saved.Lines[0].BasketCount != 3 || saved.Lines[0].WeighbridgeEventDateFA != available.EventDateFA)
+                throw new InvalidOperationException("The invoice UI lost the selected weighbridge link, basket count or date snapshot during persistence.");
 
             LoadDraft(saved);
             invoice.Payments.Add(new Payment

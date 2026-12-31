@@ -672,6 +672,7 @@ namespace MazandashtInvoiceStudio
                     AppendDraftFingerprintPart(value,line.WeighbridgeRecordId);
                     AppendDraftFingerprintPart(value,line.WeighbridgePayloadHashSnapshot);
                     AppendDraftFingerprintPart(value,line.WeighbridgeInvoiceUidSnapshot);
+                    AppendDraftFingerprintPart(value,line.WeighbridgeEventDateFA);
                 }
             AppendDraftFingerprintPart(value,invoice.Payments?.Count??0);
             if(invoice.Payments!=null)

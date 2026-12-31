@@ -60,14 +60,37 @@ namespace MazandashtInvoiceStudio.Services
                             "The issuer's name, phone, blank optional email, address, slogan or short introduction was not synchronized to the contact book.");
                     }
                 }
-                VehicleDriverService.Save("۱۲ ب ۳۴۵ ۶۷", "رانندهٔ آزمون دفتر", "۰۹۱۲۱۲۳۴۵۶۷");
+                const string driverPlate = "12 ب 345 67";
+                const string firstDriverName = "رانندهٔ آزمون دفتر";
+                const string firstDriverPhone = "09121234567";
+                const string latestDriverName = "رانندهٔ ویرایش‌شده";
+                const string latestDriverPhone = "09121234568";
+                VehicleDriverService.Save("۱۲ ب ۳۴۵ ۶۷", firstDriverName, "۰۹۱۲۱۲۳۴۵۶۷");
                 VehicleDriverRecord driver = VehicleDriverService.Find("12ب34567");
-                Assert(driver != null && driver.VehiclePlate == "12 ب 345 67" && driver.DriverName == "رانندهٔ آزمون دفتر" &&
-                    driver.DriverPhone == "09121234567", "Vehicle plate lookup did not normalize the plate and restore its saved driver.");
-                VehicleDriverService.Save("12 ب 345 67", "رانندهٔ ویرایش‌شده", "09121234568");
+                Assert(driver != null && driver.VehiclePlate == driverPlate && driver.DriverName == firstDriverName &&
+                    driver.DriverPhone == firstDriverPhone, "Vehicle plate lookup did not normalize the plate and restore its saved driver.");
+                VehicleDriverService.Save(driverPlate, latestDriverName, latestDriverPhone);
                 driver = VehicleDriverService.Find("۱۲ ب ۳۴۵ ۶۷");
-                Assert(driver != null && driver.DriverName == "رانندهٔ ویرایش‌شده" && driver.DriverPhone == "09121234568",
-                    "Manual driver edits were not saved back to the vehicle's contact record.");
+                Assert(driver != null && driver.DriverName == latestDriverName && driver.DriverPhone == latestDriverPhone,
+                    "Looking up a plate did not restore its most recently saved driver combination.");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM VehicleDriverHistory WHERE VehiclePlate=@plate";
+                    command.Parameters.AddWithValue("@plate", driverPlate);
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 2,
+                        "Saving another driver for one plate replaced a prior plate/driver combination instead of appending history.");
+                    command.CommandText = "SELECT DriverName,DriverPhone FROM VehicleDrivers WHERE VehiclePlate=@plate";
+                    using (var reader = command.ExecuteReader())
+                        Assert(reader.Read() && reader.GetString(0) == latestDriverName && reader.GetString(1) == latestDriverPhone,
+                            "The compatibility lookup cache did not track the most recent plate/driver combination.");
+                    command.Parameters.Clear();
+                    command.CommandText = "SELECT COUNT(*) FROM ContactDirectory WHERE SourceType='driver' AND SourceKey IN (@first,@latest)";
+                    command.Parameters.AddWithValue("@first", VehicleDriverService.BuildContactSourceKey(driverPlate, firstDriverName, firstDriverPhone));
+                    command.Parameters.AddWithValue("@latest", VehicleDriverService.BuildContactSourceKey(driverPlate, latestDriverName, latestDriverPhone));
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 2,
+                        "The unified contact directory did not retain both driver identities for the same plate.");
+                }
                 ContactDirectoryService.RememberCommunicationRecipient("گیرندهٔ آزمون پیام", "۰۹۱۲۹۹۹۸۸۷۶", "sms");
                 ContactDirectoryService.RememberCommunicationRecipient("گیرندهٔ به‌روزشده", "+989129998876", "whatsapp");
                 using (var connection = Database.Open())
@@ -80,9 +103,13 @@ namespace MazandashtInvoiceStudio.Services
                             "Communication recipients were not normalized, persisted and updated in the contact book.");
                 }
                 loaded = ContactBookService.Load();
-                Assert(loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["شناسه"]) == "12 ب 345 67" &&
-                    Convert.ToString(row["نوع مخاطب"]) == "راننده" && Convert.ToString(row["نام"]) == "رانندهٔ ویرایش‌شده"),
-                    "The driver contact was not included in the unified contact book.");
+                string latestDriverKey = VehicleDriverService.BuildContactSourceKey(driverPlate, latestDriverName, latestDriverPhone);
+                string firstDriverKey = VehicleDriverService.BuildContactSourceKey(driverPlate, firstDriverName, firstDriverPhone);
+                Assert(loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["شناسه"]) == latestDriverKey &&
+                    Convert.ToString(row["نوع مخاطب"]) == "راننده" && Convert.ToString(row["نام"]) == latestDriverName) &&
+                    loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["شناسه"]) == firstDriverKey &&
+                    Convert.ToString(row["نوع مخاطب"]) == "راننده" && Convert.ToString(row["نام"]) == firstDriverName),
+                    "The contact book did not retain both driver combinations for the same vehicle plate.");
                 Assert(CatalogTransfer.Load("Accounts").Columns.Contains("Email"),
                     "The base account-transfer schema omitted the new email field.");
 

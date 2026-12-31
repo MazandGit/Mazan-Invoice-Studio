@@ -20,8 +20,10 @@ namespace MazandashtInvoiceStudio.Services
             {
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", testDirectory);
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", "1");
+                VerifyLegacyDateSnapshotBackfill();
                 Database.Initialize();
-                Assert(Count("SchemaMigrations") >= 13, "The isolated smoke database did not reach schema v13.");
+                Assert(MaxMigrationVersion() >= InvoiceLineEventDateUpgrade.Version && HasColumn("InvoiceLines", "WeighbridgeEventDateFA"),
+                    "The isolated smoke database did not reach the event-date snapshot schema.");
 
                 string accountCode = "WB-SMOKE-001";
                 string accountName = "حساب ساختگی باسکول";
@@ -38,17 +40,24 @@ namespace MazandashtInvoiceStudio.Services
                 long paymentsBeforeManual = Count("Payments");
                 long customersBeforeManual = Count("Customers");
                 long keysBeforeManual = Count("FinancialImportKeys");
-                string firstManualBackup = WeighbridgeLedgerService.SaveManual(
-                    Entry(defaults, "پرتقال آزمایشی", "3", "100.125001"), out string firstManualRecordId);
+                WeighbridgeLedgerEntry firstEntry = Entry(defaults, "پرتقال آزمایشی", "3", "100.125001");
+                firstEntry.EventDateFA = "1404/09/12";
+                firstEntry.DriverName = "رانندهٔ ردیف مستقل";
+                firstEntry.DriverPhone = "09121112222";
+                string firstManualBackup = WeighbridgeLedgerService.SaveManual(firstEntry, out string firstManualRecordId);
                 Assert(!string.IsNullOrWhiteSpace(firstManualBackup) && File.Exists(firstManualBackup) &&
                     !string.IsNullOrWhiteSpace(firstManualRecordId) &&
                     WeighbridgeLedgerService.LoadRows().Any(row => row.RecordId == firstManualRecordId),
                     "Manual weighbridge save did not return its persisted record ID separately from the backup path.");
                 WeighbridgeLedgerRecord independentRecord = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == firstManualRecordId);
                 Assert(string.IsNullOrWhiteSpace(independentRecord.InvoiceUid) && independentRecord.WorkflowStatus == "محاسبه نشده" &&
-                    independentRecord.VehiclePlate == "12 ب 345 67" && independentRecord.DestinationCity == "قائم‌شهر",
-                    "An independently registered weighbridge row must begin unlinked in the initial state and retain its plate and destination.");
-                WeighbridgeLedgerEntry secondDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "purchase", time.AddSeconds(1));
+                    independentRecord.VehiclePlate == "12 ب 345 67" && independentRecord.DriverName == "رانندهٔ ردیف مستقل" &&
+                    independentRecord.DriverPhone == "09121112222" && independentRecord.DestinationCity == "قائم‌شهر",
+                    "An independently registered weighbridge row must begin unlinked in the initial state and retain its plate, driver and destination.");
+                WeighbridgeLedgerEntry secondDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(
+                    accountCode, accountName, "purchase", time.AddSeconds(1), "12 ب 345 67");
+                Assert(secondDefaults.DriverName == "رانندهٔ ردیف مستقل" && secondDefaults.DriverPhone == "09121112222",
+                    "Quick weighbridge entry did not restore the latest driver combination when a saved plate was found.");
                 WeighbridgeLedgerService.SaveManual(Entry(secondDefaults, "نارنگی آزمایشی", "2", "75.5"));
                 WeighbridgeLedgerEntry saleDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(accountCode, accountName, "sale", time.AddSeconds(2));
                 WeighbridgeLedgerService.SaveManual(Entry(saleDefaults, "لیمو آزمایشی", "1", "25"));
@@ -185,9 +194,16 @@ namespace MazandashtInvoiceStudio.Services
                 Database.SaveInvoice(invoice);
                 Invoice loaded = Database.LoadInvoiceByUid(invoice.Uid);
                 Assert(loaded != null && loaded.Lines.Count == 1 && loaded.Lines[0].WeighbridgeRecordId == first.RecordId &&
+                    loaded.Lines[0].BasketCount == 3 && loaded.Lines[0].WeighbridgeEventDateFA == first.EventDateFA &&
+                    loaded.Lines[0].WeighbridgeEventDateLabel == "۱۴۰۴/۰۹/۱۲" &&
                     !string.IsNullOrWhiteSpace(loaded.Lines[0].WeighbridgePayloadHashSnapshot) &&
-                    loaded.Lines[0].WeighbridgeInvoiceUidSnapshot == invoice.Uid,
-                    "The selected weighbridge source link or its hash snapshot did not survive an invoice save/load.");
+                    loaded.Lines[0].WeighbridgeInvoiceUidSnapshot == invoice.Uid &&
+                    loaded.Options.VehiclePlate == "" && loaded.Options.DriverName == "" && loaded.Options.DriverPhone == "",
+                    "The selected weighbridge basket count, event-date snapshot, source link or hash did not survive an invoice save/load.");
+                WeighbridgeLedgerRecord linkedDriverRow = WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == first.RecordId);
+                Assert(linkedDriverRow.InvoiceUid == invoice.Uid && linkedDriverRow.VehiclePlate == "12 ب 345 67" &&
+                    linkedDriverRow.DriverName == "رانندهٔ ردیف مستقل" && linkedDriverRow.DriverPhone == "09121112222",
+                    "Linking a weighbridge row to a purchase invoice overwrote its row-scoped plate or driver payload.");
                 Assert(Count("BasketTransactions") == basketTransactionsBeforeLink,
                     "Linking a purchase weighbridge row created a basket-ledger transaction for transport packaging.");
                 Invoice stale = Database.LoadInvoiceByUid(invoice.Uid);
@@ -255,6 +271,8 @@ namespace MazandashtInvoiceStudio.Services
 
                 Invoice autoPurchase = NewInvoice(accountCode, accountName, "خرید");
                 autoPurchase.Options.VehiclePlate = "۱۲ ب ۳۴۵ ۶۷";
+                autoPurchase.Options.DriverName = "رانندهٔ فاکتور خرید؛ نباید ذخیره شود";
+                autoPurchase.Options.DriverPhone = "09121234567";
                 autoPurchase.Options.DestinationCity = "ساری";
                 autoPurchase.Lines.Add(new InvoiceLine
                 {
@@ -270,15 +288,19 @@ namespace MazandashtInvoiceStudio.Services
                 Invoice savedAutoPurchase = Database.LoadInvoiceByUid(autoPurchase.Uid);
                 var autoRows = WeighbridgeLedgerService.LoadRows().Where(row => row.InvoiceUid == autoPurchase.Uid).ToList();
                 Assert(savedAutoPurchase != null && savedAutoPurchase.Lines.Count == 2 &&
-                    savedAutoPurchase.Lines.All(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)) &&
+                    savedAutoPurchase.Lines.All(line => !string.IsNullOrWhiteSpace(line.WeighbridgeRecordId) &&
+                        autoRows.Any(row => row.RecordId == line.WeighbridgeRecordId &&
+                            line.WeighbridgeEventDateFA == row.EventDateFA &&
+                            line.BasketCount == int.Parse(row.BasketCount, CultureInfo.InvariantCulture))) &&
+                    savedAutoPurchase.Options.VehiclePlate == "" && savedAutoPurchase.Options.DriverName == "" && savedAutoPurchase.Options.DriverPhone == "" &&
                     autoRows.Count == 2 && autoRows.Select(row => row.RecordId).Distinct().Count() == 2 &&
+                    autoRows.All(row => row.VehiclePlate == "" && row.DriverName == "" && row.DriverPhone == "") &&
                     autoRows.Any(row => row.AccountCode == accountCode && row.AccountDisplay == accountName &&
                         row.ProductDisplay == "نارنج خودکار آزمایشی" && row.BasketCount == "3" && row.GrossWeight == "80.125" &&
-                        row.VehiclePlate == "12 ب 345 67" && row.DestinationCity == "ساری" &&
-                        !string.IsNullOrWhiteSpace(row.EventDateFA) && !string.IsNullOrWhiteSpace(row.EventTime)) &&
+                        row.DestinationCity == "ساری" && !string.IsNullOrWhiteSpace(row.EventDateFA) && !string.IsNullOrWhiteSpace(row.EventTime)) &&
                     autoRows.Any(row => row.AccountCode == accountCode && row.AccountDisplay == accountName &&
                         row.ProductDisplay == "نارنگی خودکار آزمایشی" && row.BasketCount == "2" && row.GrossWeight == "60.75"),
-                    "Saving a purchase draft did not create one account/product/basket/weight row per invoice line.");
+                    "Saving a purchase draft did not create one row per invoice line while keeping invoice-level plate/driver data out of the purchase and its generated weighbridge rows.");
                 Database.SaveInvoice(autoPurchase);
                 Assert(WeighbridgeLedgerService.LoadRows().Count(row => row.InvoiceUid == autoPurchase.Uid) == 2,
                     "Saving the same purchase draft more than once created duplicate weighbridge rows.");
@@ -364,6 +386,39 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(WeighbridgeLedgerService.LoadRows().Where(row => row.InvoiceUid == explicitlyLinkedSaleRows.Uid).All(row =>
                     row.WorkflowStatus == WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus),
                     "Issuing a sale invoice did not update each explicitly linked outbound scale row.");
+
+                string invoiceDateSnapshot = loaded.Lines[0].WeighbridgeEventDateFA;
+                string changedSourceDate = Core.JalaliDate.Format(new DateTime(2000, 1, 1));
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT PayloadJson,PayloadHash FROM WeighbridgeRows WHERE RecordID=@id";
+                    command.Parameters.AddWithValue("@id", first.RecordId);
+                    using (var reader = command.ExecuteReader())
+                    {
+                        Assert(reader.Read(), "The linked source row disappeared before the date-snapshot check.");
+                        var payload = WeighbridgeImportService.ReadStoredPayload(reader.GetString(0), reader.GetString(1));
+                        payload["WEIGH.EVENT_DATE"] = changedSourceDate;
+                        string json = WeighbridgeImportService.SerializePayload(payload);
+                        string hash = WeighbridgeImportService.HashPayload(payload);
+                        reader.Close();
+                        using (var update = connection.CreateCommand())
+                        {
+                            update.CommandText = "UPDATE WeighbridgeRows SET EventDateFA=@date,PayloadJson=@payload,PayloadHash=@hash WHERE RecordID=@id";
+                            update.Parameters.AddWithValue("@date", changedSourceDate);
+                            update.Parameters.AddWithValue("@payload", json);
+                            update.Parameters.AddWithValue("@hash", hash);
+                            update.Parameters.AddWithValue("@id", first.RecordId);
+                            Assert(update.ExecuteNonQuery() == 1, "The source event date could not be changed for the snapshot regression check.");
+                        }
+                    }
+                }
+                Invoice afterSourceDateChange = Database.LoadInvoiceByUid(invoice.Uid);
+                Assert(afterSourceDateChange != null && afterSourceDateChange.Lines.Count == 1 &&
+                    afterSourceDateChange.Lines[0].WeighbridgeEventDateFA == invoiceDateSnapshot &&
+                    afterSourceDateChange.Lines[0].WeighbridgeEventDateFA != changedSourceDate &&
+                    WeighbridgeLedgerService.LoadRows().Single(row => row.RecordId == first.RecordId).EventDateFA == changedSourceDate,
+                    "Changing the linked ledger event date changed the saved invoice-line date instead of preserving its link-time snapshot.");
             }
             finally
             {
@@ -371,6 +426,77 @@ namespace MazandashtInvoiceStudio.Services
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_SKIP_DEFAULT_CATALOG", originalSkipCatalog);
                 try { if (Directory.Exists(testDirectory)) Directory.Delete(testDirectory, true); }
                 catch { }
+            }
+        }
+
+        private static void VerifyLegacyDateSnapshotBackfill()
+        {
+            string activeDirectory = Environment.GetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR");
+            string migrationDirectory = Path.Combine(activeDirectory ?? Path.GetTempPath(), "LegacyEventDateMigration");
+            try
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", migrationDirectory);
+                Directory.CreateDirectory(migrationDirectory);
+                using (var connection = new SQLiteConnection("Data Source=" + Database.DbPath + ";Version=3;Pooling=False;"))
+                {
+                    connection.Open();
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = @"CREATE TABLE SchemaMigrations(Version INTEGER PRIMARY KEY,AppliedAt TEXT NOT NULL,Description TEXT NOT NULL);
+CREATE TABLE InvoiceLines(Id INTEGER PRIMARY KEY,WeighbridgeRecordId TEXT);
+CREATE TABLE WeighbridgeRows(RecordID TEXT PRIMARY KEY,EventDateFA TEXT NOT NULL);";
+                        command.ExecuteNonQuery();
+                    }
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "INSERT INTO SchemaMigrations(Version,AppliedAt,Description) VALUES(26,'legacy','v26')";
+                        command.ExecuteNonQuery();
+                        command.CommandText = "INSERT INTO WeighbridgeRows(RecordID,EventDateFA) VALUES('LEGACY-DATE-ROW','1404/09/12')";
+                        command.ExecuteNonQuery();
+                        command.CommandText = "INSERT INTO InvoiceLines(Id,WeighbridgeRecordId) VALUES(1,'LEGACY-DATE-ROW')";
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                InvoiceLineEventDateUpgrade.Migrate();
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT WeighbridgeEventDateFA FROM InvoiceLines WHERE Id=1";
+                    Assert(Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) == "1404/09/12" &&
+                        MaxMigrationVersion() == InvoiceLineEventDateUpgrade.Version,
+                        "The v27 migration did not backfill a linked invoice line's historical weighbridge event date.");
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR", activeDirectory);
+                try { if (Directory.Exists(migrationDirectory)) Directory.Delete(migrationDirectory, true); }
+                catch { }
+            }
+        }
+
+        private static int MaxMigrationVersion()
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT COALESCE(MAX(Version),0) FROM SchemaMigrations";
+                return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static bool HasColumn(string table, string columnName)
+        {
+            using (var connection = Database.Open())
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA table_info(" + table + ")";
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read())
+                        if (string.Equals(Convert.ToString(reader["name"], CultureInfo.InvariantCulture), columnName, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                return false;
             }
         }
 
@@ -389,6 +515,8 @@ namespace MazandashtInvoiceStudio.Services
                 ManualTareKg = "0.5",
                 GrossWeight = gross,
                 VehiclePlate = string.IsNullOrWhiteSpace(defaults.VehiclePlate) ? "12 ب 345 67" : defaults.VehiclePlate,
+                DriverName = defaults.DriverName,
+                DriverPhone = defaults.DriverPhone,
                 DestinationCity = defaults.DestinationCity
             };
         }

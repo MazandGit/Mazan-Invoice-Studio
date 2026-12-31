@@ -346,9 +346,14 @@ namespace MazandashtInvoiceStudio
                 invoice.CustomerName = CustomerCombo.Text.Trim();
                 invoice.Options.PartyDetails = "";
             }
-            invoice.Options.DriverName = DriverNameBox?.Text?.Trim() ?? invoice.Options.DriverName ?? "";
-            invoice.Options.DriverPhone = DriverPhoneBox?.Text?.Trim() ?? invoice.Options.DriverPhone ?? "";
-            invoice.Options.VehiclePlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(InvoiceVehiclePlateControl?.Plate);
+            if (invoice.Options.Kind == "purchase")
+                ClearInvoiceVehicleDriverFields();
+            else
+            {
+                invoice.Options.DriverName = DriverNameBox?.Text?.Trim() ?? invoice.Options.DriverName ?? "";
+                invoice.Options.DriverPhone = DriverPhoneBox?.Text?.Trim() ?? invoice.Options.DriverPhone ?? "";
+                invoice.Options.VehiclePlate = WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(InvoiceVehiclePlateControl?.Plate);
+            }
             invoice.Options.DestinationCity = InvoiceDestinationCityBox?.Text?.Trim() ?? invoice.Options.DestinationCity ?? "";
             invoice.DiscountAmount = EffectiveDiscount();
             invoice.ExtraCost = Parse(ExtraCostBox);
@@ -749,7 +754,8 @@ namespace MazandashtInvoiceStudio
                     if (previewInvoice == null) throw new InvalidOperationException("فاکتور ذخیره‌شده پیدا نشد.");
                     document = InvoiceDocument.Printable(previewInvoice);
                 }
-                ShowInvoicePreview(previewInvoice, document, false);
+                ShowInvoicePreview(previewInvoice, document,
+                    !string.Equals(previewInvoice.Status, "پیش‌نویس", StringComparison.Ordinal));
             }
             catch(Exception ex) { UiNotice.Show(ex.Message,"پیش‌نمایش چاپ"); }
         }
@@ -797,6 +803,7 @@ namespace MazandashtInvoiceStudio
                     archiveWarning = "\nهشدار: آرشیو Excel به‌روزرسانی نشد؛ اطلاعات اصلی در SQLite محفوظ است. " + archiveError.Message;
                 }
 
+                RecordInvoicePrintAttempt(invoice);
                 dialog.PrintDocument(((IDocumentPaginatorSource)printDocument).DocumentPaginator, "Invoice " + invoice.InvoiceNumber);
                 Database.RecordInvoicePrintSubmission(invoice.Uid);
                 Invoice printedInvoice = Database.LoadInvoiceByUid(invoice.Uid);
@@ -847,9 +854,14 @@ namespace MazandashtInvoiceStudio
                 DiscountBox.Text = Number(invoice.Options.DiscountMode=="percent"?invoice.Options.DiscountValue:invoice.DiscountAmount);
                 ExtraCostBox.Text = invoice.ExtraCost.ToString(CultureInfo.InvariantCulture);
                 NotesBox.Text = invoice.Notes ?? "";
-                InvoiceVehiclePlateControl.Plate = invoice.Options?.VehiclePlate ?? "";
-                SetDriverContactFields(invoice.Options?.DriverName, invoice.Options?.DriverPhone);
-                RestoreDriverContactForInvoice();
+                if (invoice.Options?.Kind == "purchase")
+                    ClearInvoiceVehicleDriverFields();
+                else
+                {
+                    InvoiceVehiclePlateControl.Plate = invoice.Options?.VehiclePlate ?? "";
+                    SetDriverContactFields(invoice.Options?.DriverName, invoice.Options?.DriverPhone);
+                    RestoreDriverContactForInvoice();
+                }
                 InvoiceDestinationCityBox.Text = invoice.Options?.DestinationCity ?? "";
                 RoundingCombo.SelectedItem = RoundingCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(x =>
                     Convert.ToString(x.Tag, CultureInfo.InvariantCulture) == invoice.RoundingUnit.ToString(CultureInfo.InvariantCulture));

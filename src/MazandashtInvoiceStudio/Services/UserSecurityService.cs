@@ -884,6 +884,27 @@ VALUES(@id,@username,@name,@role,@parent,@salt,@hash,@iterations,@recoverySalt,@
             }
         }
 
+        internal static void RecordActionAudit(SQLiteConnection connection, SQLiteTransaction transaction,
+            string actorUserId, string eventType, string details)
+        {
+            if (connection == null) throw new ArgumentNullException(nameof(connection));
+            if (transaction == null) throw new ArgumentNullException(nameof(transaction));
+            if (string.IsNullOrWhiteSpace(actorUserId))
+                throw new UnauthorizedAccessException("برای ثبت ممیزی، کاربر واردشده مشخص نیست؛ تغییری ثبت نشد.");
+
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "INSERT INTO LocalUserAudit(UserId,EventType,ActorUserId,CreatedAtUtc,Details) VALUES(@id,@event,@actor,@date,@details)";
+                command.Parameters.AddWithValue("@id", actorUserId);
+                command.Parameters.AddWithValue("@event", eventType ?? "");
+                command.Parameters.AddWithValue("@actor", actorUserId);
+                command.Parameters.AddWithValue("@date", UtcNow());
+                command.Parameters.AddWithValue("@details", details ?? "");
+                command.ExecuteNonQuery();
+            }
+        }
+
         private static string RequireBackup(string operation)
         {
             try

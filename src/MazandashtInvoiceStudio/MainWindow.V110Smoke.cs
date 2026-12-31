@@ -212,8 +212,8 @@ namespace MazandashtInvoiceStudio
                         if(!rowReader.Read()||rowReader.GetString(0)!="100.125001"||rowReader.GetString(1)!="3"||rowReader.GetString(2)!="محاسبه نشده"||!rowReader.IsDBNull(3)||rowReader.GetString(5).Length!=64)
                             throw new InvalidOperationException("Persisted weighbridge values, exact decimals, extra fields or initial status were incorrect.");
                         var storedPayload=ReadWeighbridgePayload(rowReader.GetString(4));
-                        if(!storedPayload.ContainsKey("EXTRA:Driver")||storedPayload["EXTRA:Driver"]!="راننده ب")
-                            throw new InvalidOperationException("The original unknown weighbridge column was not persisted exactly.");
+                        if(!storedPayload.ContainsKey("WEIGH.DRIVER_NAME")||storedPayload["WEIGH.DRIVER_NAME"]!="راننده ب")
+                            throw new InvalidOperationException("The optional weighbridge driver field was not persisted exactly.");
                     }
                     command.Parameters.Clear();
                     command.CommandText="SELECT EventType,Module,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID LIMIT 1";
@@ -257,8 +257,9 @@ namespace MazandashtInvoiceStudio
                     command.Parameters.AddWithValue("@record",stagedImportRecordId);
                     string payloadJson=Convert.ToString(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);
                     var payload=ReadWeighbridgePayload(payloadJson);
-                    if(!payload.ContainsKey("EXTRA:Carrier")||payload["EXTRA:Carrier"]!="باربری الف"||!payload.ContainsKey("EXTRA:Driver"))
-                        throw new InvalidOperationException("Database merge did not add the new extra field while retaining the stored extra field.");
+                    if(!payload.ContainsKey("EXTRA:Carrier")||payload["EXTRA:Carrier"]!="باربری الف"||
+                        !payload.ContainsKey("WEIGH.DRIVER_NAME")||payload["WEIGH.DRIVER_NAME"]!="راننده ب")
+                        throw new InvalidOperationException("Database merge did not add the carrier field while retaining the mapped driver name.");
                     command.Parameters.Clear();
                     command.CommandText="SELECT EventType,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID";
                     command.Parameters.AddWithValue("@before",operationEventIdBefore);
@@ -299,7 +300,7 @@ namespace MazandashtInvoiceStudio
                     command.Parameters.AddWithValue("@record",stagedImportRecordId);
                     string payloadJson=Convert.ToString(command.ExecuteScalar(),System.Globalization.CultureInfo.InvariantCulture);
                     var payload=ReadWeighbridgePayload(payloadJson);
-                    if(payload["WEIGH.DESCRIPTION"]!="شرح جایگزینی صریح"||payload["EXTRA:Carrier"]!="باربری ب"||payload.ContainsKey("EXTRA:Driver"))
+                    if(payload["WEIGH.DESCRIPTION"]!="شرح جایگزینی صریح"||payload["EXTRA:Carrier"]!="باربری ب"||payload.ContainsKey("WEIGH.DRIVER_NAME"))
                         throw new InvalidOperationException("Explicit replacement did not replace the complete imported payload.");
                     command.Parameters.Clear();
                     command.CommandText="SELECT EventType,Warning,BeforeHash,AfterHash FROM OperationEvents WHERE EventID>@before ORDER BY EventID DESC LIMIT 1";
@@ -429,7 +430,7 @@ namespace MazandashtInvoiceStudio
             var productColumn=grid.Columns.OfType<DataGridComboBoxColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="محصول");
             var addColumn=grid.Columns.OfType<DataGridTemplateColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="+ ستون");
             var descriptionColumn=grid.Columns.OfType<DataGridTextColumn>().SingleOrDefault(column=>Convert.ToString(column.Header)=="توضیحات");
-            string[] cargoHeaders={"گروه","زیرگروه","محصول","تعداد سبد","وزن باسکول (kg)","نوع سبد حمل","تارهٔ دستی هر سبد (kg)","پلاک ایرانی","هزینهٔ حمل","وزن تجمعی خروجی"};
+            string[] cargoHeaders={"گروه","زیرگروه","محصول","تعداد سبد","وزن باسکول (kg)","نوع سبد حمل","تارهٔ دستی هر سبد (kg)","پلاک ایرانی","نام راننده","موبایل راننده","هزینهٔ حمل","وزن تجمعی خروجی"};
             var cargoColumns=grid.Columns.Where(column=>cargoHeaders.Contains(Convert.ToString(column.Header))).ToArray();
             Action<bool> assertCargoColumnsVisible=visible=>
             {
@@ -480,7 +481,13 @@ namespace MazandashtInvoiceStudio
             addedDraft.AccountCode=account.Code;addedDraft.AccountDisplay=account.Name;addedDraft.ProductGroupDisplay=product.CargoName;
             addedDraft.ProductSubgroupDisplay="زیرگروه آزمایشی";addedDraft.ProductDisplay=product.Name;addedDraft.BasketTypeDisplay=basketType;
             addedDraft.BasketCount="3";addedDraft.ManualTareKg="0.5";
-            addedDraft.GrossWeight="100.125";addedDraft.VehiclePlate="۱۲ ب ۳۴۵ ۶۷";addedDraft.Description="ردیف آزمایشی دفتر";
+            const string testPlate="12 ب 345 67";
+            VehicleDriverService.Save(testPlate,"رانندهٔ قبلی آزمایش","09121234567");
+            addedDraft.GrossWeight="100.125";addedDraft.VehiclePlate="۱۲ ب ۳۴۵ ۶۷";Pump();
+            if(addedDraft.DriverName!="رانندهٔ قبلی آزمایش"||addedDraft.DriverPhone!="09121234567")
+                throw new InvalidOperationException("Entering a weighbridge plate did not autofill its latest saved driver combination.");
+            addedDraft.DriverName="رانندهٔ ردیف آزمایش";addedDraft.DriverPhone="09129876543";
+            addedDraft.Description="ردیف آزمایشی دفتر";
             addedDraft.SetExtraField("CUSTOM_SMOKE",manualExtraTitle,"بارنامه-آزمون-۱۵");
             EnsureWeighbridgeExtraFieldColumn(grid,addColumn,manualExtraTitle,"CUSTOM_SMOKE",grid.CellStyle);
             if(grid.Columns.OfType<DataGridTextColumn>().All(column=>(column.Binding as System.Windows.Data.Binding)?.Path?.Path!="ExtraFieldValues[CUSTOM_SMOKE]")||
@@ -520,9 +527,13 @@ namespace MazandashtInvoiceStudio
             if(stored.OperationDisplay!="فروش"||stored.AccountCode!=account.Code||stored.ProductDisplay!=product.Name||
                 stored.ProductGroupDisplay!=product.CargoName||stored.ProductSubgroupDisplay!="زیرگروه آزمایشی"||
                 stored.BasketTypeDisplay!=basketType||stored.BasketCount!="3"||stored.ManualTareKg!="0.5"||
-                stored.GrossWeight!="100.125"||stored.Amount.Length!=0||stored.VehiclePlate!="12 ب 345 67"||
+                stored.GrossWeight!="100.125"||stored.Amount.Length!=0||stored.VehiclePlate!=testPlate||
+                stored.DriverName!="رانندهٔ ردیف آزمایش"||stored.DriverPhone!="09129876543"||
                 stored.TransportCost!="125000"||stored.CumulativeOutboundWeight!="100.125"||!hasStoredExtra||storedExtra!="بارنامه-آزمون-۱۵")
-                throw new InvalidOperationException("The synthetic operational ledger did not preserve its reference fields, Iranian plate, transport cost or outbound cumulative weight.");
+                throw new InvalidOperationException("The synthetic operational ledger did not preserve its reference fields, optional vehicle/driver, transport cost or outbound cumulative weight.");
+            VehicleDriverRecord latestDriver=VehicleDriverService.Find(testPlate);
+            if(latestDriver==null||latestDriver.DriverName!="رانندهٔ ردیف آزمایش"||latestDriver.DriverPhone!="09129876543")
+                throw new InvalidOperationException("Registering a ledger row did not immediately remember the new plate/driver combination.");
             using(var connection=Database.Open())using(var command=connection.CreateCommand())
             {
                 command.CommandText="SELECT PayloadJson,PayloadHash,WorkflowStatus FROM WeighbridgeRows WHERE EventDateFA=@date AND EventTime=@time";
@@ -531,7 +542,8 @@ namespace MazandashtInvoiceStudio
                 {
                     if(!reader.Read()||reader.GetString(2)!="محاسبه نشده")throw new InvalidOperationException("Manual ledger row did not retain the initial weighbridge workflow state.");
                     var payload=WeighbridgeImportService.ReadStoredPayload(reader.GetString(0),reader.GetString(1));
-                    if(payload["WEIGH.VEHICLE_PLATE"]!="12 ب 345 67"||payload["WEIGH.TRANSPORT_COST_IRR"]!="125000"||
+                    if(payload["WEIGH.VEHICLE_PLATE"]!=testPlate||payload["WEIGH.DRIVER_NAME"]!="رانندهٔ ردیف آزمایش"||
+                        payload["WEIGH.DRIVER_PHONE"]!="09129876543"||payload["WEIGH.TRANSPORT_COST_IRR"]!="125000"||
                         payload["WEIGH.BASKET_TYPE_DISPLAY"]!=basketType||payload["WEIGH.MANUAL_TARE_KG"]!="0.5"||
                         payload["WEIGH.AMOUNT_IRR"]!=""||payload["WEIGH.CUMULATIVE_WEIGHT_KG"]!="100.125"||
                         payload["EXTRA:"+manualExtraTitle]!="بارنامه-آزمون-۱۵")
@@ -560,11 +572,26 @@ namespace MazandashtInvoiceStudio
             duplicate.EventDateFA="";duplicate.EventTime="";duplicate.OperationDisplay="";duplicate.AccountCode="";duplicate.ProductDisplay="";
             duplicate.ProductGroupDisplay="";duplicate.ProductSubgroupDisplay="";duplicate.BasketTypeDisplay="";
             duplicate.BasketCount="";duplicate.ManualTareKg="";duplicate.GrossWeight="";
-            duplicate.VehiclePlate="";duplicate.TransportCost="";duplicate.Description="";duplicate.MarkClean();
+            duplicate.VehiclePlate="";duplicate.DriverName="";duplicate.DriverPhone="";duplicate.TransportCost="";duplicate.Description="";duplicate.MarkClean();
             if(root.Tag is Action refreshLedger)refreshLedger();
             var fresh=grid.Items[0] as WeighbridgeLedgerUiRow;
-            if(fresh==null||!fresh.IsDraft||fresh.VehiclePlate.Length>0||fresh.ProductDisplay.Length>0||grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft)!=1)
+            if(fresh==null||!fresh.IsDraft||fresh.VehiclePlate.Length>0||fresh.DriverName.Length>0||fresh.DriverPhone.Length>0||
+                fresh.ProductDisplay.Length>0||grid.Items.OfType<WeighbridgeLedgerUiRow>().Count(row=>row.IsDraft)!=1)
                 throw new InvalidOperationException("Refreshing the synthetic ledger fixture did not leave one clean ready row at the top.");
+
+            var optionalVehicleEntry=new WeighbridgeLedgerEntry
+            {
+                EventDateFA=Core.JalaliDate.Format(DateTime.Today.AddDays(400)),EventTime="00:00:01",OperationDisplay="فروش",
+                AccountCode=account.Code,AccountDisplay=account.Name,ProductGroupDisplay=product.CargoName,
+                ProductDisplay=product.Name,BasketTypeDisplay=basketType,BasketCount="1",GrossWeight="12.5",
+                VehiclePlate="",DriverName="",DriverPhone=""
+            };
+            WeighbridgeLedgerService.SaveManual(optionalVehicleEntry,out string optionalVehicleRecordId);
+            WeighbridgeLedgerRecord optionalVehicleRecord=WeighbridgeLedgerService.LoadRows().Single(row=>row.RecordId==optionalVehicleRecordId);
+            if(optionalVehicleRecord.EventDateFA!=optionalVehicleEntry.EventDateFA||optionalVehicleRecord.AccountCode!=account.Code||
+                optionalVehicleRecord.GrossWeight!="12.5"||optionalVehicleRecord.VehiclePlate!=""||
+                optionalVehicleRecord.DriverName!=""||optionalVehicleRecord.DriverPhone!="")
+                throw new InvalidOperationException("An outbound row with its date, party and scale weight could not be saved without optional plate/driver data.");
         }
     }
 }

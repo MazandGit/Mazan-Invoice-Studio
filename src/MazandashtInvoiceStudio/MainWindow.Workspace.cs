@@ -637,6 +637,10 @@ namespace MazandashtInvoiceStudio
                 Width=new DataGridLength(192),MinWidth=186
             };
             grid.Columns.Add(vehiclePlateColumn);
+            var driverNameColumn=LedgerTextColumn("نام راننده","DriverName",145);
+            grid.Columns.Add(driverNameColumn);
+            var driverPhoneColumn=LedgerTextColumn("موبایل راننده","DriverPhone",130);
+            grid.Columns.Add(driverPhoneColumn);
             var destinationCityColumn=LedgerTextColumn("شهر مقصد","DestinationCity",118);
             grid.Columns.Add(destinationCityColumn);
             var invoiceDisplayColumn=LedgerTextColumn("شماره فاکتور","InvoiceDisplay",120,false,BindingMode.OneWay);
@@ -719,6 +723,7 @@ namespace MazandashtInvoiceStudio
                 productColumn.Visibility=cargoVisibility;groupColumn.Visibility=cargoVisibility;subgroupColumn.Visibility=cargoVisibility;
                 basketCountColumn.Visibility=cargoVisibility;grossWeightColumn.Visibility=cargoVisibility;basketTypeColumn.Visibility=cargoVisibility;
                 manualTareColumn.Visibility=cargoVisibility;vehiclePlateColumn.Visibility=cargoVisibility;
+                driverNameColumn.Visibility=cargoVisibility;driverPhoneColumn.Visibility=cargoVisibility;
                 destinationCityColumn.Visibility=cargoVisibility;transportColumn.Visibility=cargoVisibility;cumulativeColumn.Visibility=cargoVisibility;
                 amountColumn.Visibility=financial?Visibility.Visible:Visibility.Collapsed;
                 descriptionColumn.Visibility=hasOperation?Visibility.Visible:Visibility.Collapsed;
@@ -727,6 +732,48 @@ namespace MazandashtInvoiceStudio
             {
                 if(args.PropertyName==nameof(WeighbridgeLedgerUiRow.OperationDisplay))
                     Dispatcher.BeginInvoke(new Action(updateOperationColumns));
+            };
+            var driverAutoFill=new Dictionary<WeighbridgeLedgerUiRow,Tuple<string,string,string>>();
+            var driverLookupWrites=new HashSet<WeighbridgeLedgerUiRow>();
+            var manuallyEditedDriverRows=new HashSet<WeighbridgeLedgerUiRow>();
+            Action<WeighbridgeLedgerUiRow> watchVehicleDriver=row=>row.PropertyChanged+=(sender,args)=>
+            {
+                if(args.PropertyName==nameof(WeighbridgeLedgerUiRow.DriverName)||args.PropertyName==nameof(WeighbridgeLedgerUiRow.DriverPhone))
+                {
+                    if(!driverLookupWrites.Contains(row))manuallyEditedDriverRows.Add(row);
+                    return;
+                }
+                if(args.PropertyName!=nameof(WeighbridgeLedgerUiRow.VehiclePlate))return;
+                string normalizedPlate;
+                try{normalizedPlate=WeighbridgeColumnCatalog.NormalizeIranianVehiclePlate(row.VehiclePlate);}
+                catch(FormatException){return;}
+                if(driverAutoFill.TryGetValue(row,out Tuple<string,string,string> previous)&&
+                    string.Equals(previous.Item1,normalizedPlate,StringComparison.Ordinal))return;
+                if(previous!=null)
+                {
+                    if(!manuallyEditedDriverRows.Contains(row)&&
+                        string.Equals(row.DriverName,previous.Item2,StringComparison.Ordinal)&&
+                        string.Equals(row.DriverPhone,previous.Item3,StringComparison.Ordinal))
+                    {
+                        driverLookupWrites.Add(row);row.DriverName="";row.DriverPhone="";driverLookupWrites.Remove(row);
+                    }
+                    driverAutoFill.Remove(row);
+                }
+                if(normalizedPlate.Length==0)return;
+                if(manuallyEditedDriverRows.Contains(row))
+                {
+                    if(!string.IsNullOrWhiteSpace(row.DriverName)||!string.IsNullOrWhiteSpace(row.DriverPhone))return;
+                    manuallyEditedDriverRows.Remove(row);
+                }
+                if(!string.IsNullOrWhiteSpace(row.DriverName)||!string.IsNullOrWhiteSpace(row.DriverPhone))return;
+                VehicleDriverRecord savedDriver;
+                try{savedDriver=VehicleDriverService.Find(normalizedPlate);}
+                catch(FormatException){return;}
+                if(savedDriver==null)return;
+                driverLookupWrites.Add(row);
+                row.DriverName=savedDriver.DriverName??"";row.DriverPhone=savedDriver.DriverPhone??"";
+                driverLookupWrites.Remove(row);
+                driverAutoFill[row]=Tuple.Create(normalizedPlate,row.DriverName,row.DriverPhone);
             };
             grid.BeginningEdit+=(sender,args)=>
             {
@@ -813,7 +860,7 @@ namespace MazandashtInvoiceStudio
                         IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
                         OperationDisplay="",WorkflowStatus="آماده ورود"
                     };
-                    firstDraft.MarkClean();watchOperation(firstDraft);ledgerRows.Add(firstDraft);
+                    firstDraft.MarkClean();watchOperation(firstDraft);watchVehicleDriver(firstDraft);ledgerRows.Add(firstDraft);
                 }
                 foreach(WeighbridgeLedgerRecord record in records)
                 {
@@ -823,7 +870,8 @@ namespace MazandashtInvoiceStudio
                         AccountCode=record.AccountCode,AccountDisplay=record.AccountDisplay,ProductGroupDisplay=record.ProductGroupDisplay,
                         ProductSubgroupDisplay=record.ProductSubgroupDisplay,ProductDisplay=record.ProductDisplay,BasketTypeDisplay=record.BasketTypeDisplay,
                         BasketCount=record.BasketCount,ManualTareKg=record.ManualTareKg,GrossWeight=record.GrossWeight,Amount=record.Amount,
-                        VehiclePlate=record.VehiclePlate,DestinationCity=record.DestinationCity,TransportCost=record.TransportCost,
+                        VehiclePlate=record.VehiclePlate,DriverName=record.DriverName,DriverPhone=record.DriverPhone,
+                        DestinationCity=record.DestinationCity,TransportCost=record.TransportCost,
                         InvoiceDisplay=string.IsNullOrWhiteSpace(record.InvoiceUid)?"بدون پیوند":
                             string.IsNullOrWhiteSpace(record.InvoiceNumber)?"پیوند ثبت‌شده":record.InvoiceNumber,
                         CumulativeOutboundWeight=record.CumulativeOutboundWeight,Description=record.Description,WorkflowStatus=record.WorkflowStatus,
@@ -866,7 +914,7 @@ namespace MazandashtInvoiceStudio
                     IsDraft=true,CanEdit=true,EventDateFA=Core.JalaliDate.Format(DateTime.Today),EventTime=DateTime.Now.ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture),
                     OperationDisplay="",WorkflowStatus="آماده ورود"
                 };
-                draft.MarkClean();watchOperation(draft);ledgerRows.Insert(0,draft);grid.SelectedItem=draft;grid.ScrollIntoView(draft);grid.Focus();updateOperationColumns();
+                draft.MarkClean();watchOperation(draft);watchVehicleDriver(draft);ledgerRows.Insert(0,draft);grid.SelectedItem=draft;grid.ScrollIntoView(draft);grid.Focus();updateOperationColumns();
             };
             refresh.Click+=(sender,args)=>
             {
@@ -908,8 +956,8 @@ namespace MazandashtInvoiceStudio
                 Customer selectedAccount=accountChoices.FirstOrDefault(account=>string.Equals(account.Code,row.AccountCode,StringComparison.Ordinal));
                 if(selectedAccount==null){message.Text="طرف حساب را از فهرست حسابهای موجود انتخاب کنید.";return;}
                 if(WeighbridgeColumnCatalog.IsCargoOperation(row.OperationDisplay)&&
-                    (string.IsNullOrWhiteSpace(row.ProductDisplay)||string.IsNullOrWhiteSpace(row.BasketCount)||string.IsNullOrWhiteSpace(row.GrossWeight)||string.IsNullOrWhiteSpace(row.VehiclePlate)))
-                {message.Text="برای خرید و فروش، محصول، تعداد سبد، وزن باسکول و پلاک الزامی‌اند.";return;}
+                    (string.IsNullOrWhiteSpace(row.ProductDisplay)||string.IsNullOrWhiteSpace(row.BasketCount)||string.IsNullOrWhiteSpace(row.GrossWeight)))
+                {message.Text="برای خرید و فروش، محصول، تعداد سبد و وزن باسکول الزامی‌اند؛ پلاک و راننده اختیاری هستند.";return;}
                 if(WeighbridgeColumnCatalog.AllowsAmountForOperation(row.OperationDisplay)&&string.IsNullOrWhiteSpace(row.Amount))
                 {message.Text="برای درآمد و انعام، مبلغ ریالی را وارد کنید.";return;}
                 saving=true;root.IsEnabled=false;
@@ -921,6 +969,7 @@ namespace MazandashtInvoiceStudio
                         AccountDisplay=selectedAccount.Name,ProductGroupDisplay=row.ProductGroupDisplay,ProductSubgroupDisplay=row.ProductSubgroupDisplay,
                         ProductDisplay=row.ProductDisplay,BasketTypeDisplay=row.BasketTypeDisplay,BasketCount=row.BasketCount,
                         ManualTareKg=row.ManualTareKg,GrossWeight=row.GrossWeight,Amount=row.Amount,VehiclePlate=row.VehiclePlate,
+                        DriverName=row.DriverName,DriverPhone=row.DriverPhone,
                         DestinationCity=row.DestinationCity,TransportCost=row.TransportCost,Description=row.Description,
                         ExtraFields=row.ExtraFieldValues.ToDictionary(pair=>
                             row.ExtraFieldTitles.TryGetValue(pair.Key,out string title)?title:
@@ -1813,7 +1862,7 @@ namespace MazandashtInvoiceStudio
 
         private sealed class WeighbridgeLedgerUiRow : INotifyPropertyChanged
         {
-            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketTypeDisplay="",basketCount="",manualTareKg="",grossWeight="",amount="",vehiclePlate="",destinationCity="",invoiceDisplay="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
+            private string eventDateFA="",eventTime="",operationDisplay="",accountCode="",accountDisplay="",productGroupDisplay="",productSubgroupDisplay="",productDisplay="",basketTypeDisplay="",basketCount="",manualTareKg="",grossWeight="",amount="",vehiclePlate="",driverName="",driverPhone="",destinationCity="",invoiceDisplay="",transportCost="",cumulativeOutboundWeight="",description="",workflowStatus="";
             public event PropertyChangedEventHandler PropertyChanged;
             public string RecordId {get;set;}
             public bool IsDraft {get;set;}
@@ -1855,7 +1904,7 @@ namespace MazandashtInvoiceStudio
                     if(IsDraft&&!WeighbridgeColumnCatalog.IsCargoOperation(operationDisplay))
                     {
                         ProductGroupDisplay="";ProductSubgroupDisplay="";ProductDisplay="";BasketTypeDisplay="";
-                        BasketCount="";ManualTareKg="";GrossWeight="";VehiclePlate="";
+                        BasketCount="";ManualTareKg="";GrossWeight="";VehiclePlate="";DriverName="";DriverPhone="";
                     }
                 }
             }
@@ -1870,6 +1919,8 @@ namespace MazandashtInvoiceStudio
             public string GrossWeight {get=>grossWeight;set=>Set(ref grossWeight,value,nameof(GrossWeight));}
             public string Amount {get=>amount;set=>Set(ref amount,value,nameof(Amount));}
             public string VehiclePlate {get=>vehiclePlate;set=>Set(ref vehiclePlate,value,nameof(VehiclePlate));}
+            public string DriverName {get=>driverName;set=>Set(ref driverName,value,nameof(DriverName));}
+            public string DriverPhone {get=>driverPhone;set=>Set(ref driverPhone,value,nameof(DriverPhone));}
             public string DestinationCity {get=>destinationCity;set=>Set(ref destinationCity,value,nameof(DestinationCity));}
             public string InvoiceDisplay {get=>invoiceDisplay;set=>Set(ref invoiceDisplay,value,nameof(InvoiceDisplay));}
             public string TransportCost {get=>transportCost;set=>Set(ref transportCost,value,nameof(TransportCost));}
