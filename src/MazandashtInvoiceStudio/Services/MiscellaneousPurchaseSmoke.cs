@@ -81,6 +81,22 @@ namespace MazandashtInvoiceStudio.Services
                 issued = MiscellaneousPurchaseService.LoadByUid(issued.Uid);
                 Assert(issued.BankAllocations.Count == 0, "Issuing a miscellaneous purchase automatically linked a bank transaction.");
 
+                bool pendingChequeWithoutNumberRejected = false;
+                try
+                {
+                    MiscellaneousPurchaseService.SavePayments(issued.Uid, new[]
+                    {
+                        new MiscellaneousPurchasePayment
+                        {
+                            Method = "چک", Amount = 200m, DueDate = DateTime.Today.AddDays(10),
+                            ConfirmationState = "pending"
+                        }
+                    }, issued.UpdatedAt);
+                }
+                catch (ArgumentException) { pendingChequeWithoutNumberRejected = true; }
+                Assert(pendingChequeWithoutNumberRejected,
+                    "A pending miscellaneous-purchase cheque without a cheque number was accepted.");
+
                 var payments = new[]
                 {
                     new MiscellaneousPurchasePayment { Method = "نقدی", Amount = 100m, PaymentDate = DateTime.Today, ConfirmationState = "confirmed", Notes = "پرداخت قطعی" },

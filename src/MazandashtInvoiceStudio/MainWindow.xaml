@@ -62,6 +62,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel x:Name="WindowCommands" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,3,0,0" Panel.ZIndex="80">
           <Button x:Name="StatisticsDashboardButton" AutomationProperties.Name="نمایش داشبورد روی نمایشگر دوم" ToolTip="نمایش تمام‌صفحهٔ داشبورد روی نمایشگر دوم؛ اگر متصل نباشد، پیش‌نمایش داخل همین پنجره باز می‌شود" Click="ShowStatisticsDashboard_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMonitor}" Width="20" Height="20"/></Button>
+          <Button x:Name="FullScreenButton" AutomationProperties.Name="رفتن به نمایش تمام‌صفحه" ToolTip="بازگشت مستقیم به نمایش تمام‌صفحه · F11" Click="FullScreen_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconFullscreen}" Width="20" Height="20"/></Button>
           <Button x:Name="MinimizeWindowButton" AutomationProperties.Name="کمینه‌کردن نرم‌افزار" ToolTip="کمینه‌کردن نرم‌افزار" Click="MinimizeWindow_Click" Style="{StaticResource WindowControlButton}"><Image Source="{StaticResource IconMinimize}" Width="20" Height="20"/></Button>
           <Button x:Name="CloseWindowButton" AutomationProperties.Name="بستن نرم‌افزار" ToolTip="بستن نرم‌افزار" Click="CloseWindow_Click" Style="{StaticResource WindowControlButton}" Background="#A63E4B" BorderBrush="#A63E4B"><Image Source="{StaticResource IconClose}" Width="20" Height="20"/></Button>
         </StackPanel>
@@ -733,7 +734,28 @@
                       </DataGridTextColumn>
                       <DataGridComboBoxColumn Header="بانک" SelectedItemBinding="{Binding Bank,UpdateSourceTrigger=PropertyChanged}" Width="*" ItemsSource="{Binding Source={x:Static local:BankMethods.Items},Converter={StaticResource QuickAddItemsConverter},ConverterParameter=Bank}" EditingElementStyle="{StaticResource QuickAddBankComboStyle}" MinWidth="80"/>
                       <DataGridTextColumn Header="کد پیگیری" Binding="{Binding TrackingCode}" Width="*" MinWidth="80"/>
-                      <DataGridTextColumn Header="شماره چک" Binding="{Binding ChequeNumber}" Width="*" MinWidth="80"/>
+                      <DataGridTextColumn Header="شماره چک" Binding="{Binding ChequeNumber}" Width="*" MinWidth="80">
+                        <DataGridTextColumn.ElementStyle>
+                          <Style TargetType="{x:Type TextBlock}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsCheque}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </DataGridTextColumn.ElementStyle>
+                        <DataGridTextColumn.EditingElementStyle>
+                          <Style TargetType="{x:Type TextBox}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsCheque}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </DataGridTextColumn.EditingElementStyle>
+                      </DataGridTextColumn>
                       <DataGridTextColumn Header="سررسید چک" Width="*" MinWidth="80">
                         <DataGridTextColumn.Binding>
                           <Binding Path="DueDate" Converter="{StaticResource JalaliConverter}" ValidatesOnExceptions="True">

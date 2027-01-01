@@ -14,6 +14,11 @@
   const currencySelect = document.getElementById("currency");
   const periodSelect = document.getElementById("period");
   const refreshButton = document.getElementById("refresh-button");
+  const toolbarToggle = document.getElementById("toolbar-toggle");
+  const toolbarControls = document.getElementById("toolbar-controls");
+  const mobileToolbarQuery = typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 720px)")
+    : null;
   const statusMessage = document.getElementById("status-message");
   const lastUpdated = document.getElementById("last-updated");
   const sessionIdleLimitMs = 30 * 60 * 1000;
@@ -125,6 +130,28 @@
     statusMessage.textContent = message || "";
     statusMessage.classList.toggle("is-error", Boolean(failed));
   }
+
+  function setToolbarExpanded(expanded) {
+    const isExpanded = Boolean(expanded);
+    toolbarToggle.setAttribute("aria-expanded", String(isExpanded));
+    toolbarControls.hidden = !isExpanded;
+  }
+
+  function applyToolbarViewportMode() {
+    setToolbarExpanded(!mobileToolbarQuery || !mobileToolbarQuery.matches);
+  }
+
+  toolbarToggle.addEventListener("click", () => {
+    const isExpanded = toolbarToggle.getAttribute("aria-expanded") === "true";
+    setToolbarExpanded(!isExpanded);
+  });
+  if (mobileToolbarQuery) {
+    if (typeof mobileToolbarQuery.addEventListener === "function")
+      mobileToolbarQuery.addEventListener("change", applyToolbarViewportMode);
+    else if (typeof mobileToolbarQuery.addListener === "function")
+      mobileToolbarQuery.addListener(applyToolbarViewportMode);
+  }
+  applyToolbarViewportMode();
 
   function createCell(row, value) {
     const cell = document.createElement("td");

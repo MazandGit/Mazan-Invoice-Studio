@@ -498,16 +498,21 @@ namespace MazandashtInvoiceStudio.Services
                     line = invoiceLines[0];
                 bool weightValid = TryDecimal(row.GrossWeight, out decimal sourceWeight);
                 bool basketValid = TryDecimal(row.BasketCount, out decimal sourceBaskets);
-                bool rawDifference = line == null || !weightValid || !basketValid || sourceWeight != line.GrossWeightKg || sourceBaskets != line.BasketCount;
-                if (!rawDifference) continue;
+                bool grossDifference = line == null || !weightValid || sourceWeight != line.GrossWeightKg;
+                bool basketDifference = line == null || !basketValid || sourceBaskets != line.BasketCount;
+                if (!grossDifference && !basketDifference) continue;
 
                 data.WeighbridgeDifferenceCount++;
                 invoiceByUid.TryGetValue(row.InvoiceUid, out Invoice linkedInvoice);
                 DateTime? linkedDate = linkedInvoice == null ?
                     (TryJalaliDate(row.EventDateFA, out DateTime parsedLinkedDate) ? parsedLinkedDate : (DateTime?)null) : linkedInvoice.IssueDate;
                 string reason = line == null ? "قلم متناظر فاکتور برای پیوند باسکول پیدا نشد یا پیوند مبهم است." :
-                    !weightValid || !basketValid ? "وزن یا تعداد سبد در ردیف باسکول قابل خواندن نیست." :
-                    "مقدار خام وزن یا تعداد سبد با قلم فاکتور متفاوت است؛ تلورانس در سامانه تعریف نشده و این مورد حکم خطای قطعی ندارد.";
+                    !weightValid ? "وزن ناخالص در ردیف باسکول قابل خواندن نیست." :
+                    !basketValid ? "تعداد سبد در ردیف باسکول قابل خواندن نیست." :
+                    grossDifference && string.Equals(row.OperationDisplay, "فروش", StringComparison.Ordinal)
+                        ? "وزن ناخالص خام با قلم فروش متفاوت است؛ صدور فاکتور پیوندخورده تا تطبیق دقیق متوقف می‌شود."
+                        : grossDifference ? "وزن ناخالص خام با قلم فاکتور متفاوت است؛ ردیف برای بازبینی است."
+                        : "تعداد سبد با قلم فاکتور متفاوت است؛ ردیف برای بازبینی است.";
                 string linkedKind = linkedInvoice == null ? row.OperationDisplay : !IsKnownKind(linkedInvoice.Options) ? "تعیین نشده" :
                     linkedInvoice.Options.Kind == "purchase" ? "خرید" : "فروش";
                 AddAlert(data, "weight-difference", linkedInvoice?.InvoiceNumber ?? row.RecordId, linkedDate,

@@ -1,0 +1,2 @@
+# PDF previews are binary deliverables; do not apply text whitespace checks or normalization.
+*.pdf binary

@@ -399,7 +399,17 @@ namespace MazandashtInvoiceStudio
                 if(!InlineTitle.Text.Contains("روزنامه")||visibleWindowCount!=1)
                     throw new InvalidOperationException("Journal failed to open inline. Title="+InlineTitle.Text+"; visible-windows="+visibleWindowCount+"; total-windows="+totalWindowCount+".");
                 SaveWorkspaceImage("v110-journal.png");InlineClose_Click(this,new RoutedEventArgs());
-                if(MinimizeWindowButton==null || CloseWindowButton==null || System.Windows.Automation.AutomationProperties.GetName(MinimizeWindowButton)!="کمینه‌کردن نرم‌افزار" || System.Windows.Automation.AutomationProperties.GetName(CloseWindowButton)!="بستن نرم‌افزار")throw new InvalidOperationException("Fullscreen window controls are missing accessible names.");
+                if(MinimizeWindowButton==null || CloseWindowButton==null || FullScreenButton==null ||
+                    System.Windows.Automation.AutomationProperties.GetName(MinimizeWindowButton)!="کمینه‌کردن نرم‌افزار" ||
+                    System.Windows.Automation.AutomationProperties.GetName(CloseWindowButton)!="بستن نرم‌افزار" ||
+                    System.Windows.Automation.AutomationProperties.GetName(FullScreenButton)!="رفتن به نمایش تمام‌صفحه")
+                    throw new InvalidOperationException("Fullscreen, minimize or close controls are missing accessible names.");
+                WindowStyle=WindowStyle.SingleBorderWindow;ResizeMode=ResizeMode.CanResize;WindowState=WindowState.Normal;Pump();
+                if(!FullScreenButton.IsVisible||!FullScreenButton.IsEnabled)
+                    throw new InvalidOperationException("The direct fullscreen button is not visible or enabled in normal window mode.");
+                FullScreenButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump();
+                if(WindowStyle!=WindowStyle.None||WindowState!=WindowState.Maximized)
+                    throw new InvalidOperationException("Activating the direct fullscreen button did not restore borderless fullscreen mode.");
                 Database.SetSetting("AnimationLevel","2");SettingsNavButton.Focus();Pump();
                 if(SettingsNavButton.HasAnimatedProperties||NavigationRail.ActualWidth!=72)
                     throw new InvalidOperationException("Navigation rail expanded or animated under the advanced visual profile.");

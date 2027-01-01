@@ -442,6 +442,9 @@ VALUES(2,@date,'Add invariant decimal text columns; legacy REAL values backfille
             // Catalog pair compatibility is deliberately rechecked for every status just below.
             bool isDraft=string.Equals(invoice.Status,"پیش‌نویس",StringComparison.Ordinal);
             bool saleInvoice=invoice.Options!=null && !invoice.Options.KindUnconfirmed && invoice.Options.Kind=="sale";
+            if (invoice.Payments != null)
+                foreach (Payment payment in invoice.Payments)
+                    payment?.ValidateChequeNumber();
             if(invoice.ManualNetAmount.HasValue && invoice.ManualNetAmount.Value<0m)
                 throw new InvalidOperationException("مبلغ خالص فاکتور فروش نمی‌تواند منفی باشد.");
             if(invoice.InvoiceAmountSnapshot.HasValue && invoice.InvoiceAmountSnapshot.Value<0m)

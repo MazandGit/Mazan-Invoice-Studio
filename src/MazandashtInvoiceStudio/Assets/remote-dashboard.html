@@ -57,18 +57,24 @@
           <div class="hero-badge"><span class="status-dot"></span>فقط‌خواندنی</div>
         </section>
 
-        <div class="toolbar">
-          <label for="period">بازه</label>
-          <select id="period">
-            <option value="today">امروز</option>
-            <option value="month" selected>ماه جاری</option>
-            <option value="all">همهٔ تاریخ‌ها</option>
-          </select>
-          <label for="currency">واحد نمایش</label>
-          <select id="currency"><option value="" selected>واحد پیش‌فرض</option></select>
-          <button id="refresh-button" class="button button-primary" type="button">بازخوانی</button>
-          <span id="last-updated" class="last-updated"></span>
-        </div>
+        <section class="toolbar" aria-label="فیلترها و عملیات داشبورد">
+          <button id="toolbar-toggle" class="button button-quiet toolbar-toggle" type="button" aria-expanded="false" aria-controls="toolbar-controls">
+            <span>عملیات و فیلترها</span>
+            <span class="toolbar-toggle-icon" aria-hidden="true"></span>
+          </button>
+          <div id="toolbar-controls" class="toolbar-controls" hidden>
+            <label for="period">بازه</label>
+            <select id="period">
+              <option value="today">امروز</option>
+              <option value="month" selected>ماه جاری</option>
+              <option value="all">همهٔ تاریخ‌ها</option>
+            </select>
+            <label for="currency">واحد نمایش</label>
+            <select id="currency"><option value="" selected>واحد پیش‌فرض</option></select>
+            <button id="refresh-button" class="button button-primary" type="button">بازخوانی</button>
+            <span id="last-updated" class="last-updated"></span>
+          </div>
+        </section>
 
         <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
         <section id="metrics" class="metric-grid" aria-label="شاخص‌های مالی"></section>

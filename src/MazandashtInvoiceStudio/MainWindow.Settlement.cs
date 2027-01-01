@@ -36,7 +36,12 @@ namespace MazandashtInvoiceStudio
                 var amountBinding=new Binding("Amount") {Converter=new LocalizedNumberConverter(),ValidatesOnExceptions=true};
                 amountBinding.ValidationRules.Add(new LocalizedNumberValidationRule());
                 grid.Columns.Add(new DataGridTextColumn {Header="مبلغ",Binding=amountBinding,Width=120});
-                grid.Columns.Add(new DataGridTextColumn {Header="شماره چک",Binding=new Binding("ChequeNumber"),Width=120});
+                grid.Columns.Add(new DataGridTextColumn
+                {
+                    Header="شماره چک", Binding=new Binding("ChequeNumber"), Width=120,
+                    ElementStyle=ChequeNumberVisibilityStyle(typeof(TextBlock)),
+                    EditingElementStyle=ChequeNumberVisibilityStyle(typeof(TextBox))
+                });
                 grid.Columns.Add(new DataGridTextColumn {Header="بانک",Binding=new Binding("Bank"),Width=100});
                 grid.Columns.Add(DateColumn("سررسید چک","DueDate"));
                 grid.Columns.Add(DateColumn("تاریخ پرداخت / وصول","PaymentDate"));
@@ -115,6 +120,16 @@ namespace MazandashtInvoiceStudio
             }
             catch(Exception ex){UiNotice.Show(ex.Message,"پنل تسویه باز نشد");}
         }
+        private static Style ChequeNumberVisibilityStyle(Type targetType)
+        {
+            var style = new Style(targetType);
+            style.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+            var chequeTrigger = new DataTrigger { Binding = new Binding("IsCheque"), Value = true };
+            chequeTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+            style.Triggers.Add(chequeTrigger);
+            return style;
+        }
+
         private static DataGridTextColumn DateColumn(string title,string property)
         {
             var binding=new Binding(property) {Converter=new JalaliDateConverter(),ValidatesOnExceptions=true};

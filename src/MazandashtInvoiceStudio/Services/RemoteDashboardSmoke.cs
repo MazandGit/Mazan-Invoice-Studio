@@ -96,14 +96,23 @@ namespace MazandashtInvoiceStudio.Services
                 }
                 if (!page.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) || !page.Contains("داشبورد امن و فقط‌خواندنی") ||
                     !page.Contains("تفکیک نوع محصول، گرید و بسته‌بندی") || !page.Contains("لزوماً پیوند باسکول تأییدشده ندارد") ||
+                    !page.Contains("id=\"toolbar-toggle\"") || !page.Contains("aria-controls=\"toolbar-controls\"") ||
+                    !page.Contains("id=\"toolbar-controls\" class=\"toolbar-controls\" hidden") ||
                     !page.Contains("Cache-Control: no-store") || !page.Contains("Content-Security-Policy: default-src 'none'"))
-                    throw new InvalidOperationException("The HTTPS remote-dashboard landing page or its browser-security headers did not load as expected.");
+                    throw new InvalidOperationException("The HTTPS remote-dashboard landing page, responsive toolbar controls or browser-security headers did not load as expected.");
                 string script = SendRequest(port, host.ServerCertificateThumbprint,
                     "GET /assets/remote-dashboard.js HTTP/1.1\r\nHost: localhost:" + port.ToString(CultureInfo.InvariantCulture) + "\r\nConnection: close\r\n\r\n");
                 if (!script.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) || !script.Contains("async function loadDashboard") ||
                     !script.Contains("پرداخت منظورشده در مانده") || !script.Contains("مدرک مبدأ") ||
-                    !script.Contains("weightBeforeLossKg") || !script.Contains("productType") || !script.Contains("grade"))
-                    throw new InvalidOperationException("The remote-dashboard asset is missing its payment-evidence warning or separate product, grade, packaging and weight fields.");
+                    !script.Contains("weightBeforeLossKg") || !script.Contains("productType") || !script.Contains("grade") ||
+                    !script.Contains("window.matchMedia(\"(max-width: 720px)\")") ||
+                    !script.Contains("toolbarToggle.addEventListener(\"click\"") || !script.Contains("setToolbarExpanded(!mobileToolbarQuery || !mobileToolbarQuery.matches)"))
+                    throw new InvalidOperationException("The remote-dashboard script is missing its payment-evidence warning, product fields or mobile toolbar toggle behavior.");
+                string stylesheet = SendRequest(port, host.ServerCertificateThumbprint,
+                    "GET /assets/remote-dashboard.css HTTP/1.1\r\nHost: localhost:" + port.ToString(CultureInfo.InvariantCulture) + "\r\nConnection: close\r\n\r\n");
+                if (!stylesheet.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) || !stylesheet.Contains("@media(max-width:720px)") ||
+                    !stylesheet.Contains(".toolbar-toggle{display:flex}") || !stylesheet.Contains(".toolbar-controls:not([hidden]){display:flex;flex-direction:column"))
+                    throw new InvalidOperationException("The remote-dashboard stylesheet did not enable a stacked, expandable toolbar on mobile widths.");
 
                 string denied = SendRequest(port, host.ServerCertificateThumbprint,
                     "GET /api/dashboard?currency=%D8%AA%D9%88%D9%85%D8%A7%D9%86&period=all HTTP/1.1\r\nHost: localhost:" + port.ToString(CultureInfo.InvariantCulture) + "\r\nConnection: close\r\n\r\n");

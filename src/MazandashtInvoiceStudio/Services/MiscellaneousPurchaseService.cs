@@ -512,9 +512,9 @@ UNION ALL SELECT COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM MiscPurchaseBan
             if (!payment.IsConfirmed) payment.PaymentDate = null;
             bool cheque = payment.Method.IndexOf("چک", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 payment.Method.IndexOf("cheque", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (cheque && string.IsNullOrWhiteSpace(payment.ChequeNumber))
+                throw new ArgumentException("برای هر ردیف چک، شمارهٔ آن را وارد کنید.");
             if (cheque && !payment.DueDate.HasValue) throw new ArgumentException("برای چک، تاریخ سررسید را وارد کنید.");
-            if (cheque && payment.IsConfirmed && string.IsNullOrWhiteSpace(payment.ChequeNumber))
-                throw new ArgumentException("برای تأیید چک، شمارهٔ آن را وارد کنید.");
             if (payment.IsConfirmed && !payment.PaymentDate.HasValue)
                 throw new ArgumentException("برای پرداخت تأییدشده، تاریخ واقعی پرداخت را وارد کنید.");
             if (payment.IsConfirmed && payment.PaymentDate.Value.Date > DateTime.Today)

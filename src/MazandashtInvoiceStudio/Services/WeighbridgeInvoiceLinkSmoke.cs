@@ -354,8 +354,22 @@ namespace MazandashtInvoiceStudio.Services
                 loadedSale.Lines[0].BasketCount = 2;
                 loadedSale.Lines[0].GrossWeight = 26m;
                 Database.SaveInvoice(loadedSale);
-                AssertRow(saleRow.RecordId, saleInvoice.Uid, WeighbridgeInvoiceLinkService.DraftLinkedWorkflowStatus, "لیمو ممتاز آزمایشی", "2", "26");
+                AssertRow(saleRow.RecordId, saleInvoice.Uid, WeighbridgeInvoiceLinkService.DraftLinkedWorkflowStatus, "لیمو ممتاز آزمایشی", "2", "25");
                 AssertEvent("WEIGH_INVOICE_EDIT", saleRow.RecordId);
+
+                loadedSale.Status = "صادرشده";
+                bool mismatchedGrossWeightIssueRejected = false;
+                try { Database.SaveInvoice(loadedSale); }
+                catch (InvalidOperationException ex) { mismatchedGrossWeightIssueRejected = ex.Message.Contains("وزن ناخالص"); }
+                Assert(mismatchedGrossWeightIssueRejected &&
+                    Database.LoadInvoiceByUid(saleInvoice.Uid)?.Status == "پیش‌نویس",
+                    "Issuing a linked sale with a gross weight different from its outbound scale reading was not blocked transactionally.");
+                AssertRow(saleRow.RecordId, saleInvoice.Uid, WeighbridgeInvoiceLinkService.DraftLinkedWorkflowStatus,
+                    "لیمو ممتاز آزمایشی", "2", "25");
+
+                loadedSale.Status = "پیش‌نویس";
+                loadedSale.Lines[0].GrossWeight = 25m;
+                Database.SaveInvoice(loadedSale);
                 loadedSale.Status = "صادرشده";
                 Database.SaveInvoice(loadedSale);
                 Invoice issuedSale = Database.LoadInvoiceByUid(saleInvoice.Uid);
@@ -363,7 +377,7 @@ namespace MazandashtInvoiceStudio.Services
                     issuedSale.Lines[0].WeighbridgeRecordId == saleRow.RecordId,
                     "Issuing a sales invoice from the linked weighbridge row changed its independent amount snapshot or source link.");
                 AssertRow(saleRow.RecordId, saleInvoice.Uid, WeighbridgeInvoiceLinkService.InvoicedWorkflowStatus,
-                    "لیمو ممتاز آزمایشی", "2", "26");
+                    "لیمو ممتاز آزمایشی", "2", "25");
                 AssertEvent("WEIGH_INVOICE_ISSUE", saleRow.RecordId);
 
                 WeighbridgeLedgerEntry saleSecondDefaults = WeighbridgeInvoiceLinkService.CreateQuickEntry(

@@ -53,6 +53,7 @@ namespace MazandashtInvoiceStudio.Views
         private readonly ComboBox partyBox, currencyBox;
         private readonly TextBox paymentAmountBox, paymentDateBox, paymentDueDateBox, paymentBankBox,
             paymentReferenceBox, paymentChequeBox, paymentNotesBox;
+        private FrameworkElement paymentChequeField;
         private readonly ComboBox paymentMethodBox, paymentStateBox, bankTransactionBox;
         private readonly TextBox bankAllocationAmountBox;
         private readonly TextBlock statusText, summaryText;
@@ -166,7 +167,8 @@ namespace MazandashtInvoiceStudio.Views
             paymentDateBox = TextField("تاریخ پرداخت", 110, paymentFields);
             paymentDueDateBox = TextField("سررسید", 110, paymentFields);
             paymentBankBox = TextField("بانک", 115, paymentFields);
-            paymentChequeBox = TextField("شماره چک", 110, paymentFields);
+            paymentChequeBox = TextField("شماره چک *", 110, paymentFields);
+            paymentChequeField = paymentChequeBox.Parent as FrameworkElement;
             paymentReferenceBox = TextField("کد پیگیری", 110, paymentFields);
             paymentNotesBox = TextField("شرح پرداخت", 160, paymentFields);
             paymentContent.Children.Add(paymentFields);
@@ -339,6 +341,7 @@ namespace MazandashtInvoiceStudio.Views
             foreach (TextBox box in new[] { paymentAmountBox, paymentDateBox, paymentDueDateBox, paymentBankBox, paymentReferenceBox, paymentChequeBox, paymentNotesBox })
                 box.TextChanged += (sender, args) => { if (!loading) paymentEditorDirty = true; };
             paymentMethodBox.SelectionChanged += PaymentMethod_SelectionChanged;
+            paymentMethodBox.SelectionChanged += (sender, args) => UpdatePaymentChequeFieldVisibility();
             paymentStateBox.SelectionChanged += (sender, args) =>
             {
                 if (loading) return;
@@ -633,6 +636,21 @@ namespace MazandashtInvoiceStudio.Views
                 paymentEditorDirty = false;
             }
             finally { loading = false; }
+            UpdatePaymentChequeFieldVisibility();
+        }
+
+        private void UpdatePaymentChequeFieldVisibility()
+        {
+            if (paymentChequeField == null) return;
+            paymentChequeField.Visibility = IsChequeMethod(Convert.ToString(paymentMethodBox.SelectedItem))
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static bool IsChequeMethod(string method)
+        {
+            return !string.IsNullOrWhiteSpace(method) &&
+                (method.IndexOf("چک", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 method.IndexOf("cheque", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private void UpdatePaymentReceiptButton()
@@ -855,6 +873,7 @@ namespace MazandashtInvoiceStudio.Views
                 paymentEditorDirty = false;
             }
             finally { loading = false; }
+            UpdatePaymentChequeFieldVisibility();
             UpdatePaymentReceiptButton();
         }
 
@@ -865,6 +884,9 @@ namespace MazandashtInvoiceStudio.Views
                 if (currentDocument == null || !currentDocument.IsIssued) throw new InvalidOperationException("ابتدا سند را صادر کنید.");
                 if (!decimal.TryParse(NormalizeNumber(paymentAmountBox.Text), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out decimal amount))
                     throw new FormatException("مبلغ پرداخت را بدون جداکنندهٔ هزارگان وارد کنید.");
+                string method = Convert.ToString(paymentMethodBox.SelectedItem);
+                if (IsChequeMethod(method) && string.IsNullOrWhiteSpace(paymentChequeBox.Text))
+                    throw new ArgumentException("برای هر ردیف چک، شمارهٔ آن را وارد کنید.");
                 DateTime? paidDate = ParseOptionalDate(paymentDateBox.Text);
                 DateTime? dueDate = ParseOptionalDate(paymentDueDateBox.Text);
                 var payment = new MiscellaneousPurchasePayment
@@ -872,7 +894,7 @@ namespace MazandashtInvoiceStudio.Views
                     Id = editingPayment?.Id ?? 0,
                     EvidenceKey = editingPayment?.EvidenceKey ?? "",
                     HasReceiptEvidence = editingPayment?.HasReceiptEvidence ?? false,
-                    Method = Convert.ToString(paymentMethodBox.SelectedItem), Amount = amount,
+                    Method = method, Amount = amount,
                     PaymentDate = paidDate, DueDate = dueDate, Bank = paymentBankBox.Text.Trim(),
                     TrackingCode = paymentReferenceBox.Text.Trim(), ChequeNumber = paymentChequeBox.Text.Trim(),
                     Notes = paymentNotesBox.Text.Trim(), ConfirmationState = Convert.ToString(paymentStateBox.SelectedValue)

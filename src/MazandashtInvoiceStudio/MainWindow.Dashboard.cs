@@ -162,7 +162,7 @@ namespace MazandashtInvoiceStudio
             dashboardAlertCards.Clear();
             AddDashboardAlertCard("confirmed","اسناد صادرشده","در دورهٔ انتخابی","#24775B");
             AddDashboardAlertCard("review","نیازمند بررسی","نوع سند یا مدرک قدیمی","#B17A28");
-            AddDashboardAlertCard("weight-difference","اختلاف خام وزن/سبد","برای بازبینی دستی · تلورانس تعیین نشده","#A9535C");
+            AddDashboardAlertCard("weight-difference","اختلاف خام وزن/سبد","تطبیق دقیق وزن ناخالص فروش پیش از صدور لازم است","#A9535C");
             AddDashboardAlertCard("weighbridge-open","باسکول تأییدنشده","ردیف‌های بدون وضعیت فاکتورشده","#4B83B4");
             AddDashboardAlertCard("overdue","پرداخت سررسیدشده","پرداخت تأییدنشده تا امروز","#C18423");
             var operationsContent=new StackPanel();operationsContent.Children.Add(dashboardAlertsPanel);
@@ -372,7 +372,7 @@ namespace MazandashtInvoiceStudio
             if(data==null)return;
             UpdateDashboardAlertCard("confirmed",PersianText.Digits(data.IssuedDocumentCount.ToString(CultureInfo.InvariantCulture)),"سند صادرشده در دورهٔ انتخابی.",true);
             UpdateDashboardAlertCard("review",PersianText.Digits(data.ReviewCount.ToString(CultureInfo.InvariantCulture)),"سند دارای نوع نامشخص، وضعیت غیرقطعی یا پرداخت قدیمی.",true);
-            UpdateDashboardAlertCard("weight-difference",PersianText.Digits(data.WeighbridgeDifferenceCount.ToString(CultureInfo.InvariantCulture)),"اختلاف خام وزن/تعداد سبد؛ تلورانس تعریف نشده و موارد فقط برای بازبینی‌اند.",data.WeighbridgeAvailable);
+            UpdateDashboardAlertCard("weight-difference",PersianText.Digits(data.WeighbridgeDifferenceCount.ToString(CultureInfo.InvariantCulture)),"اختلاف خام وزن/سبد؛ فروشِ پیوندخورده با اختلاف وزن ناخالص تا تطبیق دقیق صادر نمی‌شود؛ سایر اختلاف‌ها برای بازبینی‌اند.",data.WeighbridgeAvailable);
             UpdateDashboardAlertCard("weighbridge-open",data.WeighbridgeAvailable?PersianText.Digits(data.UnconfirmedWeighbridgeCount.ToString(CultureInfo.InvariantCulture)):"—",
                 data.WeighbridgeAvailable?"ردیف باسکول بدون وضعیت فاکتورشدهٔ تأییدشده.":"دفتر باسکول خوانده نشد؛ تعداد قابل اعلام نیست.",data.WeighbridgeAvailable);
             UpdateDashboardAlertCard("overdue",PersianText.Digits(data.OverduePaymentCount.ToString(CultureInfo.InvariantCulture)),"پرداخت/وصول تأییدنشده با سررسید تا امروز؛ همهٔ تاریخ‌ها.",true);
@@ -567,7 +567,7 @@ namespace MazandashtInvoiceStudio
             string title=key=="confirmed"?"اسناد صادرشده":key=="review"?"اسناد نیازمند بررسی":key=="weight-difference"?"اختلاف خام باسکول و فاکتور · بازبینی دستی":key=="weighbridge-open"?"ردیف‌های باسکول تأییدنشده":"پرداخت‌های سررسیدشده";
             string explanation=filtered.Rows.Count==0?"در این فیلتر موردی ثبت نشده است؛ مقدار نمونه نمایش داده نمی‌شود.":
                 "این گزارش فقط موارد همین هشدار را نشان می‌دهد. برای بازکردن سند یا ردیف، آن را انتخاب کنید. "+
-                (key=="weight-difference"?"تلورانس اختلاف در داده‌های سامانه تعریف نشده است؛ تفاوت عددی به‌تنهایی خطا یا ردّ سند تلقی نمی‌شود.":"");
+                (key=="weight-difference"?"در فاکتور فروشِ پیوندخورده، وزن ناخالص هر قلم باید دقیقاً با خروج باسکول برابر باشد و اختلاف مانع صدور است؛ اختلاف تعداد سبد و سایر موارد در گزارش برای بازبینی می‌ماند.":"");
             ShowInline(BuildDashboardAlertReport(title,explanation,filtered),"گزارش هشدار · "+title);
         }
         private FrameworkElement BuildDashboardAlertReport(string title,string explanation,DataTable data)

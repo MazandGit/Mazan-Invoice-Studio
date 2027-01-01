@@ -46,16 +46,22 @@ namespace MazandashtInvoiceStudio.Core
         public bool? ConfirmationChoice { get => state=="legacy" ? (bool?)null : IsConfirmed;set => IsConfirmed=value==true; }
         public string StateLabel => state == "legacy" ? "ثبت قدیمی؛ نیازمند تطبیق" : IsConfirmed ? "پرداخت / وصول تأییدشده" : "در انتظار پرداخت / وصول";
         public decimal EffectiveAmount(bool calculateDecimals) => IsConfirmed ? (calculateDecimals ? Amount : decimal.Truncate(Amount)) : 0m;
+        public void ValidateChequeNumber()
+        {
+            // Untouched historical rows remain readable; every newly edited cheque needs an identity.
+            if (state == "legacy") return;
+            if (IsCheque && string.IsNullOrWhiteSpace(ChequeNumber))
+                throw new ArgumentException("برای هر ردیف چک، شمارهٔ آن را وارد کنید.");
+        }
         public void Validate()
         {
             // Untouched historical zero/blank rows also keep their original treatment.
             if (state == "legacy") return;
             if (Amount <= 0m) throw new ArgumentException("مبلغ پرداخت باید مثبت باشد.");
             if (string.IsNullOrWhiteSpace(Method)) throw new ArgumentException("روش پرداخت را انتخاب کنید.");
+            ValidateChequeNumber();
             if (IsCheque && !DueDate.HasValue)
                 throw new ArgumentException("برای چک، تاریخ سررسید را وارد کنید.");
-            if (IsCheque && IsConfirmed && string.IsNullOrWhiteSpace(ChequeNumber))
-                throw new ArgumentException("برای تأیید چک، شمارهٔ آن را وارد کنید.");
             if (IsConfirmed && !PaymentDate.HasValue) throw new ArgumentException("برای تأیید پرداخت یا وصول، تاریخ واقعی آن را وارد کنید.");
             if (IsConfirmed && PaymentDate.Value.Date > DateTime.Today) throw new ArgumentException("تاریخ پرداخت تأییدشده نمی‌تواند در آینده باشد؛ سررسید را جدا ثبت کنید.");
         }

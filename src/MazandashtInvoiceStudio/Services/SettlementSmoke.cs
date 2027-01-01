@@ -19,6 +19,28 @@ namespace MazandashtInvoiceStudio.Services
                 var invoice=new Invoice {InvoiceNumber="SETTLEMENT-001",CustomerName="طرف حساب آزمون",Status="صادرشده",Options=new InvoiceOptions {Kind="purchase"}};
                 invoice.Lines.Add(new InvoiceLine {ProductName="نام دلخواه محصول",GrossWeight=100m,BasketCount=10,TarePerBasket=.5m,LossPercent=2.75m,Price=1000m});
                 invoice.Payments.Add(new Payment {Method="نقدی",Amount=100m});Database.SaveInvoice(invoice);
+
+                var draftCheque = new Invoice
+                {
+                    InvoiceNumber = "SETTLEMENT-CHECK-DRAFT",
+                    CustomerName = "طرف حساب آزمون",
+                    Status = "پیش‌نویس",
+                    Options = new InvoiceOptions { Kind = "purchase" }
+                };
+                draftCheque.Payments.Add(new Payment
+                {
+                    Method = "چک", Amount = 50m, DueDate = DateTime.Today.AddDays(7),
+                    ConfirmationState = "pending", PaymentDate = null
+                });
+                bool draftChequeNumberRejected = false;
+                try { Database.SaveInvoice(draftCheque); }
+                catch (ArgumentException) { draftChequeNumberRejected = true; }
+                Assert(draftChequeNumberRejected, "A draft cheque with no cheque number bypassed the database validation boundary.");
+                draftCheque.Payments[0].ChequeNumber = "DRAFT-CHECK-001";
+                Database.SaveInvoice(draftCheque);
+                Assert(Database.LoadInvoiceByUid(draftCheque.Uid)?.Payments.Single().ChequeNumber == "DRAFT-CHECK-001",
+                    "A valid pending cheque number was not persisted with a draft.");
+
                 decimal originalLine=invoice.Lines[0].Amount;
                 var first=PaymentSettlementService.Load(invoice.Uid);
                 first.Invoice.Payments.Add(new Payment {Method="چک",Amount=500m,ChequeNumber="001",DueDate=DateTime.Today.AddDays(10)});

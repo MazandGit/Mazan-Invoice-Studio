@@ -45,12 +45,14 @@ namespace MazandashtInvoiceStudio.Core.Tests
             p.Validate();Assert.IsNull(p.ConfirmationChoice);Assert.AreEqual(987.65m,p.EffectiveAmount(true));StringAssert.Contains(p.StateLabel,"ثبت قدیمی");
             p.IsConfirmed=false;Assert.AreEqual(0m,p.EffectiveAmount(true));
         }
-        [TestMethod] public void PlannedPendingChequeNeedsDueDateButCanOmitUnissuedChequeNumber()
+        [TestMethod] public void PendingChequeRequiresNumberAsSoonAsChequeMethodIsSelected()
         {
-            var p=new SettlementPayment {Method="چک",Amount=10};Assert.ThrowsException<ArgumentException>(()=>p.Validate());
-            p.DueDate=DateTime.Today;p.Validate();
+            var p=new SettlementPayment {Method="چک",Amount=10,DueDate=DateTime.Today};
+            var missingNumber=Assert.ThrowsException<ArgumentException>(()=>p.Validate());
+            StringAssert.Contains(missingNumber.Message,"شماره");
+            p.ChequeNumber="001";p.Validate();
             p.IsConfirmed=true;Assert.ThrowsException<ArgumentException>(()=>p.Validate());
-            p.ChequeNumber="001";p.PaymentDate=DateTime.Today;p.Validate();
+            p.PaymentDate=DateTime.Today;p.Validate();
         }
         [TestMethod] public void HistoricalZeroRowDoesNotBlockReadingOrReprinting()
         {

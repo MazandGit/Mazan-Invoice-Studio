@@ -130,6 +130,35 @@ namespace MazandashtInvoiceStudio.Services
                 if (candidate == null) throw new InvalidOperationException("ردیف باسکول برای پیوند پیدا نشد؛ دفتر را دوباره بارگذاری کنید.");
                 SaveCandidate(connection, transaction, invoice, line, candidate);
             }
+
+            if (sale && IsIssued(invoice.Status) && linkedLines.Count > 0)
+                ValidateSaleGrossWeightMatch(connection, transaction, invoice);
+        }
+
+        private static void ValidateSaleGrossWeightMatch(SQLiteConnection connection, SQLiteTransaction transaction, Invoice invoice)
+        {
+            if (invoice?.Lines == null || invoice.Lines.Count == 0) return;
+            if (invoice.Lines.Any(line => line == null || string.IsNullOrWhiteSpace(line.WeighbridgeRecordId)))
+                throw new InvalidOperationException("برای صدور فاکتور فروشِ دارای پیوند باسکول، همهٔ اقلام باید به ردیف خروج متناظر متصل باشند.");
+
+            decimal invoiceGrossWeight = 0m;
+            decimal outboundGrossWeight = 0m;
+            foreach (InvoiceLine line in invoice.Lines)
+            {
+                invoiceGrossWeight = checked(invoiceGrossWeight + line.GrossWeight);
+                StoredRow source = LoadById(connection, transaction, line.WeighbridgeRecordId.Trim());
+                if (source == null || !string.Equals(source.Operation, "فروش", StringComparison.Ordinal))
+                    throw new InvalidOperationException("منبع یکی از اقلام، ردیف خروج باسکول معتبر نیست؛ فاکتور صادر نشد.");
+
+                decimal sourceGrossWeight = DecimalValue(Value(source.Payload, "WEIGH.GROSS_WEIGHT_KG"));
+                if (sourceGrossWeight != line.GrossWeight)
+                    throw new InvalidOperationException("وزن ناخالص قلم «" + (line.ProductName ?? "") +
+                        "» با وزن خروج ثبت‌شده در باسکول برابر نیست؛ صدور متوقف شد. وزن فاکتور یا ردیف باسکول را اصلاح کنید.");
+                outboundGrossWeight = checked(outboundGrossWeight + sourceGrossWeight);
+            }
+
+            if (invoiceGrossWeight != outboundGrossWeight)
+                throw new InvalidOperationException("جمع وزن ناخالص اقلام فاکتور فروش با جمع وزن خروج باسکول برابر نیست؛ صدور متوقف شد.");
         }
 
         private static void EnsurePurchaseRows(SQLiteConnection connection, SQLiteTransaction transaction, Invoice invoice)
@@ -281,14 +310,16 @@ VALUES(@id,@date,@time,@operation,@account,@accountDisplay,@product,@basket,@gro
             string storedPayloadBasketType = Value(row.Payload, "WEIGH.BASKET_TYPE_DISPLAY");
             string storedManualTare = Value(row.Payload, "WEIGH.MANUAL_TARE_KG");
             bool saleInvoice = invoice.Options != null && !invoice.Options.KindUnconfirmed && invoice.Options.Kind == "sale";
-            string product = (line.ProductName ?? "").Trim();
             string basketType = (line.BasketName ?? "").Trim();
+            string product = (line.ProductName ?? "").Trim();
             string basketCount = line.BasketCount.ToString(CultureInfo.InvariantCulture);
-            string grossWeight = Canonical(line.GrossWeight);
+            // Outbound weighbridge gross weight is the source value for sales. Invoice edits may be
+            // saved as a draft, but they must not overwrite the scale reading before issue validation.
+            string grossWeight = saleInvoice ? Canonical(storedPayloadGrossWeight) : Canonical(line.GrossWeight);
             bool basketTypeChanged = !string.Equals(storedPayloadBasketType, basketType, StringComparison.Ordinal);
+            bool grossWeightChanged = !saleInvoice && storedPayloadGrossWeight != line.GrossWeight;
             bool payloadChanged = !string.Equals(storedPayloadProduct, product, StringComparison.Ordinal) ||
-                storedPayloadBasketCount != line.BasketCount ||
-                storedPayloadGrossWeight != line.GrossWeight || basketTypeChanged;
+                storedPayloadBasketCount != line.BasketCount || grossWeightChanged || basketTypeChanged;
             bool invoiceIssued = IsIssued(invoice.Status);
             bool statusChanged = invoiceIssued && row.WorkflowStatus != InvoicedWorkflowStatus;
             bool newlyLinked = !linkedToThisInvoice;
