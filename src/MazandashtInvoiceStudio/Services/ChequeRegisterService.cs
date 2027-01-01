@@ -213,7 +213,7 @@ namespace MazandashtInvoiceStudio.Services
                 Uid = "CHEQUE-SMOKE-UNKNOWN", InvoiceNumber = "CHEQUE-UNKNOWN", Status = "صادرشده",
                 Options = new InvoiceOptions { Kind = "sale", KindUnconfirmed = true, Currency = "تومان" }
             };
-            unknownKind.Payments.Add(new Payment { Method = "چک", Amount = 90m, DueDate = DateTime.Today, ConfirmationState = "pending" });
+            unknownKind.Payments.Add(new Payment { Method = "چک", Amount = 90m, ChequeNumber = "UNKNOWN-KIND-001", DueDate = DateTime.Today, ConfirmationState = "pending" });
             snapshot.Invoices.Add(unknownKind);
 
             var miscellaneous = new MiscellaneousPurchaseDocument

@@ -67,7 +67,7 @@ namespace MazandashtInvoiceStudio.Services
 
                 var withPayment = new Invoice { InvoiceNumber = "KEEP-PAYMENT", CustomerName = "حساب آزمون", Status = "پیش‌نویس" };
                 withPayment.Lines.Add(new InvoiceLine { ProductName = "قلم دارای پرداخت", GrossWeight = 1m, Price = 1m });
-                withPayment.Payments.Add(new Payment { Method = "چک", Amount = 100m, ConfirmationState = "pending", DueDate = DateTime.Today.AddDays(3) });
+                withPayment.Payments.Add(new Payment { Method = "چک", Amount = 100m, ChequeNumber = "DELETE-PENDING-001", ConfirmationState = "pending", DueDate = DateTime.Today.AddDays(3) });
                 Database.SaveInvoice(withPayment);
                 bool paymentProtected = false;
                 try { Database.DeleteDraftInvoice(withPayment.Uid); }

@@ -125,8 +125,8 @@ VALUES(@uid,@method,@amount,@exact,@date,'','','',@due,'',@state,@key)";
 
                 Invoice periodSale = NewSale("SALES-BALANCE-PERIOD", code, name, during, 2000m, 200m);
                 periodSale.Payments.Add(new Payment { Method = "انتقال بانکی", Amount = 15m, PaymentDate = during });
-                periodSale.Payments.Add(new Payment { Method = "چک", Amount = 25m, DueDate = dueDuring, ConfirmationState = "pending" });
-                periodSale.Payments.Add(new Payment { Method = "چک", Amount = 40m, DueDate = dueAfter, ConfirmationState = "pending" });
+                periodSale.Payments.Add(new Payment { Method = "چک", Amount = 25m, ChequeNumber = "SALES-BALANCE-CHK-01", DueDate = dueDuring, ConfirmationState = "pending" });
+                periodSale.Payments.Add(new Payment { Method = "چک", Amount = 40m, ChequeNumber = "SALES-BALANCE-CHK-02", DueDate = dueAfter, ConfirmationState = "pending" });
                 periodSale.Payments.Add(new Payment { Method = "انتقال بانکی", Amount = 999m, ConfirmationState = "pending" });
                 Database.SaveInvoice(periodSale);
                 Invoice loadedPeriodSale = Database.LoadInvoiceByUid(periodSale.Uid);

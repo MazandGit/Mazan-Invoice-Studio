@@ -25,7 +25,7 @@ namespace MazandashtInvoiceStudio.Services
                 invoice.Payments.Add(new Payment {Method="نقدی",Amount=invoice.Total,ConfirmationState="legacy"});
                 var legacyDoc=InvoiceDocument.Build(invoice);string legacyText=new TextRange(legacyDoc.ContentStart,legacyDoc.ContentEnd).Text;
                 Assert(legacyText.Contains("تأیید تسویه قطعی منوط به تطبیق") && !InvoiceDocument.BalanceLabel(invoice).Contains("تسویه —"),"Legacy zero balance was falsely certified as final settlement.");
-                invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=invoice.Total,PaymentDate=DateTime.Today,IsConfirmed=true});invoice.Payments.Add(new Payment {Method="چک",Amount=500m,DueDate=DateTime.Today.AddDays(10)});
+                invoice.Payments.Clear();invoice.Payments.Add(new Payment {Method="نقدی",Amount=invoice.Total,PaymentDate=DateTime.Today,IsConfirmed=true});invoice.Payments.Add(new Payment {Method="چک",Amount=500m,ChequeNumber="LOSS-SMOKE-PENDING",DueDate=DateTime.Today.AddDays(10)});
                 var pendingDoc=InvoiceDocument.Build(invoice);string pendingText=new TextRange(pendingDoc.ContentStart,pendingDoc.ContentEnd).Text;
                 Assert(pendingText.Contains("تعیین تکلیف این اسناد مستقل از مانده") && !pendingText.Contains("این سند بر مبنای پرداخت‌ها و دریافت‌های قطعی ثبت‌شده تسویه شده است"),"Pending instrument received an unconditional settlement statement.");
                 invoice.Payments.Clear();
