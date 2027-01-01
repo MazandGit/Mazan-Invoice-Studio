@@ -343,6 +343,10 @@ namespace MazandashtInvoiceStudio
                 var created=invoice.Payments[0];
                 if(created.ConfirmationState!="pending"||created.IsConfirmed||created.PaymentDate.HasValue||!string.IsNullOrWhiteSpace(created.ChequeNumber)||!string.IsNullOrWhiteSpace(created.TrackingCode)||created.HasReceiptEvidence||created.EvidenceKey==planned.EvidenceKey||created.Amount!=1250m||created.DueDate!=invoice.IssueDate.Date.AddDays(7)||invoice.Paid!=0m)
                     throw new InvalidOperationException("A payment plan copied real settlement evidence or affected the paid balance.");
+                bool missingChequeNumberRejected=false;
+                try{created.Validate();}catch(ArgumentException ex){missingChequeNumberRejected=ex.Message.Contains("شماره");}
+                if(!missingChequeNumberRejected)throw new InvalidOperationException("A pending cheque copied from a payment template was allowed without a fresh cheque number.");
+                created.ChequeNumber="AUTO-TEMPLATE-001";
                 created.Validate();
             }
             finally
