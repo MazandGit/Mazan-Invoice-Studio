@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using ClosedXML.Excel;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
