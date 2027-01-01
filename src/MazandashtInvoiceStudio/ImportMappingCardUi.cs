@@ -21,7 +21,8 @@ namespace MazandashtInvoiceStudio
         private static readonly Brush FixedTargetBorder = FrozenBrush(145, 190, 173);
         private static readonly Brush FixedTargetForeground = FrozenBrush(25, 82, 67);
 
-        internal static Border Create(string targetTitle, ComboBox sourceSelector, double width)
+        internal static Border Create(string targetTitle, FrameworkElement sourceSelector, double width,
+            CheckBox requiredForReview = null)
         {
             if (string.IsNullOrWhiteSpace(targetTitle)) throw new ArgumentException("عنوان فیلد مقصد الزامی است.", nameof(targetTitle));
             if (sourceSelector == null) throw new ArgumentNullException(nameof(sourceSelector));
@@ -29,10 +30,27 @@ namespace MazandashtInvoiceStudio
 
             sourceSelector.HorizontalAlignment = HorizontalAlignment.Stretch;
             sourceSelector.Margin = new Thickness(0);
-            sourceSelector.MinHeight = Math.Max(sourceSelector.MinHeight, 30);
-            AutomationProperties.SetName(sourceSelector, "ستون مبدأ برای فیلد ثابت «" + targetTitle + "»");
+            if (sourceSelector is ComboBox comboBox)
+                comboBox.MinHeight = Math.Max(comboBox.MinHeight, 30);
+            if (sourceSelector is ListBox listBox)
+            {
+                listBox.MinHeight = Math.Max(listBox.MinHeight, 84);
+                listBox.MaxHeight = 120;
+                listBox.SelectionMode = SelectionMode.Multiple;
+            }
+            AutomationProperties.SetName(sourceSelector, "ستون‌های مبدأ برای فیلد ثابت «" + targetTitle + "»");
             if (sourceSelector.ToolTip == null)
-                sourceSelector.ToolTip = "ستون مبدأ فایل برای فیلد ثابت «" + targetTitle + "»";
+                sourceSelector.ToolTip = sourceSelector is ListBox
+                    ? "برای این مقصد می‌توانید چند ستون انتخاب کنید؛ کلیک دوباره، انتخاب را لغو می‌کند."
+                    : "ستون مبدأ فایل برای فیلد ثابت «" + targetTitle + "»";
+            if (requiredForReview != null)
+            {
+                requiredForReview.Margin = new Thickness(1, 4, 1, 0);
+                requiredForReview.VerticalAlignment = VerticalAlignment.Center;
+                AutomationProperties.SetName(requiredForReview, "اجباری برای بازبینی «" + targetTitle + "»");
+                if (requiredForReview.ToolTip == null)
+                    requiredForReview.ToolTip = "اگر خالی یا نامعتبر باشد، ردیف واردشده برای بازبینی علامت می‌خورد.";
+            }
 
             var targetHeader = new Border
             {
@@ -58,6 +76,7 @@ namespace MazandashtInvoiceStudio
             var fields = new StackPanel();
             fields.Children.Add(targetHeader);
             fields.Children.Add(sourceSelector);
+            if (requiredForReview != null) fields.Children.Add(requiredForReview);
 
             return new Border
             {

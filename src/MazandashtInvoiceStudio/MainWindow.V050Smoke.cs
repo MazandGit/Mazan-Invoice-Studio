@@ -95,6 +95,17 @@ namespace MazandashtInvoiceStudio
             var configured=InvoiceDocument.Build(invoice);
             string configuredText=new TextRange(configured.ContentStart,configured.ContentEnd).Text;
             if(configuredText.Contains("۰۹۱۱۹۹۹۸۸۷۷") || configuredText.Contains("09119998877"))throw new InvalidOperationException("Hidden customer phone leaked into print.");
+            string previousFooter=Database.GetSetting("FooterText","");
+            try
+            {
+                Database.SetSetting("FooterText","فاکتور {InvoiceNumber} · {CustomerName} · {Total} {Currency} · {UnknownFooterCode}");
+                var tokenDocument=InvoiceDocument.Build(invoice);
+                string tokenText=new TextRange(tokenDocument.ContentStart,tokenDocument.ContentEnd).Text;
+                if(!tokenText.Contains(invoice.InvoiceNumber ?? "") || !tokenText.Contains(invoice.CustomerName ?? "") ||
+                    !tokenText.Contains(InvoiceDocument.Money(invoice,invoice.Total)) || !tokenText.Contains("{UnknownFooterCode}"))
+                    throw new InvalidOperationException("Invoice footer placeholders must expand without removing unknown user text.");
+            }
+            finally { Database.SetSetting("FooterText",previousFooter); }
             var header=configured.Blocks.OfType<Table>().First();
             if(Math.Abs(header.RowGroups[0].Rows[0].Cells[1].Blocks.OfType<Paragraph>().First().FontSize-23*.85)>.001)
                 throw new InvalidOperationException("Configured title font size was ignored.");

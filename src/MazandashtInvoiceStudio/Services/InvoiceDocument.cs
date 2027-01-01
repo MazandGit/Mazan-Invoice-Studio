@@ -296,8 +296,52 @@ namespace MazandashtInvoiceStudio.Services
                 row.Cells.Add(financial);doc.Blocks.Add(consent);
             }
             CompactSections(doc, i.Lines.Any(line => !string.IsNullOrWhiteSpace(line.BasketName)));
-            doc.Blocks.Add(P(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),fs-1,false,TextAlignment.Center));ResolveLineHeights(doc.Blocks);((DynamicDocumentPaginator)((IDocumentPaginatorSource)doc).DocumentPaginator).IsBackgroundPaginationEnabled=false;return doc;
+            string footerText=InvoiceFooterTemplate.Expand(Database.GetSetting("FooterText","از اعتماد و همراهی شما سپاسگزاریم."),FooterValues(i));
+            foreach(string footerLine in footerText.Split(new[]{"\r\n","\n","\r"},StringSplitOptions.None))
+            {
+                if(string.IsNullOrWhiteSpace(footerLine))continue;
+                var footerParagraph=P(footerLine,fs-1,false,TextAlignment.Center);footerParagraph.Margin=new Thickness(0,1,0,1);doc.Blocks.Add(footerParagraph);
+            }
+            ResolveLineHeights(doc.Blocks);((DynamicDocumentPaginator)((IDocumentPaginatorSource)doc).DocumentPaginator).IsBackgroundPaginationEnabled=false;return doc;
         }
+        private static IDictionary<string,string> FooterValues(Invoice i)
+        {
+            var options=i.Options ?? new InvoiceOptions();
+            var values=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            AddFooterValue(values,i.InvoiceNumber,"InvoiceNumber","InvoiceNo","Number","شماره","شماره فاکتور","شماره سند");
+            AddFooterValue(values,JalaliDate.Format(i.IssueDate),"Date","IssueDate","InvoiceDate","تاریخ","تاریخ فاکتور","تاریخ صدور");
+            AddFooterValue(values,i.CustomerName,"CustomerName","PartyName","Counterparty","نام طرف حساب","طرف حساب","نام مشتری");
+            AddFooterValue(values,i.CustomerCode,"CustomerCode","PartyCode","کد طرف حساب","کد مشتری");
+            AddFooterValue(values,i.CustomerPhone,"CustomerPhone","Phone","تلفن","تلفن طرف حساب","شماره تماس");
+            string issuerName=string.IsNullOrWhiteSpace(options.IssuerName)?Database.GetSetting("IssuerName","مازندشت"):options.IssuerName.Trim();
+            AddFooterValue(values,issuerName,"CompanyName","IssuerName","Company","نام مجموعه","نام شرکت","صادرکننده");
+            AddFooterValue(values,options.IssuerDetails,"CompanyDetails","IssuerDetails","مشخصات مجموعه","مشخصات صادرکننده");
+            AddFooterValue(values,options.PartyDetails,"CustomerDetails","PartyDetails","مشخصات طرف حساب");
+            AddFooterValue(values,options.KindUnconfirmed?"نامشخص":options.Kind=="purchase"?"خرید":"فروش",
+                "InvoiceType","Kind","نوع فاکتور","نوع سند");
+            AddFooterValue(values,Money(i,i.Total),"Amount","Total","Payable","InvoiceAmount","مبلغ","مبلغ کل","مبلغ قابل پرداخت","جمع فاکتور");
+            AddFooterValue(values,Money(i,i.Paid),"Paid","PaidAmount","مبلغ پرداخت‌شده","مبلغ پرداخت شده","پرداخت‌شده");
+            AddFooterValue(values,Money(i,i.Balance),"Balance","مانده","مانده حساب");
+            AddFooterValue(values,options.Currency,"Currency","CurrencyUnit","واحد پول","واحد مبلغ","ارز");
+            AddFooterValue(values,ExactWeight(i.NetWeight)+" کیلوگرم","NetWeight","BillableNetWeight","وزن خالص","وزن صورتحساب");
+            AddFooterValue(values,Money(i,i.Subtotal),"Subtotal","مجموع اولیه","جمع ردیف‌ها","جمع ردیفها");
+            AddFooterValue(values,Money(i,i.DiscountAmount),"Discount","DiscountAmount","تخفیف","مبلغ تخفیف");
+            AddFooterValue(values,Money(i,i.ExtraCost),"ExtraCost","AdditionalCosts","هزینه جانبی","هزینه‌های جانبی");
+            AddFooterValue(values,i.Status,"Status","InvoiceStatus","وضعیت","وضعیت فاکتور");
+            AddFooterValue(values,i.Notes,"Notes","Description","توضیحات","یادداشت");
+            AddFooterValue(values,options.OwnerName,"OwnerName","نام مسئول");
+            AddFooterValue(values,options.DriverName,"DriverName","نام راننده");
+            AddFooterValue(values,options.DriverPhone,"DriverPhone","تلفن راننده");
+            AddFooterValue(values,options.VehiclePlate,"VehiclePlate","پلاک خودرو","شماره پلاک");
+            AddFooterValue(values,options.DestinationCity,"DestinationCity","شهر مقصد");
+            return values;
+        }
+
+        private static void AddFooterValue(IDictionary<string,string> values,string value,params string[] keys)
+        {
+            foreach(string key in keys)values[key]=value ?? "";
+        }
+
         private static string SettlementParagraph(Invoice i)
         {
             if(i.Options.Kind=="sale")

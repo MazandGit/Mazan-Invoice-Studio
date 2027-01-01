@@ -310,13 +310,23 @@ namespace MazandashtInvoiceStudio
             var invoicePreviewViewer=invoicePreview?.Children.OfType<FlowDocumentPageViewer>().SingleOrDefault();
             var invoicePreviewMetadata=invoicePreviewViewer?.Tag as PrintPreviewMetadata;
             var previewButtons=invoiceToolbar?.Children.OfType<Button>().Select(button=>Convert.ToString(button.Content)).ToArray();
+            var previewButtonNames=invoiceToolbar?.Children.OfType<Button>()
+                .Select(button=>System.Windows.Automation.AutomationProperties.GetName(button)).ToArray();
+            var invoicePageLabel=invoiceToolbar?.Children.OfType<TextBlock>().FirstOrDefault(label=>
+                System.Windows.Automation.AutomationProperties.GetName(label)=="شماره و تعداد صفحه‌های پیش‌نمایش فاکتور");
+            int actualInvoicePageCount=invoicePreviewViewer?.Document==null?0:GetDocumentPageCount(invoicePreviewViewer.Document);
             if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(window=>window.IsVisible)!=1 ||
-                previewButtons==null || !previewButtons.Contains("چاپ…") || !previewButtons.Contains("ذخیرهٔ تصویر PNG") ||
-                !previewButtons.Contains("ذخیرهٔ PDF") || !previewButtons.Contains("تناسب با پهنای صفحه") ||
+                previewButtons==null || !previewButtons.Any(text=>text.StartsWith("چاپ کل فاکتور",StringComparison.Ordinal)) ||
+                !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF") ||
+                !previewButtons.Contains("تناسب با پهنای صفحه") ||
                 !invoiceToolbar.Children.OfType<TextBlock>().Any(label=>Convert.ToString(label.Text).Contains("کاغذ:")) ||
-                invoicePreviewMetadata==null || !invoicePreviewMetadata.IsPrintable ||
+                invoicePageLabel==null || !Convert.ToString(invoicePageLabel.Text).Contains("از") ||
+                previewButtonNames==null || !previewButtonNames.Contains("رفتن به صفحهٔ اول فاکتور") ||
+                !previewButtonNames.Contains("رفتن به صفحهٔ قبلی فاکتور") || !previewButtonNames.Contains("رفتن به صفحهٔ بعدی فاکتور") ||
+                !previewButtonNames.Contains("رفتن به صفحهٔ آخر فاکتور") ||
+                invoicePreviewMetadata==null || !invoicePreviewMetadata.IsPrintable || invoicePreviewMetadata.PageCount!=actualInvoicePageCount ||
                 invoicePreviewMetadata.BeforePrint==null || invoicePreviewMetadata.AfterPrint==null)
-                throw new InvalidOperationException("The issued invoice preview did not expose its print/export controls and the durable print-submission callback needed to disable later pre-print correction.");
+                throw new InvalidOperationException("The issued invoice preview did not expose page navigation/count, all-pages printing and export controls, or the durable print-submission callback needed to disable later pre-print correction.");
             InlineClose_Click(this,new RoutedEventArgs());
             App.SetSmokeProgress("UI smoke: workspace: management preview");
             PreviewManagement_Click(this,new RoutedEventArgs());Pump();

@@ -43,7 +43,7 @@ namespace MazandashtInvoiceStudio
             ArchiveBox.Text = Database.GetSetting("ArchivePath", "");
             OrientationCombo.SelectedValue=Database.GetSetting("PrintOrientation","Portrait");
             PaperWidthBox.Text=Database.GetSetting("PrintWidthMm","210");PaperHeightBox.Text=Database.GetSetting("PrintHeightMm","297");
-            SectionGapBox.Text=Database.GetSetting("PrintSectionGapMm","2");SignatureGapBox.Text=Database.GetSetting("PrintSignatureGapMm","12");FitOnePageCheck.IsChecked=ReadBool("PrintFitOnePage",false);
+            SectionGapBox.Text=Database.GetSetting("PrintSectionGapMm","2");SignatureGapBox.Text=Database.GetSetting("PrintSignatureGapMm","12");SelectPaginationMode(ReadBool("PrintFitOnePage",false));
             FontBox.Text = Database.GetSetting("PrintFontSize", "10");
             TitleFontBox.Text = Database.GetSetting("PrintTitleFontSize", "19");
             PaddingBox.Text = Database.GetSetting("PrintRowPadding", "2");
@@ -148,6 +148,30 @@ namespace MazandashtInvoiceStudio
             combo.SelectedIndex = 0;
         }
 
+        private static void SelectByTag(ComboBox combo, string tag)
+        {
+            foreach (ComboBoxItem item in combo.Items)
+            {
+                if (string.Equals(Convert.ToString(item.Tag, CultureInfo.InvariantCulture), tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    combo.SelectedItem = item;
+                    return;
+                }
+            }
+            combo.SelectedIndex = 0;
+        }
+
+        private void SelectPaginationMode(bool fitOnePage)
+        {
+            SelectByTag(PaginationModeCombo, fitOnePage ? "FitOnePage" : "MultiPage");
+        }
+
+        private bool IsFitOnePageSelected()
+        {
+            return string.Equals(Convert.ToString(PaginationModeCombo.SelectedValue, CultureInfo.InvariantCulture),
+                "FitOnePage", StringComparison.OrdinalIgnoreCase);
+        }
+
         private string PaperSetting(string key, string paper, string fallback)
         {
             string configured = Database.GetSetting(PrintColumnLayout.PaperProfileSettingKey(key, paper), "");
@@ -185,7 +209,7 @@ namespace MazandashtInvoiceStudio
                 Orientation = Convert.ToString(OrientationCombo.SelectedValue, CultureInfo.InvariantCulture) ?? "Portrait",
                 FontSize = FontBox.Text, TitleFontSize = TitleFontBox.Text, RowPadding = PaddingBox.Text, Margin = MarginBox.Text,
                 SectionGap = SectionGapBox.Text, SignatureGap = SignatureGapBox.Text,
-                FitOnePage = (FitOnePageCheck.IsChecked == true).ToString(CultureInfo.InvariantCulture), ColumnWidths = widths
+                FitOnePage = IsFitOnePageSelected().ToString(CultureInfo.InvariantCulture), ColumnWidths = widths
             };
         }
 
@@ -202,7 +226,7 @@ namespace MazandashtInvoiceStudio
                 MarginBox.Text = profile.Margin;
                 SectionGapBox.Text = profile.SectionGap;
                 SignatureGapBox.Text = profile.SignatureGap;
-                FitOnePageCheck.IsChecked = bool.TryParse(profile.FitOnePage, out bool fit) && fit;
+                SelectPaginationMode(bool.TryParse(profile.FitOnePage, out bool fit) && fit);
                 ColumnWidthsBox.Text = profile.ColumnWidths;
             }
             finally { loadingPrintPaperProfile = false; }
@@ -337,7 +361,7 @@ namespace MazandashtInvoiceStudio
             if (!LocalizedNumberParser.TryParseDecimal(profile.SignatureGap, out signatureGap) || signatureGap < 5m || signatureGap > 30m)
             { error = "فضای امضا باید بین ۵ تا ۳۰ میلی‌متر باشد."; return false; }
             if (!bool.TryParse(profile.FitOnePage, out bool fitOnePage))
-            { error = "وضعیت فشرده‌سازی یک‌صفحه‌ای نامعتبر است."; return false; }
+            { error = "حالت صفحه‌بندی فاکتور نامعتبر است."; return false; }
             if (!TryNormalizeColumnWidths(profile.ColumnWidths, out string widths, out error)) return false;
 
             normalized = new PrintPaperProfile
@@ -456,7 +480,7 @@ namespace MazandashtInvoiceStudio
             Database.SetSetting("FooterText", FooterBox.Text.Trim());
             Database.SetSetting("ArchivePath", ArchiveBox.Text.Trim());
             Database.SetSetting("PrintOrientation",Convert.ToString(OrientationCombo.SelectedValue));
-            Database.SetSetting("PrintWidthMm",pw.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintHeightMm",ph.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintSectionGapMm",sg.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintSignatureGapMm",sign.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintFitOnePage",(FitOnePageCheck.IsChecked==true).ToString());
+            Database.SetSetting("PrintWidthMm",pw.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintHeightMm",ph.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintSectionGapMm",sg.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintSignatureGapMm",sign.ToString(CultureInfo.InvariantCulture));Database.SetSetting("PrintFitOnePage",IsFitOnePageSelected().ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintFontSize", font.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintTitleFontSize", titleFont.ToString(CultureInfo.InvariantCulture));
             Database.SetSetting("PrintRowPadding", padding.ToString(CultureInfo.InvariantCulture));
@@ -556,9 +580,9 @@ namespace MazandashtInvoiceStudio
                         !string.Equals(MarginBox.Text, expectedProfile.Margin, StringComparison.Ordinal) ||
                         !string.Equals(SectionGapBox.Text, expectedProfile.SectionGap, StringComparison.Ordinal) ||
                         !string.Equals(SignatureGapBox.Text, expectedProfile.SignatureGap, StringComparison.Ordinal) ||
-                        !string.Equals((FitOnePageCheck.IsChecked == true).ToString(CultureInfo.InvariantCulture), expectedProfile.FitOnePage, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(IsFitOnePageSelected().ToString(CultureInfo.InvariantCulture), expectedProfile.FitOnePage, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(Convert.ToString(OrientationCombo.SelectedValue, CultureInfo.InvariantCulture), expectedProfile.Orientation, StringComparison.Ordinal))
-                        throw new InvalidOperationException("The print settings editor did not load the selected paper's independent layout profile.");
+                        throw new InvalidOperationException("The print settings editor did not load the selected paper's independent pagination/layout profile.");
                 }
 
                 Select(PaperCombo, "A4");
@@ -596,9 +620,9 @@ namespace MazandashtInvoiceStudio
                         !string.Equals(MarginBox.Text, expectedProfile.Margin, StringComparison.Ordinal) ||
                         !string.Equals(SectionGapBox.Text, expectedProfile.SectionGap, StringComparison.Ordinal) ||
                         !string.Equals(SignatureGapBox.Text, expectedProfile.SignatureGap, StringComparison.Ordinal) ||
-                        !string.Equals((FitOnePageCheck.IsChecked == true).ToString(CultureInfo.InvariantCulture), expectedProfile.FitOnePage, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(IsFitOnePageSelected().ToString(CultureInfo.InvariantCulture), expectedProfile.FitOnePage, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(Convert.ToString(OrientationCombo.SelectedValue, CultureInfo.InvariantCulture), expectedProfile.Orientation, StringComparison.Ordinal))
-                        throw new InvalidOperationException("Unsaved print settings leaked across the separate paper profiles.");
+                        throw new InvalidOperationException("Unsaved pagination/layout settings leaked across the separate paper profiles.");
                 }
             }
             finally

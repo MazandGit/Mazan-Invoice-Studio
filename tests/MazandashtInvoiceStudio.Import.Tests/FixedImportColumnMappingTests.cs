@@ -41,6 +41,24 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
+        public void MultipleSourceColumnsCanFeedOneDestinationAndOneSourceCanBeReused()
+        {
+            var source = new DataTable();
+            source.Columns.Add("نام کامل");
+            source.Columns.Add("نام تکمیلی");
+            var selections = new Dictionary<string, IEnumerable<string>>
+            {
+                ["CUSTOMER_NAME"] = new[] { "نام کامل", "نام تکمیلی" },
+                ["DESCRIPTION"] = new[] { "نام کامل" }
+            };
+
+            Dictionary<string, List<string>> result = FixedImportColumnMapping.ToMultipleSourceDestinations(source, selections);
+
+            CollectionAssert.AreEqual(new[] { "نام کامل", "نام تکمیلی" }, result["CUSTOMER_NAME"]);
+            CollectionAssert.AreEqual(new[] { "نام کامل" }, result["DESCRIPTION"]);
+        }
+
+        [TestMethod]
         public void OneSourceColumnCannotBeSelectedForSeveralFixedDestinations()
         {
             var source = new DataTable();

@@ -1,10 +1,12 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Microsoft.Win32;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 
@@ -27,24 +29,31 @@ namespace MazandashtInvoiceStudio
             };
             var layout = new DockPanel { FlowDirection = FlowDirection.RightToLeft, LastChildFill = true };
             var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8), VerticalAlignment = VerticalAlignment.Center };
+            int pageCount = GetDocumentPageCount(document);
+            string localizedPageCount = PersianText.Digits(pageCount.ToString(CultureInfo.InvariantCulture));
             Action beforePrint = markPrintedAfterJob ? (Action)(() => RecordInvoicePrintAttempt(previewInvoice)) : null;
             Action afterPrint = markPrintedAfterJob ? (Action)(() => RecordInvoicePrintSubmission(previewInvoice)) : null;
             var printButton = CreatePreviewPrintButton(document, "Invoice " + (previewInvoice.InvoiceNumber ?? ""),
                 afterPrint, beforePrint: beforePrint);
+            printButton.Content = "چاپ کل فاکتور · " + localizedPageCount + " صفحه";
+            printButton.MinWidth = 220;
             printButton.MinHeight = 39;
             printButton.Padding = new Thickness(12, 6, 12, 6);
+            System.Windows.Automation.AutomationProperties.SetName(printButton, "چاپ کل فاکتور و همهٔ صفحه‌ها");
             var imageButton = new Button { Content = "ذخیرهٔ تصویر PNG", MinWidth = 150, MinHeight = 39, Margin = new Thickness(3), Padding = new Thickness(12, 6, 12, 6) };
             var pdfButton = new Button { Content = "ذخیرهٔ PDF", MinWidth = 120, MinHeight = 39, Margin = new Thickness(3), Padding = new Thickness(12, 6, 12, 6) };
             var hint = new TextBlock
             {
-                Text = "تصویر همهٔ صفحه‌ها ذخیره می‌شود؛ PDF با حفظ دقیق چیدمان چاپ به‌صورت تصویرمحور ساخته می‌شود.",
+                Text = "پیش‌نمایش کل فاکتور: " + localizedPageCount + " صفحه. با کنترل‌های صفحه جابه‌جا شوید؛ چاپ، PDF و تصویر PNG همهٔ صفحه‌ها را شامل می‌شوند.",
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = new SolidColorBrush(Color.FromRgb(83, 103, 93)),
                 Margin = new Thickness(10, 4, 10, 4)
             };
             printButton.IsEnabled = !string.Equals(previewInvoice.Status, "پیش‌نویس", StringComparison.Ordinal);
-            printButton.ToolTip = printButton.IsEnabled ? "بازکردن پنجرهٔ چاپ ویندوز" : "برای چاپ، ابتدا فاکتور را صادر کنید.";
+            printButton.ToolTip = printButton.IsEnabled
+                ? "ارسال همهٔ " + localizedPageCount + " صفحهٔ کامل فاکتور به صف چاپ ویندوز"
+                : "برای چاپ، ابتدا فاکتور را صادر کنید.";
             toolbar.Children.Add(printButton);
             toolbar.Children.Add(imageButton);
             toolbar.Children.Add(pdfButton);
@@ -61,11 +70,13 @@ namespace MazandashtInvoiceStudio
                 Tag = new PrintPreviewMetadata
                 {
                     IsPrintable = !string.Equals(previewInvoice.Status, "پیش‌نویس", StringComparison.Ordinal),
+                    PageCount = pageCount,
                     BeforePrint = beforePrint,
                     AfterPrint = afterPrint
                 }
             };
             AddPreviewZoomControls(toolbar, viewer, document);
+            AddInvoicePageNavigationControls(toolbar, viewer, pageCount);
             layout.Children.Add(viewer);
             window.Content = layout;
 

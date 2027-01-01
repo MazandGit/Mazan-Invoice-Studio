@@ -474,14 +474,64 @@ namespace MazandashtInvoiceStudio.Import.Tests
         }
 
         [TestMethod]
-        public void ConflictingManualMappingsAreRejectedInsteadOfSilentlyDroppingColumns()
+        public void MultipleSourceColumnsCanFeedOneDestinationWithoutDiscardingConflictingValues()
         {
             var source = new DataTable();
             source.Columns.Add("Deposit");
             source.Columns.Add("Credit");
+            source.Rows.Add("100", "125");
             var mapping = BankTransactionImportWizard.SuggestMapping(source);
             mapping["Credit"] = BankTransactionImportWizard.DepositKey;
-            Assert.ThrowsException<FormatException>(() => BankTransactionImportWizard.BuildPreview(source, "duplicate.csv", "", 1, "تومان", mapping));
+
+            BankTransaction transaction = BankTransactionImportWizard.BuildPreview(
+                source, "duplicate.csv", "", 1, "تومان", mapping).Rows.Single().Transaction;
+
+            Assert.AreEqual("100", transaction.DepositExact, "The leftmost nonblank source is deterministic for a typed destination.");
+            StringAssert.Contains(transaction.Description, "Credit: 125");
+            StringAssert.Contains(transaction.ImportWarnings, "چند ستون مبدأ");
+            Assert.IsTrue(transaction.IsIncomplete, "Conflicting source values must remain visible for review.");
+        }
+
+        [TestMethod]
+        public void ASourceColumnMayBePlacedIntoMoreThanOneDestination()
+        {
+            var source = new DataTable();
+            source.Columns.Add("Event data");
+            source.Rows.Add("2026-03-21");
+            var destinationSources = new Dictionary<string, List<string>>
+            {
+                [BankTransactionImportWizard.DateKey] = new List<string> { "Event data" },
+                [BankTransactionImportWizard.DescriptionKey] = new List<string> { "Event data" }
+            };
+
+            BankTransaction transaction = BankTransactionImportWizard.BuildPreviewWithMultipleSources(
+                source, "reuse.csv", "", 1, "تومان", destinationSources).Rows.Single().Transaction;
+
+            Assert.AreEqual(new DateTime(2026, 3, 21), transaction.TransactionDate);
+            Assert.AreEqual("2026-03-21", transaction.Description);
+        }
+
+        [TestMethod]
+        public void UserSelectedReviewFieldsCanAddARequiredOptionalField()
+        {
+            DataTable source = Statement(CompleteRow());
+            var destinationSources = new Dictionary<string, List<string>>();
+            foreach (KeyValuePair<string, string> suggestion in BankTransactionImportWizard.SuggestMapping(source))
+            {
+                if (suggestion.Value == BankTransactionImportWizard.ExtraFieldKey) continue;
+                if (!destinationSources.TryGetValue(suggestion.Value, out List<string> headers))
+                    destinationSources[suggestion.Value] = headers = new List<string>();
+                headers.Add(suggestion.Key);
+            }
+
+            BankTransaction transaction = BankTransactionImportWizard.BuildPreviewWithMultipleSources(
+                source, "required.csv", "", 1, "تومان", destinationSources,
+                requiredReviewTargets: new[] { BankTransactionImportWizard.ReferenceKey }).Rows.Single().Transaction;
+            transaction.IsPartyRegistered = true;
+
+            Assert.AreEqual("1234.56", transaction.DepositExact);
+            StringAssert.Contains(transaction.ImportWarnings, "شماره مرجع");
+            Assert.IsTrue(transaction.IsIncomplete, "An explicitly required optional field must remain reviewable even on an otherwise complete row.");
         }
     }
 }

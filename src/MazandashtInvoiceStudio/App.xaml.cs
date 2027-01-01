@@ -292,13 +292,23 @@ namespace MazandashtInvoiceStudio
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"invoice-"+paper+".png"))) {var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));png.Save(output);}
             }
             Database.SetSetting("PrintPaper","A4");
+            Database.SetSetting("PrintFitOnePage","False");
             InvoiceDocument.Printable(loaded);
-            var oversized=new Invoice { CustomerName="Overflow fixture" };
-            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow"+i,GrossWeight=1,Price=1});
-            var oversizedDocument=InvoiceDocument.Printable(oversized);
-            var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
-            if(oversizedPages.PageCount<2 || !new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text.Contains("Overflow۹۹"))
-                throw new InvalidOperationException("Large invoice pagination lost the final item.");
+            foreach(string invoiceKind in new[]{"purchase","sale"})
+            {
+                var oversized=new Invoice { InvoiceNumber="PAGE-"+invoiceKind, CustomerName="Overflow fixture" };
+                oversized.Options.Kind=invoiceKind;
+                oversized.Options.KindUnconfirmed=false;
+                for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow"+i,GrossWeight=1,Price=1});
+                var oversizedDocument=InvoiceDocument.Printable(oversized);
+                var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
+                string oversizedText=new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text;
+                if(oversizedPages.PageCount<2)
+                    throw new InvalidOperationException("Automatic multi-page printing did not paginate the large "+invoiceKind+" invoice.");
+                for(int row=0;row<100;row++)
+                    if(!oversizedText.Contains("Overflow"+PersianText.Digits(row.ToString(CultureInfo.InvariantCulture))))
+                        throw new InvalidOperationException("Multi-page "+invoiceKind+" invoice omitted row "+row.ToString(CultureInfo.InvariantCulture)+".");
+            }
             SetSmokeProgress("print pagination smoke complete; policy migration rollback starting");
             RunPolicyMigrationRollback();
             SetSmokeProgress("legacy migration smoke starting");

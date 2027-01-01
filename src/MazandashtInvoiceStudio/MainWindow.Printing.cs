@@ -17,6 +17,7 @@ namespace MazandashtInvoiceStudio
         private sealed class PrintPreviewMetadata
         {
             internal bool IsPrintable;
+            internal int PageCount;
             internal Action BeforePrint;
             internal Action AfterPrint;
         }
@@ -348,6 +349,90 @@ namespace MazandashtInvoiceStudio
             toolbar.Children.Add(zoomSlider);
         }
 
+        internal static int GetDocumentPageCount(FlowDocument document)
+        {
+            if (document == null) throw new ArgumentNullException(nameof(document));
+            DocumentPaginator paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 1) throw new InvalidOperationException("صفحهٔ قابل پیش‌نمایش پیدا نشد.");
+            return paginator.PageCount;
+        }
+
+        internal static void AddInvoicePageNavigationControls(Panel toolbar, FlowDocumentPageViewer viewer, int pageCount)
+        {
+            if (toolbar == null || viewer == null) return;
+            int totalPages = Math.Max(1, pageCount);
+            int currentPage = 1;
+            var pageLabel = new TextBlock
+            {
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MinWidth = 112,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(42, 73, 59)),
+                Margin = new Thickness(6, 2, 6, 2),
+                ToolTip = "پیش‌نمایش صفحه‌بندی‌شدهٔ کل فاکتور؛ چاپ همهٔ صفحه‌ها انجام می‌شود."
+            };
+            Button MakePageButton(string caption, string accessibleName, string tooltip)
+            {
+                var button = new Button
+                {
+                    Content = caption,
+                    MinWidth = 66,
+                    MinHeight = 32,
+                    Margin = new Thickness(2),
+                    Padding = new Thickness(8, 3, 8, 3),
+                    ToolTip = tooltip
+                };
+                System.Windows.Automation.AutomationProperties.SetName(button, accessibleName);
+                return button;
+            }
+            var first = MakePageButton("اول", "رفتن به صفحهٔ اول فاکتور", "نمایش صفحهٔ اول فاکتور");
+            var previous = MakePageButton("قبلی", "رفتن به صفحهٔ قبلی فاکتور", "نمایش صفحهٔ قبلی");
+            var next = MakePageButton("بعدی", "رفتن به صفحهٔ بعدی فاکتور", "نمایش صفحهٔ بعدی");
+            var last = MakePageButton("آخر", "رفتن به صفحهٔ آخر فاکتور", "نمایش صفحهٔ آخر فاکتور");
+            System.Windows.Automation.AutomationProperties.SetName(pageLabel, "شماره و تعداد صفحه‌های پیش‌نمایش فاکتور");
+
+            Action updateControls = () =>
+            {
+                pageLabel.Text = "صفحهٔ " + PersianText.Digits(currentPage.ToString(CultureInfo.InvariantCulture)) +
+                    " از " + PersianText.Digits(totalPages.ToString(CultureInfo.InvariantCulture));
+                first.IsEnabled = previous.IsEnabled = currentPage > 1;
+                next.IsEnabled = last.IsEnabled = currentPage < totalPages;
+            };
+            Action<int> navigate = page =>
+            {
+                currentPage = Math.Max(1, Math.Min(totalPages, page));
+                viewer.GoToPage(currentPage);
+                updateControls();
+            };
+            first.Click += (sender, args) => navigate(1);
+            previous.Click += (sender, args) => navigate(currentPage - 1);
+            next.Click += (sender, args) => navigate(currentPage + 1);
+            last.Click += (sender, args) => navigate(totalPages);
+            viewer.PreviewKeyDown += (sender, args) =>
+            {
+                if (Keyboard.Modifiers != ModifierKeys.None) return;
+                if (args.Key == Key.PageUp) { navigate(currentPage - 1); args.Handled = true; }
+                else if (args.Key == Key.PageDown) { navigate(currentPage + 1); args.Handled = true; }
+                else if (args.Key == Key.Home) { navigate(1); args.Handled = true; }
+                else if (args.Key == Key.End) { navigate(totalPages); args.Handled = true; }
+            };
+            viewer.PreviewMouseWheel += (sender, args) =>
+            {
+                if (Keyboard.Modifiers != ModifierKeys.None) return;
+                navigate(currentPage + (args.Delta < 0 ? 1 : -1));
+                args.Handled = true;
+            };
+            viewer.Loaded += (sender, args) => { viewer.GoToPage(currentPage); updateControls(); };
+            updateControls();
+            toolbar.Children.Add(pageLabel);
+            toolbar.Children.Add(first);
+            toolbar.Children.Add(previous);
+            toolbar.Children.Add(next);
+            toolbar.Children.Add(last);
+        }
+
         private FrameworkElement BuildInlineReportPreview(FlowDocument document, string caption)
         {
             var layout = new DockPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(4) };
@@ -414,8 +499,11 @@ namespace MazandashtInvoiceStudio
             if (dialog.PrintableAreaWidth < document.PageWidth - document.PagePadding.Left - document.PagePadding.Right ||
                 dialog.PrintableAreaHeight < document.PageHeight - document.PagePadding.Top - document.PagePadding.Bottom)
                 throw new InvalidOperationException("اندازه کاغذ و فضای قابل چاپ چاپگر را بررسی کنید.");
+            DocumentPaginator paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 1) throw new InvalidOperationException("هیچ صفحه‌ای برای چاپ وجود ندارد.");
             beforePrint?.Invoke();
-            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, jobName);
+            dialog.PrintDocument(paginator, jobName);
             return true;
         }
     }

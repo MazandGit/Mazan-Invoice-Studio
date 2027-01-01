@@ -21,8 +21,20 @@ namespace MazandashtInvoiceStudio
     public sealed class BankTransactionColumnMapping : INotifyPropertyChanged
     {
         private string sourceHeader = "";
+        private bool isRequiredForReview;
         public string TargetKey { get; set; } = "";
         public string TargetLabel { get; set; } = "";
+        public List<string> SourceHeaders { get; set; } = new List<string>();
+        public bool IsRequiredForReview
+        {
+            get => isRequiredForReview;
+            set
+            {
+                if (isRequiredForReview == value) return;
+                isRequiredForReview = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRequiredForReview)));
+            }
+        }
         public string SourceHeader
         {
             get => sourceHeader;
@@ -196,7 +208,7 @@ namespace MazandashtInvoiceStudio
 
             var info = new TextBlock
             {
-                Text = "برای CSV/TSV/TXT، جداکننده و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ در Excel می‌توانید محاسبهٔ فرمول را روشن یا خاموش کنید. مقصدهای دفتر ثابت‌اند و نگاشت هر فیلد با فهرست کشویی انجام می‌شود؛ پیش‌نمایش خودکار به‌روز می‌شود. در قالب شناخته‌شدهٔ صورت‌حساب بانکی، ردیف‌های بی‌نشانهٔ تراکنش کنار گذاشته می‌شوند و شمارشان نمایش داده می‌شود؛ وضعیت/ردیف نمایشی و خروجی کدهای کمکیِ فرمولی به‌تنهایی نشانه نیستند و ردیف ناقصِ دارای نشانه برای بازبینی می‌ماند. ماندهٔ صورت‌حساب فقط در «ماندهٔ مبدأ» می‌ماند؛ ماندهٔ محاسباتی را خود دفتر می‌سازد و وارد نمی‌کنیم. اعداد فارسی و قالب اروپایی خوانده می‌شوند؛ ستون‌های بدون نگاشت در شرح حفظ می‌شوند.",
+                Text = "برای CSV/TSV/TXT، جداکننده و کدگذاری UTF-8 یا Windows-1256 را انتخاب کنید؛ در Excel می‌توانید محاسبهٔ فرمول را روشن یا خاموش کنید. فیلدهای مقصد دفتر ثابت‌اند؛ برای هر مقصد چند ستون مبدأ هم می‌توان انتخاب کرد و با تیک «اجباری برای بازبینی» معیارهای بازبینی این واردسازی را تعیین کنید؛ این معیارها به کنترل‌های پایهٔ ایمنی دفتر اضافه می‌شوند. اگر چند مقدار متفاوت به یک مقصد برسد، اولین مقدار غیرخالی در فیلد ثبت و بقیه با هشدار در شرح حفظ می‌شوند؛ پیش‌نمایش خودکار به‌روز می‌شود. در قالب شناخته‌شدهٔ صورت‌حساب بانکی، ردیف‌های بی‌نشانهٔ تراکنش کنار گذاشته می‌شوند و شمارشان نمایش داده می‌شود؛ وضعیت/ردیف نمایشی و خروجی کدهای کمکیِ فرمولی به‌تنهایی نشانه نیستند و ردیف ناقصِ دارای نشانه برای بازبینی می‌ماند. ماندهٔ صورت‌حساب فقط در «ماندهٔ مبدأ» می‌ماند؛ ماندهٔ محاسباتی را خود دفتر می‌سازد و وارد نمی‌کنیم. اعداد فارسی و قالب اروپایی خوانده می‌شوند؛ ستون‌های بدون نگاشت در شرح حفظ می‌شوند.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(65, 87, 78)),
                 Margin = new Thickness(3, 4, 3, 0)
@@ -459,7 +471,8 @@ namespace MazandashtInvoiceStudio
 
         private void MappingRow_PropertyChanged(object sender, PropertyChangedEventArgs args)
         {
-            if (args.PropertyName == nameof(BankTransactionColumnMapping.SourceHeader)) SchedulePreviewRebuild();
+            if (args.PropertyName == nameof(BankTransactionColumnMapping.SourceHeader) ||
+                args.PropertyName == nameof(BankTransactionColumnMapping.IsRequiredForReview)) SchedulePreviewRebuild();
         }
 
         private void PreviewGrid_AutoGeneratingColumn(object sender, DataGridAutoGeneratingColumnEventArgs args)
@@ -534,12 +547,8 @@ namespace MazandashtInvoiceStudio
                 };
                 KeyValuePair<string, string>[] destinations = targetOrder
                     .Select(key => new KeyValuePair<string, string>(key, targetLabels[key])).ToArray();
-                var sourceChoices = new List<BankTransactionMappingTarget>
-                {
-                    new BankTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" }
-                };
-                sourceChoices.AddRange(sourceSnapshot.Columns.Cast<DataColumn>().Select(column =>
-                    new BankTransactionMappingTarget { Key = column.ColumnName, Label = column.ColumnName }));
+                var sourceChoices = sourceSnapshot.Columns.Cast<DataColumn>().Select(column =>
+                    new BankTransactionMappingTarget { Key = column.ColumnName, Label = column.ColumnName }).ToList();
 
                 bool sameMappingSource = string.Equals(signature, mappingSignature, StringComparison.Ordinal) &&
                     mappingRows.Count == destinations.Length;
@@ -552,26 +561,44 @@ namespace MazandashtInvoiceStudio
                     {
                         TargetKey = destination.Key,
                         TargetLabel = destination.Value,
-                        SourceHeader = fixedSelections[destination.Key]
+                        SourceHeader = fixedSelections[destination.Key],
+                        SourceHeaders = string.IsNullOrWhiteSpace(fixedSelections[destination.Key])
+                            ? new List<string>() : new List<string> { fixedSelections[destination.Key] }
                     }).ToList();
                     mappingCardsPanel.Children.Clear();
                     foreach (BankTransactionColumnMapping row in mappingRows)
                     {
                         row.PropertyChanged += MappingRow_PropertyChanged;
-                        var selector = new ComboBox
+                        var selector = new ListBox
                         {
                             ItemsSource = sourceChoices,
                             DisplayMemberPath = nameof(BankTransactionMappingTarget.Label),
-                            SelectedValuePath = nameof(BankTransactionMappingTarget.Key),
+                            SelectionMode = SelectionMode.Multiple,
                             MinWidth = 220,
+                            MaxHeight = 120,
                             DataContext = row
                         };
-                        selector.SetBinding(ComboBox.SelectedValueProperty, new Binding(nameof(BankTransactionColumnMapping.SourceHeader))
+                        foreach (BankTransactionMappingTarget choice in sourceChoices)
+                            if (row.SourceHeaders.Contains(choice.Key)) selector.SelectedItems.Add(choice);
+                        selector.SelectionChanged += (sender, args) =>
                         {
-                            Mode = BindingMode.TwoWay,
-                            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
-                        });
-                        mappingCardsPanel.Children.Add(ImportMappingCardUi.Create(row.TargetLabel, selector, 270));
+                            row.SourceHeaders = selector.SelectedItems.Cast<BankTransactionMappingTarget>()
+                                .Select(choice => choice.Key).ToList();
+                            SchedulePreviewRebuild();
+                        };
+                        var requiredCheck = new CheckBox
+                        {
+                            Content = "الزامی برای بازبینی",
+                            DataContext = row,
+                            ToolTip = "اگر این مقصد خالی یا نامعتبر باشد، ردیف واردشده برای بازبینی علامت می‌خورد."
+                        };
+                        requiredCheck.SetBinding(CheckBox.IsCheckedProperty,
+                            new Binding(nameof(BankTransactionColumnMapping.IsRequiredForReview))
+                            {
+                                Mode = BindingMode.TwoWay,
+                                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+                            });
+                        mappingCardsPanel.Children.Add(ImportMappingCardUi.Create(row.TargetLabel, selector, 270, requiredCheck));
                     }
                     mappingSignature = signature;
                     tabs.SelectedIndex = 0;
@@ -579,17 +606,20 @@ namespace MazandashtInvoiceStudio
 
                 string currency = Convert.ToString(currencyBox.SelectedItem, CultureInfo.InvariantCulture);
                 if (currency == "نامشخص") currency = "";
-                var destinationSelections = mappingRows.ToDictionary(row => row.TargetKey, row => row.SourceHeader, StringComparer.Ordinal);
-                Dictionary<string, string> mapping = FixedImportColumnMapping.ToSourceDestinations(
-                    sourceSnapshot, destinationSelections, BankTransactionImportWizard.ExtraFieldKey);
+                var destinationSelections = mappingRows.ToDictionary(row => row.TargetKey,
+                    row => (IEnumerable<string>)row.SourceHeaders, StringComparer.Ordinal);
+                Dictionary<string, List<string>> mapping = FixedImportColumnMapping.ToMultipleSourceDestinations(
+                    sourceSnapshot, destinationSelections);
+                string[] requiredReviewTargets = mappingRows.Where(row => row.IsRequiredForReview)
+                    .Select(row => row.TargetKey).ToArray();
                 string numberFormat = numberFormatBox.SelectedIndex == 1
                     ? BankTransactionImportWizard.NumberFormatEuropean
                     : BankTransactionImportWizard.NumberFormatLocalized;
                 string sourceFileName = Path.GetFileName(filePath);
                 BankTransactionImportPlan nextPlan = await Task.Run(() =>
                 {
-                    BankTransactionImportPlan built = BankTransactionImportWizard.BuildPreview(
-                        sourceSnapshot, sourceFileName, sheet, headerRow, currency, mapping, numberFormat);
+                    BankTransactionImportPlan built = BankTransactionImportWizard.BuildPreviewWithMultipleSources(
+                        sourceSnapshot, sourceFileName, sheet, headerRow, currency, mapping, numberFormat, requiredReviewTargets);
                     BankTransactionImportService.Analyze(built);
                     return built;
                 });

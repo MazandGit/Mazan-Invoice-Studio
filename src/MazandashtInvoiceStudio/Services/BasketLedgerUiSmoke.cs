@@ -74,7 +74,7 @@ namespace MazandashtInvoiceStudio.Services
                 if (bankImporter.FlowDirection != FlowDirection.RightToLeft || !bankImporter.HasPreview || !bankImporter.CanStagePreview ||
                     bankImporter.MappingCardsPanel.Children.Count != bankDestinationCount)
                     throw new InvalidOperationException("The bank file-import preview, destination cards, or asynchronous initialization did not complete.");
-                AssertMappingCards(bankImporter.MappingCardsPanel, bankDestinationCount, "bank ledger");
+                AssertMappingCards(bankImporter.MappingCardsPanel, bankDestinationCount, "bank ledger", true);
                 bankImporter.Close();
 
                 var users = new UserManagementWindow();
@@ -93,7 +93,7 @@ namespace MazandashtInvoiceStudio.Services
             }
         }
 
-        private static void AssertMappingCards(WrapPanel panel, int expectedCount, string surface)
+        private static void AssertMappingCards(WrapPanel panel, int expectedCount, string surface, bool allowMultipleSources = false)
         {
             if (panel == null || panel.Children.Count != expectedCount)
                 throw new InvalidOperationException("The " + surface + " mapping cards do not match the fixed destination fields.");
@@ -102,14 +102,27 @@ namespace MazandashtInvoiceStudio.Services
             {
                 var card = element as Border;
                 var fields = card?.Child as StackPanel;
-                var targetHeader = fields != null && fields.Children.Count == 2 ? fields.Children[0] as Border : null;
-                var selector = fields != null && fields.Children.Count == 2 ? fields.Children[1] as ComboBox : null;
+                var targetHeader = fields != null && fields.Children.Count >= 2 ? fields.Children[0] as Border : null;
                 var headerBackground = targetHeader?.Background as SolidColorBrush;
-                if (card == null || targetHeader == null || selector == null ||
+                bool selectorValid;
+                if (allowMultipleSources)
+                {
+                    var selector = fields != null && fields.Children.Count == 3 ? fields.Children[1] as ListBox : null;
+                    var required = fields != null && fields.Children.Count == 3 ? fields.Children[2] as CheckBox : null;
+                    selectorValid = selector != null && selector.SelectionMode == SelectionMode.Multiple &&
+                        selector.ItemsSource != null && selector.Items.Count >= 2 && required != null &&
+                        Convert.ToString(required.Content).Contains("بازبینی");
+                }
+                else
+                {
+                    var selector = fields != null && fields.Children.Count == 2 ? fields.Children[1] as ComboBox : null;
+                    selectorValid = selector != null && selector.ItemsSource != null && selector.Items.Count >= 2;
+                }
+
+                if (card == null || targetHeader == null || !selectorValid ||
                     !string.Equals(Convert.ToString(targetHeader.Tag), ImportMappingCardUi.FixedTargetHeaderTag, StringComparison.Ordinal) ||
-                    headerBackground == null || headerBackground.Color != ImportMappingCardUi.FixedTargetHeaderBackgroundColor ||
-                    selector.ItemsSource == null || selector.Items.Count < 2)
-                    throw new InvalidOperationException("The " + surface + " mapping card must show a fixed colored destination header above its source-column dropdown.");
+                    headerBackground == null || headerBackground.Color != ImportMappingCardUi.FixedTargetHeaderBackgroundColor)
+                    throw new InvalidOperationException("The " + surface + " mapping card must show a fixed destination, source selector, and review-required choice.");
             }
         }
 
