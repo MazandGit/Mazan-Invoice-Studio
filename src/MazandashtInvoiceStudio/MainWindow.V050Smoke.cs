@@ -101,9 +101,15 @@ namespace MazandashtInvoiceStudio
                 Database.SetSetting("FooterText","فاکتور {InvoiceNumber} · {CustomerName} · {Total} {Currency} · {UnknownFooterCode}");
                 var tokenDocument=InvoiceDocument.Build(invoice);
                 string tokenText=new TextRange(tokenDocument.ContentStart,tokenDocument.ContentEnd).Text;
-                if(!tokenText.Contains(invoice.InvoiceNumber ?? "") || !tokenText.Contains(invoice.CustomerName ?? "") ||
-                    !tokenText.Contains(InvoiceDocument.Money(invoice,invoice.Total)) || !tokenText.Contains("{UnknownFooterCode}"))
-                    throw new InvalidOperationException("Invoice footer placeholders must expand without removing unknown user text.");
+                string expectedInvoiceNumber=invoice.InvoiceNumber ?? "";
+                string expectedCustomerName=invoice.CustomerName ?? "";
+                string expectedTotal=InvoiceDocument.Money(invoice,invoice.Total);
+                bool hasInvoiceNumber=tokenText.Contains(expectedInvoiceNumber);
+                bool hasCustomerName=tokenText.Contains(expectedCustomerName);
+                bool hasTotal=tokenText.Contains(expectedTotal);
+                bool preservesUnknown=tokenText.Contains("{UnknownFooterCode}");
+                if(!hasInvoiceNumber || !hasCustomerName || !hasTotal || !preservesUnknown)
+                    throw new InvalidOperationException("Invoice footer placeholder smoke failed: number="+hasInvoiceNumber+", customer="+hasCustomerName+", total="+hasTotal+", unknown="+preservesUnknown+".");
             }
             finally { Database.SetSetting("FooterText",previousFooter); }
             var header=configured.Blocks.OfType<Table>().First();
