@@ -101,7 +101,7 @@ namespace MazandashtInvoiceStudio
                 Database.SetSetting("FooterText","فاکتور {InvoiceNumber} · {CustomerName} · {Total} {Currency} · {UnknownFooterCode}");
                 var tokenDocument=InvoiceDocument.Build(invoice);
                 string tokenText=new TextRange(tokenDocument.ContentStart,tokenDocument.ContentEnd).Text;
-                string expectedInvoiceNumber=invoice.InvoiceNumber ?? "";
+                string expectedInvoiceNumber=PersianTypography.Digits(invoice.InvoiceNumber ?? "");
                 string expectedCustomerName=invoice.CustomerName ?? "";
                 string expectedTotal=InvoiceDocument.Money(invoice,invoice.Total);
                 bool hasInvoiceNumber=tokenText.Contains(expectedInvoiceNumber);
