@@ -68,7 +68,7 @@ namespace MazandashtInvoiceStudio.Services
                 Aliases=new[]{"WEIGH.PRODUCT_DISPLAY","Citrus Type","CitrusType","Product","نوع مرکبات","نوع محصول","محصول","ProductCode","Products_Buy","Products_Sell"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.BASKET_TYPE_DISPLAY", Title="نوع سبد", DataType="Code", ListCode="BASE.BasketTypes", Width=18, PrintOrder=12,
                 Aliases=new[]{"WEIGH.BASKET_TYPE_DISPLAY","BasketType","Basket Type","نوع سبد","سبد","BasketCode"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.BASKET_COUNT", Title="تعداد سبد", DataType="Decimal", Required=true, Unit="COUNT", Width=14, PrintOrder=13,
+            new WeighbridgeColumnDefinition { Key="WEIGH.BASKET_COUNT", Title="تعداد سبد", DataType="Decimal", Required=true, OperationFilter="PURCHASE|SALE", Unit="COUNT", Width=14, PrintOrder=13,
                 Aliases=new[]{"WEIGH.BASKET_COUNT","Basket Count","BasketCount","تعداد سبد","تعداد سبد بار"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.GROSS_WEIGHT_KG", Title="وزن باسکول (kg)", DataType="Decimal", Required=true, OperationFilter="PURCHASE|SALE", Unit="KG", Width=18, PrintOrder=14,
                 Aliases=new[]{"WEIGH.GROSS_WEIGHT_KG","Scale Weight","ScaleWeight","GrossWeightKg","وزن باسکول","وزن باسکول (kg)","وزن ناخالص","وزن باسکول کیلوگرم"} },
@@ -84,19 +84,25 @@ namespace MazandashtInvoiceStudio.Services
                 Aliases=new[]{"WEIGH.LOSS_PERCENT","LossPercent","درصد افت","افت درصد"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.TRADE_WEIGHT_KG", Title="وزن مؤثر معامله", DataType="Decimal", Computed=true, Editable=false, Unit="KG", Width=20, PrintOrder=20,
                 Aliases=new[]{"WEIGH.TRADE_WEIGHT_KG","TradeWeightKg","وزن مؤثر معامله","وزن قابل معامله"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.AMOUNT_IRR", Title="مبلغ (ریال)", DataType="Currency", OperationFilter="INCOME|TIP", Unit="IRR", Width=20, PrintOrder=21,
+            new WeighbridgeColumnDefinition { Key="WEIGH.AMOUNT_IRR", Title="مبلغ (ریال)", DataType="Currency", Required=true, OperationFilter="INCOME|TIP", Unit="IRR", Width=20, PrintOrder=21,
                 Aliases=new[]{"WEIGH.AMOUNT_IRR","Amount","AmountIRR","مبلغ","مبلغ (ریال)","SPECIAL_AMOUNT_IRR","مبلغ عملیات"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.TRANSPORT_COST_IRR", Title="هزینه حمل", DataType="Currency", Unit="IRR", Width=18, PrintOrder=22,
                 Aliases=new[]{"WEIGH.TRANSPORT_COST_IRR","TransportCost","هزینه حمل","کرایه","هزینه کرایه"} },
             new WeighbridgeColumnDefinition { Key="WEIGH.OTHER_COST_IRR", Title="سایر هزینهها", DataType="Currency", Unit="IRR", Width=18, PrintOrder=23,
                 Aliases=new[]{"WEIGH.OTHER_COST_IRR","OtherCost","سایر هزینهها","هزینه جانبی","هزینه متفرقه"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.VEHICLE_PLATE", Title="شماره پلاک", DataType="Text", Width=20, PrintOrder=24,
+            new WeighbridgeColumnDefinition { Key="WEIGH.VEHICLE_PLATE", Title="شماره پلاک", DataType="Text", OperationFilter="PURCHASE|SALE", Width=20, PrintOrder=24,
                 Aliases=new[]{"WEIGH.VEHICLE_PLATE","VehiclePlate","Plate","پلاک","شماره پلاک","پلاک خودرو","پلاک ایرانی"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.STATUS", Title="وضعیت", DataType="Code", ListCode="WeighbridgeStatus", Width=18, PrintOrder=25,
+            new WeighbridgeColumnDefinition { Key="WEIGH.DRIVER_NAME", Title="نام راننده", DataType="Text", OperationFilter="PURCHASE|SALE", Width=22, PrintOrder=25,
+                Aliases=new[]{"WEIGH.DRIVER_NAME","Driver","DriverName","Driver Name","راننده","نام راننده","رانندهٔ بار"} },
+            new WeighbridgeColumnDefinition { Key="WEIGH.DRIVER_PHONE", Title="موبایل راننده", DataType="Text", OperationFilter="PURCHASE|SALE", Width=20, PrintOrder=26,
+                Aliases=new[]{"WEIGH.DRIVER_PHONE","DriverPhone","Driver Phone","Driver Mobile","موبایل راننده","شماره راننده","تلفن راننده"} },
+            new WeighbridgeColumnDefinition { Key="WEIGH.DESTINATION_CITY", Title="شهر مقصد", DataType="Text", Width=18, PrintOrder=27,
+                Aliases=new[]{"WEIGH.DESTINATION_CITY","DestinationCity","Destination City","شهر مقصد","شهر مقصد بار"} },
+            new WeighbridgeColumnDefinition { Key="WEIGH.STATUS", Title="وضعیت", DataType="Code", ListCode="WeighbridgeStatus", Width=18, PrintOrder=28,
                 Aliases=new[]{"WEIGH.STATUS","STATUS","Status","وضعیت","وضعیت کنترل","محاسبه نشده","در حال بررسی","تأییدشده"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.DESCRIPTION", Title="توضیحات", DataType="Text", Width=32, PrintOrder=26,
+            new WeighbridgeColumnDefinition { Key="WEIGH.DESCRIPTION", Title="توضیحات", DataType="Text", Width=32, PrintOrder=29,
                 Aliases=new[]{"WEIGH.DESCRIPTION","Notes","Description","توضیحات","ملاحظات","شرح"} },
-            new WeighbridgeColumnDefinition { Key="WEIGH.EXTRA_FIELD", Title="فیلد اضافهشونده", DataType="Text", Width=24, PrintOrder=27,
+            new WeighbridgeColumnDefinition { Key="WEIGH.EXTRA_FIELD", Title="فیلد اضافهشونده", DataType="Text", Width=24, PrintOrder=30,
                 Aliases=new[]{"WEIGH.EXTRA_FIELD","Extra","ExtraField","فیلد اضافه","ستون اضافه","فیلد سفارشی"} }
         }.ToList().AsReadOnly();
 
@@ -108,7 +114,8 @@ namespace MazandashtInvoiceStudio.Services
             "WEIGH.BASKET_TYPE_DISPLAY", "WEIGH.BASKET_COUNT", "WEIGH.GROSS_WEIGHT_KG", "WEIGH.CUMULATIVE_WEIGHT_KG",
             "WEIGH.MANUAL_TARE_KG", "WEIGH.TARE_TOTAL_KG", "WEIGH.NET_AFTER_TARE_KG", "WEIGH.LOSS_PERCENT",
             "WEIGH.TRADE_WEIGHT_KG", "WEIGH.AMOUNT_IRR", "WEIGH.TRANSPORT_COST_IRR", "WEIGH.OTHER_COST_IRR",
-            "WEIGH.VEHICLE_PLATE", "WEIGH.STATUS", "WEIGH.DESCRIPTION", "WEIGH.EXTRA_FIELD"
+            "WEIGH.VEHICLE_PLATE", "WEIGH.DRIVER_NAME", "WEIGH.DRIVER_PHONE", "WEIGH.DESTINATION_CITY",
+            "WEIGH.STATUS", "WEIGH.DESCRIPTION", "WEIGH.EXTRA_FIELD"
         };
 
         public static readonly string[] ModelBaskolPersianHeaders =
@@ -160,6 +167,7 @@ namespace MazandashtInvoiceStudio.Services
 
         private static readonly Dictionary<string, WeighbridgeColumnDefinition> ByKey =
             new Dictionary<string, WeighbridgeColumnDefinition>(StringComparer.OrdinalIgnoreCase);
+        private static string[] configuredOperationTypes = { "خرید", "فروش", "درآمد", "انعام" };
         private static readonly Dictionary<string, WeighbridgeColumnDefinition> ByAlias =
             new Dictionary<string, WeighbridgeColumnDefinition>(StringComparer.Ordinal);
 
@@ -188,6 +196,21 @@ namespace MazandashtInvoiceStudio.Services
             return ByKey.TryGetValue(key, out definition) ? definition : null;
         }
 
+        public static void SetConfiguredOperationTypes(IEnumerable<string> operations)
+        {
+            string[] configured = (operations ?? Array.Empty<string>()).Select(value => (value ?? "").Trim())
+                .Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            configuredOperationTypes = configured.Length == 0
+                ? new[] { "خرید", "فروش", "درآمد", "انعام" }
+                : configured;
+        }
+
+        public static string FindConfiguredOperation(string normalizedValue)
+        {
+            string normalized = NormalizeHeader(normalizedValue);
+            return configuredOperationTypes.FirstOrDefault(operation => NormalizeHeader(operation) == normalized);
+        }
+
         public static WeighbridgeColumnDefinition Match(string header)
         {
             if (string.IsNullOrWhiteSpace(header)) return null;
@@ -203,6 +226,45 @@ namespace MazandashtInvoiceStudio.Services
                 operation == "income" || operation == "revenue" || operation == "tip" ||
                 operation == "tips" || operation == "gratuity";
         }
+
+        public static bool IsCargoOperation(string operationDisplay) => IsPurchaseOperation(operationDisplay) || IsSaleOperation(operationDisplay);
+
+        private static bool IsPurchaseOperation(string operationDisplay)
+        {
+            string operation = NormalizeHeader(operationDisplay);
+            return new[] { NormalizeHeader("خرید"), NormalizeHeader("ورودی"), NormalizeHeader("ورودی بار"), NormalizeHeader("ورود بار"),
+                "purchase", "purchases", "buy", "in", "input", "inbound", "buyinput" }.Contains(operation);
+        }
+
+        private static bool IsSaleOperation(string operationDisplay)
+        {
+            string operation = NormalizeHeader(operationDisplay);
+            return new[] { NormalizeHeader("فروش"), NormalizeHeader("خروجی"), NormalizeHeader("خروج"),
+                NormalizeHeader("خروجی بار"), NormalizeHeader("خروج بار"), "sale", "sales", "sell", "out", "output", "outbound", "saleoutput" }.Contains(operation);
+        }
+
+        public static bool IsApplicableToOperation(WeighbridgeColumnDefinition definition, string operationDisplay)
+        {
+            if (definition == null || string.IsNullOrWhiteSpace(definition.OperationFilter)) return definition != null;
+            string operation = NormalizeHeader(operationDisplay);
+            foreach (string filter in definition.OperationFilter.Split('|'))
+            {
+                string token = (filter ?? "").Trim().ToUpperInvariant();
+                if (token == "PURCHASE" && IsPurchaseOperation(operationDisplay)) return true;
+                if (token == "SALE" && IsSaleOperation(operationDisplay)) return true;
+                if (token == "INCOME" && AllowsAmountForOperation(operationDisplay) &&
+                    (operation == NormalizeHeader("درآمد") || operation == "income" || operation == "revenue")) return true;
+                if (token == "TIP" && AllowsAmountForOperation(operationDisplay) &&
+                    (operation == NormalizeHeader("انعام") || operation == "tip" || operation == "tips" || operation == "gratuity")) return true;
+            }
+            return false;
+        }
+
+        public static bool IsRequiredForOperation(WeighbridgeColumnDefinition definition, string operationDisplay) =>
+            definition != null && definition.Required && IsApplicableToOperation(definition, operationDisplay);
+
+        public static IReadOnlyList<WeighbridgeColumnDefinition> RequiredFieldsForOperation(string operationDisplay) =>
+            Definitions.Where(definition => IsRequiredForOperation(definition, operationDisplay)).ToArray();
 
         public static string NormalizeHeader(string text)
         {

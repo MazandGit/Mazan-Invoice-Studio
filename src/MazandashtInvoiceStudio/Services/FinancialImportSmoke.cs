@@ -67,9 +67,31 @@ namespace MazandashtInvoiceStudio.Services
                 var journal=PaymentJournal.Load();Assert(journal.Rows.Cast<DataRow>().Any(r=>Convert.ToString(r["رویداد"])=="تخفیف خرید")&&journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["مبلغ در انتظار"])==500.5m,"Journal omitted purchase discount or pending cheque.");
                 decimal debit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]),credit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]);
                 Assert(credit-debit==after.Balance,"Purchase journal party balance disagrees with invoice.");
-                after.Options.Kind="sale";Database.SaveInvoice(after);journal=PaymentJournal.Load();debit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بدهکار"]);credit=journal.Rows.Cast<DataRow>().Sum(r=>(decimal)r["بستانکار"]);Assert(debit-credit==after.Balance&&journal.Rows.Cast<DataRow>().Any(r=>Convert.ToString(r["رویداد"])=="تخفیف فروش"),"Sale journal signs are incorrect.");
-                var unclassified=Database.LoadInvoiceByUid(after.Uid);unclassified.Options.KindUnconfirmed=true;Database.SaveInvoice(unclassified);
-                journal=PaymentJournal.Load();Assert(journal.Rows.Count==1&&Convert.ToString(journal.Rows[0]["رویداد"])=="نوع نامشخص"&&(decimal)journal.Rows[0]["بدهکار"]==0&&(decimal)journal.Rows[0]["بستانکار"]==0,"Unknown legacy invoice kind was guessed in the journal.");
+                var sale=new Invoice
+                {
+                    InvoiceNumber="FI-SALE-001",CustomerCode="0007",CustomerName="طرف حساب آزمون",
+                    Status="صادرشده",DiscountAmount=100m,ManualNetAmount=9000m,
+                    Options=new InvoiceOptions {Kind="sale",Currency="تومان"}
+                };
+                sale.Lines.Add(new InvoiceLine {ProductName="محصول آزمون مالی",GrossWeight=10m,Price=1000m});
+                sale.Payments.Add(new Payment {Method="نقدی",Amount=20m,PaymentDate=DateTime.Today,ConfirmationState="confirmed"});
+                Database.SaveInvoice(sale);
+                journal=PaymentJournal.Load();
+                var saleRows=journal.Rows.Cast<DataRow>().Where(r=>Convert.ToString(r["شناسه سند"])==sale.Uid).ToList();
+                debit=saleRows.Sum(r=>(decimal)r["بدهکار"]);credit=saleRows.Sum(r=>(decimal)r["بستانکار"]);
+                Assert(debit-credit==sale.Balance&&saleRows.Any(r=>Convert.ToString(r["رویداد"])=="تخفیف فروش"),"Sale journal signs are incorrect.");
+                var unclassified=new Invoice
+                {
+                    InvoiceNumber="FI-UNKNOWN-001",CustomerCode="0007",CustomerName="طرف حساب آزمون",
+                    Status="صادرشده",Options=new InvoiceOptions {Kind="sale",KindUnconfirmed=true,Currency="تومان"}
+                };
+                unclassified.Lines.Add(new InvoiceLine {ProductName="قلم نوع نامشخص",GrossWeight=1m,Price=1m});
+                Database.SaveInvoice(unclassified);
+                journal=PaymentJournal.Load();
+                var unknownRows=journal.Rows.Cast<DataRow>().Where(r=>Convert.ToString(r["شناسه سند"])==unclassified.Uid).ToList();
+                Assert(unknownRows.Count==1&&Convert.ToString(unknownRows[0]["رویداد"])=="نوع نامشخص"&&
+                    (decimal)unknownRows[0]["بدهکار"]==0&&(decimal)unknownRows[0]["بستانکار"]==0,
+                    "Unknown legacy invoice kind was guessed in the journal.");
                 // A failed migration leaves its schema marker absent and is safely retryable.
                 Sql("DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_InsertGuard; DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard; DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard; DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard; DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard; DROP TABLE IF EXISTS MiscPurchaseBankAllocations; DROP TABLE IF EXISTS MiscellaneousPurchasePayments; DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments; DROP TABLE WeighbridgeSettlementLines; DROP TABLE EvidenceAttachments; DROP INDEX UX_Payments_EvidenceKey; ALTER TABLE Payments DROP COLUMN EvidenceKey; DROP TABLE BankTransactionAllocations; DROP TABLE BankTransactions; DROP TABLE WeighbridgeRows; DROP TABLE OperationEvents; DROP TABLE FinancialImportKeys; DROP TABLE IF EXISTS RegisterColumnAliases; DROP TABLE IF EXISTS RegisterColumns; DELETE FROM SchemaMigrations WHERE Version>=10; CREATE TABLE FinancialImportKeys(Fixture TEXT)");rejected=false;try{FinancialImport.Migrate();}catch{rejected=true;}Assert(rejected,"Conflicting financial migration was ignored.");
                 using(var c=Database.Open())using(var q=c.CreateCommand()){q.CommandText="SELECT MAX(Version) FROM SchemaMigrations";Assert(Convert.ToInt32(q.ExecuteScalar())==9,"Failed financial migration advanced schema.");}

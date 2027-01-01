@@ -39,8 +39,77 @@ namespace MazandashtInvoiceStudio.Services
                     }
                 }
                 var loaded = ContactBookService.Load();
-                Assert(loaded.Columns.Contains("ایمیل") && loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["کد حساب"]) == code),
-                    "The contact book is not reading its records from person accounts.");
+                Assert(loaded.Columns.Contains("ایمیل") && loaded.Columns.Contains("نشانی") && loaded.Columns.Contains("نوع مخاطب") &&
+                    loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["شناسه"]) == code && Convert.ToString(row["نوع مخاطب"]) == "حساب"),
+                    "The contact book is not reading account-backed contact details.");
+                string issuerName = Database.GetSetting("IssuerName", "مازندشت");
+                string issuerPhone = Database.GetSetting("IssuerPhone", "");
+                string issuerAddress = Database.GetSetting("IssuerAddress", "");
+                string issuerSlogan = Database.GetSetting("IssuerSlogan", "");
+                string issuerDescription = Database.GetSetting("IssuerDescription", "");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT DisplayName,Phone,Email,Address,Details,PartyRole FROM ContactDirectory WHERE SourceType='company' AND SourceKey='primary'";
+                    using (var reader = command.ExecuteReader())
+                    {
+                        Assert(reader.Read() && reader.GetString(0) == issuerName && reader.GetString(1) == issuerPhone &&
+                            reader.GetString(2) == "" && reader.GetString(3) == issuerAddress && reader.GetString(5) == "مجموعه" &&
+                            (string.IsNullOrWhiteSpace(issuerSlogan) || reader.GetString(4).Contains("شعار: " + issuerSlogan)) &&
+                            (string.IsNullOrWhiteSpace(issuerDescription) || reader.GetString(4).Contains("معرفی: " + issuerDescription)),
+                            "The issuer's name, phone, blank optional email, address, slogan or short introduction was not synchronized to the contact book.");
+                    }
+                }
+                const string driverPlate = "12 ب 345 67";
+                const string firstDriverName = "رانندهٔ آزمون دفتر";
+                const string firstDriverPhone = "09121234567";
+                const string latestDriverName = "رانندهٔ ویرایش‌شده";
+                const string latestDriverPhone = "09121234568";
+                VehicleDriverService.Save("۱۲ ب ۳۴۵ ۶۷", firstDriverName, "۰۹۱۲۱۲۳۴۵۶۷");
+                VehicleDriverRecord driver = VehicleDriverService.Find("12ب34567");
+                Assert(driver != null && driver.VehiclePlate == driverPlate && driver.DriverName == firstDriverName &&
+                    driver.DriverPhone == firstDriverPhone, "Vehicle plate lookup did not normalize the plate and restore its saved driver.");
+                VehicleDriverService.Save(driverPlate, latestDriverName, latestDriverPhone);
+                driver = VehicleDriverService.Find("۱۲ ب ۳۴۵ ۶۷");
+                Assert(driver != null && driver.DriverName == latestDriverName && driver.DriverPhone == latestDriverPhone,
+                    "Looking up a plate did not restore its most recently saved driver combination.");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM VehicleDriverHistory WHERE VehiclePlate=@plate";
+                    command.Parameters.AddWithValue("@plate", driverPlate);
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 2,
+                        "Saving another driver for one plate replaced a prior plate/driver combination instead of appending history.");
+                    command.CommandText = "SELECT DriverName,DriverPhone FROM VehicleDrivers WHERE VehiclePlate=@plate";
+                    using (var reader = command.ExecuteReader())
+                        Assert(reader.Read() && reader.GetString(0) == latestDriverName && reader.GetString(1) == latestDriverPhone,
+                            "The compatibility lookup cache did not track the most recent plate/driver combination.");
+                    command.Parameters.Clear();
+                    command.CommandText = "SELECT COUNT(*) FROM ContactDirectory WHERE SourceType='driver' AND SourceKey IN (@first,@latest)";
+                    command.Parameters.AddWithValue("@first", VehicleDriverService.BuildContactSourceKey(driverPlate, firstDriverName, firstDriverPhone));
+                    command.Parameters.AddWithValue("@latest", VehicleDriverService.BuildContactSourceKey(driverPlate, latestDriverName, latestDriverPhone));
+                    Assert(Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 2,
+                        "The unified contact directory did not retain both driver identities for the same plate.");
+                }
+                ContactDirectoryService.RememberCommunicationRecipient("گیرندهٔ آزمون پیام", "۰۹۱۲۹۹۹۸۸۷۶", "sms");
+                ContactDirectoryService.RememberCommunicationRecipient("گیرندهٔ به‌روزشده", "+989129998876", "whatsapp");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*),MIN(DisplayName),MIN(Phone),MIN(Details) FROM ContactDirectory WHERE SourceType='communication' AND SourceKey='phone:09129998876'";
+                    using (var reader = command.ExecuteReader())
+                        Assert(reader.Read() && reader.GetInt32(0) == 1 && reader.GetString(1) == "گیرندهٔ به‌روزشده" &&
+                            reader.GetString(2) == "09129998876" && reader.GetString(3).Contains("whatsapp"),
+                            "Communication recipients were not normalized, persisted and updated in the contact book.");
+                }
+                loaded = ContactBookService.Load();
+                string latestDriverKey = VehicleDriverService.BuildContactSourceKey(driverPlate, latestDriverName, latestDriverPhone);
+                string firstDriverKey = VehicleDriverService.BuildContactSourceKey(driverPlate, firstDriverName, firstDriverPhone);
+                Assert(loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["شناسه"]) == latestDriverKey &&
+                    Convert.ToString(row["نوع مخاطب"]) == "راننده" && Convert.ToString(row["نام"]) == latestDriverName) &&
+                    loaded.Rows.Cast<System.Data.DataRow>().Any(row => Convert.ToString(row["شناسه"]) == firstDriverKey &&
+                    Convert.ToString(row["نوع مخاطب"]) == "راننده" && Convert.ToString(row["نام"]) == firstDriverName),
+                    "The contact book did not retain both driver combinations for the same vehicle plate.");
                 Assert(CatalogTransfer.Load("Accounts").Columns.Contains("Email"),
                     "The base account-transfer schema omitted the new email field.");
 

@@ -23,7 +23,7 @@ namespace MazandashtInvoiceStudio
             CommitContactImportButton.IsEnabled = canImport;
             foreach (var column in ContactsGrid.Columns.OfType<DataGridTextColumn>())
             {
-                if (new[] { "کد حساب", "شماره تلفن", "ایمیل" }.Contains(Convert.ToString(column.Header)))
+                if (new[] { "شناسه", "شماره تماس", "ایمیل" }.Contains(Convert.ToString(column.Header)))
                 {
                     var style = new Style(typeof(TextBlock));
                     style.Setters.Add(new Setter(FrameworkElement.FlowDirectionProperty, FlowDirection.LeftToRight));
@@ -40,7 +40,7 @@ namespace MazandashtInvoiceStudio
             contactsView = table.DefaultView;
             ContactsGrid.ItemsSource = contactsView;
             ApplySearch();
-            ContactStatusText.Text = "تعداد حساب‌های دفترچه: " + MazandashtInvoiceStudio.Core.PersianText.Digits(contactsView.Count.ToString());
+            ContactStatusText.Text = "تعداد مخاطبان ثبت‌شده: " + MazandashtInvoiceStudio.Core.PersianText.Digits(contactsView.Count.ToString());
         }
 
         private void ApplySearch()
@@ -54,8 +54,9 @@ namespace MazandashtInvoiceStudio
             }
             string escaped = value.Replace("'", "''").Replace("[", "[[]");
             string pattern = "LIKE '%" + escaped + "%'";
-            contactsView.RowFilter = "[کد حساب] " + pattern + " OR [نام] " + pattern +
-                " OR [شماره تلفن] " + pattern + " OR [ایمیل] " + pattern;
+            contactsView.RowFilter = "[شناسه] " + pattern + " OR [نام] " + pattern +
+                " OR [شماره تماس] " + pattern + " OR [ایمیل] " + pattern +
+                " OR [نشانی] " + pattern + " OR [اطلاعات تکمیلی] " + pattern + " OR [نوع مخاطب] " + pattern;
         }
 
         private void ContactSearch_TextChanged(object sender, TextChangedEventArgs e)
@@ -186,10 +187,12 @@ namespace MazandashtInvoiceStudio
 
         internal void RunContactBookUiSmoke()
         {
-            if (ContactsGrid.Columns.Count != 5 || ContactsGrid.Items.Count == 0 ||
+            if (ContactsGrid.Columns.Count != 7 || ContactsGrid.Items.Count == 0 ||
                 !ContactsGrid.Columns.Any(column => Convert.ToString(column.Header) == "ایمیل") ||
+                !ContactsGrid.Columns.Any(column => Convert.ToString(column.Header) == "نشانی") ||
+                !ContactsGrid.Columns.Any(column => Convert.ToString(column.Header) == "نوع مخاطب") ||
                 !ExportContactsButton.IsEnabled || ImportContactsButton.IsEnabled != canImport)
-                throw new InvalidOperationException("The contact-book view is missing account-backed phone/email data or its CSV controls.");
+                throw new InvalidOperationException("The contact-book view is missing unified account, employee and driver contact data or its CSV controls.");
             ContactSearchBox.Text = "نامی که وجود ندارد";
             if (ContactsGrid.Items.Count != 0)
                 throw new InvalidOperationException("Contact-book search did not filter account rows.");

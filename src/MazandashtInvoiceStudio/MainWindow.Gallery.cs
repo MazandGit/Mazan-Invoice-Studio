@@ -13,6 +13,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
 namespace MazandashtInvoiceStudio
@@ -82,7 +83,11 @@ namespace MazandashtInvoiceStudio
             string informational=typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"";
             gallery=new GalleryManifest {Commit=informational.Contains("+")?informational.Substring(informational.IndexOf('+')+1):"local",Version=typeof(MainWindow).Assembly.GetName().Version.ToString(3)};
             string oldScale=Database.GetSetting("UiScale","100"),oldLevel=Database.GetSetting("AnimationLevel","1");
-            var printKeys=new[]{"PrintPaper","PrintOrientation","PrintWidthMm","PrintHeightMm","PrintMonochrome","PrintFitOnePage","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintSectionGapMm","PrintSignatureGapMm","PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"};
+            string[] printPapers={"A4","A5","A3","Letter","Custom"};
+            string[] paperProfileSettings={"PrintOrientation","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintMarginMm","PrintSectionGapMm","PrintSignatureGapMm","PrintFitOnePage"};
+            var printKeys=new[]{"PrintPaper","PrintOrientation","PrintWidthMm","PrintHeightMm","PrintMonochrome","PrintFitOnePage","PrintFontSize","PrintTitleFontSize","PrintRowPadding","PrintMarginMm","PrintSectionGapMm","PrintSignatureGapMm","PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"}
+                .Concat(paperProfileSettings.SelectMany(setting=>printPapers.Select(paper=>PrintColumnLayout.PaperProfileSettingKey(setting,paper))))
+                .Concat(printPapers.Select(PrintColumnLayout.SettingKey)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var oldPrint=printKeys.ToDictionary(k=>k,k=>Database.GetSetting(k,""));
             try
             {
@@ -94,7 +99,7 @@ namespace MazandashtInvoiceStudio
                 foreach(string kind in new[]{"purchase","sale"})
                 {
                     NewInvoice(kind);ShowInvoiceEditor();var product=ProductCombo.Items.Cast<object>().OfType<CatalogProduct>().First();SetProductComboSelection(product);AddSelectedProduct_Click(this,new RoutedEventArgs());CommitGrid(LinesGrid);
-                    var line=invoice.Lines.First();if(string.IsNullOrWhiteSpace(line.ProductName)||!line.BasketId.HasValue)throw new InvalidOperationException("Gallery entry sample did not select a registered product and basket.");line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;var account=customers.FirstOrDefault(c=>c.PartyRole=="هر دو")??customers.First();CustomerCombo.SelectedItem=account;invoice.Options.PartyDetails=account.Details;
+                    var line=invoice.Lines.First();if(string.IsNullOrWhiteSpace(line.ProductName)||!line.BasketId.HasValue)throw new InvalidOperationException("Gallery entry sample did not select a registered product and basket.");line.GrossWeight=105.25m;line.BasketCount=10;line.LossPercent=2.75m;line.Price=24500.5m;var account=customers.FirstOrDefault(c=>c.PartyRole=="هر دو")??customers.First();CustomerCombo.SelectedItem=account;invoice.Options.PartyDetails=ContactDetailsFormatter.ForParty(account);
                     DiscountBox.Text="1000";TaxRateBox.Text="0";ApplyInvoiceTax_Click(this,new RoutedEventArgs());RefreshTotals();PaymentsExpander.IsExpanded=false;CommitGrid(LinesGrid);
                     CaptureGallery("04-entry-"+kind,kind=="purchase"?"ثبت فاکتور خرید با جزئیات وزن":"ثبت فاکتور فروش با جزئیات وزن",InvoiceScroll);
                     LinesGrid.ScrollIntoView(line,LinesGrid.Columns[9]);Pump();CaptureGallery("04-weight-columns-"+kind,"ستون‌های افت، خالص و فی در ثبت "+(kind=="purchase"?"خرید":"فروش"),InvoiceScroll);
@@ -203,7 +208,19 @@ namespace MazandashtInvoiceStudio
         }
         private void CapturePrintGallery()
         {
-            Database.SetSetting("PrintMonochrome","False");Database.SetSetting("PrintFitOnePage","False");Database.SetSetting("PrintFontSize","11");Database.SetSetting("PrintTitleFontSize","19");Database.SetSetting("PrintRowPadding","2");Database.SetSetting("PrintSectionGapMm","2");Database.SetSetting("PrintSignatureGapMm","9");
+            Database.SetSetting("PrintMonochrome","False");Database.SetSetting("PrintFitOnePage","False");Database.SetSetting("PrintFontSize","11");Database.SetSetting("PrintTitleFontSize","19");Database.SetSetting("PrintRowPadding","2");Database.SetSetting("PrintMarginMm","12");Database.SetSetting("PrintSectionGapMm","2");Database.SetSetting("PrintSignatureGapMm","9");
+            foreach(string paper in new[]{"A4","A5","A3","Letter","Custom"})
+            {
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintOrientation",paper),"Portrait");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintFontSize",paper),"11");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintTitleFontSize",paper),"19");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintRowPadding",paper),"2");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintMarginMm",paper),"12");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintSectionGapMm",paper),"2");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintSignatureGapMm",paper),"9");
+                Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintFitOnePage",paper),"False");
+                Database.SetSetting(PrintColumnLayout.SettingKey(paper),PrintColumnLayout.DefaultWidthsText(paper));
+            }
             foreach(string key in new[]{"PrintShowPayments","PrintShowNotes","PrintShowSignatures","PrintShowBasketCount","PrintShowGrossWeight","PrintShowUnitPrice","PrintShowAmount"})Database.SetSetting(key,"True");
             foreach(string kind in new[]{"purchase","sale"})foreach(string paper in new[]{"A4","A5"})foreach(string direction in new[]{"Portrait","Landscape"})
                 GalleryPrint(kind,paper,direction,6,false);
@@ -213,12 +230,15 @@ namespace MazandashtInvoiceStudio
         private void GalleryPrint(string kind,string paper,string direction,int rows,bool fit)
         {
             Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintOrientation",direction);Database.SetSetting("PrintWidthMm","210");Database.SetSetting("PrintHeightMm","330");Database.SetSetting("PrintFitOnePage",fit.ToString());
+            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintOrientation",paper),direction);
+            Database.SetSetting(PrintColumnLayout.PaperProfileSettingKey("PrintFitOnePage",paper),fit.ToString());
             var sample=new Invoice {InvoiceNumber="1405-130",CustomerName="طرف حساب آزمایشی",CustomerCode="P-00130",CustomerPhone="09110000130",DiscountAmount=1250m,Notes="تحویل کالا و تأیید مالی مطابق متن و امضای همین سند انجام می‌شود."};
             sample.Options.Kind=kind;sample.Options.IssuerName=Database.GetSetting("IssuerName","مازندشت");sample.Options.TaxEnabled=true;sample.Options.TaxPercent=0;
             for(int index=0;index<rows;index++)sample.Lines.Add(new InvoiceLine {ProductName="تامسون ممتاز · "+(index+1),BasketName="سبد آزمایشی",BasketCount=10,GrossWeight=105.25m,TarePerBasket=.5m,LossPercent=2.75m,Price=24500.5m});
             sample.ApplyRounding();sample.Payments.Add(new Payment {Amount=100000m,PaymentDate=DateTime.Today,TrackingCode="00130"});sample.Payments.Add(new Payment {Method="چک",Amount=50000m,ChequeNumber="00131",DueDate=DateTime.Today.AddDays(30)});
             var document=InvoiceDocument.Printable(sample);string text=new TextRange(document.ContentStart,document.ContentEnd).Text;
-            if(text.Contains("وزن افت")||!text.Contains("اینجانب طرف حساب آزمایشی")||!text.Contains("تخفیف")||!text.Contains("مالیات بر ارزش افزوده"))throw new InvalidOperationException("Print gallery lost required customer disclosures.");
+            string taxDetailLabel=kind=="sale"?"ارزش افزودهٔ محاسباتی":"مالیات بر ارزش افزوده";
+            if(text.Contains("وزن افت")||!text.Contains("اینجانب طرف حساب آزمایشی")||!text.Contains("تخفیف")||!text.Contains(taxDetailLabel))throw new InvalidOperationException("Print gallery lost required customer disclosures.");
             var paginator=((IDocumentPaginatorSource)document).DocumentPaginator;paginator.ComputePageCount();var expected=PrintLayout.Paper();if(Math.Abs(document.PageWidth-expected.Width)>.1||Math.Abs(document.PageHeight-expected.Height)>.1||fit&&paginator.PageCount!=1)throw new InvalidOperationException("Print gallery paper geometry or one-page fitting is incorrect.");
             string key="print-"+kind+"-"+paper+"-"+direction+(fit?"-fit":"");
             for(int page=0;page<paginator.PageCount;page++)

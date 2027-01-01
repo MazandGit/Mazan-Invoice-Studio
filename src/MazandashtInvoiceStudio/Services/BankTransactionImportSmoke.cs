@@ -36,7 +36,7 @@ namespace MazandashtInvoiceStudio.Services
                     CustomerCode = "BANK-MIGRATION-SMOKE",
                     CustomerName = "حساب حفظ مهاجرت",
                     TransactionDate = DateTime.Today,
-                    Direction = "credit",
+                    Direction = "debit",
                     Amount = 50.25m,
                     Currency = "تومان",
                     Bank = "بانک مهاجرت",
@@ -50,7 +50,7 @@ namespace MazandashtInvoiceStudio.Services
                     CustomerCode = manual.CustomerCode,
                     CustomerName = manual.CustomerName,
                     Status = "پیش‌نویس",
-                    Options = new InvoiceOptions { Kind = "sale", Currency = "تومان" }
+                    Options = new InvoiceOptions { Kind = "purchase", Currency = "تومان" }
                 };
                 migrationInvoice.Lines.Add(new InvoiceLine { ProductName = "تراکنش مهاجرت", GrossWeight = 1m, Price = 1m });
                 Database.SaveInvoice(migrationInvoice);
@@ -60,7 +60,7 @@ namespace MazandashtInvoiceStudio.Services
                     CustomerCode = "UNKNOWN-PARTY",
                     CustomerName = "حساب واردشده ناقص",
                     Status = "پیش‌نویس",
-                    Options = new InvoiceOptions { Kind = "sale", Currency = "تومان" }
+                    Options = new InvoiceOptions { Kind = "purchase", Currency = "تومان" }
                 };
                 incompleteInvoice.Lines.Add(new InvoiceLine { ProductName = "تراکنش ناقص", GrossWeight = 1m, Price = 1m });
                 Database.SaveInvoice(incompleteInvoice);
@@ -95,10 +95,10 @@ namespace MazandashtInvoiceStudio.Services
                     incomplete.Direction == "" && incomplete.ConfirmationState == "" && incomplete.ConfirmationLabel == "نامشخص",
                     "Unknown imported values were filled in or conflated with confirmation state.");
                 StringAssertContains(incomplete.CompletionLabel, "ناقص");
-                Assert(BankTransactionLedgerService.LoadEligible("BANK-IMPORT-SMOKE", "تومان", "sale", "")
+                Assert(BankTransactionLedgerService.LoadEligible("BANK-IMPORT-SMOKE", "تومان", "purchase", "")
                     .Select(row => row.TransactionId).SequenceEqual(new[] { complete.TransactionId }),
                     "An incomplete row was offered for invoice allocation.");
-                Assert(BankTransactionLedgerService.LoadEligible("UNKNOWN-PARTY", "تومان", "sale", incompleteInvoice.Uid)
+                Assert(BankTransactionLedgerService.LoadEligible("UNKNOWN-PARTY", "تومان", "purchase", incompleteInvoice.Uid)
                     .All(row => row.TransactionId != incomplete.TransactionId),
                     "An incomplete imported row was offered to its matching registered party.");
                 bool databaseGuardRejectedIncompleteAllocation = false;
@@ -294,7 +294,7 @@ PRAGMA foreign_keys=ON;";
                 "Check Match Status", "Fee"
             }) source.Columns.Add(header);
             source.Rows.Add("confirmed", "1", "Smoke Bank", "2026-03-21", "08:30", "Transfer", "BANK-IMPORT-SMOKE",
-                "حساب واردسازی", "Group A", "Subgroup A", "125", "", "1000", "REF-001", "EXT-001", "شرح کامل", "matched", "10");
+                "حساب واردسازی", "Group A", "Subgroup A", "", "125", "1000", "REF-001", "EXT-001", "شرح کامل", "matched", "10");
             source.Rows.Add("", "2", "Smoke Bank", "تاریخ خراب", "", "", "UNKNOWN-PARTY", "", "", "", "عدد خراب", "",
                 "", "REF-002", "EXT-002", "شرح ناقص", "", "");
             return source;

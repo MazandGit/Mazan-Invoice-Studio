@@ -19,6 +19,7 @@ namespace MazandashtInvoiceStudio
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            NumericSpinner.Install();
             bool upgradeFromV08=e.Args.Any(x=>string.Equals(x,"--upgrade-check-v08",StringComparison.OrdinalIgnoreCase));
             bool upgradeCheck=upgradeFromV08 || e.Args.Any(x=>string.Equals(x,"--upgrade-check",StringComparison.OrdinalIgnoreCase));
             bool selfTest = upgradeCheck || e.Args.Any(x => string.Equals(x, "--self-test", StringComparison.OrdinalIgnoreCase));
@@ -38,7 +39,12 @@ namespace MazandashtInvoiceStudio
                     {
                         UserId = "ci-self-test", Username = "ci-self-test", DisplayName = "CI Smoke Test", Role = "administrator", IsTestSession = true
                     });
-                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);else RunSmokeTest();
+                    if(upgradeCheck)UpgradeCheck.Run(upgradeFromV08);
+                    else
+                    {
+                        RunSmokeTest();
+                        SalesBalanceReportSmoke.Run();
+                    }
                     File.WriteAllText(Path.Combine(Database.DataDirectory, "self-test.log"),
                         "PASS " + DateTime.UtcNow.ToString("s") + Environment.NewLine);
                     Shutdown(0);
@@ -132,6 +138,7 @@ namespace MazandashtInvoiceStudio
 
         private static void RunSmokeTest()
         {
+            NumericSpinner.RunSmoke();
             AssertSelfTestDataIsolation();
             SetSmokeProgress("self-test started; isolated database/archive path verified");
             decimal parsed;
@@ -144,6 +151,7 @@ namespace MazandashtInvoiceStudio
                 CustomerName = "CI Smoke Test",
                 CustomerCode = "CI-001",
                 Status = "پیش‌نویس",
+                Options = new InvoiceOptions { Kind = "purchase" },
                 DiscountAmount = 1000m,
                 ExtraCost = 500m,
                 RoundingUnit = 1m,
@@ -209,14 +217,48 @@ namespace MazandashtInvoiceStudio
                 Path.Combine(smokeDataDirectory, "ci-smoke-backup.db"));
             if (!IsInsideDirectory(backup, smokeDataDirectory))
                 throw new InvalidOperationException("The backup/restore smoke test escaped its isolated data directory.");
+
+            // Mutate the live database after taking the snapshot. Restore must replace the full database,
+            // not merge the backup into the changed state.
+            exactInvoice.Lines[0].Price = 0.2m;
+            Database.SaveInvoice(exactInvoice);
+            var postBackupInvoice = new Invoice
+            {
+                InvoiceNumber = Database.ReserveNextInvoiceNumber(DateTime.Today),
+                CustomerName = "Post-backup Restore Smoke Test",
+                CustomerCode = "CI-POST-BACKUP",
+                Status = "پیش‌نویس"
+            };
+            postBackupInvoice.Lines.Add(new InvoiceLine { ProductName = "Post-backup Product", GrossWeight = 1m, Price = 1m });
+            Database.SaveInvoice(postBackupInvoice);
+            string restoreBackupDirectory = DatabaseBackupService.BackupDirectory;
+            var existingRestoreSafetyCopies = new System.Collections.Generic.HashSet<string>(
+                Directory.Exists(restoreBackupDirectory)
+                    ? Directory.GetFiles(restoreBackupDirectory, "BeforeRestore-*.db")
+                    : Array.Empty<string>(),
+                StringComparer.OrdinalIgnoreCase);
+
             DatabaseBackupService.RestoreBackup(backup, true);
             loaded = Database.LoadInvoiceByUid(invoice.Uid);
             exactLoaded = Database.LoadInvoiceByUid(exactInvoice.Uid);
-            if (loaded == null || exactLoaded == null || exactLoaded.Lines[0].Amount != 0.02m)
-                throw new InvalidOperationException("SQLite backup/restore smoke test failed.");
-            string[] restoreSafetyCopies = Directory.GetFiles(DatabaseBackupService.BackupDirectory, "BeforeRestore-*.db");
-            if (restoreSafetyCopies.Length == 0 || restoreSafetyCopies.Any(path => !IsInsideDirectory(path, smokeDataDirectory)))
-                throw new InvalidOperationException("Restore did not keep its safety copy inside the isolated test directory.");
+            if (loaded == null || exactLoaded == null || exactLoaded.Lines[0].Price != 0.1m ||
+                exactLoaded.Lines[0].Amount != 0.02m || Database.LoadInvoiceByUid(postBackupInvoice.Uid) != null)
+                throw new InvalidOperationException("SQLite backup/restore did not replace post-backup edits and rows with the isolated snapshot.");
+            string[] newRestoreSafetyCopies = Directory.GetFiles(restoreBackupDirectory, "BeforeRestore-*.db")
+                .Where(path => !existingRestoreSafetyCopies.Contains(path)).ToArray();
+            if (newRestoreSafetyCopies.Length != 1 || newRestoreSafetyCopies.Any(path => !IsInsideDirectory(path, smokeDataDirectory)))
+                throw new InvalidOperationException("Restore did not create exactly one safety copy inside the isolated test directory.");
+            using (var safetyCopy = new SQLiteConnection("Data Source=" + newRestoreSafetyCopies[0] + ";Version=3;Read Only=True;Pooling=False;"))
+            {
+                safetyCopy.Open();
+                using (var command = safetyCopy.CreateCommand())
+                {
+                    command.CommandText = "SELECT COUNT(*) FROM Invoices WHERE Uid=@uid";
+                    command.Parameters.AddWithValue("@uid", postBackupInvoice.Uid);
+                    if (Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 1)
+                        throw new InvalidOperationException("Restore safety copy did not preserve the post-backup database state.");
+                }
+            }
 
             string isolatedExcelPath = ExcelArchive.EffectivePath;
             if (!IsInsideDirectory(isolatedExcelPath, smokeDataDirectory))
@@ -250,23 +292,33 @@ namespace MazandashtInvoiceStudio
                 using(var output=File.Create(Path.Combine(Database.DataDirectory,"invoice-"+paper+".png"))) {var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));png.Save(output);}
             }
             Database.SetSetting("PrintPaper","A4");
+            Database.SetSetting("PrintFitOnePage","False");
             InvoiceDocument.Printable(loaded);
-            var oversized=new Invoice { CustomerName="Overflow fixture" };
-            for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow"+i,GrossWeight=1,Price=1});
-            var oversizedDocument=InvoiceDocument.Printable(oversized);
-            var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
-            if(oversizedPages.PageCount<2 || !new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text.Contains("Overflow۹۹"))
-                throw new InvalidOperationException("Large invoice pagination lost the final item.");
+            foreach(string invoiceKind in new[]{"purchase","sale"})
+            {
+                var oversized=new Invoice { InvoiceNumber="PAGE-"+invoiceKind, CustomerName="Overflow fixture" };
+                oversized.Options.Kind=invoiceKind;
+                oversized.Options.KindUnconfirmed=false;
+                for(int i=0;i<100;i++)oversized.Lines.Add(new InvoiceLine {ProductName="Overflow"+i,GrossWeight=1,Price=1});
+                var oversizedDocument=InvoiceDocument.Printable(oversized);
+                var oversizedPages=((IDocumentPaginatorSource)oversizedDocument).DocumentPaginator;oversizedPages.ComputePageCount();
+                string oversizedText=new TextRange(oversizedDocument.ContentStart,oversizedDocument.ContentEnd).Text;
+                if(oversizedPages.PageCount<2)
+                    throw new InvalidOperationException("Automatic multi-page printing did not paginate the large "+invoiceKind+" invoice.");
+                for(int row=0;row<100;row++)
+                    if(!oversizedText.Contains("Overflow"+PersianText.Digits(row.ToString(CultureInfo.InvariantCulture))))
+                        throw new InvalidOperationException("Multi-page "+invoiceKind+" invoice omitted row "+row.ToString(CultureInfo.InvariantCulture)+".");
+            }
             SetSmokeProgress("print pagination smoke complete; policy migration rollback starting");
             RunPolicyMigrationRollback();
             SetSmokeProgress("legacy migration smoke starting");
             RunLegacyMigrationSmokeTest();
             foreach(var smoke in new Action[]
             {
-                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
-                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
+                RoleMigrationSmoke.Run,UserSecuritySmoke.Run,EmployeeDirectorySmoke.Run,BusinessOperationsUpgradeSmoke.Run,OperationalRegisterUpgradeSmoke.Run,EmployeeWorkLedgerSmoke.Run,ContactBookSmoke.Run,VehicleDriverHistoryUpgradeSmoke.Run,TransferSmoke.Run,SettlementSmoke.Run,AccountSmoke.Run,LossSmoke.Run,
+                FinancialImportSmoke.Run,InvoiceDeletionSmoke.Run,IssuedInvoiceReversalSmoke.Run,WeighbridgeMigrationSmoke.Run,WeighbridgeInvoiceLinkUpgradeSmoke.Run,WeighbridgeInvoiceLinkSmoke.Run,
                 BankTransactionAllocationSmoke.Run,AttachmentEvidenceSmoke.Run,BankTransactionImportSmoke.Run,BasketLedgerSmoke.Run,
-                MiscellaneousPurchaseSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
+                MiscellaneousPurchaseSmoke.Run,ChequeRegisterSmoke.Run,BankCatalogSmoke.Run,ReminderServiceSmoke.Run,
                 SalesProductReportUpgradeSmoke.Run,SalesProductReportSmoke.Run
             })
             {

@@ -5,40 +5,126 @@ namespace MazandashtInvoiceStudio.Core
 {
     public sealed class FinanceInput
     {
-        public string DiscountMode="amount";public decimal DiscountPercent;
-        public decimal Subtotal,Discount,Extra,Freight,TaxPercent,CommissionPercent,Paid,RoundStep;
-        public bool TaxEnabled,TaxOnCharges,Consignment,CalculateDecimals=true;
-        public string ExtraTreatment="buyer";
-        public string FreightTreatment="display",RoundDirection="nearest";
+        public string DiscountMode = "amount";
+        public string CommissionInputMode = "percent";
+        public decimal DiscountPercent;
+        public decimal Subtotal, Discount, Extra, Freight, TaxPercent, CommissionPercent, CommissionAmount, Paid, RoundStep;
+        public bool TaxEnabled, TaxOnCharges, Consignment, SaleWithSettlement, CalculateDecimals = true;
+        public string ExtraTreatment = "buyer";
+        public string FreightTreatment = "display", RoundDirection = "nearest";
     }
+
     public sealed class FinanceResult
     {
-        public decimal Subtotal,Discount,Extra,FreightCharged,TaxBase,Tax,BeforeRounding,RoundingDifference,Payable,Paid,Balance,Commission,OwnerSettlement;
+        public decimal Subtotal, Discount, Extra, FreightCharged, TaxBase, Tax, BeforeRounding, RoundingDifference,
+            Payable, Paid, Balance, Commission, OwnerSettlement;
     }
+
     public static class InvoiceFinance
     {
+        /// <summary>Reproduces the pre-independent-amount formula for historical invoices.</summary>
+        public static FinanceResult CalculateLegacy(FinanceInput x)
+        {
+            if (x == null) throw new ArgumentNullException(nameof(x));
+            var legacyInput = new FinanceInput
+            {
+                DiscountMode = x.DiscountMode,
+                DiscountPercent = x.DiscountPercent,
+                Subtotal = x.Subtotal,
+                Discount = x.Discount,
+                Extra = x.Extra,
+                Freight = x.Freight,
+                TaxPercent = x.TaxPercent,
+                CommissionPercent = x.CommissionPercent,
+                Paid = x.Paid,
+                RoundStep = x.RoundStep,
+                TaxEnabled = x.TaxEnabled,
+                TaxOnCharges = x.TaxOnCharges,
+                Consignment = x.Consignment,
+                CalculateDecimals = x.CalculateDecimals,
+                ExtraTreatment = x.ExtraTreatment,
+                FreightTreatment = x.FreightTreatment,
+                RoundDirection = x.RoundDirection
+            };
+            FinanceResult result = Calculate(legacyInput);
+            decimal freightDeduction = legacyInput.FreightTreatment == "owner"
+                ? (legacyInput.CalculateDecimals ? legacyInput.Freight : decimal.Truncate(legacyInput.Freight)) : 0m;
+            decimal extraDeduction = legacyInput.ExtraTreatment == "owner"
+                ? (legacyInput.CalculateDecimals ? legacyInput.Extra : decimal.Truncate(legacyInput.Extra)) : 0m;
+            result.OwnerSettlement = checked(result.Subtotal - result.Discount - result.Commission - freightDeduction - extraDeduction);
+            return result;
+        }
+
         public static FinanceResult Calculate(FinanceInput x)
         {
-            if(x==null)throw new ArgumentNullException(nameof(x));
-            if(new[]{x.Subtotal,x.Discount,x.Extra,x.Freight,x.Paid,x.RoundStep}.Any(v=>v<0) || x.TaxPercent<0 || x.TaxPercent>100 || x.CommissionPercent<0 || x.CommissionPercent>100)
-                throw new ArgumentException("مبالغ نامنفی و درصدها بین صفر و صد باشند.");
-            if(x.ExtraTreatment!="buyer" && x.ExtraTreatment!="owner" && x.ExtraTreatment!="display")throw new ArgumentException("نحوه احتساب هزینه جانبی نامعتبر است.");
-            if(!x.Consignment && (x.FreightTreatment=="owner" || x.ExtraTreatment=="owner"))throw new ArgumentException("کسر هزینه از صاحب بار فقط در فروش امانی قابل انتخاب است.");
-            if(x.FreightTreatment!="display" && x.FreightTreatment!="buyer" && x.FreightTreatment!="owner")throw new ArgumentException("نحوه احتساب کرایه نامعتبر است.");
-            if(x.RoundDirection!="nearest" && x.RoundDirection!="up" && x.RoundDirection!="down")throw new ArgumentException("جهت گردکردن نامعتبر است.");
-            if((x.DiscountMode!="amount" && x.DiscountMode!="percent") || (x.DiscountMode=="percent" && (x.DiscountPercent<0 || x.DiscountPercent>100)))throw new ArgumentException("شیوه یا درصد تخفیف نامعتبر است.");
-            Func<decimal,decimal> n=v=>x.CalculateDecimals?v:decimal.Truncate(v);
-            var r=new FinanceResult {Subtotal=n(x.Subtotal),Discount=n(x.DiscountMode=="percent"?checked(x.Subtotal*x.DiscountPercent/100m):x.Discount),Extra=x.ExtraTreatment=="buyer"?n(x.Extra):0,Paid=n(x.Paid)};
-            r.FreightCharged=x.FreightTreatment=="buyer"?n(x.Freight):0;
-            if(r.Discount>r.Subtotal+r.Extra+r.FreightCharged)throw new ArgumentException("تخفیف از جمع اقلام و هزینه‌های مؤثر بیشتر است.");
-            r.TaxBase=Math.Max(0m,checked(r.Subtotal-r.Discount+(x.TaxOnCharges?r.Extra+r.FreightCharged:0)));
-            r.Tax=x.TaxEnabled?n(checked(r.TaxBase*x.TaxPercent/100m)):0;
-            r.BeforeRounding=checked(r.Subtotal-r.Discount+r.Extra+r.FreightCharged+r.Tax);
-            var direction=x.RoundDirection=="up"?WeightRoundingDirection.Up:x.RoundDirection=="down"?WeightRoundingDirection.Down:WeightRoundingDirection.Nearest;
-            r.Payable=InvoiceCalculationEngine.ApplyRounding(r.BeforeRounding,x.RoundStep,direction);
-            r.RoundingDifference=r.Payable-r.BeforeRounding;r.Balance=r.Payable-r.Paid;
-            r.Commission=x.Consignment?n(checked((r.Subtotal-r.Discount)*x.CommissionPercent/100m)):0;
-            r.OwnerSettlement=checked(r.Subtotal-r.Discount-r.Commission-(x.FreightTreatment=="owner"?n(x.Freight):0)-(x.ExtraTreatment=="owner"?n(x.Extra):0));
+            if (x == null) throw new ArgumentNullException(nameof(x));
+            if (new[] { x.Subtotal, x.Discount, x.Extra, x.Freight, x.Paid, x.RoundStep, x.CommissionAmount }.Any(v => v < 0m) ||
+                x.TaxPercent < 0m || x.TaxPercent > 100m || x.CommissionPercent < 0m || x.CommissionPercent > 100m)
+                throw new ArgumentException("مبالغ نامنفی و درصدها بین صفر تا صد باشند.");
+            if (x.ExtraTreatment != "buyer" && x.ExtraTreatment != "owner" && x.ExtraTreatment != "display")
+                throw new ArgumentException("نحوه احتساب هزینه جانبی نامعتبر است.");
+            if (x.FreightTreatment != "display" && x.FreightTreatment != "buyer" && x.FreightTreatment != "owner")
+                throw new ArgumentException("نحوه احتساب کرایه نامعتبر است.");
+            if (!x.Consignment && !x.SaleWithSettlement && (x.FreightTreatment == "owner" || x.ExtraTreatment == "owner"))
+                throw new ArgumentException("کسر هزینه از صاحب بار فقط در فروش امانی قابل انتخاب است.");
+            if (x.Consignment && x.SaleWithSettlement)
+                throw new ArgumentException("فروش امانی و فروش با صافی دو روش جداگانه‌اند.");
+            if (x.SaleWithSettlement && x.CommissionInputMode != "percent" && x.CommissionInputMode != "amount")
+                throw new ArgumentException("مبنای ورود کمیسیون معتبر نیست.");
+            if (x.RoundDirection != "nearest" && x.RoundDirection != "up" && x.RoundDirection != "down")
+                throw new ArgumentException("جهت گردکردن نامعتبر است.");
+            if ((x.DiscountMode != "amount" && x.DiscountMode != "percent") ||
+                (x.DiscountMode == "percent" && (x.DiscountPercent < 0m || x.DiscountPercent > 100m)))
+                throw new ArgumentException("شیوه یا درصد تخفیف نامعتبر است.");
+
+            Func<decimal, decimal> n = value => x.CalculateDecimals ? value : decimal.Truncate(value);
+            var r = new FinanceResult
+            {
+                Subtotal = n(x.Subtotal),
+                Discount = n(x.DiscountMode == "percent" ? checked(x.Subtotal * x.DiscountPercent / 100m) : x.Discount),
+                Paid = n(x.Paid)
+            };
+
+            if (x.SaleWithSettlement)
+            {
+                // The commission is based on the gross sale subtotal, before invoice discount.
+                r.Extra = n(x.Extra);
+                r.FreightCharged = n(x.Freight);
+                r.Commission = n(x.CommissionInputMode == "amount"
+                    ? x.CommissionAmount
+                    : checked(r.Subtotal * x.CommissionPercent / 100m));
+                decimal deductions = checked(r.Discount + r.Extra + r.FreightCharged + r.Commission);
+                if (deductions > r.Subtotal)
+                    throw new ArgumentException("جمع تخفیف، کمیسیون، کرایهٔ حمل و سایر هزینه‌ها از مبلغ فروش بیشتر است.");
+                r.TaxBase = Math.Max(0m, checked(r.Subtotal - deductions));
+                r.Tax = x.TaxEnabled ? n(checked(r.TaxBase * x.TaxPercent / 100m)) : 0m;
+                r.BeforeRounding = checked(r.TaxBase + r.Tax);
+            }
+            else
+            {
+                r.Extra = x.ExtraTreatment == "buyer" ? n(x.Extra) : 0m;
+                r.FreightCharged = x.FreightTreatment == "buyer" ? n(x.Freight) : 0m;
+                if (r.Discount > r.Subtotal + r.Extra + r.FreightCharged)
+                    throw new ArgumentException("تخفیف از جمع اقلام و هزینه‌های مؤثر بیشتر است.");
+                r.TaxBase = Math.Max(0m, checked(r.Subtotal - r.Discount +
+                    (x.TaxOnCharges ? r.Extra + r.FreightCharged : 0m)));
+                r.Tax = x.TaxEnabled ? n(checked(r.TaxBase * x.TaxPercent / 100m)) : 0m;
+                r.BeforeRounding = checked(r.Subtotal - r.Discount + r.Extra + r.FreightCharged + r.Tax);
+                r.Commission = x.Consignment
+                    ? n(checked((r.Subtotal - r.Discount) * x.CommissionPercent / 100m))
+                    : 0m;
+            }
+
+            var direction = x.RoundDirection == "up" ? WeightRoundingDirection.Up :
+                x.RoundDirection == "down" ? WeightRoundingDirection.Down : WeightRoundingDirection.Nearest;
+            r.Payable = InvoiceCalculationEngine.ApplyRounding(r.BeforeRounding, x.RoundStep, direction);
+            r.RoundingDifference = r.Payable - r.BeforeRounding;
+            r.Balance = r.Payable - r.Paid;
+            r.OwnerSettlement = x.Consignment
+                ? checked(r.Subtotal - r.Discount - r.Commission -
+                    (x.FreightTreatment == "owner" ? n(x.Freight) : 0m) -
+                    (x.ExtraTreatment == "owner" ? n(x.Extra) : 0m))
+                : 0m;
             return r;
         }
 

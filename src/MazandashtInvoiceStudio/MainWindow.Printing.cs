@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
+using System.Windows.Input;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
 using MazandashtInvoiceStudio.Services;
@@ -12,6 +14,14 @@ namespace MazandashtInvoiceStudio
 {
     public partial class MainWindow
     {
+        private sealed class PrintPreviewMetadata
+        {
+            internal bool IsPrintable;
+            internal int PageCount;
+            internal Action BeforePrint;
+            internal Action AfterPrint;
+        }
+
         private void PreviewManagement_Click(object sender, RoutedEventArgs e)
         {
             if (invoice == null || invoice.Status == "پیش‌نویس")
@@ -42,7 +52,16 @@ namespace MazandashtInvoiceStudio
                     Zoom = 85
                 };
                 AddPreviewZoomControls(toolbar, viewer, document);
-                toolbar.Children.Add(CreatePreviewPrintButton(document, "Management Invoice " + saved.InvoiceNumber));
+                Action beforePrint = () => RecordInvoicePrintAttempt(saved);
+                Action afterPrint = () => RecordInvoicePrintSubmission(saved);
+                viewer.Tag = new PrintPreviewMetadata
+                {
+                    IsPrintable = true,
+                    BeforePrint = beforePrint,
+                    AfterPrint = afterPrint
+                };
+                toolbar.Children.Add(CreatePreviewPrintButton(document, "Management Invoice " + saved.InvoiceNumber,
+                    afterPrint, beforePrint: beforePrint));
                 DockPanel.SetDock(toolbar, Dock.Top);
                 layout.Children.Add(toolbar);
                 layout.Children.Add(viewer);
@@ -63,7 +82,9 @@ namespace MazandashtInvoiceStudio
             {
                 Invoice saved = Database.LoadInvoiceByUid(invoice.Uid);
                 if (saved == null) throw new InvalidOperationException("سند ثبت‌شده پیدا نشد.");
-                PrintFlowDocument(ManagementPrintDocument.Printable(saved), "Management Invoice " + saved.InvoiceNumber);
+                if (PrintFlowDocument(ManagementPrintDocument.Printable(saved), "Management Invoice " + saved.InvoiceNumber,
+                    beforePrint: () => RecordInvoicePrintAttempt(saved)))
+                    RecordInvoicePrintSubmission(saved);
             }
             catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ مدیریتی انجام نشد"); }
         }
@@ -200,7 +221,8 @@ namespace MazandashtInvoiceStudio
             ShowInlineWindow(window);
         }
 
-        internal static Button CreatePreviewPrintButton(FlowDocument document, string jobName)
+        internal static Button CreatePreviewPrintButton(FlowDocument document, string jobName, Action afterPrint = null,
+            bool? landscapeOverride = null, Action beforePrint = null)
         {
             var print = new Button
             {
@@ -208,13 +230,15 @@ namespace MazandashtInvoiceStudio
                 Padding = new Thickness(12, 5, 12, 5),
                 Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(23, 107, 91)),
                 Foreground = System.Windows.Media.Brushes.White, FontWeight = FontWeights.SemiBold,
-                ToolTip = "چاپ با اندازه و جهت انتخاب‌شده در تنظیمات چاپ"
+                ToolTip = "چاپ با اندازه و جهت نمایش‌داده‌شده در پیش‌نمایش"
             };
+            System.Windows.Automation.AutomationProperties.SetName(print, "چاپ سند پیش‌نمایش");
             print.Click += (sender, args) =>
             {
                 try
                 {
-                    if (!PrintFlowDocument(document, jobName)) return;
+                    if (!PrintFlowDocument(document, jobName, landscapeOverride, beforePrint)) return;
+                    afterPrint?.Invoke();
                     UiNotice.Show("سند به صف چاپ ویندوز ارسال شد.", "چاپ پیش‌نمایش");
                 }
                 catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ پیش‌نمایش انجام نشد"); }
@@ -226,6 +250,7 @@ namespace MazandashtInvoiceStudio
         {
             if (toolbar == null || viewer == null || document == null) return;
             bool fitToWidth = true;
+            bool updatingControls = false;
             var zoomLabel = new TextBlock
             {
                 Text = "۸۵٪",
@@ -239,52 +264,246 @@ namespace MazandashtInvoiceStudio
             var minus = new Button { Content = "−", ToolTip = "کوچک‌نمایی پیش‌نمایش", MinWidth = 36, MinHeight = 32, Margin = new Thickness(2), Padding = new Thickness(8, 3, 8, 3) };
             var plus = new Button { Content = "+", ToolTip = "بزرگ‌نمایی پیش‌نمایش", MinWidth = 36, MinHeight = 32, Margin = new Thickness(2), Padding = new Thickness(8, 3, 8, 3) };
             var fit = new Button { Content = "تناسب با پهنای صفحه", ToolTip = "بزرگ‌نمایی متناسب با اندازهٔ کاغذ و عرض پنجره", MinHeight = 32, Margin = new Thickness(4, 2, 8, 2), Padding = new Thickness(10, 3, 10, 3) };
+            var zoomSlider = new Slider
+            {
+                Minimum = 35,
+                Maximum = 200,
+                Value = Math.Max(35, Math.Min(200, viewer.Zoom)),
+                Width = 118,
+                MinHeight = 30,
+                SmallChange = 5,
+                LargeChange = 10,
+                TickFrequency = 5,
+                IsSnapToTickEnabled = false,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 2, 4, 2),
+                ToolTip = "بزرگ‌نمایی دستی پیش‌نمایش؛ از ۳۵ تا ۲۰۰ درصد"
+            };
             var paper = new TextBlock
             {
-                Text = PrintLayout.PaperDescription(),
+                Text = ReportPrintDocument.TryGetLandscape(document, out bool reportLandscape)
+                    ? PrintLayout.PaperDescription(reportLandscape)
+                    : PrintLayout.PaperDescription(),
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(82, 98, 89)),
                 Margin = new Thickness(8, 2, 8, 2)
             };
+            System.Windows.Automation.AutomationProperties.SetName(minus, "کوچک‌نمایی پیش‌نمایش چاپ");
+            System.Windows.Automation.AutomationProperties.SetName(plus, "بزرگ‌نمایی پیش‌نمایش چاپ");
+            System.Windows.Automation.AutomationProperties.SetName(fit, "تناسب پیش‌نمایش با پهنای صفحه");
+            System.Windows.Automation.AutomationProperties.SetName(zoomSlider, "درجهٔ بزرگ‌نمایی پیش‌نمایش چاپ");
+            System.Windows.Automation.AutomationProperties.SetName(zoomLabel, "درصد بزرگ‌نمایی پیش‌نمایش چاپ");
 
-            Action updateLabel = () => zoomLabel.Text = PersianText.Digits(Math.Round(viewer.Zoom).ToString("0", CultureInfo.InvariantCulture) + "٪");
-            Action fitWidth = () =>
+            Action updateControls = () =>
             {
-                if (viewer.ActualWidth < 120 || document.PageWidth <= 0) return;
-                double availableWidth = Math.Max(100, viewer.ActualWidth - 56);
-                viewer.Zoom = Math.Max(35, Math.Min(200, availableWidth / document.PageWidth * 100));
-                updateLabel();
+                updatingControls = true;
+                try
+                {
+                    double current = Math.Max(35, Math.Min(200, viewer.Zoom));
+                    if (Math.Abs(zoomSlider.Value - current) > 0.1) zoomSlider.Value = current;
+                    zoomLabel.Text = PersianText.Digits(Math.Round(current).ToString("0", CultureInfo.InvariantCulture) + "٪");
+                }
+                finally { updatingControls = false; }
             };
             Action<double> setManualZoom = value =>
             {
                 fitToWidth = false;
-                viewer.Zoom = Math.Max(35, Math.Min(200, value));
-                updateLabel();
+                double next = Math.Max(35, Math.Min(200, value));
+                if (Math.Abs(viewer.Zoom - next) > 0.1) viewer.Zoom = next;
+                if (viewer.IsLoaded) viewer.UpdateLayout();
+                viewer.InvalidateVisual();
+                updateControls();
+            };
+            Action fitWidth = () =>
+            {
+                if (viewer.ActualWidth < 120 || double.IsNaN(document.PageWidth) ||
+                    double.IsInfinity(document.PageWidth) || document.PageWidth <= 0) return;
+                double availableWidth = Math.Max(100, viewer.ActualWidth - 56);
+                double next = Math.Max(35, Math.Min(200, availableWidth / document.PageWidth * 100));
+                if (Math.Abs(viewer.Zoom - next) > 0.1) viewer.Zoom = next;
+                viewer.InvalidateVisual();
+                updateControls();
             };
 
+            zoomSlider.ValueChanged += (sender, args) =>
+            {
+                if (!updatingControls) setManualZoom(args.NewValue);
+            };
             minus.Click += (sender, args) => setManualZoom(viewer.Zoom - 10);
             plus.Click += (sender, args) => setManualZoom(viewer.Zoom + 10);
             fit.Click += (sender, args) => { fitToWidth = true; fitWidth(); };
             viewer.Loaded += (sender, args) => fitWidth();
             viewer.SizeChanged += (sender, args) => { if (fitToWidth) fitWidth(); };
+            viewer.PreviewMouseWheel += (sender, args) =>
+            {
+                if (Keyboard.Modifiers != ModifierKeys.Control) return;
+                setManualZoom(viewer.Zoom + (args.Delta > 0 ? 10 : -10));
+                args.Handled = true;
+            };
 
             toolbar.Children.Add(paper);
             toolbar.Children.Add(fit);
             toolbar.Children.Add(minus);
             toolbar.Children.Add(zoomLabel);
             toolbar.Children.Add(plus);
+            toolbar.Children.Add(zoomSlider);
         }
 
-        internal static bool PrintFlowDocument(FlowDocument document, string jobName)
+        internal static int GetDocumentPageCount(FlowDocument document)
         {
+            if (document == null) throw new ArgumentNullException(nameof(document));
+            DocumentPaginator paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 1) throw new InvalidOperationException("صفحهٔ قابل پیش‌نمایش پیدا نشد.");
+            return paginator.PageCount;
+        }
+
+        internal static void AddInvoicePageNavigationControls(Panel toolbar, FlowDocumentPageViewer viewer, int pageCount)
+        {
+            if (toolbar == null || viewer == null) return;
+            int totalPages = Math.Max(1, pageCount);
+            int currentPage = 1;
+            var pageLabel = new TextBlock
+            {
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MinWidth = 112,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(42, 73, 59)),
+                Margin = new Thickness(6, 2, 6, 2),
+                ToolTip = "پیش‌نمایش صفحه‌بندی‌شدهٔ کل فاکتور؛ چاپ همهٔ صفحه‌ها انجام می‌شود."
+            };
+            Button MakePageButton(string caption, string accessibleName, string tooltip)
+            {
+                var button = new Button
+                {
+                    Content = caption,
+                    MinWidth = 66,
+                    MinHeight = 32,
+                    Margin = new Thickness(2),
+                    Padding = new Thickness(8, 3, 8, 3),
+                    ToolTip = tooltip
+                };
+                System.Windows.Automation.AutomationProperties.SetName(button, accessibleName);
+                return button;
+            }
+            var first = MakePageButton("اول", "رفتن به صفحهٔ اول فاکتور", "نمایش صفحهٔ اول فاکتور");
+            var previous = MakePageButton("قبلی", "رفتن به صفحهٔ قبلی فاکتور", "نمایش صفحهٔ قبلی");
+            var next = MakePageButton("بعدی", "رفتن به صفحهٔ بعدی فاکتور", "نمایش صفحهٔ بعدی");
+            var last = MakePageButton("آخر", "رفتن به صفحهٔ آخر فاکتور", "نمایش صفحهٔ آخر فاکتور");
+            System.Windows.Automation.AutomationProperties.SetName(pageLabel, "شماره و تعداد صفحه‌های پیش‌نمایش فاکتور");
+
+            Action updateControls = () =>
+            {
+                pageLabel.Text = "صفحهٔ " + PersianText.Digits(currentPage.ToString(CultureInfo.InvariantCulture)) +
+                    " از " + PersianText.Digits(totalPages.ToString(CultureInfo.InvariantCulture));
+                first.IsEnabled = previous.IsEnabled = currentPage > 1;
+                next.IsEnabled = last.IsEnabled = currentPage < totalPages;
+            };
+            Action<int> navigate = page =>
+            {
+                currentPage = Math.Max(1, Math.Min(totalPages, page));
+                viewer.GoToPage(currentPage);
+                updateControls();
+            };
+            first.Click += (sender, args) => navigate(1);
+            previous.Click += (sender, args) => navigate(currentPage - 1);
+            next.Click += (sender, args) => navigate(currentPage + 1);
+            last.Click += (sender, args) => navigate(totalPages);
+            viewer.PreviewKeyDown += (sender, args) =>
+            {
+                if (Keyboard.Modifiers != ModifierKeys.None) return;
+                if (args.Key == Key.PageUp) { navigate(currentPage - 1); args.Handled = true; }
+                else if (args.Key == Key.PageDown) { navigate(currentPage + 1); args.Handled = true; }
+                else if (args.Key == Key.Home) { navigate(1); args.Handled = true; }
+                else if (args.Key == Key.End) { navigate(totalPages); args.Handled = true; }
+            };
+            viewer.PreviewMouseWheel += (sender, args) =>
+            {
+                if (Keyboard.Modifiers != ModifierKeys.None) return;
+                navigate(currentPage + (args.Delta < 0 ? 1 : -1));
+                args.Handled = true;
+            };
+            viewer.Loaded += (sender, args) => { viewer.GoToPage(currentPage); updateControls(); };
+            updateControls();
+            toolbar.Children.Add(pageLabel);
+            toolbar.Children.Add(first);
+            toolbar.Children.Add(previous);
+            toolbar.Children.Add(next);
+            toolbar.Children.Add(last);
+        }
+
+        private FrameworkElement BuildInlineReportPreview(FlowDocument document, string caption)
+        {
+            var layout = new DockPanel { FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(4) };
+            var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8), VerticalAlignment = VerticalAlignment.Center };
+            var viewer = new FlowDocumentPageViewer
+            {
+                Document = document,
+                Height = Math.Max(500, ActualHeight - 240),
+                MinWidth = 620,
+                Zoom = 85
+            };
+            AddPreviewZoomControls(toolbar, viewer, document);
+            bool? landscapeOverride = ReportPrintDocument.TryGetLandscape(document, out bool reportLandscape)
+                ? reportLandscape : (bool?)null;
+            toolbar.Children.Add(CreatePreviewPrintButton(document, caption, null, landscapeOverride));
+            DockPanel.SetDock(toolbar, Dock.Top);
+            layout.Children.Add(toolbar);
+            layout.Children.Add(viewer);
+            return layout;
+        }
+
+        private void PrintInlinePage_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (!(InlineContent.Content is FrameworkElement content))
+                    throw new InvalidOperationException("صفحهٔ فعالی برای چاپ وجود ندارد.");
+                FlowDocumentPageViewer activeViewer = ReportPrintDocument.FindActivePageViewer(content);
+                if (activeViewer?.Document is FlowDocument activeDocument)
+                {
+                    var previewMetadata = activeViewer.Tag as PrintPreviewMetadata;
+                    if (previewMetadata != null && !previewMetadata.IsPrintable)
+                    {
+                        UiNotice.Show("این پیش‌نمایش مربوط به پیش‌نویس است؛ پس از صدور فاکتور می‌توانید آن را چاپ کنید.", "چاپ پیش‌نویس مجاز نیست");
+                        return;
+                    }
+                    bool? landscapeOverride = ReportPrintDocument.TryGetLandscape(activeDocument, out bool reportLandscape)
+                        ? reportLandscape : (bool?)null;
+                    if (!PrintFlowDocument(activeDocument, "Report " + InlineTitle.Text, landscapeOverride,
+                        previewMetadata?.BeforePrint)) return;
+                    previewMetadata?.AfterPrint?.Invoke();
+                    UiNotice.Show("سند به صف چاپ ویندوز ارسال شد.", "چاپ صفحهٔ جاری");
+                    return;
+                }
+
+                FlowDocument report = ReportPrintDocument.Printable(content, InlineTitle.Text);
+                string caption = string.IsNullOrWhiteSpace(InlineTitle.Text) ? "گزارش" : InlineTitle.Text;
+                FrameworkElement preview = BuildInlineReportPreview(report, caption);
+                if (!ShowInlineSubpage(preview, "پیش‌نمایش چاپ · " + caption))
+                    throw new InvalidOperationException("پیش‌نمایش گزارش باز نشد؛ صفحهٔ فعلی را دوباره انتخاب کنید.");
+            }
+            catch (Exception ex) { UiNotice.Show(ex.Message, "چاپ صفحهٔ جاری انجام نشد"); }
+        }
+
+        internal static bool PrintFlowDocument(FlowDocument document, string jobName, bool? landscapeOverride = null,
+            Action beforePrint = null)
+        {
+            if (document == null) throw new ArgumentNullException(nameof(document));
             var dialog = new PrintDialog();
-            PrintLayout.Configure(dialog);
+            if (landscapeOverride.HasValue) PrintLayout.Configure(dialog, landscapeOverride);
+            else PrintLayout.Configure(dialog);
             if (dialog.ShowDialog() != true) return false;
             PrintLayout.Validate(dialog, document);
             if (dialog.PrintableAreaWidth < document.PageWidth - document.PagePadding.Left - document.PagePadding.Right ||
                 dialog.PrintableAreaHeight < document.PageHeight - document.PagePadding.Top - document.PagePadding.Bottom)
                 throw new InvalidOperationException("اندازه کاغذ و فضای قابل چاپ چاپگر را بررسی کنید.");
-            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, jobName);
+            DocumentPaginator paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 1) throw new InvalidOperationException("هیچ صفحه‌ای برای چاپ وجود ندارد.");
+            beforePrint?.Invoke();
+            dialog.PrintDocument(paginator, jobName);
             return true;
         }
     }

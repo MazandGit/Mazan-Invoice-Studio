@@ -6,8 +6,42 @@
 
 - نسخهٔ محصول در شاخهٔ کاری روی `3.0.0` تنظیم شده است؛ نسخهٔ ساخت باید در برنامه، ماشین‌حساب، نصب‌کننده و `build-provenance.json` یکسان باشد.
 - در بررسی فعلی GitHub، آخرین tag موجود `v1.4.0` است و برای `v3.0.0` نه tag و نه GitHub Release ثبت نشده است. بنابراین نسخهٔ ۳ نامزد توسعه است، نه انتشار رسمی.
-- شاخهٔ کاری PR باز دارد. وضعیت CI را همیشه برای **SHA دقیق آخرین تغییر** بررسی کنید؛ نتیجهٔ CI مربوط به SHA دیگر یا اجرای پیشین، این patchset را تأیید نمی‌کند.
+- PR جاری نسخهٔ کاری #24 روی همین شاخه باز است؛ CIهای پیاپی Build، Domain و workbook import را گذرانده‌اند. شکست‌های app smoke قبلی در fixtureهای v25، بانک و بازگشت سبد v15 اصلاح شدند. در run شمارهٔ `52922130378` روی `1b36cfb…` اجرای app smoke تا UI چاپ پیش رفت؛ بررسی `MainWindow.V050Smoke` نشان داد عرض ستون شمارهٔ ردیف از پروفایل کاغذ نادیده گرفته می‌شد، زیرا اعمال پروفایل `Style=-1` را کنار می‌گذاشت. اکنون همهٔ ستون‌های دارای index پروفایل، از جمله شمارهٔ ردیف، از عرض ذخیره‌شده استفاده می‌کنند. اجرای CI روی head فعلی برای تأیید لازم است. PR نامزد توسعه است نه تأیید انتشار؛ timestampهای GitHub از تاریخ نشست جلوترند و ادغام خودکار انجام نشود.
 - خروجی Windows CI، حتی در صورت موفقیت، آزمون روی رایانهٔ مالک، دادهٔ عملیاتی، چاپگر فیزیکی یا UAT حسابداری نیست.
+
+## ممیزی این checkout — ۱۳ دسامبر ۲۰۲۶
+
+### وضعیت سورس و PR
+
+- checkout این نشست ابتدا روی `e8d0b02bc94e20f2b4baae800d5fc040611a3498` بود؛ ref راه‌دور شاخه روی `5259cdb6741ed0c9b593b849563b0f08ffba7d8e` و `main` روی `0997f734d3a73915bd397afd0dde1065a1594f70` قرار داشت. پس از تأیید اینکه `e8d0…` نیای `5259…` است، ref محلی همین شاخه به‌صورت fast-forward روی `5259…` قرار گرفت و index با snapshot راه‌دور هم‌تراز شد؛ فایل‌های کاری دست‌نخورده ماندند و از reset/clean/rebase یا تغییر شاخه استفاده نشد. نسبت به tip راه‌دور، ۵۸ فایل tracked و پنج فایل C# تازه commit شدند؛ سند roadmap محلی و آرشیو ZIP ورودی خارج از commit باقی ماندند.
+- PR #24 با عنوان «Prepare v3.0.0 candidate and safeguard invoice reversal» از همین شاخه باز شد؛ commit آغازین `a0241216d662ac9e13ce8c6ae2ddb6a3ffb225d7` و follow-up اصلاح اطلس `f0da262718b2189f857e83dc796dd4b5288c235a` روی همان شاخه قرار گرفتند. این پیگیری نیز assertion واردسازی باسکول را به ستون canonical به‌روزرسانی می‌کند. PR #23 قدیمی با سرِ `e20fae38893a1a913915874c0b81cb5e13539610` به `0997…` ادغام‌شده گزارش شده است. timestamp ادغام گزارش‌شده (`۲۰۲۶-۱۲-۲۲`) از تاریخ این نشست (`۲۰۲۶-۱۲-۱۳`) جلوتر است؛ این ناسازگاری زمانی ثبت شده و PR #24 ادغام نشده است.
+
+### شواهد کد، CI و انتشار
+
+- `version.props` نسخهٔ محصول را `3.0.0` تعریف می‌کند؛ کد `Database.CurrentSchemaVersion` به migration v27 می‌رسد. مستندهای schema v19 قدیمی تصحیح شدند و migrationهای v22 تا v27 به فرهنگ داده افزوده شدند.
+- کد Workflow Windows برای SHA خودش Build/Release x64، Core/Import، self-test برنامه و ماشین‌حساب، گالری، provenance، Setup، نصب/حذف و ارتقای baseline اجرا می‌کند. `App.xaml.cs` نیز smoke پشتیبان/Restore را فقط در مسیر دادهٔ ایزوله اجرا می‌کند؛ در این ممیزی آن را تقویت کردیم تا ویرایش و ردیفِ پس از snapshot پس از Restore بازنگردند/حذف شوند. این تغییر هنوز اجرا نشده است.
+- `gh` اجرای [Windows CI شمارهٔ 51570479507](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/51570479507) را برای SHA قدیمی `5259cdb6741ed0c9b593b849563b0f08ffba7d8e` موفق گزارش می‌کند، اما نه همان patchset است و نه شاهد پذیرش SHA نهایی؛ timestamp آن (`۲۰۲۶-۱۲-۲۴`) نیز از تاریخ نشست جلوتر است.
+- نخستین CIهای PR #24 روی SHA `a0241216d662ac9e13ce8c6ae2ddb6a3ffb225d7` با شکست `UI catalog validation` پایان یافتند: ۳۱ منبع XAML در برابر ۳۰ مورد فهرست‌شده و `IconUndo` غیرمنتظره. Build WPF و کنترل نسخه موفق شدند، اما smoke/test/packageهای بعدی skip شدند. `scripts/Verify-UiCatalog.ps1` و `ui-catalog/README_FA.md` اکنون ۲۸ آیکن مصور + سه منبع مکمل را ثبت و دکمهٔ برگشت را به `IconUndo` متصل می‌کنند.
+- اجرای [Windows CI شمارهٔ 52919157834](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52919157834) روی SHA `f0da262718b2189f857e83dc796dd4b5288c235a` از Build WPF، کنترل نسخه، UI catalog، ماشین‌حساب مستقل و آزمون‌های Core گذشت؛ `Run workbook import tests` به‌علت انتظار قدیمی `EXTRA_1` در تست ادغام ستون `Driver` شکست خورد. assertion به ستون canonical `WEIGH.DRIVER_NAME` اصلاح شد.
+- اجرای [Windows CI شمارهٔ 52919630809](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52919630809) روی SHA `66b7b0caf5593ff367c71d03b0bde772dccabb4c`، Build، کنترل نسخه، UI catalog، ماشین‌حساب و هر دو مجموعهٔ آزمون Domain و workbook import را گذراند؛ app end-to-end smoke در `VehicleDriverHistoryUpgradeSmoke.ResetToV25WithLegacyDriver` شکست خورد، چون fixture نشانگر مهاجرت v27 را حذف نمی‌کرد و بنابراین نسخهٔ نهایی آن 25 نبود. fixture اکنون همهٔ نشانگرهای v26+ را در تراکنش reset حذف می‌کند. گام‌های بعدی UI/package/installer/upgrade در آن run skip شدند؛ هیچ پذیرش نصب/ارتقا یا چاپ فیزیکی نتیجه نشده است.
+- اجرای [Windows CI شمارهٔ 52920378660](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52920378660) روی SHA `a3267e09d72b4f586f5b5437354634b66e000927`، Build، کنترل نسخه، UI catalog، ماشین‌حساب، Domain و workbook import را گذراند؛ app E2E smoke در `VehicleDriverHistoryUpgrade.Migrate` با `no such column: WeighbridgePayloadHashSnapshot` شکست خورد. مقدار در `InvoiceLines` ذخیره نمی‌شود و از ردیف مرجع `WeighbridgeRows` مشتق می‌شود؛ دستور UPDATE نامعتبر حذف شد.
+- دو اجرای هم‌زمان [52920869582](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52920869582) و [52920871472](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52920871472) روی `1439869607fbdde583bddb4fd126c2bf45dae74a`، Build و آزمون‌های Domain/import را گذراندند ولی هر دو app smoke در `BankTransactionAllocationSmoke.VerifyMigrationSafeguards` شکست خوردند: fixture نشانگر v26 را پاک کرده اما جدول `VehicleDriverHistory` را نگه داشته بود، و migration هنگام بازسازی جدول با `already exists` متوقف شد. reset بانک اکنون جدول را هم حذف می‌کند و مسیر بازسازی schema با migration v27 کامل می‌شود.
+- در [Windows CI شمارهٔ 52921454599](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52921454599) روی SHA `3d43bcd8debfa05193cee216a851f466942095c6`، Build، آزمون‌های Domain/import و app smoke تا `BasketLedgerSmoke.VerifyV16Rollback` پیش رفتند. بنابراین smokeهای پیشین، از جمله `IssuedInvoiceReversalSmoke` و fixtureهای بانک/باسکول، در همان SHA اجرا و گذشتند. شکست در assertion «v17-v27 migrations could not recover» بود؛ reset سبد v15، جدول تاریخچهٔ v26 را حذف نمی‌کرد و replay فقط تا v25 می‌رسید. `BasketLedgerSmoke` و `MiscellaneousPurchaseSmoke` با reset/replay v26/v27 اصلاح شدند.
+- در [Windows CI شمارهٔ 52922130378](https://github.com/MazandGit/Mazan-Invoice-Studio/actions/runs/52922130378) روی `1b36cfb6afa4ff929cb3866491377329130e4ca6`، Build، UI catalog، Domain، workbook import و service/UI smokeهای پیش از `RunV050Smoke` گذشتند. annotation گزارش کرد `Paper-specific print column widths were ignored`؛ smoke کد چاپ را نشان داد که عرض style `-1` (شمارهٔ ردیف) از پروفایل A5 اعمال نمی‌شد. `InvoiceDocument` اکنون همهٔ ستون‌ها را از index پروفایل می‌خواند. پس از شکست چاپی، gallery/installer/upgrade اجرا نشدند؛ نمونهٔ چاپ فیزیکی نیز در هیچ run انجام نشده است. timestamp CI (`۲۰۲۶-۱۲-۳۱`) جلوتر از تاریخ نشست است و صرفاً به‌عنوان شاهد ثبت شده است.
+- ابزارهای .NET/Windows در sandbox حاضر نیستند؛ build/test محلی، نصب‌کننده، نصب/ارتقا و smokeهای Windows اجرا نشده‌اند.
+- در بررسی فعلی `v3.0.0` نه Git tag یافت شد و نه GitHub Release (`gh release view v3.0.0` پاسخ `release not found` داد). Setup/ZIP این درخت ساخته نشده‌اند؛ خروجی فقط پس از CI موفق روی SHA نهایی قابل تأیید است.
+
+### کارهای باز به‌ترتیب
+
+1. **باز — PR #24 و CI:** PR از همین شاخه باز است. روی `1b36cfb…` app smoke از مراحل سرویس و چاپ مستندات تا `RunV050Smoke` گذشت، سپس آزمون عرض ستون A5 شکست خورد چون ستون شمارهٔ ردیف از پروفایل حذف شده بود. `InvoiceDocument` اکنون همهٔ عرض‌ها از جمله `Style=-1` را اعمال می‌کند؛ این اصلاح هنوز روی CI نرفته است. resetهای fixture v25/v12/v15 و پاک‌سازی ردیف `data_version` نیز اصلاح شده‌اند. CI روی head تازه لازم است؛ ادغام خودکار ممنوع است.
+2. **پیاده‌سازی کد شده، تأییدنشده — برگشت امن فاکتور صادرشده:** `IssuedInvoiceReversalService` فقط فاکتور با وضعیت دقیق «صادرشده»، پیش از تلاش تأییدشده برای صف چاپ و بدون پرداخت/تاریخچهٔ پرداخت، تخصیص بانکی فعال یا تاریخی، شناسهٔ واردسازی، پیوند/رخداد باسکول یا تاریخچهٔ غیر از `SAVE` را می‌پذیرد. پیش از commit، backup معتبر، fingerprint فاکتور و `data_version` کل پایگاه برای هم‌زمانی بررسی می‌شوند؛ تغییر وضعیت، پاک‌کردن Snapshot فروش و هر دو ممیزی در یک تراکنش‌اند. بازبینی ایستا: لغو پنجرهٔ چاپ پیش از ثبت تلاش برمی‌گردد؛ پس از تأیید و اعتبارسنجی، تلاش چاپ قبل از واگذاری به صف ثبت می‌شود، بنابراین خطای صف/برنامه محافظه‌کارانه سند را غیرقابل‌برگشت نگه می‌دارد. محافظ‌های پرداخت، رویداد تغییر پرداخت، ردیف‌های تخصیص و تاریخچهٔ بانک، پیوندهای جاری باسکول و رویدادهای باسکول را پوشش می‌دهند. در Windows CI روی `3d43bcd…` smoke سرویس برگشت ــ از جمله پاک‌سازی/اعتبارسنجی `data_version`، پرداخت، تخصیص بانکی، باسکول و rollback دو ممیزی ــ گذشت؛ این smoke در run بعدی نیز پیش از شکست UI چاپ اجرا شد. هیچ چاپگر فیزیکی یا پذیرش Windows مالک در این بازبینی آزموده نشده است.
+3. **در انتظار — CI نهایی:** Windows CI روی `1b36cfb…` Build، verifier، Domain، workbook import و service smokeها را گذراند؛ app E2E در `RunV050Smoke` روی نسبت عرض ستون‌های A5 شکست خورد. کد اکنون عرض ستون شماره را نیز از پروفایل می‌گیرد، ولی تا اجرای موفق روی head جدید، smoke کامل و بسته‌بندی/نصب/ارتقا تأیید نشده‌اند. SHA `5259…` قدیمی است و پذیرش patchset حاضر را ثابت نمی‌کند.
+4. **در انتظار اجرا — migration/Restore:** smoke پشتیبان/Restore در مسیر دادهٔ مجزا تقویت شد تا تغییر و ردیف پس از backup را رد کند؛ هنوز روی Windows اجرا نشده است. migrationهای v22–v27 نیز تا اجرای fixtureها در CI تأییدشده نیستند.
+5. **انجام‌نشده — UAT مالک:** نصب/ارتقا و اجرای آفلاین روی Windows هدف، تهیه و Restore نسخهٔ آزمایشی، حفظ داده هنگام حذف، و تأیید واحد پول/محاسبه/پرداخت/متن سند توسط مالک یا حسابدار انجام نشده است.
+6. **انجام‌نشده — محیط واقعی:** نمونهٔ چاپ A4/A5 روی چاپگر فیزیکی و آزمون داشبورد از دستگاه دوم در شبکهٔ خصوصی/VPN انجام نشده است؛ smoke محلی TLS جای این پذیرش را نمی‌گیرد. ورود فایل واقعی بانکی نیز تا انتخاب و بازبینی صریح فایل/پیش‌نمایش، تأییدشده نیست.
+7. **منتشرنشده:** `v3.0.0` نه tag دارد نه GitHub Release؛ ساخت Setup/ZIP و تطبیق SHA/provenance باید از همان Windows run نهایی انجام شود و هر tag/Release تنها بعد از ادغام و CI همان SHA مجاز است.
+
+در این snapshot هر ۷۷ checkbox دو چک‌لیست اصلی همچنان `[ ]` است؛ هیچ موردی به‌دلیل وجود کد یا smoke علامت نخورده است. وضعیت‌ها را فقط با شاهد همان SHA یا نتیجهٔ پذیرش عملی به‌روزرسانی کنید.
 
 ## دامنهٔ نسخهٔ ۳
 
@@ -27,7 +61,7 @@
 
 خط کاری موسوم به «عملیاتی مالی ۲٫۰» را مستقل از نسخهٔ ۳ ارزیابی کنید؛ صرف وجود فایل یا جدول به معنی ادغام، پذیرش یا انتشار نیست. پیش از هر ادغام مجدد:
 
-1. lineage واقعی schema و ترتیب migration را از کد و fixtureهای مجاز تعیین کنید؛ نسخهٔ جاری این درخت schema `19` است.
+1. lineage واقعی schema و ترتیب migration را از کد و fixtureهای مجاز تعیین کنید؛ نسخهٔ جاری این درخت schema `27` است. migration v19 یک مرحلهٔ تاریخی برای snapshot نوع محصول/Grade است، نه شمارهٔ جاری schema.
 2. هر تبدیل واحد پول، مرجع بانک، تخصیص، خرید، فروش یا حساب را با قاعدهٔ صریح، reversible plan و آزمون رگرسیون مستند کنید؛ مبلغ تاریخی را حدس نزنید و دوباره تبدیل نکنید.
 3. هر دو مسیر ارتقا از fixtureهای مستقل را با پشتیبان، اجرای تکراری، failure/rollback، کلیدهای خارجی و حفظ رکوردها بیازمایید.
 4. عملیات اصلی را end-to-end بررسی کنید: رویداد منبع، ثبت/اصلاح، ارتباط با فاکتور یا پرداخت، دفتر/گزارش و ردپای ممیزی.
@@ -41,7 +75,7 @@
 
 - [ ] بازبینی کامل diff و رفع هر خطای build/test روی commit نهایی.
 - [ ] Windows CI برای همان SHA با build، آزمون‌های Core/Import، self-test برنامه و ماشین‌حساب، کنترل UI، گالری/provenance و نصب/ارتقا موفق باشد.
-- [ ] مسیرهای migration schema تا نسخهٔ ۱۹ با fixtureهای مستقل، پشتیبان و rollback بررسی شوند؛ مسیر دادهٔ واقعی استفاده نشود.
+- [ ] مسیرهای migration schema تا نسخهٔ جاری ۲۷ با fixtureهای مستقل، پشتیبان و rollback بررسی شوند؛ مسیر دادهٔ واقعی استفاده نشود.
 - [ ] بسته، checksum و `build-provenance.json` از همان run دریافت و SHA/نسخهٔ آن‌ها تطبیق داده شود.
 - [ ] مالک/اپراتور، واحد پول، روش محاسبه، فرایند بازیابی و متن فاکتور را در UAT تأیید کند.
 - [ ] چاپ فیزیکی روی چاپگر و اندازه/جهت کاغذ مقصد بررسی شود.

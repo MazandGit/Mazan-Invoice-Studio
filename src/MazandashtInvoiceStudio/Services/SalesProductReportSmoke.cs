@@ -47,6 +47,19 @@ namespace MazandashtInvoiceStudio.Services
                 Convert.ToString(graded["نام‌های ثبت‌شده"]).Contains("تامسون دست‌چین"),
                 "Distinct display names should be retained as a readable group detail.");
 
+            DataTable basketConsumption = SalesProductReportBuilder.BuildBasketConsumptionTable(snapshot);
+            DataRow blueBasket = basketConsumption.Rows.Cast<DataRow>().Single(row => Convert.ToString(row["نوع سبد"]) == "سبد آبی");
+            Assert((int)blueBasket["فاکتورهای یکتا"] == 2 && (int)blueBasket["ردیف‌های فروش"] == 2 &&
+                (long)blueBasket["تعداد سبد فروخته‌شده"] == 5 && (decimal)blueBasket["وزن خالص محصول (کیلوگرم)"] == 30m,
+                "Sales basket consumption was not grouped by the saved basket type or included non-issued/non-sale records.");
+            DataTable filteredBaskets = SalesProductReportBuilder.BuildBasketConsumptionTable(snapshot,
+                new DateTime(2026, 4, 12), new DateTime(2026, 4, 12), "تومان", "پرتقال", "درجه یک", "سبد آبی");
+            Assert(filteredBaskets.Rows.Count == 1 && (long)filteredBaskets.Rows[0]["تعداد سبد فروخته‌شده"] == 5,
+                "Date, currency, product-type, grade and basket-type filters did not match the detailed sales report.");
+            DataRow unrecordedBaskets = basketConsumption.Rows.Cast<DataRow>().Single(row => Convert.ToString(row["نوع سبد"]) == SalesProductReportBuilder.Unrecorded);
+            Assert((long)unrecordedBaskets["تعداد سبد فروخته‌شده"] == 1,
+                "Blank basket type must remain visible as unrecorded rather than be inferred.");
+
             DataRow unrecorded = all.Rows.Cast<DataRow>().Single(row => Convert.ToString(row["واحد پول"]) == "ریال");
             Assert(Convert.ToString(unrecorded["نوع محصول / بار"]) == SalesProductReportBuilder.Unrecorded &&
                 Convert.ToString(unrecorded["گرید / درجه"]) == SalesProductReportBuilder.Unrecorded &&

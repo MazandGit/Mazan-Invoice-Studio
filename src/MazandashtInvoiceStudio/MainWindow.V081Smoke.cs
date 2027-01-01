@@ -44,10 +44,10 @@ namespace MazandashtInvoiceStudio
             invoice=new Invoice {InvoiceNumber="DECIMAL-081",CustomerName="طرف حساب آزمون"};
             var line=new InvoiceLine {ProductName="تامسون ممتاز",GrossWeight=100m,Price=1000m};invoice.Lines.Add(line);LoadDraft(invoice);Activate();
             InvoiceToolsToggle_Click(this,new RoutedEventArgs());Pump();
-            if(!InvoiceToolsPopup.IsOpen || InvoiceControls.Visibility!=Visibility.Visible || InvoiceToolsToggleButton.Content.ToString().IndexOf("پنهان",StringComparison.Ordinal)<0 ||
+            if(InvoiceControls.Visibility!=Visibility.Visible || InvoiceToolsToggleButton.Content.ToString().IndexOf("پنهان",StringComparison.Ordinal)<0 ||
                 !ClockWidget.IsVisible || string.IsNullOrWhiteSpace(ClockDateText.Text) || string.IsNullOrWhiteSpace(ClockTimeText.Text) ||
                 CurrentInvoiceMenuItem.Visibility!=Visibility.Visible || InvoiceOperationsMenu.Visibility!=Visibility.Visible || InvoiceToolsMenuItem.Visibility!=Visibility.Visible)
-                throw new InvalidOperationException("Invoice tools did not open as a collapsible corner panel with current-document menu routes.");
+                throw new InvalidOperationException("Invoice tools did not expand beneath their launcher in the same utility panel with current-document menu routes.");
             FocusLine(0,5);Pump();var invalidNumberEditor=FindChild<TextBox>(LinesGrid.Columns[5].GetCellContent(line));
             invalidNumberEditor.Text="این عدد نیست";
             if(CommitGrid(LinesGrid) || !Validation.GetHasError(invalidNumberEditor) || line.LossPercent!=0m)
@@ -87,21 +87,23 @@ namespace MazandashtInvoiceStudio
             var invoiceOther=InvoiceWorkspace.PointToScreen(new Point(InvoiceWorkspace.ActualWidth,0));
             var workspaceOrigin=WorkspaceRoot.PointToScreen(new Point(0,0));
             var workspaceOther=WorkspaceRoot.PointToScreen(new Point(WorkspaceRoot.ActualWidth,WorkspaceRoot.ActualHeight));
-            var clockBottom=ClockWidget.PointToScreen(new Point(0,ClockWidget.ActualHeight));
+            var toggleBottom=InvoiceToolsToggleButton.PointToScreen(new Point(0,InvoiceToolsToggleButton.ActualHeight));
+            var utilitiesOrigin=WorkspaceUtilities.PointToScreen(new Point(0,0));
+            var utilitiesOther=WorkspaceUtilities.PointToScreen(new Point(WorkspaceUtilities.ActualWidth,WorkspaceUtilities.ActualHeight));
             double controlsLeft=Math.Min(controlsOrigin.X,controlsOther.X);
             double controlsRight=Math.Max(controlsOrigin.X,controlsOther.X);
             double controlsTop=Math.Min(controlsOrigin.Y,controlsOther.Y);
             double controlsBottom=Math.Max(controlsOrigin.Y,controlsOther.Y);
-            double workspaceLeft=Math.Min(workspaceOrigin.X,workspaceOther.X);
-            double workspaceRight=Math.Max(workspaceOrigin.X,workspaceOther.X);
-            double workspaceTop=Math.Min(workspaceOrigin.Y,workspaceOther.Y);
             double workspaceBottom=Math.Max(workspaceOrigin.Y,workspaceOther.Y);
+            double utilitiesLeft=Math.Min(utilitiesOrigin.X,utilitiesOther.X);
+            double utilitiesRight=Math.Max(utilitiesOrigin.X,utilitiesOther.X);
+            double utilitiesTop=Math.Min(utilitiesOrigin.Y,utilitiesOther.Y);
+            double utilitiesBottom=Math.Max(utilitiesOrigin.Y,utilitiesOther.Y);
             double controlsCenter=(controlsLeft+controlsRight)/2;
             double invoiceCenter=(Math.Min(invoiceOrigin.X,invoiceOther.X)+Math.Max(invoiceOrigin.X,invoiceOther.X))/2;
-            if(!ReferenceEquals(InvoiceToolsPopup.PlacementTarget,ClockWidget) || InvoiceToolsPopup.PopupAnimation!=System.Windows.Controls.Primitives.PopupAnimation.None ||
-                controlsLeft<workspaceLeft-2 || controlsRight>workspaceRight+2 || controlsTop<workspaceTop-2 || controlsTop<clockBottom.Y+3 ||
-                controlsBottom>workspaceBottom+2 || controlsCenter>=invoiceCenter || InvoiceControls.ActualWidth<=0 || InvoiceControls.ActualHeight<=0)
-                throw new InvalidOperationException("Invoice tools must open without animation as a dropdown beneath the clock, contained by the workspace and to the physical left of the invoice editor.");
+            if(controlsLeft<utilitiesLeft-2 || controlsRight>utilitiesRight+2 || controlsTop<utilitiesTop-2 || controlsTop<toggleBottom.Y+2 ||
+                controlsBottom>utilitiesBottom+2 || controlsBottom>workspaceBottom+2 || controlsCenter>=invoiceCenter || InvoiceControls.ActualWidth<=0 || InvoiceControls.ActualHeight<=0)
+                throw new InvalidOperationException("Invoice tools must expand directly below their button inside the same utility panel, without opening a detached surface.");
             line.GrossWeight=100m;line.BasketCount=0;line.LossPercent=2.75m;
             if(line.LossWeight!=2.75m)throw new InvalidOperationException("Percent-to-loss UI calculation failed.");
             FocusLine(0,9);Pump();var weightEditor=FindChild<TextBox>(LinesGrid.Columns[9].GetCellContent(line));weightEditor.SelectAll();InputCharacter('1');InputDecimalKey();foreach(char digit in "234")InputCharacter(digit);RaiseKey(Key.Enter);Pump();
@@ -119,8 +121,8 @@ namespace MazandashtInvoiceStudio
             if(!IsVisible)throw new InvalidOperationException("Window closed while resizing the workspace.");
             SaveWorkspaceImage("v081-controls.png");
             CloseInvoiceTools_Click(this,new RoutedEventArgs());Pump();
-            if(InvoiceToolsPopup.IsOpen || InvoiceControls.Visibility!=Visibility.Visible || InvoiceToolsToggleButton.Visibility!=Visibility.Visible || !ClockWidget.IsVisible)
-                throw new InvalidOperationException("Collapsing the invoice tools did not return them to the corner launcher while retaining the clock widget.");
+            if(InvoiceControls.Visibility!=Visibility.Collapsed || InvoiceToolsToggleButton.Visibility!=Visibility.Visible || !ClockWidget.IsVisible)
+                throw new InvalidOperationException("Collapsing the invoice tools did not return them below the launcher while retaining the clock widget.");
         }
     }
 }

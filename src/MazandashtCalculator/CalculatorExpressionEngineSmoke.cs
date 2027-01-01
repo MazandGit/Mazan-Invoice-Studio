@@ -51,6 +51,9 @@ namespace MazandashtCalculator
             CalculationResult trace = engine.Calculate("2+(3×4)", CalculatorMode.Standard);
             Assert(trace.Value == 14m && trace.Steps.Count == 2 && trace.Steps.Last().Value == trace.Value,
                 "Calculation steps did not come from the evaluated AST.");
+            Assert(CalculatorExpressionEngine.Format(1234.5m) == "1234.5" &&
+                !trace.Steps.Last().ToString().Any(character => character >= '۰' && character <= '۹'),
+                "Calculator result and calculation-step digits must remain English for display and copy.");
             CalculatorUnit kilogram = CalculatorUnitConversion.All.Single(unit => unit.Code == "kg");
             CalculatorUnit gram = CalculatorUnitConversion.All.Single(unit => unit.Code == "g");
             Assert(CalculatorUnitConversion.Convert(2m, kilogram, gram) == 2000m, "Metric weight conversion failed.");

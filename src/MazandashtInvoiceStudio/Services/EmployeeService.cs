@@ -102,6 +102,10 @@ SELECT last_insert_rowid();";
                     }
                     AddEvent(connection, transaction, employee.Id, code, "CREATED", "ثبت کارمند؛ Backup=" + backup, now);
                 }
+                string contactDetails = "سمت: " + employee.Position +
+                    (string.IsNullOrWhiteSpace(employee.Notes) ? "" : "\n" + employee.Notes);
+                ContactDirectoryService.Upsert(connection, transaction, "employee", code, employee.FullName,
+                    employee.Mobile, null, null, contactDetails, null, "کارمند");
                 transaction.Commit();
                 employee.EmployeeCode = code;
                 return code;

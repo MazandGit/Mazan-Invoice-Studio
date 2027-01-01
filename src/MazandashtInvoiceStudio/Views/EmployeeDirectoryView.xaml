@@ -18,12 +18,12 @@
                 <StackPanel>
                     <TextBlock Text="ثبت یا ویرایش مشخصات" FontSize="16" FontWeight="Bold" Foreground="#24483A" Margin="0,0,0,8"/>
                     <UniformGrid Columns="3">
-                        <StackPanel Margin="4"><TextBlock Text="نام *"/><TextBox x:Name="EmployeeFirstNameBox" MaxLength="80"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="نام خانوادگی *"/><TextBox x:Name="EmployeeLastNameBox" MaxLength="100"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="شماره موبایل *"/><TextBox x:Name="EmployeeMobileBox" FlowDirection="LeftToRight" MaxLength="20"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="نام *"/><TextBox x:Name="EmployeeFirstNameBox" MaxLength="80" LostFocus="EmployeeContact_LostFocus"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="نام خانوادگی *"/><TextBox x:Name="EmployeeLastNameBox" MaxLength="100" LostFocus="EmployeeContact_LostFocus"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="شماره موبایل *"/><TextBox x:Name="EmployeeMobileBox" FlowDirection="LeftToRight" MaxLength="20" LostFocus="EmployeeContact_LostFocus"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="نقش / سمت *"/><TextBox x:Name="EmployeePositionBox" MaxLength="100"/></StackPanel>
                         <StackPanel Margin="4"><TextBlock Text="تاریخ استخدام شمسی *"/><TextBox x:Name="EmployeeHireDateBox" FlowDirection="LeftToRight" ToolTip="نمونه: ۱۴۰۵/۰۵/۰۸"/></StackPanel>
-                        <StackPanel Margin="4"><TextBlock Text="حقوق پایه"/><TextBox x:Name="EmployeeSalaryBox" FlowDirection="LeftToRight" Text="0"/></StackPanel>
+                        <StackPanel Margin="4"><TextBlock Text="حقوق پایه"/><TextBox x:Name="EmployeeSalaryBox" local:NumericSpinner.IsEnabled="True" local:NumericSpinner.Step="1" local:NumericSpinner.Minimum="0" FlowDirection="LeftToRight" Text="0"/></StackPanel>
                     </UniformGrid>
                     <Grid Margin="4,2">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="180"/></Grid.ColumnDefinitions>

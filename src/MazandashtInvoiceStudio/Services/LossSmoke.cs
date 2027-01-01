@@ -15,7 +15,7 @@ namespace MazandashtInvoiceStudio.Services
             try
             {
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",Path.Combine(parent,"loss-print-fixture"));Database.Initialize();
-                var invoice=new Invoice {InvoiceNumber="LOSS-010",CustomerName="طرف حساب آزمون",CustomerCode="TEST"};
+                var invoice=new Invoice {InvoiceNumber="LOSS-010",CustomerName="طرف حساب آزمون",CustomerCode="TEST",Options=new InvoiceOptions {Kind="purchase"}};
                 var line=new InvoiceLine {ProductName="نام نمایشی اختصاصی",BasketName="نام داخلی سبد",GrossWeight=103m,BasketCount=6,TarePerBasket=.5m,Price=1000m};invoice.Lines.Add(line);
                 line.LossPercent=2.75m;Assert(line.LossWeight==2.75m && line.NetWeight==97.25m,"Percentage did not calculate exact loss weight.");
                 line.LossWeight=1.234m;Assert(line.LossPercent==1.2m && line.NetWeight==98.766m && line.Amount==98766m,"Manual weight was rounded back through its displayed percentage.");
@@ -36,7 +36,7 @@ namespace MazandashtInvoiceStudio.Services
                 {
                     Database.SetSetting("PrintOrientation",orientation);Database.SetSetting("PrintPaper",paper);Database.SetSetting("PrintWidthMm","180");Database.SetSetting("PrintHeightMm","250");
                     var doc=InvoiceDocument.Printable(invoice);Assert((orientation=="Landscape")== (doc.PageWidth>doc.PageHeight),"Incorrect paper orientation.");
-                    string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;Assert(text.Contains("نام نمایشی اختصاصی") && !text.Contains("نام داخلی سبد") && !text.Contains("وزن افت") && !text.Contains("افت ٪") && !text.Contains("درصد افت") && !text.Contains("وزن سبد") && text.Contains("زمان چاپ (تهران)"),"Print identity or loss columns are incorrect.");
+                    string text=new TextRange(doc.ContentStart,doc.ContentEnd).Text;Assert(text.Contains("نام نمایشی اختصاصی") && text.Contains("نوع سبد: نام داخلی سبد") && !text.Contains("وزن افت") && !text.Contains("افت ٪") && !text.Contains("درصد افت") && !text.Contains("وزن سبد") && text.Contains("زمان چاپ (تهران)"),"Print must show the saved basket type without exposing loss columns or internal calculation fields.");
                     if(paper=="A4"){var smallPages=((IDocumentPaginatorSource)doc).DocumentPaginator;smallPages.ComputePageCount();Assert(smallPages.PageCount==1,"Standard one-row A4 invoice should fit in either orientation.");}
                     if(paper=="A4")Save(doc,"v010-"+orientation+".png");
                 }

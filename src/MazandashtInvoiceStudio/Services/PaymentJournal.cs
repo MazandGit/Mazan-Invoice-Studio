@@ -8,6 +8,8 @@ namespace MazandashtInvoiceStudio.Services
 {
     // Projects source-owned financial events. Journal rows carry a stable source identity;
     // this table is always a read-only projection and never becomes a second source ledger.
+    // Sales receipts need explicit confirmation and an actual date; historical purchase Legacy
+    // rows keep their existing effective treatment until the source evidence is reconciled.
     internal static class PaymentJournal
     {
         internal static DataTable Load(bool includeDrafts = false)
@@ -65,10 +67,29 @@ namespace MazandashtInvoiceStudio.Services
                         (string.IsNullOrWhiteSpace(payment.TrackingCode) ? "" : " · پیگیری " + payment.TrackingCode) +
                         (payment.DueDate.HasValue ? " · سررسید " + Date(payment.DueDate.Value) : "") +
                         (string.IsNullOrWhiteSpace(payment.Notes) ? "" : " · " + payment.Notes);
-                    DateTime date = payment.IsConfirmed ? (payment.PaymentDate ?? invoice.IssueDate) : (payment.DueDate ?? invoice.IssueDate);
+                    bool saleReceiptIncluded = !purchase && SalesReceiptPolicy.IsEligible(payment, DateTime.Today);
+                    bool included = purchase ? payment.IsConfirmed : saleReceiptIncluded;
+                    decimal postedAmount = included ? payment.EffectiveAmount(invoice.Options.CalculateDecimals) : 0m;
+                    decimal pendingAmount = purchase
+                        ? (payment.IsConfirmed ? 0m : payment.Amount)
+                        : (included ? 0m : SalesReceiptPolicy.NormalizeAmount(payment.Amount, invoice.Options.CalculateDecimals));
+                    string status = payment.StateLabel;
+                    if (!purchase && !saleReceiptIncluded)
+                    {
+                        if (payment.ConfirmationState == "legacy")
+                            status = "ثبت قدیمی؛ نیازمند تطبیق و خارج از دریافت قطعی";
+                        else if (payment.ConfirmationState == "confirmed" && !payment.PaymentDate.HasValue)
+                            status = "تأییدشده؛ تاریخ واقعی ثبت نشده و خارج از دریافت قطعی";
+                        else if (payment.ConfirmationState == "confirmed")
+                            status = "تاریخ آینده؛ خارج از دریافت قطعی";
+                    }
+                    DateTime date = purchase
+                        ? payment.IsConfirmed ? (payment.PaymentDate ?? invoice.IssueDate) : (payment.DueDate ?? invoice.IssueDate)
+                        : saleReceiptIncluded ? payment.PaymentDate.Value
+                        : payment.ConfirmationState == "pending" ? (payment.DueDate ?? invoice.IssueDate)
+                        : (payment.PaymentDate ?? payment.DueDate ?? invoice.IssueDate);
                     Add(table, common, invoice.InvoiceNumber, date, purchase ? "پرداخت" : "دریافت", text,
-                        payment.EffectiveAmount(invoice.Options.CalculateDecimals), purchase,
-                        payment.IsConfirmed ? 0m : payment.Amount, payment.StateLabel,
+                        postedAmount, purchase, pendingAmount, status,
                         "INVOICE_PAYMENT", payment.EvidenceKey, "INVOICE", documentUid,
                         "JOURNAL.INVOICE_PAYMENT", documentUid);
                 }
@@ -79,10 +100,17 @@ namespace MazandashtInvoiceStudio.Services
                         string text = "دفتر تراکنش بانکی" + (string.IsNullOrWhiteSpace(allocation.Bank) ? "" : " · " + allocation.Bank) +
                             (string.IsNullOrWhiteSpace(allocation.Reference) ? "" : " · پیگیری " + allocation.Reference) + " · تراکنش " + allocation.TransactionId +
                             (string.IsNullOrWhiteSpace(allocation.Description) ? "" : " · " + allocation.Description);
+                        bool validPurchaseAllocation = purchase;
+                        decimal amount = validPurchaseAllocation && allocation.IsConfirmed
+                            ? allocation.EffectiveAmount(invoice.Options.CalculateDecimals) : 0m;
+                        decimal pending = validPurchaseAllocation
+                            ? (allocation.IsConfirmed ? 0m : allocation.Amount)
+                            : SalesReceiptPolicy.NormalizeAmount(allocation.Amount, invoice.Options.CalculateDecimals);
+                        string status = validPurchaseAllocation
+                            ? allocation.ConfirmationLabel : "تخصیص مستقیم بانکی به فروش نامعتبر است؛ نیازمند بازبینی";
                         Add(table, common, invoice.InvoiceNumber, allocation.TransactionDate,
-                            purchase ? "پرداخت بانکی" : "دریافت بانکی", text,
-                            allocation.EffectiveAmount(invoice.Options.CalculateDecimals), purchase,
-                            allocation.IsConfirmed ? 0m : allocation.Amount, allocation.ConfirmationLabel,
+                            purchase ? "پرداخت بانکی" : "تخصیص بانکی فروش", text,
+                            amount, purchase, pending, status,
                             "BANK_ALLOCATION", allocation.AllocationId.ToString(CultureInfo.InvariantCulture),
                             "BANK_TRANSACTION", allocation.TransactionId,
                             "JOURNAL.BANK_ALLOCATION", documentUid);

@@ -110,7 +110,15 @@ WHERE Uid=@uid AND Status='پیش‌نویس' AND UpdatedAt=@expected",
             UserSecurityService.Demand(AppPermission.EditMiscPurchases);
             if (string.IsNullOrWhiteSpace(documentUid)) throw new ArgumentException("ابتدا سند خرید متفرقه را ذخیره و صادر کنید.", nameof(documentUid));
             List<MiscellaneousPurchasePayment> payments = (source ?? Enumerable.Empty<MiscellaneousPurchasePayment>()).ToList();
-            foreach (MiscellaneousPurchasePayment payment in payments) ValidatePayment(payment);
+            var evidenceKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MiscellaneousPurchasePayment payment in payments)
+            {
+                if (payment != null && string.IsNullOrWhiteSpace(payment.EvidenceKey))
+                    payment.EvidenceKey = Guid.NewGuid().ToString("N");
+                ValidatePayment(payment);
+                if (!evidenceKeys.Add(payment.EvidenceKey))
+                    throw new ArgumentException("هر ردیف پرداخت باید شناسهٔ رسید جداگانه داشته باشد.");
+            }
 
             string backup = DatabaseBackupService.CreateBackup();
             string now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
@@ -134,16 +142,31 @@ WHERE Uid=@uid AND Status='پیش‌نویس' AND UpdatedAt=@expected",
                 if (!string.IsNullOrWhiteSpace(expectedUpdatedAt) && !string.Equals(currentUpdatedAt, expectedUpdatedAt, StringComparison.Ordinal))
                     throw new InvalidOperationException("سند از زمان بارگذاری تغییر کرده است؛ ابتدا آن را بازخوانی کنید.");
 
+                var previousEvidenceKeys = new HashSet<string>(StringComparer.Ordinal);
+                using (var existing = connection.CreateCommand())
+                {
+                    existing.Transaction = transaction;
+                    existing.CommandText = "SELECT EvidenceKey FROM MiscellaneousPurchasePayments WHERE DocumentUid=@uid";
+                    existing.Parameters.AddWithValue("@uid", documentUid);
+                    using (var reader = existing.ExecuteReader())
+                        while (reader.Read())
+                            if (!reader.IsDBNull(0) && !string.IsNullOrWhiteSpace(reader.GetString(0))) previousEvidenceKeys.Add(reader.GetString(0));
+                }
                 Execute(connection, transaction, "DELETE FROM MiscellaneousPurchasePayments WHERE DocumentUid=@uid", ("@uid", documentUid));
                 foreach (MiscellaneousPurchasePayment payment in payments)
                     Execute(connection, transaction, @"INSERT INTO MiscellaneousPurchasePayments
-(DocumentUid,Method,Amount,AmountExact,PaymentDate,DueDate,Bank,TrackingCode,ChequeNumber,Notes,ConfirmationState,CreatedAt,UpdatedAt)
-VALUES(@uid,@method,@amount,@exact,@paid,@due,@bank,@tracking,@cheque,@notes,@state,@now,@now)",
+(DocumentUid,Method,Amount,AmountExact,PaymentDate,DueDate,Bank,TrackingCode,ChequeNumber,Notes,ConfirmationState,EvidenceKey,CreatedAt,UpdatedAt)
+VALUES(@uid,@method,@amount,@exact,@paid,@due,@bank,@tracking,@cheque,@notes,@state,@evidenceKey,@now,@now)",
                         ("@uid", documentUid), ("@method", payment.Method.Trim()), ("@amount", payment.Amount),
                         ("@exact", Exact(payment.Amount)), ("@paid", DateText(payment.PaymentDate)), ("@due", DateText(payment.DueDate)),
                         ("@bank", payment.Bank?.Trim() ?? ""), ("@tracking", payment.TrackingCode?.Trim() ?? ""),
                         ("@cheque", payment.ChequeNumber?.Trim() ?? ""), ("@notes", payment.Notes?.Trim() ?? ""),
-                        ("@state", payment.ConfirmationState), ("@now", now));
+                        ("@state", payment.ConfirmationState), ("@evidenceKey", payment.EvidenceKey), ("@now", now));
+                var retainedEvidenceKeys = new HashSet<string>(payments.Select(payment => payment.EvidenceKey), StringComparer.Ordinal);
+                foreach (string evidenceKey in previousEvidenceKeys)
+                    if (!retainedEvidenceKeys.Contains(evidenceKey))
+                        Execute(connection, transaction, @"DELETE FROM EvidenceAttachments
+WHERE OwnerType='MISC_PURCHASE_PAYMENT' AND OwnerId=@id AND AttachmentKind='RECEIPT'", ("@id", evidenceKey));
                 Execute(connection, transaction, "UPDATE MiscellaneousPurchaseDocuments SET UpdatedAt=@now WHERE Uid=@uid",
                     ("@now", now), ("@uid", documentUid));
                 WriteEvent(connection, transaction, now, "MISC_PURCHASE_SETTLEMENT", documentUid,
@@ -335,15 +358,18 @@ CustomerNameSnapshot,Notes,Status,UpdatedAt FROM MiscellaneousPurchaseDocuments"
             using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
-                command.CommandText = @"SELECT Id,DocumentUid,Method,AmountExact,PaymentDate,DueDate,Bank,TrackingCode,ChequeNumber,Notes,ConfirmationState
-FROM MiscellaneousPurchasePayments ORDER BY DocumentUid,Id";
+                command.CommandText = @"SELECT p.Id,p.DocumentUid,p.Method,p.AmountExact,p.PaymentDate,p.DueDate,p.Bank,p.TrackingCode,p.ChequeNumber,p.Notes,p.ConfirmationState,p.EvidenceKey,
+EXISTS(SELECT 1 FROM EvidenceAttachments a WHERE a.OwnerType='MISC_PURCHASE_PAYMENT' AND a.OwnerId=p.EvidenceKey AND a.AttachmentKind='RECEIPT')
+FROM MiscellaneousPurchasePayments p ORDER BY p.DocumentUid,p.Id";
                 using (var reader = command.ExecuteReader())
                     while (reader.Read())
                     {
                         if (!byUid.TryGetValue(reader.GetString(1), out MiscellaneousPurchaseDocument document)) continue;
                         document.Payments.Add(new MiscellaneousPurchasePayment
                         {
-                            Id = reader.GetInt64(0), Method = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                            Id = reader.GetInt64(0), EvidenceKey = reader.IsDBNull(11) ? "" : reader.GetString(11),
+                            HasReceiptEvidence = Convert.ToInt32(reader[12], CultureInfo.InvariantCulture) == 1,
+                            Method = reader.IsDBNull(2) ? "" : reader.GetString(2),
                             Amount = ParseDecimal(reader.GetString(3)), PaymentDate = ParseDate(reader.IsDBNull(4) ? "" : reader.GetString(4)),
                             DueDate = ParseDate(reader.IsDBNull(5) ? "" : reader.GetString(5)), Bank = reader.IsDBNull(6) ? "" : reader.GetString(6),
                             TrackingCode = reader.IsDBNull(7) ? "" : reader.GetString(7), ChequeNumber = reader.IsDBNull(8) ? "" : reader.GetString(8),
@@ -476,6 +502,9 @@ UNION ALL SELECT COALESCE(AmountExact,CAST(Amount AS TEXT)) FROM MiscPurchaseBan
         private static void ValidatePayment(MiscellaneousPurchasePayment payment)
         {
             if (payment == null) throw new ArgumentException("ردیف پرداخت خالی است.");
+            Guid evidenceKey;
+            if (!Guid.TryParseExact(payment.EvidenceKey, "N", out evidenceKey))
+                throw new ArgumentException("شناسهٔ رسید ردیف پرداخت معتبر نیست.");
             if (payment.Amount <= 0m) throw new ArgumentException("مبلغ پرداخت باید بزرگ‌تر از صفر باشد.");
             if (string.IsNullOrWhiteSpace(payment.Method)) throw new ArgumentException("روش پرداخت را انتخاب کنید.");
             if (payment.ConfirmationState != "pending" && payment.ConfirmationState != "confirmed")

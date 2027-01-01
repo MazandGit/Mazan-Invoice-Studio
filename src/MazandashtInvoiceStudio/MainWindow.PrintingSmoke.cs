@@ -1,6 +1,11 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Data;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Documents;
 using MazandashtInvoiceStudio.Core;
 using MazandashtInvoiceStudio.Models;
@@ -16,6 +21,9 @@ namespace MazandashtInvoiceStudio
             string previousOrientation = Database.GetSetting("PrintOrientation", "Portrait");
             string previousWidth = Database.GetSetting("PrintWidthMm", "210");
             string previousHeight = Database.GetSetting("PrintHeightMm", "297");
+            var previousProfileOrientations = new[] { "A4", "A5", "A3", "Letter", "Custom" }
+                .ToDictionary(paper => PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", paper),
+                    key => Database.GetSetting(key, ""), StringComparer.OrdinalIgnoreCase);
             try
             {
                 var papers = new[]
@@ -36,7 +44,9 @@ namespace MazandashtInvoiceStudio
                     }
                     foreach (string orientation in new[] { "Portrait", "Landscape" })
                     {
-                        Database.SetSetting("PrintOrientation", orientation);
+                        string profileKey = PrintColumnLayout.PaperProfileSettingKey("PrintOrientation", paper.Item1);
+                        Database.SetSetting(profileKey, orientation);
+                        Database.SetSetting("PrintOrientation", orientation == "Landscape" ? "Portrait" : "Landscape");
                         var size = PrintLayout.Paper();
                         double expectedWidth = orientation == "Landscape" ? paper.Item3 : paper.Item2;
                         double expectedHeight = orientation == "Landscape" ? paper.Item2 : paper.Item3;
@@ -59,6 +69,7 @@ namespace MazandashtInvoiceStudio
                 Database.SetSetting("PrintOrientation", previousOrientation);
                 Database.SetSetting("PrintWidthMm", previousWidth);
                 Database.SetSetting("PrintHeightMm", previousHeight);
+                foreach (var profile in previousProfileOrientations) Database.SetSetting(profile.Key, profile.Value);
             }
         }
 
@@ -70,16 +81,17 @@ namespace MazandashtInvoiceStudio
                 paper => Database.GetSetting(PrintColumnLayout.SettingKey(paper), ""));
             var profiles = new[]
             {
-                Tuple.Create("A4", new double[] {24,160,32,45,52,66,84}),
-                Tuple.Create("A5", new double[] {22,90,28,36,44,50,62}),
-                Tuple.Create("A3", new double[] {30,210,40,50,60,70,80}),
-                Tuple.Create("Letter", new double[] {25,145,34,46,58,69,83}),
-                Tuple.Create("Custom", new double[] {28,190,38,48,56,68,82})
+                Tuple.Create("A4", new double[] {24,160,32,45,52,66,84,50}),
+                Tuple.Create("A5", new double[] {22,90,28,36,44,50,62,35}),
+                Tuple.Create("A3", new double[] {30,210,40,50,60,70,80,55}),
+                Tuple.Create("Letter", new double[] {25,145,34,46,58,69,83,52}),
+                Tuple.Create("Custom", new double[] {28,190,38,48,56,68,82,54})
             };
             try
             {
                 var invoice = new Invoice {InvoiceNumber = "PRINT-PROFILE-SMOKE", CustomerName = "آزمون چیدمان چاپ"};
-                invoice.Lines.Add(new InvoiceLine {ProductName = "قلم نمونه", GrossWeight = 12m, Price = 100m});
+                invoice.Lines.Add(new InvoiceLine {ProductName = "قلم نمونه", GrossWeight = 12m, Price = 100m,
+                    WeighbridgeEventDateFA = "1404/09/22"});
                 foreach (var profile in profiles)
                 {
                     Database.SetSetting("PrintPaper", profile.Item1);
@@ -89,8 +101,10 @@ namespace MazandashtInvoiceStudio
                     var items = document.Blocks.OfType<Table>().Skip(2).First();
                     double actual = items.Columns[1].Width.Value / items.Columns[0].Width.Value;
                     double expected = profile.Item2[1] / profile.Item2[0];
-                    if (Math.Abs(actual - expected) > .001)
-                        throw new InvalidOperationException("The " + profile.Item1 + " print page did not use its own column-width profile.");
+                    double actualDate = items.Columns[2].Width.Value / items.Columns[0].Width.Value;
+                    double expectedDate = profile.Item2[2] / profile.Item2[0];
+                    if (Math.Abs(actual - expected) > .001 || Math.Abs(actualDate - expectedDate) > .001)
+                        throw new InvalidOperationException("The " + profile.Item1 + " print page did not use its own product and weighbridge-event-date column widths.");
                 }
 
                 Database.SetSetting("PrintPaper", "A4");
@@ -99,8 +113,10 @@ namespace MazandashtInvoiceStudio
                 var defaultDocument = InvoiceDocument.Build(invoice);
                 var defaultItems = defaultDocument.Blocks.OfType<Table>().Skip(2).First();
                 double defaultRatio = defaultItems.Columns[1].Width.Value / defaultItems.Columns[0].Width.Value;
-                if (Math.Abs(defaultRatio - defaults[1] / defaults[0]) > .001)
-                    throw new InvalidOperationException("The settings fallback does not match the printed default column widths.");
+                double defaultDateRatio = defaultItems.Columns[2].Width.Value / defaultItems.Columns[0].Width.Value;
+                if (Math.Abs(defaultRatio - defaults[1] / defaults[0]) > .001 ||
+                    Math.Abs(defaultDateRatio - defaults[2] / defaults[0]) > .001)
+                    throw new InvalidOperationException("The settings fallback does not match the printed default product and event-date widths.");
             }
             finally
             {
@@ -110,10 +126,140 @@ namespace MazandashtInvoiceStudio
             }
         }
 
+        private static void RunReportPrintDocumentSmoke()
+        {
+            var rows = new DataTable();
+            rows.Columns.Add("Reference");
+            rows.Columns.Add("Category");
+            rows.Columns.Add("Amount", typeof(decimal));
+            rows.Columns.Add("Description");
+            rows.Columns.Add("IssueDate", typeof(DateTime));
+            rows.Columns.Add("State");
+            rows.Columns.Add("Quantity", typeof(int));
+            rows.Columns.Add("HiddenSecret");
+            for (int index = 1; index <= 160; index++)
+                rows.Rows.Add("RPT-" + index.ToString("D3", CultureInfo.InvariantCulture), "گروه آزمون", index * 125.5m,
+                    "توضیح گزارش چندصفحه‌ای برای ردیف " + index.ToString(CultureInfo.InvariantCulture), DateTime.Today.AddDays(-index),
+                    "تأییدشده", index, "SECRET-REPORT-VALUE");
+
+            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, ItemsSource = rows.DefaultView };
+            foreach (DataColumn column in rows.Columns)
+                grid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = column.ColumnName == "HiddenSecret" ? "اطلاعات پنهان" : column.ColumnName,
+                    Binding = new Binding(column.ColumnName),
+                    SortMemberPath = column.ColumnName,
+                    Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                    Visibility = column.ColumnName == "HiddenSecret" ? Visibility.Collapsed : Visibility.Visible
+                });
+            var tabs = new TabControl();
+            tabs.Items.Add(new TabItem { Header = "گزارش دیگر", Content = new TextBlock { Text = "این زبانه نباید چاپ شود." } });
+            tabs.Items.Add(new TabItem { Header = "گزارش فعال", Content = grid });
+            tabs.SelectedIndex = 1;
+
+            FlowDocument document = ReportPrintDocument.Printable(tabs, "گزارش آزمون چاپ");
+            string printedText = new TextRange(document.ContentStart, document.ContentEnd).Text;
+            if (!printedText.Contains("گزارش آزمون چاپ") || !printedText.Contains("RPT-001") || !printedText.Contains("RPT-160") ||
+                printedText.Contains("SECRET-REPORT-VALUE") || printedText.Contains("اطلاعات پنهان") || printedText.Contains("این زبانه نباید چاپ شود."))
+                throw new InvalidOperationException("Report printing omitted the first/last visible rows, included a hidden column, or printed an inactive tab.");
+            if (document.PageWidth <= document.PageHeight)
+                throw new InvalidOperationException("A report with seven visible columns did not select landscape page orientation.");
+            var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+            paginator.ComputePageCount();
+            if (paginator.PageCount < 2)
+                throw new InvalidOperationException("A long report was not paginated into multiple printable pages.");
+
+            var wideRows = new DataTable();
+            for (int column = 0; column < 11; column++) wideRows.Columns.Add("WideColumn" + column.ToString(CultureInfo.InvariantCulture));
+            for (int row = 1; row <= 20; row++)
+            {
+                var values = new object[wideRows.Columns.Count];
+                values[0] = "WIDE-ROW-" + row.ToString("D2", CultureInfo.InvariantCulture);
+                values[1] = "KEY-DATE-" + row.ToString("D2", CultureInfo.InvariantCulture);
+                for (int column = 2; column < values.Length; column++)
+                    values[column] = "WIDE-COL-" + column.ToString("D2", CultureInfo.InvariantCulture) + "-ROW-" + row.ToString("D2", CultureInfo.InvariantCulture);
+                wideRows.Rows.Add(values);
+            }
+            var wideGrid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, ItemsSource = wideRows.DefaultView };
+            foreach (DataColumn column in wideRows.Columns)
+                wideGrid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = column.ColumnName,
+                    Binding = new Binding(column.ColumnName),
+                    SortMemberPath = column.ColumnName,
+                    Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+                });
+            FlowDocument wideDocument = ReportPrintDocument.Printable(wideGrid, "گزارش عریض آزمون");
+            string wideText = new TextRange(wideDocument.ContentStart, wideDocument.ContentEnd).Text;
+            if (!wideText.Contains("WIDE-ROW-20") || !wideText.Contains("WIDE-COL-10-ROW-20") ||
+                !wideText.Contains("ستون‌های کلیدی تکرار شده‌اند"))
+                throw new InvalidOperationException("Horizontal report bands did not retain the key columns and every data column.");
+            var widePaginator = ((IDocumentPaginatorSource)wideDocument).DocumentPaginator;
+            widePaginator.ComputePageCount();
+            if (widePaginator.PageCount < 2)
+                throw new InvalidOperationException("A wide report did not split into printable landscape bands.");
+        }
+
+        private static void RunTextOnlyPagePrintSmoke()
+        {
+            var page = new StackPanel();
+            page.Children.Add(new TextBlock { Text = "محتوای صفحهٔ بدون جدول برای چاپ" });
+            page.Children.Add(new Label { Content = "مشتری" });
+            page.Children.Add(new TextBox { Text = "مشتری آزمون چاپ" });
+            var choice = new ComboBox();
+            choice.Items.Add("گزینهٔ انتخاب‌شده");
+            choice.SelectedIndex = 0;
+            page.Children.Add(choice);
+            page.Children.Add(new CheckBox { Content = "فعال", IsChecked = true });
+
+            FlowDocument document = ReportPrintDocument.Printable(page, "صفحهٔ متن‌محور");
+            string printedText = new TextRange(document.ContentStart, document.ContentEnd).Text;
+            if (!printedText.Contains("محتوای صفحهٔ بدون جدول برای چاپ") || !printedText.Contains("مشتری آزمون چاپ") ||
+                !printedText.Contains("گزینهٔ انتخاب‌شده") || !printedText.Contains("☑ فعال"))
+                throw new InvalidOperationException("The fixed print action did not include visible text and field values on a page without a DataGrid.");
+        }
+
+        private static void RunPreviewZoomControlsSmoke()
+        {
+            var document = new FlowDocument { PageWidth = 600, PageHeight = 800, PagePadding = new Thickness(20) };
+            document.Blocks.Add(new Paragraph(new Run("Zoom smoke")));
+            var viewer = new FlowDocumentPageViewer { Document = document, Zoom = 80, Width = 800, Height = 600 };
+            var toolbar = new WrapPanel();
+            AddPreviewZoomControls(toolbar, viewer, document);
+            Button plus = toolbar.Children.OfType<Button>().Single(button => Convert.ToString(button.Content) == "+");
+            Button minus = toolbar.Children.OfType<Button>().Single(button => Convert.ToString(button.Content) == "−");
+            Button fit = toolbar.Children.OfType<Button>().Single(button => Convert.ToString(button.Content) == "تناسب با پهنای صفحه");
+            Slider slider = toolbar.Children.OfType<Slider>().Single();
+
+            double initial = viewer.Zoom;
+            plus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if (viewer.Zoom <= initial) throw new InvalidOperationException("The print-preview zoom-in button did not enlarge the page.");
+            slider.Value = 140;
+            if (Math.Abs(viewer.Zoom - 140) > 0.1) throw new InvalidOperationException("The print-preview zoom slider did not apply its selected value.");
+            minus.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if (Math.Abs(viewer.Zoom - 130) > 0.1) throw new InvalidOperationException("The print-preview zoom-out button did not reduce the page scale.");
+
+            viewer.Measure(new Size(800, 600));
+            viewer.Arrange(new Rect(0, 0, 800, 600));
+            viewer.UpdateLayout();
+            fit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if (double.IsNaN(viewer.Zoom) || double.IsInfinity(viewer.Zoom) || viewer.Zoom < 35 || viewer.Zoom > 200)
+                throw new InvalidOperationException("The print-preview fit-to-width control produced an invalid scale.");
+            if (viewer.ActualWidth >= 120)
+            {
+                double expectedFit = Math.Max(35, Math.Min(200, Math.Max(100, viewer.ActualWidth - 56) / document.PageWidth * 100));
+                if (Math.Abs(viewer.Zoom - expectedFit) > 0.1)
+                    throw new InvalidOperationException("The print-preview fit-to-width control did not fit the page to the viewer width.");
+            }
+        }
+
         private void RunManagementPrintDocumentsSmoke()
         {
             RunPrintPaperSizeSmoke();
             RunPrintColumnProfileSmoke();
+            RunReportPrintDocumentSmoke();
+            RunTextOnlyPagePrintSmoke();
+            RunPreviewZoomControlsSmoke();
             string previousSignatures = Database.GetSetting("PrintShowSignatures", "True");
             try
             {
@@ -150,7 +296,8 @@ namespace MazandashtInvoiceStudio
                     TarePerBasket = .3m,
                     LossPercent = 1.2m,
                     Price = 1234.56m,
-                    WeighbridgeRecordId = "WB-PRINT-01"
+                    WeighbridgeRecordId = "WB-PRINT-01",
+                    WeighbridgeEventDateFA = "1404/09/22"
                 };
                 internalInvoice.Lines.Add(line);
                 internalInvoice.ApplyRounding();
@@ -195,7 +342,8 @@ namespace MazandashtInvoiceStudio
                 if (!managementText.Contains("نسخهٔ داخلی مدیریت") || !managementText.Contains("تنظیمات محاسبهٔ اعمال‌شده") ||
                     !managementText.Contains("ریز کامل هر ردیف فاکتور") || !managementText.Contains("وزن خالص دقیق") || !managementText.Contains("قاعدهٔ گردکردن") || !managementText.Contains("فی مؤثر پس از تسهیم") ||
                     !managementText.Contains("اثر وزن قابل‌محاسبه بر مبلغ") || !managementText.Contains("اثر تنظیم اعشار در فی") || !managementText.Contains("اثر ثبت قدیمی در ماندهٔ فعلی") || !managementText.Contains("CHK-PRINT-۰۲") ||
-                    !managementText.Contains("BANK-PRINT-۱۷") || !managementText.Contains("تحلیل تطبیقی اسناد طرف‌حساب") || !managementText.Contains("تعداد سبد") || !counterpartyAnalysis.Contains("میانگین ۱ فاکتور پیشین") || !managementText.Contains("مدیر / مافوق حسابدار"))
+                    !managementText.Contains("BANK-PRINT-۱۷") || !managementText.Contains("تحلیل تطبیقی اسناد طرف‌حساب") || !managementText.Contains("تعداد سبد") ||
+                    !managementText.Contains("تاریخ رویداد باسکول: ۱۴۰۴/۰۹/۲۲") || !counterpartyAnalysis.Contains("میانگین ۱ فاکتور پیشین") || !managementText.Contains("مدیر / مافوق حسابدار"))
                     throw new InvalidOperationException("Management print omitted one-row line details, counterparty analysis, payment rows, bank allocations, or reviewer signatures.");
                 var detailedLineTables = management.Blocks.OfType<Table>()
                     .Where(table => new TextRange(table.ContentStart, table.ContentEnd).Text.Contains("بار آزمایشی مدیریت"))
@@ -206,8 +354,10 @@ namespace MazandashtInvoiceStudio
 
                 FlowDocument customer = InvoiceDocument.Printable(internalInvoice);
                 string customerText = new TextRange(customer.ContentStart, customer.ContentEnd).Text;
-                if (!customerText.Contains("مغایرت یا شرط متفاوت را پیش از امضا") || customerText.Contains("نسخهٔ داخلی مدیریت") || customerText.Contains("فی مؤثر پس از تسهیم"))
-                    throw new InvalidOperationException("Customer print did not keep its separate customer wording and hide internal-only calculations.");
+                if (!customerText.Contains("مغایرت یا شرط متفاوت را پیش از امضا") || customerText.Contains("نسخهٔ داخلی مدیریت") ||
+                    customerText.Contains("فی مؤثر پس از تسهیم") || !customerText.Contains("نوع سبد: سبد معیار") ||
+                    !customerText.Contains("تاریخ باسکول") || !customerText.Contains("۱۴۰۴/۰۹/۲۲"))
+                    throw new InvalidOperationException("Customer print did not keep its separate wording, show the saved basket type, and hide internal-only calculations.");
                 string signatureSetting = Database.GetSetting("PrintShowSignatures", "True");
                 try
                 {
@@ -243,7 +393,10 @@ namespace MazandashtInvoiceStudio
                     Options = NewPolicy("sale")
                 };
                 saleInvoice.Payments.Add(new Payment { Method = "نقدی", Amount = 3210.5m, PaymentDate = DateTime.Today, IsConfirmed = true });
-                FlowDocument saleReceipt = PaymentReceiptDocument.Printable(saleInvoice, saleInvoice.Payments.Single());
+                saleInvoice.Payments.Add(new Payment { Method = "نقدی", Amount = 450m, PaymentDate = DateTime.Today, ConfirmationState = "legacy" });
+                saleInvoice.ManualNetAmount = 6000m;
+                saleInvoice.InvoiceAmountSnapshot = 6000m;
+                FlowDocument saleReceipt = PaymentReceiptDocument.Printable(saleInvoice, saleInvoice.Payments.First());
                 string saleReceiptText = new TextRange(saleReceipt.ContentStart, saleReceipt.ContentEnd).Text;
                 if (!saleReceiptText.Contains("رسید دریافت وجه") || !saleReceiptText.Contains("خریدار آزمایشی") || !saleReceiptText.Contains("دریافت‌کنندهٔ وجه / سند"))
                     throw new InvalidOperationException("Sale payment receipt did not identify customer and receiving-party roles.");

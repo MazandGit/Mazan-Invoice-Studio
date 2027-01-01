@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Data;
+using MazandashtInvoiceStudio.Models;
 namespace MazandashtInvoiceStudio.Services
 {
     internal static class AccountSmoke
@@ -17,8 +18,14 @@ namespace MazandashtInvoiceStudio.Services
             {
                 q.CommandText="SELECT Id FROM Customers WHERE Code=@code";q.Parameters.AddWithValue("@code",first);id=Convert.ToInt32(q.ExecuteScalar());
             }
-            string edited=AccountService.Save("حساب","ویرایش","09121234567","",id,"هر دو","نشانی آزمون","جزئیات قابل ویرایش");
+            string edited=AccountService.Save("حساب","ویرایش","09121234567","",id,"هر دو","نشانی آزمون","جزئیات قابل ویرایش",email:"account-smoke@example.com");
             if(edited!=first)throw new InvalidOperationException("Editing changed the automatic code.");
+            Customer byPhone=AccountService.FindByPhoneOrName("حساب ویرایش","۰۹۱۲۱۲۳۴۵۶۷");
+            Customer byName=AccountService.FindByPhoneOrName("حساب ویرایش","");
+            Customer byNameAfterPhoneChange=AccountService.FindByPhoneOrName("حساب ویرایش","09120009999");
+            if(byPhone?.Code!=first || byName?.Code!=first || byNameAfterPhoneChange?.Code!=first ||
+                byPhone.Address!="نشانی آزمون" || byPhone.Details!="جزئیات قابل ویرایش" || byPhone.Email!="account-smoke@example.com")
+                throw new InvalidOperationException("Account lookup did not match by phone/name or return its supplemental profile after an entered phone changed.");
             foreach(var phone in new[]{"","123","0912123456x"})
             {bool rejected=false;try{AccountService.Save("نام","خانوادگی",phone,"");}catch(ArgumentException){rejected=true;}if(!rejected)throw new InvalidOperationException("Invalid mobile accepted.");}
             bool invalid=false;try{AccountService.Save("نام","", "09121234567","");}catch(ArgumentException){invalid=true;}if(!invalid)throw new InvalidOperationException("Missing last name accepted.");

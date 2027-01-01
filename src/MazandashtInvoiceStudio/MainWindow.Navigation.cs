@@ -7,7 +7,7 @@ namespace MazandashtInvoiceStudio
     {
         private void NavigationWindow_Deactivated(object sender, EventArgs e)
         {
-            if (InvoiceToolsPopup?.IsOpen == true) CloseInvoiceTools_Click(this, new RoutedEventArgs());
+            if (InvoiceControls?.Visibility == Visibility.Visible) CloseInvoiceTools_Click(this, new RoutedEventArgs());
         }
     }
 }

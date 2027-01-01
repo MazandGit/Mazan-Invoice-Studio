@@ -57,7 +57,7 @@ namespace MazandashtInvoiceStudio.Services
                         "Archive deletion removed unrelated rows or left the deleted draft behind.");
                 }
 
-                var issued = new Invoice { InvoiceNumber = "KEEP-ISSUED", CustomerName = "حساب آزمون", Status = "صادرشده" };
+                var issued = new Invoice { InvoiceNumber = "KEEP-ISSUED", CustomerName = "حساب آزمون", Status = "صادرشده", Options = new InvoiceOptions { Kind = "purchase" } };
                 issued.Lines.Add(new InvoiceLine { ProductName = "قلم صادرشده", GrossWeight = 1m, Price = 1m });
                 Database.SaveInvoice(issued);
                 bool issuedProtected = false;
@@ -75,7 +75,7 @@ namespace MazandashtInvoiceStudio.Services
                 Assert(paymentProtected && Database.LoadInvoiceByUid(withPayment.Uid) != null,
                     "A draft with a payment row or receipt history was deleted.");
 
-                var withAllocation = new Invoice { InvoiceNumber = "KEEP-BANK", CustomerName = "حساب آزمون", CustomerCode = "DELETE-BANK", Status = "پیش‌نویس" };
+                var withAllocation = new Invoice { InvoiceNumber = "KEEP-BANK", CustomerName = "حساب آزمون", CustomerCode = "DELETE-BANK", Status = "پیش‌نویس", Options = new InvoiceOptions { Kind = "purchase" } };
                 withAllocation.Lines.Add(new InvoiceLine { ProductName = "قلم دارای تخصیص", GrossWeight = 1m, Price = 1m });
                 Database.SaveInvoice(withAllocation);
                 string now = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture);

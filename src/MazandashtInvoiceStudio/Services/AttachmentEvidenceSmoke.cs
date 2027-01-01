@@ -49,6 +49,7 @@ namespace MazandashtInvoiceStudio.Services
                     CustomerCode = customerCode,
                     CustomerName = customerName,
                     Status = "پیش‌نویس",
+                    ManualNetAmount = 10000m,
                     Options = new InvoiceOptions { Kind = "sale" }
                 };
                 invoice.Lines.Add(new InvoiceLine { ProductName = "پرتقال آزمون", BasketName = "سبد", BasketCount = 10, GrossWeight = 100m, Price = 100m });
@@ -156,6 +157,7 @@ VALUES(@id,'1405/01/01','10:00:00','فروش',@code,@name,'پرتقال آزمو
                     CustomerCode = customerCode,
                     CustomerName = customerName,
                     Status = "صادرشده",
+                    ManualNetAmount = 10000m,
                     Options = new InvoiceOptions { Kind = "sale" }
                 };
                 linkedInvoice.Lines.Add(new InvoiceLine { ProductName = "پرتقال آزمون", BasketName = "سبد", BasketCount = 10, GrossWeight = 100m, Price = 100m });

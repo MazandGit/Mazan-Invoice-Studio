@@ -19,6 +19,7 @@ namespace MazandashtInvoiceStudio.Services
     {
         internal static SettlementSession Load(string uid)
         {
+            UserSecurityService.Demand(AppPermission.ViewInvoices);
             string before;
             using(var c=Database.Open()) before=Snapshot(c,null,uid);
             var invoice=Database.LoadInvoiceByUid(uid);
@@ -30,6 +31,9 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static string Save(SettlementSession session)
         {
+            UserSecurityService.Demand(AppPermission.ViewInvoices);
+            UserSecurityService.Demand(AppPermission.ManagePayments);
+            if (session?.Invoice == null) throw new ArgumentNullException(nameof(session));
             foreach(var payment in session.Invoice.Payments)payment.Validate();
             string backup=DatabaseBackupService.CreateBackup();
             using(var c=Database.Open())

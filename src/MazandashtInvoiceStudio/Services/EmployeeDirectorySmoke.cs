@@ -49,6 +49,16 @@ namespace MazandashtInvoiceStudio.Services
                 string updatedCode = EmployeeService.Save(loaded);
                 Assert(updatedCode == code && EmployeeService.Load().Single(item => item.EmployeeCode == code).Position == "سرپرست انبار",
                     "Editing an employee changed its automatic code or failed to persist updates.");
+                using (var connection = Database.Open())
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT DisplayName,Phone,Details FROM ContactDirectory WHERE SourceType='employee' AND SourceKey=@code";
+                    command.Parameters.AddWithValue("@code", code);
+                    using (var reader = command.ExecuteReader())
+                        Assert(reader.Read() && reader.GetString(0) == loaded.FullName && reader.GetString(1) == loaded.Mobile &&
+                            reader.GetString(2).Contains("سرپرست انبار"),
+                            "Saving an employee did not synchronize the current name, mobile and position with the contact book.");
+                }
 
                 UserSecurityService.ActivateSession(new AuthenticatedUserSession
                 {

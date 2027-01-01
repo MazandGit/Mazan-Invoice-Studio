@@ -267,8 +267,14 @@ namespace MazandashtInvoiceStudio.Services
                 RemoteSession session = FindSession(request);
                 if (session == null) { WriteJson(stream, 401, new ApiMessage { Message = "برای مشاهدهٔ داشبورد دوباره وارد شوید." }); return; }
                 Dictionary<string, string> query = ParseQuery(requestUri.Query);
-                string currency = query.TryGetValue("currency", out string currencyValue) ? currencyValue : "تومان";
-                if (currency != "تومان" && currency != "ریال") { WriteJson(stream, 400, new ApiMessage { Message = "واحد پول انتخاب‌شده معتبر نیست." }); return; }
+                string currency = query.TryGetValue("currency", out string currencyValue) ? currencyValue : "";
+                List<CurrencyDisplayRate> configuredRates;
+                try { configuredRates = CurrencyDisplayService.LoadRates(); }
+                catch (Exception ex) { WriteJson(stream, 500, new ApiMessage { Message = "نرخ‌های ارز نمایشی قابل خواندن نیستند: " + ex.Message }); return; }
+                if (string.IsNullOrWhiteSpace(currency)) currency = Database.GetSetting("CurrencyUnit", "تومان");
+                if (!configuredRates.Any(rate => string.Equals(rate.Name, currency.Trim(), StringComparison.OrdinalIgnoreCase)))
+                { WriteJson(stream, 400, new ApiMessage { Message = "واحد نمایشی انتخاب‌شده در تنظیمات پیدا نشد." }); return; }
+                currency = CurrencyDisplayService.ResolveDisplayUnit(configuredRates, currency);
                 string period = query.TryGetValue("period", out string periodValue) ? periodValue : "month";
                 int periodIndex = period == "today" ? 0 : period == "month" ? 1 : period == "all" ? 2 : -1;
                 if (periodIndex < 0) { WriteJson(stream, 400, new ApiMessage { Message = "بازهٔ داشبورد معتبر نیست." }); return; }
@@ -343,8 +349,11 @@ namespace MazandashtInvoiceStudio.Services
                 start = calendar.ToDateTime(calendar.GetYear(today), calendar.GetMonth(today), 1, 0, 0, 0, 0);
                 end = today;
             }
-            DashboardData data = DashboardData.Build(OperationalLedger.Read(true, true), currency, start, end);
-            return RemoteDashboardPayload.From(data, currency);
+            List<CurrencyDisplayRate> rates = CurrencyDisplayService.LoadRates();
+            string displayUnit = CurrencyDisplayService.ResolveDisplayUnit(rates, currency);
+            decimal rialPerDisplayUnit = CurrencyDisplayService.RialPerUnit(rates, displayUnit);
+            DashboardData data = DashboardData.Build(OperationalLedger.Read(true, true), displayUnit, start, end);
+            return RemoteDashboardPayload.From(data, displayUnit, rialPerDisplayUnit, rates.Select(rate => rate.Name).ToList());
         }
 
         private bool TryGetPrivateRemoteAddress(TcpClient client, out IPAddress address)
@@ -875,6 +884,7 @@ namespace MazandashtInvoiceStudio.Services
         private sealed class RemoteDashboardPayload
         {
             [DataMember(Name = "currency")] public string Currency { get; set; }
+            [DataMember(Name = "currencyUnits")] public List<string> CurrencyUnits { get; set; }
             [DataMember(Name = "refreshedAt")] public string RefreshedAt { get; set; }
             [DataMember(Name = "purchases")] public decimal Purchases { get; set; }
             [DataMember(Name = "miscPurchases")] public decimal MiscPurchases { get; set; }
@@ -904,8 +914,9 @@ namespace MazandashtInvoiceStudio.Services
             private static string ReportValue(string value) => string.IsNullOrWhiteSpace(value)
                 ? SalesProductReportBuilder.Unrecorded : value.Trim();
 
-            internal static RemoteDashboardPayload From(DashboardData data, string currency)
+            internal static RemoteDashboardPayload From(DashboardData data, string currency, decimal rialPerDisplayUnit, List<string> currencyUnits)
             {
+                Func<decimal, decimal> display = amount => CurrencyDisplayService.FromRial(amount, rialPerDisplayUnit);
                 List<RemoteProductRow> products = data.ProductLines
                     .Where(line => line != null && data.IsPurchaseProductLine(line.InvoiceUid))
                     .GroupBy(line => new
@@ -942,14 +953,15 @@ namespace MazandashtInvoiceStudio.Services
                 return new RemoteDashboardPayload
                 {
                     Currency = currency,
+                    CurrencyUnits = currencyUnits ?? new List<string> { currency },
                     RefreshedAt = Core.PersianText.Digits(DateTime.Now.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)),
-                    Purchases = data.Purchases,
-                    MiscPurchases = data.MiscPurchases,
-                    Sales = data.Sales,
-                    Paid = data.Paid,
-                    Received = data.Received,
-                    Receivables = data.Receivables,
-                    Payables = data.Payables,
+                    Purchases = display(data.Purchases),
+                    MiscPurchases = display(data.MiscPurchases),
+                    Sales = display(data.Sales),
+                    Paid = display(data.Paid),
+                    Received = display(data.Received),
+                    Receivables = display(data.Receivables),
+                    Payables = display(data.Payables),
                     GrossPurchased = data.GrossPurchased,
                     WeightBeforeLossPurchased = data.WeightBeforeLossPurchased,
                     LossPurchased = data.PurchasedLoss,
@@ -967,19 +979,19 @@ namespace MazandashtInvoiceStudio.Services
                     {
                         Number = DataRows.Text(row, "شماره"), Date = DataRows.Text(row, "تاریخ"),
                         Kind = DataRows.Text(row, "نوع"), Party = DataRows.Text(row, "طرف حساب"),
-                        Status = DataRows.Text(row, "وضعیت"), Amount = DataRows.Decimal(row, "مبلغ"), Balance = DataRows.Decimal(row, "مانده")
+                        Status = DataRows.Text(row, "وضعیت"), Amount = display(DataRows.Decimal(row, "مبلغ")), Balance = display(DataRows.Decimal(row, "مانده"))
                     }).ToList(),
                     Drafts = DataRows.Sorted(data.Drafts).Take(100).Select(row => new RemoteDashboardRow
                     {
                         Number = DataRows.Text(row, "شماره"), Date = DataRows.Text(row, "تاریخ"),
                         Kind = DataRows.Text(row, "نوع"), Party = DataRows.Text(row, "طرف حساب"),
-                        Status = DataRows.Text(row, "وضعیت"), Amount = DataRows.Decimal(row, "مبلغ"), Balance = DataRows.Decimal(row, "مانده")
+                        Status = DataRows.Text(row, "وضعیت"), Amount = display(DataRows.Decimal(row, "مبلغ")), Balance = display(DataRows.Decimal(row, "مانده"))
                     }).ToList(),
                     Pending = DataRows.Sorted(data.Pending).Take(100).Select(row => new RemotePendingRow
                     {
                         Number = DataRows.Text(row, "شماره"), Party = DataRows.Text(row, "طرف حساب"),
                         Method = DataRows.Text(row, "روش"), Reference = DataRows.Text(row, "شماره چک"),
-                        DueDate = DataRows.Text(row, "سررسید"), Amount = DataRows.Decimal(row, "مبلغ")
+                        DueDate = DataRows.Text(row, "تاریخ / سررسید"), Amount = display(DataRows.Decimal(row, "مبلغ"))
                     }).ToList(),
                     Products = products.Take(100).ToList()
                 };

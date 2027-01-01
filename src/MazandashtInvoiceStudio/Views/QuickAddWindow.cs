@@ -22,6 +22,12 @@ namespace MazandashtInvoiceStudio.Views
         private readonly Dictionary<string, TextBox> textBoxes = new Dictionary<string, TextBox>(StringComparer.Ordinal);
         private readonly Dictionary<string, ComboBox> comboBoxes = new Dictionary<string, ComboBox>(StringComparer.Ordinal);
         private bool loadingProductReferences;
+        private bool restoringAccountContact;
+        private bool accountContactConflict;
+        private Customer matchedAccount;
+        private ContactDirectoryRecord matchedDirectoryContact;
+        private string matchedLookupName = "";
+        private string matchedLookupPhone = "";
         private string suggestedProductName = "";
 
         internal QuickAddResult Result { get; private set; }
@@ -88,7 +94,11 @@ namespace MazandashtInvoiceStudio.Views
                     AddTextField("شماره موبایل *", "phone", leftToRight: true);
                     AddTextField("کد ملی · اختیاری", "national", leftToRight: true, maxLength: 10);
                     AddTextField("ایمیل · اختیاری", "email", leftToRight: true, maxLength: 254);
+                    AddTextField("نشانی · اختیاری", "address", acceptsReturn: true, height: 54, maxLength: 1000);
+                    AddTextField("مشخصات تکمیلی · اختیاری", "details", acceptsReturn: true, height: 72, maxLength: 2000);
                     AddComboField("نوع حساب", "partyRole", AccountRoles(), defaultPartyRole ?? "هر دو");
+                    foreach (string key in new[] { "firstName", "lastName", "phone" })
+                        textBoxes[key].LostFocus += AccountContact_LostFocus;
                     break;
                 case QuickAddEntity.Cargo:
                     AddTextField("نام مرکبات *", "name", maxLength: 120);
@@ -216,15 +226,21 @@ namespace MazandashtInvoiceStudio.Views
             return new List<string> { "خریدار", "فروشنده", "هر دو", "نامشخص" };
         }
 
-        private void AddTextField(string caption, string key, string value = "", bool leftToRight = false, int maxLength = 0)
+        private void AddTextField(string caption, string key, string value = "", bool leftToRight = false,
+            int maxLength = 0, bool acceptsReturn = false, double height = 32)
         {
             var panel = new StackPanel { Margin = new Thickness(2, 2, 2, 5) };
             panel.Children.Add(new TextBlock { Text = caption, Foreground = Brush("#405A4E"), Margin = new Thickness(1, 0, 1, 2) });
             var box = new TextBox
             {
-                Text = value, MinHeight = 32, Margin = new Thickness(1), Padding = new Thickness(7, 4, 7, 4),
-                VerticalContentAlignment = VerticalAlignment.Center
+                Text = value, MinHeight = height, Margin = new Thickness(1), Padding = new Thickness(7, 4, 7, 4),
+                VerticalContentAlignment = acceptsReturn ? VerticalAlignment.Top : VerticalAlignment.Center,
+                AcceptsReturn = acceptsReturn, TextWrapping = acceptsReturn ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                VerticalScrollBarVisibility = acceptsReturn ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled
             };
+            if (key == "loss") NumericSpinner.Configure(box, 0.1m, 0m, 100m);
+            else if (key == "tare") NumericSpinner.Configure(box, 0.01m, 0m);
+            else if (key == "price") NumericSpinner.Configure(box, 1m, 0m);
             if (leftToRight) box.FlowDirection = FlowDirection.LeftToRight;
             if (maxLength > 0) box.MaxLength = maxLength;
             panel.Children.Add(box);
@@ -268,14 +284,194 @@ namespace MazandashtInvoiceStudio.Views
             }
         }
 
+        private void AccountContact_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (entity != QuickAddEntity.Account || restoringAccountContact) return;
+            string fullName = CurrentAccountName();
+            string phone = textBoxes["phone"].Text ?? "";
+            if (matchedAccount != null || matchedDirectoryContact != null)
+            {
+                if (string.Equals(fullName, matchedLookupName, StringComparison.OrdinalIgnoreCase) &&
+                    AccountService.PhonesEqual(phone, matchedLookupPhone)) return;
+                ClearMatchedAccount();
+            }
+            accountContactConflict = false;
+            errorText.Text = "";
+            if (string.IsNullOrWhiteSpace(fullName) && string.IsNullOrWhiteSpace(phone))
+            {
+                ClearMatchedAccount();
+                return;
+            }
+
+            try
+            {
+                Customer match = AccountService.FindByPhoneOrName(fullName, phone);
+                if (match != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(fullName) &&
+                        !string.Equals(fullName, match.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        accountContactConflict = true;
+                        errorText.Text = "این شماره در دفتر برای «" + match.Name + "» ثبت شده است؛ نام و شماره را با هم بازبینی کنید.";
+                        return;
+                    }
+                    RestoreAccount(match, phone);
+                    return;
+                }
+
+                ContactDirectoryRecord contact = ContactDirectoryService.FindByPhoneOrName(fullName, phone);
+                if (contact == null)
+                {
+                    ClearMatchedAccount();
+                    return;
+                }
+                if (string.Equals(contact.SourceType, "account", StringComparison.Ordinal) ||
+                    (!string.IsNullOrWhiteSpace(fullName) &&
+                     !string.Equals(fullName, contact.DisplayName, StringComparison.OrdinalIgnoreCase) &&
+                     !contact.DisplayName.StartsWith(fullName + " ", StringComparison.OrdinalIgnoreCase)))
+                {
+                    accountContactConflict = true;
+                    errorText.Text = "این شماره یا نام در دفتر برای «" + contact.DisplayName + "» ثبت شده است؛ نام و شماره را با هم بازبینی کنید.";
+                    return;
+                }
+
+                restoringAccountContact = true;
+                try
+                {
+                    matchedAccount = null;
+                    matchedDirectoryContact = contact;
+                    string[] nameParts = (contact.DisplayName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    textBoxes["firstName"].Text = nameParts.Length > 1
+                        ? string.Join(" ", nameParts.Take(nameParts.Length - 1))
+                        : contact.DisplayName ?? "";
+                    textBoxes["lastName"].Text = nameParts.Length > 1 ? nameParts[nameParts.Length - 1] : "";
+                    if (string.IsNullOrWhiteSpace(phone) || AccountService.PhonesEqual(phone, contact.Phone))
+                        textBoxes["phone"].Text = contact.Phone ?? "";
+                    SetFieldIfBlank("national", contact.NationalId);
+                    SetFieldIfBlank("email", contact.Email);
+                    SetFieldIfBlank("address", contact.Address);
+                    SetFieldIfBlank("details", contact.Details);
+                    RememberMatchedLookup();
+                    errorText.Text = "اطلاعات تماس «" + contact.DisplayName + "» از دفتر بازیابی شد؛ با ذخیره، حساب خرید/فروش ساخته می‌شود.";
+                }
+                finally { restoringAccountContact = false; }
+            }
+            catch (Exception ex)
+            {
+                ClearMatchedAccount();
+                accountContactConflict = true;
+                errorText.Text = "بازیابی اطلاعات تماس انجام نشد: " + ex.Message;
+            }
+        }
+
+        private void RestoreAccount(Customer match, string enteredPhone)
+        {
+            restoringAccountContact = true;
+            try
+            {
+                matchedAccount = match;
+                matchedDirectoryContact = null;
+                bool hasStructuredName = !string.IsNullOrWhiteSpace(match.FirstName) || !string.IsNullOrWhiteSpace(match.LastName);
+                textBoxes["firstName"].Text = hasStructuredName ? match.FirstName ?? "" : "";
+                textBoxes["lastName"].Text = hasStructuredName ? match.LastName ?? "" : "";
+                if (string.IsNullOrWhiteSpace(enteredPhone) || AccountService.PhonesEqual(enteredPhone, match.Phone))
+                    textBoxes["phone"].Text = match.Phone ?? "";
+                SetFieldIfBlank("national", match.NationalId);
+                SetFieldIfBlank("email", match.Email);
+                SetFieldIfBlank("address", match.Address);
+                SetFieldIfBlank("details", match.Details);
+                string role = match.PartyRole ?? "نامشخص";
+                if (defaultPartyRole == "فروشنده" && role == "خریدار") role = "هر دو";
+                if (comboBoxes["partyRole"].Items.Cast<object>().Any(item => string.Equals(Convert.ToString(item, CultureInfo.InvariantCulture), role, StringComparison.Ordinal)))
+                    comboBoxes["partyRole"].SelectedItem = role;
+                RememberMatchedLookup();
+                errorText.Text = hasStructuredName
+                    ? "اطلاعات حساب «" + match.Name + "» بازیابی شد؛ ذخیره، همان حساب را به‌روزرسانی می‌کند."
+                    : "اطلاعات حساب «" + match.Name + "» بازیابی شد؛ نام قبلی حفظ می‌شود و نشانی/جزئیات قابل ویرایش است.";
+            }
+            finally { restoringAccountContact = false; }
+        }
+
+        private string CurrentAccountName() => ((textBoxes["firstName"].Text ?? "").Trim() + " " +
+            (textBoxes["lastName"].Text ?? "").Trim()).Trim();
+
+        private void RememberMatchedLookup()
+        {
+            matchedLookupName = CurrentAccountName();
+            matchedLookupPhone = textBoxes["phone"].Text ?? "";
+        }
+
+        private void SetFieldIfBlank(string key, string value)
+        {
+            if (string.IsNullOrWhiteSpace(textBoxes[key].Text)) textBoxes[key].Text = value ?? "";
+        }
+
+        private void ClearFieldIfUnchanged(string key, string previousValue)
+        {
+            if (string.Equals(textBoxes[key].Text ?? "", previousValue ?? "", StringComparison.Ordinal))
+                textBoxes[key].Clear();
+        }
+
+        private void ClearMatchedAccount()
+        {
+            Customer oldAccount = matchedAccount;
+            ContactDirectoryRecord oldContact = matchedDirectoryContact;
+            if (oldAccount != null || oldContact != null)
+            {
+                ClearFieldIfUnchanged("national", oldAccount?.NationalId ?? oldContact?.NationalId);
+                ClearFieldIfUnchanged("email", oldAccount?.Email ?? oldContact?.Email);
+                ClearFieldIfUnchanged("address", oldAccount?.Address ?? oldContact?.Address);
+                ClearFieldIfUnchanged("details", oldAccount?.Details ?? oldContact?.Details);
+                if (oldAccount != null)
+                {
+                    string currentRole = Convert.ToString(comboBoxes["partyRole"].SelectedItem, CultureInfo.InvariantCulture);
+                    if (string.Equals(currentRole, oldAccount.PartyRole, StringComparison.Ordinal))
+                        comboBoxes["partyRole"].SelectedItem = defaultPartyRole ?? "هر دو";
+                }
+            }
+            matchedAccount = null;
+            matchedDirectoryContact = null;
+            matchedLookupName = "";
+            matchedLookupPhone = "";
+        }
+
+        internal void RunAccountContactSmoke()
+        {
+            if (entity != QuickAddEntity.Account) throw new InvalidOperationException("Account contact smoke requires the account quick-add form.");
+            string code = AccountService.Save("مینا", "آزمون فرم سریع", "09121112233", "", role: "هر دو",
+                address: "نشانی فرم سریع", details: "جزئیات فرم سریع", email: "quick-add@example.com");
+            textBoxes["firstName"].Text = "مینا";
+            textBoxes["lastName"].Text = "آزمون فرم سریع";
+            textBoxes["phone"].Text = "۰۹۱۲۱۱۱۲۲۳۳";
+            AccountContact_LostFocus(this, new RoutedEventArgs());
+            if (matchedAccount?.Code != code || textBoxes["email"].Text != "quick-add@example.com" ||
+                textBoxes["address"].Text != "نشانی فرم سریع" || textBoxes["details"].Text != "جزئیات فرم سریع")
+                throw new InvalidOperationException("The modal quick-add account form did not restore the matching account's supplemental fields.");
+            textBoxes["details"].Text = "جزئیات ویرایش‌شده از فرم سریع";
+            SaveAccount();
+            Customer updated = AccountService.FindByPhoneOrName("مینا آزمون فرم سریع", "09121112233");
+            if (updated?.Code != code || updated.Details != "جزئیات ویرایش‌شده از فرم سریع")
+                throw new InvalidOperationException("The modal quick-add account form did not update the matched account.");
+            textBoxes["firstName"].Text = "مشتری تازه";
+            textBoxes["lastName"].Text = "بدون تطبیق";
+            textBoxes["phone"].Text = "09120001112";
+            AccountContact_LostFocus(this, new RoutedEventArgs());
+            if (matchedAccount != null || matchedDirectoryContact != null)
+                throw new InvalidOperationException("Changing a matched identity to an unmatched name/phone retained its previous account id.");
+        }
+
         private void SaveAccount()
         {
+            AccountContact_LostFocus(this, new RoutedEventArgs());
+            if (accountContactConflict) throw new ArgumentException(errorText.Text);
             string role = Convert.ToString(comboBoxes["partyRole"].SelectedItem, CultureInfo.InvariantCulture);
             if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("نوع حساب را انتخاب کنید.");
             if (defaultPartyRole == "فروشنده" && role != "فروشنده" && role != "هر دو")
                 throw new ArgumentException("برای این فهرست، نقش فروشنده یا هر دو را انتخاب کنید.");
             string code = AccountService.Save(textBoxes["firstName"].Text, textBoxes["lastName"].Text,
-                textBoxes["phone"].Text, textBoxes["national"].Text, role: role, email: textBoxes["email"].Text);
+                textBoxes["phone"].Text, textBoxes["national"].Text, matchedAccount?.Id ?? 0, role,
+                textBoxes["address"].Text, textBoxes["details"].Text, matchedAccount?.Name,
+                textBoxes["email"].Text);
             Customer account = LoadAccount(code);
             if (account == null) throw new InvalidOperationException("حساب ذخیره شد اما از پایگاه داده بازخوانی نشد.");
             Result = new QuickAddResult { Code = account.Code, Name = account.Name, Item = account };
@@ -286,15 +482,17 @@ namespace MazandashtInvoiceStudio.Views
             using (var connection = Database.Open())
             using (var command = connection.CreateCommand())
             {
-                command.CommandText = "SELECT Id,Code,Name,Phone,COALESCE(Details,''),COALESCE(PartyRole,'نامشخص'),COALESCE(Email,'') FROM Customers WHERE Code=@code";
+                command.CommandText = "SELECT Id,Code,Name,COALESCE(FirstName,''),COALESCE(LastName,''),Phone,COALESCE(Details,''),COALESCE(PartyRole,'نامشخص'),COALESCE(Email,''),COALESCE(Address,''),COALESCE(NationalId,'') FROM Customers WHERE Code=@code";
                 command.Parameters.AddWithValue("@code", code);
                 using (var reader = command.ExecuteReader())
                 {
                     if (!reader.Read()) return null;
                     return new Customer
                     {
-                        Id = reader.GetInt32(0), Code = reader.GetString(1), Name = reader.GetString(2), Phone = reader.GetString(3),
-                        Details = reader.GetString(4), PartyRole = reader.GetString(5), Email = reader.GetString(6)
+                        Id = reader.GetInt32(0), Code = reader.GetString(1), Name = reader.GetString(2),
+                        FirstName = reader.GetString(3), LastName = reader.GetString(4), Phone = reader.GetString(5),
+                        Details = reader.GetString(6), PartyRole = reader.GetString(7), Email = reader.GetString(8),
+                        Address = reader.GetString(9), NationalId = reader.GetString(10)
                     };
                 }
             }

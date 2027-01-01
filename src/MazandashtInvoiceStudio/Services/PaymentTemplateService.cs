@@ -46,6 +46,7 @@ namespace MazandashtInvoiceStudio.Services
 
         internal static void Save(IEnumerable<Payment> payments, DateTime invoiceDate, string kind, string currency)
         {
+            UserSecurityService.Demand(AppPermission.ManagePayments);
             var items = (payments ?? Enumerable.Empty<Payment>())
                 .Where(payment => payment != null)
                 .Select(payment =>

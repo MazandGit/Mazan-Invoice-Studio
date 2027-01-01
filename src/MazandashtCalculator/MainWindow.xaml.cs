@@ -18,9 +18,9 @@ namespace MazandashtCalculator
         public MainWindow()
         {
             InitializeComponent();
-            if (Width < 1100 || Height < 760 || MinWidth < 960 || MinHeight < 660 ||
+            if (Width < 1000 || Height < 700 || MinWidth < 840 || MinHeight < 620 ||
                 FlowDirection != FlowDirection.RightToLeft || ModeTabs.SelectedIndex != 0)
-                throw new InvalidOperationException("چیدمان Wide، جهت راست‌به‌چپ یا حالت آغازین Standard با قرارداد رابط سازگار نیست.");
+                throw new InvalidOperationException("چیدمان فشرده، جهت راست‌به‌چپ یا حالت آغازین Standard با قرارداد رابط سازگار نیست.");
             viewModel = new CalculatorViewModel(App.DataStore, App.UserId);
             DataContext = viewModel;
             viewModel.RestoreAnglePreference();
@@ -450,7 +450,7 @@ namespace MazandashtCalculator
         private void UpdateMemory()
         {
             MemoryIndicator.Visibility = viewModel.HasMemory ? Visibility.Visible : Visibility.Collapsed;
-            MemoryValueText.Text = viewModel.HasMemory ? PersianDigits(CalculatorExpressionEngine.Format(viewModel.MemoryValue)) : "";
+            MemoryValueText.Text = viewModel.HasMemory ? CalculatorExpressionEngine.Format(viewModel.MemoryValue) : "";
         }
 
         private static int ModeIndexFor(string expression)
@@ -490,12 +490,5 @@ namespace MazandashtCalculator
             }
         }
 
-        private static string PersianDigits(string value)
-        {
-            var result = new System.Text.StringBuilder(value == null ? 0 : value.Length);
-            foreach (char character in value ?? "")
-                result.Append(character >= '0' && character <= '9' ? (char)('۰' + character - '0') : character);
-            return result.ToString();
-        }
     }
 }

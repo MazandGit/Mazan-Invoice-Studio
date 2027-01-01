@@ -90,9 +90,55 @@ namespace MazandashtInvoiceStudio.Import.Tests
             Assert.AreEqual("خرید", plan.Preview.Rows[0][Column("WEIGH.OPERATION_DISPLAY")]);
             Assert.AreEqual("100.125001", plan.Preview.Rows[0][Column("WEIGH.GROSS_WEIGHT_KG")]);
             Assert.AreEqual("3", plan.Preview.Rows[0][Column("WEIGH.BASKET_COUNT")]);
-            DataColumn extra = plan.Preview.Columns.Cast<DataColumn>().Single(column => column.ExtendedProperties["ExtraField"] as bool? == true);
-            Assert.AreEqual("فیلد اضافی · Driver", extra.Caption);
-            Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][extra.ColumnName]);
+            Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_NAME")]);
+        }
+
+        [TestMethod]
+        public void DriverNameAndMobileAreOptionalCanonicalRowFields()
+        {
+            var source = StandardRows(ValidRow(driver: "راننده الف"));
+            source.Columns.Add("Driver Phone");
+            source.Rows[0]["Driver Phone"] = "";
+            var mapping = WeighbridgeImportWizard.SuggestMapping(source);
+            var plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.GlobalErrors.Concat(plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
+            Assert.AreEqual("راننده الف", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_NAME")]);
+            Assert.AreEqual("", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_PHONE")]);
+
+            source.Rows[0]["Driver Phone"] = "+98 912 123 4567";
+            plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.GlobalErrors.Concat(plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
+            Assert.AreEqual("09121234567", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_PHONE")]);
+
+            source.Rows[0]["Driver Phone"] = "123";
+            plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            Assert.IsTrue(plan.HasErrors, "A non-empty driver mobile must be validated even though the field is optional.");
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "موبایل");
+        }
+
+        [TestMethod]
+        public void BasketTypeAndManualTareAreMappedAndInvalidTareIsRejected()
+        {
+            var source = StandardRows(ValidRow());
+            source.Columns.Add("Basket Type");
+            source.Columns.Add("ManualTareKg");
+            source.Rows[0]["Basket Type"] = "سبد آبی";
+            source.Rows[0]["ManualTareKg"] = "۰٫۶۲۵";
+            var mapping = WeighbridgeImportWizard.SuggestMapping(source);
+            var plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+
+            Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.Preview.Rows.Cast<DataRow>()
+                .Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn]))));
+            Assert.AreEqual("سبد آبی", plan.ResolvedRows.Rows[0][Column("WEIGH.BASKET_TYPE_DISPLAY")]);
+            Assert.AreEqual("0.625", plan.ResolvedRows.Rows[0][Column("WEIGH.MANUAL_TARE_KG")]);
+
+            source.Rows[0]["ManualTareKg"] = "-0.1";
+            plan = WeighbridgeImportWizard.BuildPreview(source, mapping);
+            Assert.IsTrue(plan.HasErrors, "A negative per-basket tare must never be accepted into a weighbridge record.");
+            StringAssert.Contains(Convert.ToString(plan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "منفی");
         }
 
         [TestMethod]
@@ -127,6 +173,75 @@ namespace MazandashtInvoiceStudio.Import.Tests
             Assert.IsTrue(WeighbridgeColumnCatalog.AllowsAmountForOperation("انعام"));
             Assert.IsFalse(WeighbridgeColumnCatalog.AllowsAmountForOperation("خرید"));
             Assert.IsFalse(WeighbridgeColumnCatalog.AllowsAmountForOperation("فروش"));
+        }
+
+        [TestMethod]
+        public void RequiredFieldsFollowTheSelectedWeighbridgeOperation()
+        {
+            foreach (Tuple<string, string> alias in new[]
+            {
+                Tuple.Create("ورود بار", "خرید"),
+                Tuple.Create("خروجی بار", "فروش")
+            })
+            {
+                var aliasRows = StandardRows(ValidRow());
+                aliasRows.Rows[0]["Operation"] = alias.Item1;
+                var aliasPlan = WeighbridgeImportWizard.BuildPreview(aliasRows, WeighbridgeImportWizard.SuggestMapping(aliasRows));
+                Assert.IsFalse(aliasPlan.HasErrors, "Configured cargo alias was rejected: " + alias.Item1);
+                Assert.AreEqual(alias.Item2, aliasPlan.ResolvedRows.Rows[0][Column("WEIGH.OPERATION_DISPLAY")]);
+            }
+
+            var income = new DataTable();
+            foreach (string header in new[] { "Date", "Time", "Operation", "Account Code", "Account Name", "Amount" }) income.Columns.Add(header);
+            income.Rows.Add("۱۴۰۵/۰۱/۰۱", "۰۸:۳۰", "income", "C-001", "نمونه", "۱۲۵۰۰۰");
+            var incomePlan = WeighbridgeImportWizard.BuildPreview(income, WeighbridgeImportWizard.SuggestMapping(income));
+            Assert.IsFalse(incomePlan.HasErrors, string.Join(" | ", incomePlan.GlobalErrors.Concat(incomePlan.Preview.Rows.Cast<DataRow>().Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
+
+            income.Rows[0]["Amount"] = "";
+            var missingAmountPlan = WeighbridgeImportWizard.BuildPreview(income, WeighbridgeImportWizard.SuggestMapping(income));
+            Assert.IsTrue(missingAmountPlan.HasErrors);
+            StringAssert.Contains(Convert.ToString(missingAmountPlan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]), "مبلغ");
+
+            var sale = StandardRows(ValidRow());
+            sale.Rows[0]["Operation"] = "فروش";
+            sale.Rows[0]["Citrus Type"] = "";
+            sale.Rows[0]["Basket Count"] = "";
+            sale.Rows[0]["Scale Weight"] = "";
+            var missingCargoPlan = WeighbridgeImportWizard.BuildPreview(sale, WeighbridgeImportWizard.SuggestMapping(sale));
+            Assert.IsTrue(missingCargoPlan.HasErrors);
+            string cargoIssues = Convert.ToString(missingCargoPlan.Preview.Rows[0][WeighbridgeImportWizard.IssuesColumn]);
+            StringAssert.Contains(cargoIssues, "محصول");
+            StringAssert.Contains(cargoIssues, "تعداد سبد");
+            StringAssert.Contains(cargoIssues, "وزن باسکول");
+        }
+
+        [TestMethod]
+        public void ConfiguredCustomOperationCanUseCommonFieldsAndItsOwnExtraColumns()
+        {
+            WeighbridgeColumnCatalog.SetConfiguredOperationTypes(new[] { "بازرسی سفارشی" });
+            try
+            {
+                var source = new DataTable();
+                foreach (string header in new[] { "Date", "Time", "Operation", "Account Code", "Account Name", "شماره پرونده" }) source.Columns.Add(header);
+                source.Rows.Add("۱۴۰۵/۰۱/۰۱", "۰۸:۳۰", "بازرسی سفارشی", "C-001", "نمونه", "A-15");
+                var plan = WeighbridgeImportWizard.BuildPreview(source, WeighbridgeImportWizard.SuggestMapping(source));
+                Assert.IsFalse(plan.HasErrors, string.Join(" | ", plan.GlobalErrors.Concat(plan.Preview.Rows.Cast<DataRow>().Select(row => Convert.ToString(row[WeighbridgeImportWizard.IssuesColumn])))));
+                DataColumn extra = plan.Preview.Columns.Cast<DataColumn>().Single(column => column.ExtendedProperties["ExtraField"] as bool? == true);
+                Assert.AreEqual("A-15", plan.ResolvedRows.Rows[0][extra.ColumnName]);
+
+                var unconfiguredPurchase = StandardRows(ValidRow());
+                unconfiguredPurchase.Rows[0]["Operation"] = "خرید";
+                var rejectedPlan = WeighbridgeImportWizard.BuildPreview(unconfiguredPurchase, WeighbridgeImportWizard.SuggestMapping(unconfiguredPurchase));
+                Assert.IsTrue(rejectedPlan.HasErrors, "Removing a standard operation from settings must also reject its Excel import alias.");
+
+                WeighbridgeColumnCatalog.SetConfiguredOperationTypes(new[] { "ورودی بار" });
+                var configuredAlias = StandardRows(ValidRow());
+                configuredAlias.Rows[0]["Operation"] = "ورودی بار";
+                var aliasPlan = WeighbridgeImportWizard.BuildPreview(configuredAlias, WeighbridgeImportWizard.SuggestMapping(configuredAlias));
+                Assert.IsFalse(aliasPlan.HasErrors, "An explicitly configured cargo alias should remain a recognized cargo operation.");
+                Assert.AreEqual("ورودی بار", aliasPlan.ResolvedRows.Rows[0][Column("WEIGH.OPERATION_DISPLAY")]);
+            }
+            finally { WeighbridgeColumnCatalog.SetConfiguredOperationTypes(new[] { "خرید", "فروش", "درآمد", "انعام" }); }
         }
 
         [TestMethod]
@@ -165,7 +280,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
             Assert.AreEqual(1, plan.ValidRows);
             Assert.AreEqual(1, plan.MergedRows);
             Assert.AreEqual("شرح پیوست", plan.ResolvedRows.Rows[0][Column("WEIGH.DESCRIPTION")]);
-            Assert.AreEqual("راننده ب", plan.ResolvedRows.Rows[0]["EXTRA_1"]);
+            Assert.AreEqual("راننده ب", plan.ResolvedRows.Rows[0][Column("WEIGH.DRIVER_NAME")]);
             Assert.AreEqual("1, 2", plan.ResolvedRows.Rows[0][WeighbridgeImportWizard.ResolvedSourceRowsColumn]);
         }
 

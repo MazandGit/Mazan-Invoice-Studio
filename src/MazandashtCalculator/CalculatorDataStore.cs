@@ -19,17 +19,10 @@ namespace MazandashtCalculator
         public string Error { get; set; } = "";
         public string StepsText { get; set; } = "";
         public DateTime CreatedAtUtc { get; set; }
-        public string DisplayResultText => Succeeded ? PersianDigits(ResultText) : "خطا";
+        public string DisplayResultText => Succeeded ? ResultText : "خطا";
         public string DisplayExpressionText => string.IsNullOrWhiteSpace(DisplayExpression) ? Expression : DisplayExpression;
-        public string CreatedAtLabel => CreatedAtUtc == DateTime.MinValue ? "" : PersianDigits(CreatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture));
+        public string CreatedAtLabel => CreatedAtUtc == DateTime.MinValue ? "" : CreatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
         public override string ToString() => DisplayResultText + "  ·  " + Expression;
-
-        private static string PersianDigits(string value)
-        {
-            var builder = new System.Text.StringBuilder(value == null ? 0 : value.Length);
-            foreach (char character in value ?? "") builder.Append(character >= '0' && character <= '9' ? (char)('۰' + character - '0') : character);
-            return builder.ToString();
-        }
     }
 
     internal sealed class SavedFormula
@@ -49,15 +42,8 @@ namespace MazandashtCalculator
     {
         public string Name { get; set; } = "";
         public decimal Value { get; set; }
-        public string DisplayName => Name + " = " + PersianDigits(CalculatorExpressionEngine.Format(Value)) + "  · نشست جاری";
+        public string DisplayName => Name + " = " + CalculatorExpressionEngine.Format(Value) + "  · نشست جاری";
         public override string ToString() => DisplayName;
-
-        private static string PersianDigits(string value)
-        {
-            var builder = new System.Text.StringBuilder(value == null ? 0 : value.Length);
-            foreach (char character in value ?? "") builder.Append(character >= '0' && character <= '9' ? (char)('۰' + character - '0') : character);
-            return builder.ToString();
-        }
     }
 
     /// <summary>

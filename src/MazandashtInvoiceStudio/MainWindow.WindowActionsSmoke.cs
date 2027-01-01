@@ -84,7 +84,7 @@ namespace MazandashtInvoiceStudio
                 App.SetSmokeProgress("UI smoke: window actions: testing invalid-date save rejection");
                 IssueDateBox.Text = "تاریخ نامعتبر";
                 QueueCloseDecision(0);
-                QueueNoticeButton(0,1,"ذخیره پیش‌نویس ناموفق بود");
+                QueueNoticeButton(0,1,"ذخیره فاکتور ناموفق بود");
                 if (ConfirmPendingDraftClose() || !IsVisible)
                     throw new InvalidOperationException("An invalid draft was allowed to close after the save-and-exit choice.");
                 App.SetSmokeProgress("UI smoke: window actions: invalid-date rejection completed");

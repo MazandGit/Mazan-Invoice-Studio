@@ -19,8 +19,10 @@ namespace MazandashtCalculator
                 const string userB = "smoke-user-b";
                 viewModel.SetSessionVariable("temporary", 3m);
                 viewModel.SetSessionVariable("price", 10.25m);
-                Assert(viewModel.Variables.Any(variable => variable.Name == "temporary" && variable.DisplayName.Contains("نشست جاری")),
-                    "A session-only variable was not available in its calculator session.");
+                Assert(viewModel.Variables.Any(variable => variable.Name == "temporary" && variable.DisplayName.Contains("نشست جاری")) &&
+                    viewModel.Variables.Single(variable => variable.Name == "price").DisplayName.Contains("10.25") &&
+                    !viewModel.Variables.Single(variable => variable.Name == "price").DisplayName.Any(character => character >= '۰' && character <= '۹'),
+                    "Session-only variables were not available or their displayed numeric values were localized.");
                 var nextSession = new CalculatorViewModel(store, userA);
                 nextSession.LoadVariables();
                 Assert(nextSession.Variables.All(variable => variable.Name != "temporary" && variable.Name != "price"),
@@ -28,11 +30,14 @@ namespace MazandashtCalculator
                 var resultViewModel = new CalculatorViewModel(new CalculatorDataStore(Path.Combine(directory, "result-invalidation")), userA);
                 resultViewModel.SetSessionVariable("x", 3m);
                 resultViewModel.SetExpression("x*2");
-                Assert(resultViewModel.Calculate() && resultViewModel.HasValidResult && resultViewModel.Answer == "6",
-                    "The calculator did not commit a valid variable-based result.");
+                Assert(resultViewModel.Calculate() && resultViewModel.HasValidResult && resultViewModel.Answer == "6" && resultViewModel.DisplayAnswer == "6",
+                    "The calculator did not commit and display a valid variable-based result using English digits.");
                 resultViewModel.SetSessionVariable("x", 4m);
                 Assert(!resultViewModel.HasValidResult && resultViewModel.Answer == "8",
                     "Changing a session variable left a stale result marked as committed.");
+                resultViewModel.SetExpression("۱۲۳۴.۵+1.5");
+                Assert(resultViewModel.Calculate() && resultViewModel.Answer == "1236" && resultViewModel.DisplayAnswer == "1236",
+                    "A localized input formula did not display its numeric result with English digits.");
                 var otherUserSession = new CalculatorViewModel(store, userB);
                 otherUserSession.SetSessionVariable("price", 99m);
                 Assert(viewModel.Variables.Single(variable => variable.Name == "price").Value == 10.25m &&
@@ -43,9 +48,12 @@ namespace MazandashtCalculator
                 store.SaveHistory(userA, "1+2", CalculatorMode.Standard, result, null, "جمع یک و دو");
                 store.SaveHistory(userB, "9+9", CalculatorMode.Standard,
                     new CalculatorExpressionEngine().Calculate("9+9", CalculatorMode.Standard), null);
+                CalculatorHistoryItem userAHistory = store.ListHistory(userA).Single();
                 Assert(store.ListHistory(userA).Count == 1 && store.ListHistory(userA, "1+").Count == 1 &&
-                    store.ListHistory(userA).Single().DisplayExpressionText == "جمع یک و دو",
-                    "Per-user history, display labels or history search failed.");
+                    userAHistory.DisplayExpressionText == "جمع یک و دو" && userAHistory.DisplayResultText == "3" &&
+                    !userAHistory.CreatedAtLabel.Any(character => character >= '۰' && character <= '۹') &&
+                    !userAHistory.StepsText.Any(character => character >= '۰' && character <= '۹'),
+                    "Per-user history, display labels, search or English numeric rendering failed.");
                 Assert(store.ListHistory(userB).Count == 1 && store.ListHistory(userB, "1+").Count == 0,
                     "History records leaked between calculator users.");
 

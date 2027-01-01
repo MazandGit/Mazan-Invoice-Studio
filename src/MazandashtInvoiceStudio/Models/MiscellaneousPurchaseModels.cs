@@ -61,6 +61,9 @@ namespace MazandashtInvoiceStudio.Models
     public sealed class MiscellaneousPurchasePayment
     {
         public long Id { get; set; }
+        public string EvidenceKey { get; set; } = "";
+        public bool HasReceiptEvidence { get; set; }
+        public string ReceiptLabel => HasReceiptEvidence ? "رسید ثبت‌شده" : "بدون رسید";
         public string Method { get; set; } = "نقدی";
         public decimal Amount { get; set; }
         public DateTime? PaymentDate { get; set; } = DateTime.Today;

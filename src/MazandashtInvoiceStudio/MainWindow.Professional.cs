@@ -18,6 +18,12 @@ namespace MazandashtInvoiceStudio
         private List<CatalogProduct> catalogProducts = new List<CatalogProduct>();
         private string quickMode;
         private int? editingCatalogId;
+        private Customer matchedQuickAccount;
+        private ContactDirectoryRecord matchedQuickDirectoryContact;
+        private string matchedQuickLookupName = "";
+        private string matchedQuickLookupPhone = "";
+        private bool quickAccountContactConflict;
+        private bool restoringQuickContact;
         private bool handlingInvoiceBasketQuickAdd;
 
         private void ReloadCatalog()
@@ -136,7 +142,7 @@ namespace MazandashtInvoiceStudio
         }
         private void ProfessionalKeyDown(object sender,KeyEventArgs e)
         {
-            if(e.Key==Key.Escape && InvoiceToolsPopup?.IsOpen==true && !(Keyboard.FocusedElement is ComboBox openCombo && openCombo.IsDropDownOpen))
+            if(e.Key==Key.Escape && InvoiceControls?.Visibility==Visibility.Visible && !(Keyboard.FocusedElement is ComboBox openCombo && openCombo.IsDropDownOpen))
             {CloseInvoiceTools_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(e.Key==Key.F11){FullScreen_Click(this,new RoutedEventArgs());e.Handled=true;return;}
             if(NoticeLayer.Visibility==Visibility.Visible){if(e.Key==Key.Enter)e.Handled=true;return;}
@@ -260,12 +266,12 @@ namespace MazandashtInvoiceStudio
         private void OpenQuick(string mode)
         {
             if(mode!="customer" && mode!="cargo" && mode!="basket")throw new ArgumentOutOfRangeException(nameof(mode));
-            if(InvoiceToolsPopup?.IsOpen==true)CloseInvoiceTools_Click(this,new RoutedEventArgs());
+            if(InvoiceControls?.Visibility==Visibility.Visible)CloseInvoiceTools_Click(this,new RoutedEventArgs());
             QuickRole.SelectedIndex=2;
             QuickLastName.Text="";QuickNational.Text="";QuickNameLabel.Text=mode=="customer"?"نام *":"نام تعریف";
-            quickMode=mode;editingCatalogId=null;
+            quickMode=mode;editingCatalogId=null;ClearQuickAccountMatch();quickAccountContactConflict=false;
             QuickTitle.Text=mode=="customer"?"تعریف سریع طرف حساب":mode=="cargo"?"تعریف سریع نوع مرکبات و محصول":"تعریف سریع سبد";
-            QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
+            QuickName.Text="";QuickCode.Text="";QuickPhone.Text="";QuickNational.Text="";QuickEmail.Text="";QuickAddress.Text="";QuickDetails.Text="";QuickTare.Text="0";QuickLoss.Text="0";QuickPrice.Text="0";
             PhoneFields.Visibility=mode=="customer"?Visibility.Visible:Visibility.Collapsed;
             CustomerFields.Visibility=mode=="customer"?Visibility.Visible:Visibility.Collapsed;
             CargoFields.Visibility=mode=="cargo"?Visibility.Visible:Visibility.Collapsed;
@@ -315,6 +321,158 @@ namespace MazandashtInvoiceStudio
             }
         }
 
+        private void QuickAccountContact_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (quickMode != "customer" || restoringQuickContact) return;
+            string fullName = CurrentQuickAccountName();
+            string phone = QuickPhone?.Text ?? "";
+            if (matchedQuickAccount != null || matchedQuickDirectoryContact != null)
+            {
+                if (string.Equals(fullName, matchedQuickLookupName, StringComparison.OrdinalIgnoreCase) &&
+                    AccountService.PhonesEqual(phone, matchedQuickLookupPhone)) return;
+                ClearQuickAccountMatch();
+            }
+            quickAccountContactConflict = false;
+            QuickError.Text = "";
+            if (string.IsNullOrWhiteSpace(fullName) && string.IsNullOrWhiteSpace(phone))
+            {
+                ClearQuickAccountMatch();
+                return;
+            }
+
+            try
+            {
+                Customer match = AccountService.FindByPhoneOrName(fullName, phone);
+                if (match != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(fullName) &&
+                        !string.Equals(fullName, match.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        quickAccountContactConflict = true;
+                        QuickError.Text = "این شماره در دفتر برای «" + match.Name + "» ثبت شده است؛ نام و شماره را با هم بازبینی کنید.";
+                        return;
+                    }
+                    RestoreQuickAccount(match, phone);
+                    return;
+                }
+
+                ContactDirectoryRecord contact = ContactDirectoryService.FindByPhoneOrName(fullName, phone);
+                if (contact == null)
+                {
+                    ClearQuickAccountMatch();
+                    return;
+                }
+                if (string.Equals(contact.SourceType, "account", StringComparison.Ordinal) ||
+                    (!string.IsNullOrWhiteSpace(fullName) &&
+                     !string.Equals(fullName, contact.DisplayName, StringComparison.OrdinalIgnoreCase) &&
+                     !contact.DisplayName.StartsWith(fullName + " ", StringComparison.OrdinalIgnoreCase)))
+                {
+                    quickAccountContactConflict = true;
+                    QuickError.Text = "این شماره یا نام در دفتر برای «" + contact.DisplayName + "» ثبت شده است؛ نام و شماره را با هم بازبینی کنید.";
+                    return;
+                }
+
+                restoringQuickContact = true;
+                try
+                {
+                    matchedQuickAccount = null;
+                    matchedQuickDirectoryContact = contact;
+                    string[] contactParts = (contact.DisplayName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    QuickName.Text = contactParts.Length > 1
+                        ? string.Join(" ", contactParts.Take(contactParts.Length - 1)) : contact.DisplayName ?? "";
+                    QuickLastName.Text = contactParts.Length > 1 ? contactParts[contactParts.Length - 1] : "";
+                    if (string.IsNullOrWhiteSpace(phone) || AccountService.PhonesEqual(phone, contact.Phone))
+                        QuickPhone.Text = contact.Phone ?? "";
+                    SetQuickAccountFieldIfBlank(QuickNational, contact.NationalId);
+                    SetQuickAccountFieldIfBlank(QuickEmail, contact.Email);
+                    SetQuickAccountFieldIfBlank(QuickAddress, contact.Address);
+                    SetQuickAccountFieldIfBlank(QuickDetails, contact.Details);
+                    QuickCode.Text = "";
+                    RememberQuickAccountMatch();
+                    QuickError.Text = "اطلاعات تماس «" + contact.DisplayName + "» از دفتر بازیابی شد؛ با ذخیره، حساب خرید/فروش ساخته می‌شود.";
+                }
+                finally { restoringQuickContact = false; }
+            }
+            catch (Exception ex)
+            {
+                ClearQuickAccountMatch();
+                quickAccountContactConflict = true;
+                QuickError.Text = "بازیابی اطلاعات تماس انجام نشد: " + ex.Message;
+            }
+        }
+
+        private void RestoreQuickAccount(Customer match, string enteredPhone)
+        {
+            restoringQuickContact = true;
+            try
+            {
+                matchedQuickAccount = match;
+                matchedQuickDirectoryContact = null;
+                bool hasStructuredName = !string.IsNullOrWhiteSpace(match.FirstName) || !string.IsNullOrWhiteSpace(match.LastName);
+                QuickName.Text = hasStructuredName ? match.FirstName ?? "" : "";
+                QuickLastName.Text = hasStructuredName ? match.LastName ?? "" : "";
+                if (string.IsNullOrWhiteSpace(enteredPhone) || AccountService.PhonesEqual(enteredPhone, match.Phone))
+                    QuickPhone.Text = match.Phone ?? "";
+                SetQuickAccountFieldIfBlank(QuickNational, match.NationalId);
+                SetQuickAccountFieldIfBlank(QuickEmail, match.Email);
+                SetQuickAccountFieldIfBlank(QuickAddress, match.Address);
+                SetQuickAccountFieldIfBlank(QuickDetails, match.Details);
+                QuickCode.Text = match.Code ?? "";
+                string role = match.PartyRole ?? "نامشخص";
+                if (QuickRole.Items.Cast<ComboBoxItem>().Any(item => string.Equals(Convert.ToString(item.Content), role, StringComparison.Ordinal)))
+                    QuickRole.SelectedItem = QuickRole.Items.Cast<ComboBoxItem>().First(item => string.Equals(Convert.ToString(item.Content), role, StringComparison.Ordinal));
+                RememberQuickAccountMatch();
+                QuickError.Text = hasStructuredName
+                    ? "اطلاعات حساب «" + match.Name + "» بازیابی شد؛ ذخیره، همان حساب را به‌روزرسانی می‌کند."
+                    : "اطلاعات حساب «" + match.Name + "» بازیابی شد؛ نام قبلی حفظ می‌شود و مشخصات تکمیلی قابل ویرایش است.";
+            }
+            finally { restoringQuickContact = false; }
+        }
+
+        private string CurrentQuickAccountName() => ((QuickName?.Text ?? "").Trim() + " " +
+            (QuickLastName?.Text ?? "").Trim()).Trim();
+
+        private void RememberQuickAccountMatch()
+        {
+            matchedQuickLookupName = CurrentQuickAccountName();
+            matchedQuickLookupPhone = QuickPhone?.Text ?? "";
+        }
+
+        private static void SetQuickAccountFieldIfBlank(TextBox box, string value)
+        {
+            if (box != null && string.IsNullOrWhiteSpace(box.Text)) box.Text = value ?? "";
+        }
+
+        private static void ClearQuickAccountFieldIfUnchanged(TextBox box, string previousValue)
+        {
+            if (box != null && string.Equals(box.Text ?? "", previousValue ?? "", StringComparison.Ordinal)) box.Clear();
+        }
+
+        private void ClearQuickAccountMatch()
+        {
+            Customer oldAccount = matchedQuickAccount;
+            ContactDirectoryRecord oldContact = matchedQuickDirectoryContact;
+            if (oldAccount != null || oldContact != null)
+            {
+                ClearQuickAccountFieldIfUnchanged(QuickNational, oldAccount?.NationalId ?? oldContact?.NationalId);
+                ClearQuickAccountFieldIfUnchanged(QuickEmail, oldAccount?.Email ?? oldContact?.Email);
+                ClearQuickAccountFieldIfUnchanged(QuickAddress, oldAccount?.Address ?? oldContact?.Address);
+                ClearQuickAccountFieldIfUnchanged(QuickDetails, oldAccount?.Details ?? oldContact?.Details);
+                if (oldAccount != null)
+                {
+                    ClearQuickAccountFieldIfUnchanged(QuickCode, oldAccount.Code);
+                    string oldRole = oldAccount.PartyRole ?? "نامشخص";
+                    string currentRole = Convert.ToString((QuickRole?.SelectedItem as ComboBoxItem)?.Content,
+                        System.Globalization.CultureInfo.InvariantCulture);
+                    if (string.Equals(currentRole, oldRole, StringComparison.Ordinal)) QuickRole.SelectedIndex = 2;
+                }
+            }
+            matchedQuickAccount = null;
+            matchedQuickDirectoryContact = null;
+            matchedQuickLookupName = "";
+            matchedQuickLookupPhone = "";
+        }
+
         private decimal QuickNumber(TextBox box)
         {
             if(!LocalizedNumberParser.TryParseDecimal(box.Text,out decimal x))throw new ArgumentException("عدد معتبر با ارقام فارسی یا لاتین وارد کنید.");return x;
@@ -323,12 +481,22 @@ namespace MazandashtInvoiceStudio
         {
             try
             {
-                if(string.IsNullOrWhiteSpace(QuickName.Text))throw new ArgumentException("نام الزامی است.");
+                if(quickMode!="customer" && string.IsNullOrWhiteSpace(QuickName.Text))throw new ArgumentException("نام الزامی است.");
                 if(quickMode=="customer")
                 {
                     UserSecurityService.Demand(AppPermission.ManageAccounts);
+                    QuickAccountContact_LostFocus(this,new RoutedEventArgs());
+                    if(quickAccountContactConflict)throw new ArgumentException(QuickError.Text);
+                    bool preservingLegacyName = matchedQuickAccount != null &&
+                        string.IsNullOrWhiteSpace(matchedQuickAccount.FirstName) &&
+                        string.IsNullOrWhiteSpace(matchedQuickAccount.LastName) &&
+                        string.IsNullOrWhiteSpace(QuickName.Text) && string.IsNullOrWhiteSpace(QuickLastName.Text);
+                    if(string.IsNullOrWhiteSpace(QuickName.Text) && !preservingLegacyName)
+                        throw new ArgumentException("نام الزامی است.");
                     string role=Convert.ToString((QuickRole.SelectedItem as ComboBoxItem)?.Content,System.Globalization.CultureInfo.InvariantCulture)??"هر دو";
-                    var code=AccountService.Save(QuickName.Text,QuickLastName.Text,QuickPhone.Text,QuickNational.Text,role:role);
+                    var code=AccountService.Save(QuickName.Text,QuickLastName.Text,QuickPhone.Text,QuickNational.Text,
+                        matchedQuickAccount?.Id ?? 0, role, QuickAddress.Text, QuickDetails.Text,
+                        matchedQuickAccount?.Name, QuickEmail.Text);
                     LoadCustomers();CustomerCombo.SelectedItem=customers.First(x=>x.Code==code);
 
                 }

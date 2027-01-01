@@ -11,9 +11,9 @@
                 <TextBlock Text="تعریف و ویرایش طرف حساب" FontSize="18" FontWeight="Bold" Foreground="#172536" Margin="0,0,0,10"/>
                 <TextBlock Text="کد حساب"/><TextBox x:Name="CodeBox" IsReadOnly="True" Text="پس از ثبت، خودکار اختصاص می‌یابد"/>
                 <UniformGrid Columns="2">
-                    <StackPanel><TextBlock Text="نام *"/><TextBox x:Name="NameBox"/></StackPanel>
-                    <StackPanel><TextBlock Text="نام خانوادگی *"/><TextBox x:Name="LastNameBox"/></StackPanel>
-                    <StackPanel><TextBlock Text="شماره موبایل *"/><TextBox x:Name="PhoneBox" FlowDirection="LeftToRight" MaxLength="20"/></StackPanel>
+                    <StackPanel><TextBlock Text="نام *"/><TextBox x:Name="NameBox" LostFocus="AccountContact_LostFocus"/></StackPanel>
+                    <StackPanel><TextBlock Text="نام خانوادگی *"/><TextBox x:Name="LastNameBox" LostFocus="AccountContact_LostFocus"/></StackPanel>
+                    <StackPanel><TextBlock Text="شماره موبایل *"/><TextBox x:Name="PhoneBox" FlowDirection="LeftToRight" MaxLength="20" LostFocus="AccountContact_LostFocus"/></StackPanel>
                     <StackPanel><TextBlock Text="کد ملی · اختیاری"/><TextBox x:Name="NationalBox" FlowDirection="LeftToRight" MaxLength="10"/></StackPanel>
                     <StackPanel><TextBlock Text="ایمیل · اختیاری"/><TextBox x:Name="EmailBox" FlowDirection="LeftToRight" MaxLength="254"/></StackPanel>
                 </UniformGrid>

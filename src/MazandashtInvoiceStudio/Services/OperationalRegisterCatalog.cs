@@ -159,10 +159,13 @@ namespace MazandashtInvoiceStudio.Services
                     ["WEIGH.PRODUCT_GROUP_DISPLAY"] = row.ProductGroupDisplay ?? "",
                     ["WEIGH.PRODUCT_SUBGROUP_DISPLAY"] = row.ProductSubgroupDisplay ?? "",
                     ["WEIGH.PRODUCT_DISPLAY"] = row.ProductDisplay ?? "",
+                    ["WEIGH.BASKET_TYPE_DISPLAY"] = row.BasketTypeDisplay ?? "",
                     ["WEIGH.BASKET_COUNT"] = row.BasketCount ?? "",
+                    ["WEIGH.MANUAL_TARE_KG"] = row.ManualTareKg ?? "",
                     ["WEIGH.GROSS_WEIGHT_KG"] = row.GrossWeight ?? "",
                     ["WEIGH.AMOUNT_IRR"] = row.Amount ?? "",
                     ["WEIGH.VEHICLE_PLATE"] = row.VehiclePlate ?? "",
+                    ["WEIGH.DESTINATION_CITY"] = row.DestinationCity ?? "",
                     ["WEIGH.TRANSPORT_COST_IRR"] = row.TransportCost ?? "",
                     ["WEIGH.CUMULATIVE_WEIGHT_KG"] = row.CumulativeOutboundWeight ?? "",
                     ["WEIGH.DESCRIPTION"] = row.Description ?? ""

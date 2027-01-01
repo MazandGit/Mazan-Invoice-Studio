@@ -16,7 +16,7 @@ namespace MazandashtInvoiceStudio.Services
             try
             {
                 Environment.SetEnvironmentVariable("MAZAN_INVOICE_DATA_DIR",testDirectory);Database.Initialize();
-                var invoice=new Invoice {InvoiceNumber="SETTLEMENT-001",CustomerName="طرف حساب آزمون",Status="صادرشده"};
+                var invoice=new Invoice {InvoiceNumber="SETTLEMENT-001",CustomerName="طرف حساب آزمون",Status="صادرشده",Options=new InvoiceOptions {Kind="purchase"}};
                 invoice.Lines.Add(new InvoiceLine {ProductName="نام دلخواه محصول",GrossWeight=100m,BasketCount=10,TarePerBasket=.5m,LossPercent=2.75m,Price=1000m});
                 invoice.Payments.Add(new Payment {Method="نقدی",Amount=100m});Database.SaveInvoice(invoice);
                 decimal originalLine=invoice.Lines[0].Amount;
@@ -53,6 +53,7 @@ DROP TRIGGER IF EXISTS TR_MiscPurchaseBankAllocations_RelinkGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactions_AllocatedIdentityGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_InsertGuard;
 DROP TRIGGER IF EXISTS TR_BankTransactionAllocations_RelinkGuard;
+DROP TRIGGER IF EXISTS TR_Invoices_SaleAllocationGuard;
 DROP INDEX IF EXISTS UX_InvoiceLines_LineUid;
 DROP TABLE IF EXISTS InvoiceWeighbridgeSources;
 DROP TABLE IF EXISTS MiscellaneousPurchaseLines;
@@ -67,6 +68,12 @@ DROP TABLE IF EXISTS MiscellaneousPurchaseDocuments;
 DROP TABLE IF EXISTS LocalUserAudit;
 DROP TABLE IF EXISTS LocalUsers;
 DROP TABLE IF EXISTS BasketTransactions;
+DROP INDEX IF EXISTS IX_Invoices_SalesBalance_Date;
+DROP INDEX IF EXISTS IX_Payments_SalesBalance;
+DROP INDEX IF EXISTS IX_BankTransactions_SalesBalance;
+ALTER TABLE Invoices DROP COLUMN InvoiceAmountSnapshotExact;
+ALTER TABLE Invoices DROP COLUMN ManualNetAmountExact;
+ALTER TABLE Invoices DROP COLUMN InvoiceKind;
 ALTER TABLE Payments DROP COLUMN ConfirmationState;
 DROP INDEX UX_Payments_EvidenceKey;
 ALTER TABLE Payments DROP COLUMN EvidenceKey;
@@ -85,6 +92,11 @@ DROP TABLE WeighbridgeRows;
 DROP TABLE OperationEvents;
 DROP TABLE IF EXISTS RegisterColumnAliases;
 DROP TABLE IF EXISTS RegisterColumns;
+DROP INDEX IF EXISTS IX_ContactDirectory_Name;
+DROP INDEX IF EXISTS IX_ContactDirectory_Phone;
+DROP TABLE IF EXISTS ContactDirectory;
+DROP TABLE IF EXISTS VehicleDriverHistory;
+DROP TABLE IF EXISTS VehicleDrivers;
 DELETE FROM SchemaMigrations WHERE Version>=7;";
                     q.ExecuteNonQuery();
                 }

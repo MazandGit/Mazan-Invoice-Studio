@@ -90,7 +90,7 @@ namespace MazandashtInvoiceStudio
         private readonly ComboBox encodingBox;
         private readonly ComboBox numberFormatBox;
         private readonly CheckBox evaluateFormulasBox;
-        private readonly DataGrid mappingGrid;
+        private readonly WrapPanel mappingCardsPanel;
         private readonly DataGrid previewGrid;
         private readonly ObservableCollection<BasketTransactionColumnMapping> mappingRows = new ObservableCollection<BasketTransactionColumnMapping>();
         private readonly ObservableCollection<string> stagedLabels = new ObservableCollection<string>();
@@ -126,7 +126,7 @@ namespace MazandashtInvoiceStudio
         public BasketTransactionImportResult Result { get; private set; }
         internal event Action<BasketTransactionImportResult> ImportCompleted;
         internal DataGrid PreviewGrid => previewGrid;
-        internal DataGrid MappingGrid => mappingGrid;
+        internal WrapPanel MappingCardsPanel => mappingCardsPanel;
         internal ListBox StagedSheets => stagedSheets;
         internal bool HasPreview => plan != null && previewGrid.ItemsSource != null;
         internal bool CanStagePreview => stageButton.IsEnabled;
@@ -249,25 +249,15 @@ namespace MazandashtInvoiceStudio
             root.Children.Add(settings);
 
             tabs = new TabControl { Margin = new Thickness(0, 2, 0, 7) };
-            mappingGrid = new DataGrid
+            mappingCardsPanel = new WrapPanel { Name = "BasketImportMappingCards", Margin = new Thickness(2) };
+            var mappingScroll = new ScrollViewer
             {
-                Name = "BasketImportMappingGrid", AutoGenerateColumns = false, CanUserAddRows = false, CanUserDeleteRows = false,
-                HeadersVisibility = DataGridHeadersVisibility.Column, RowHeight = 34, ItemsSource = mappingRows,
-                Margin = new Thickness(2), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                Content = mappingCardsPanel,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(4)
             };
-            mappingGrid.Columns.Add(new DataGridTextColumn
-            {
-                Header = "فیلد ثابت دفتر سبد", Binding = new Binding(nameof(BasketTransactionColumnMapping.TargetLabel)), IsReadOnly = true,
-                Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 240
-            });
-            mappingGrid.Columns.Add(new DataGridComboBoxColumn
-            {
-                Header = "انتخاب ستون مبدأ", ItemsSource = new[] { new BasketTransactionMappingTarget { Key = "", Label = "— بدون نگاشت —" } },
-                DisplayMemberPath = nameof(BasketTransactionMappingTarget.Label), SelectedValuePath = nameof(BasketTransactionMappingTarget.Key),
-                SelectedValueBinding = new Binding(nameof(BasketTransactionColumnMapping.SourceHeader)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
-                Width = new DataGridLength(360), MinWidth = 290
-            });
-            tabs.Items.Add(new TabItem { Header = "۱ · نگاشت ستون‌ها", Content = mappingGrid, Tag = "imports" });
+            tabs.Items.Add(new TabItem { Header = "۱ · نگاشت ستون‌ها", Content = mappingScroll, Tag = "imports" });
 
             previewGrid = new DataGrid
             {
@@ -316,7 +306,6 @@ namespace MazandashtInvoiceStudio
                 combo.SelectionChanged += InputChanged;
             evaluateFormulasBox.Checked += InputChanged;
             evaluateFormulasBox.Unchecked += InputChanged;
-            mappingGrid.CellEditEnding += (sender, args) => ScheduleBuildPreview();
             previewTimer.Tick += async (sender, args) =>
             {
                 previewTimer.Stop();
@@ -412,6 +401,7 @@ namespace MazandashtInvoiceStudio
             sourceReadSignature = "";
             mappingSignature = "";
             mappingRows.Clear();
+            mappingCardsPanel.Children.Clear();
             InvalidateCurrentPreview();
             statusText.Text = "در حال تشخیص ردیف سرستون شیت…";
             try
@@ -513,7 +503,6 @@ namespace MazandashtInvoiceStudio
                 };
                 sourceChoices.AddRange(sourceSnapshot.Columns.Cast<DataColumn>().Select(column =>
                     new BasketTransactionMappingTarget { Key = column.ColumnName, Label = column.ColumnName }));
-                ((DataGridComboBoxColumn)mappingGrid.Columns[1]).ItemsSource = sourceChoices;
 
                 bool sameSource = string.Equals(signature, mappingSignature, StringComparison.Ordinal) && mappingRows.Count == destinations.Length;
                 if (!sameSource)
@@ -522,6 +511,7 @@ namespace MazandashtInvoiceStudio
                     Dictionary<string, string> fixedSelections = FixedImportColumnMapping.SuggestDestinations(
                         destinations, suggested, BasketTransactionImportWizard.ExtraFieldKey);
                     mappingRows.Clear();
+                    mappingCardsPanel.Children.Clear();
                     foreach (KeyValuePair<string, string> destination in destinations)
                     {
                         var row = new BasketTransactionColumnMapping
@@ -532,14 +522,23 @@ namespace MazandashtInvoiceStudio
                         };
                         row.PropertyChanged += MappingRow_PropertyChanged;
                         mappingRows.Add(row);
+                        var selector = new ComboBox
+                        {
+                            ItemsSource = sourceChoices,
+                            DisplayMemberPath = nameof(BasketTransactionMappingTarget.Label),
+                            SelectedValuePath = nameof(BasketTransactionMappingTarget.Key),
+                            MinWidth = 220,
+                            DataContext = row
+                        };
+                        selector.SetBinding(ComboBox.SelectedValueProperty, new Binding(nameof(BasketTransactionColumnMapping.SourceHeader))
+                        {
+                            Mode = BindingMode.TwoWay,
+                            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+                        });
+                        mappingCardsPanel.Children.Add(ImportMappingCardUi.Create(row.TargetLabel, selector, 270));
                     }
                     mappingSignature = signature;
                     tabs.SelectedIndex = 0;
-                }
-                else
-                {
-                    mappingGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-                    mappingGrid.CommitEdit(DataGridEditingUnit.Row, true);
                 }
 
                 var destinationSelections = mappingRows.ToDictionary(item => item.TargetKey, item => item.SourceHeader, StringComparer.Ordinal);
@@ -599,8 +598,6 @@ namespace MazandashtInvoiceStudio
 
         private async Task StageCurrentSheetAsync()
         {
-            mappingGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-            mappingGrid.CommitEdit(DataGridEditingUnit.Row, true);
             previewTimer.Stop();
             if (plan == null) await BuildPreviewAsync();
             if (plan == null) return;

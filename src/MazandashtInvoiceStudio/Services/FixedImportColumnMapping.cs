@@ -32,6 +32,38 @@ namespace MazandashtInvoiceStudio.Services
         }
 
         /// <summary>
+        /// Validates a destination-first many-to-many selection. Any number of source headers may feed
+        /// one destination, and a source header may be reused for more than one destination.
+        /// Unselected columns are intentionally omitted so the importer can preserve them as extras.
+        /// </summary>
+        public static Dictionary<string, List<string>> ToMultipleSourceDestinations(
+            DataTable source,
+            IDictionary<string, IEnumerable<string>> destinationToSources)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (destinationToSources == null) throw new ArgumentNullException(nameof(destinationToSources));
+
+            var sourceHeaders = new HashSet<string>(source.Columns.Cast<DataColumn>().Select(column => column.ColumnName), StringComparer.Ordinal);
+            var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, IEnumerable<string>> selection in destinationToSources)
+            {
+                if (string.IsNullOrWhiteSpace(selection.Key))
+                    throw new FormatException("فیلد مقصد ثابت معتبر نیست.");
+                var selectedHeaders = new List<string>();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string sourceHeader in selection.Value ?? Enumerable.Empty<string>())
+                {
+                    if (string.IsNullOrWhiteSpace(sourceHeader)) continue;
+                    if (!sourceHeaders.Contains(sourceHeader))
+                        throw new FormatException("ستون مبدأ انتخاب‌شده در فایل وجود ندارد: " + sourceHeader);
+                    if (seen.Add(sourceHeader)) selectedHeaders.Add(sourceHeader);
+                }
+                result[selection.Key] = selectedHeaders;
+            }
+            return result;
+        }
+
+        /// <summary>
         /// Converts one source choice per fixed destination back to the source-oriented dictionary
         /// consumed by the ledger importers. Every unselected source column is either preserved or ignored.
         /// </summary>

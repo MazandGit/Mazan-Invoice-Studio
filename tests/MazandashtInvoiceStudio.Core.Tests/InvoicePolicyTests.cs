@@ -18,6 +18,68 @@ namespace MazandashtInvoiceStudio.Core.Tests
         [DataTestMethod][DataRow("buyer",1100,950)][DataRow("owner",1000,850)][DataRow("display",1000,950)]
         public void FreightHasThreeExplicitTreatments(string mode,int buyer,int owner)
         {var r=InvoiceFinance.Calculate(new FinanceInput {Subtotal=1000,Freight=100,FreightTreatment=mode,Consignment=true,CommissionPercent=5});Assert.AreEqual((decimal)buyer,r.Payable);Assert.AreEqual((decimal)owner,r.OwnerSettlement);}
+        [TestMethod] public void SaleWithSettlementDeductsGrossCommissionAndCostsFromBuyerInvoice()
+        {
+            var r=InvoiceFinance.Calculate(new FinanceInput
+            {
+                Subtotal=10000m,Discount=1000m,Extra=300m,Freight=200m,CommissionPercent=10m,
+                SaleWithSettlement=true,CommissionInputMode="percent",TaxEnabled=true,TaxPercent=9m
+            });
+            Assert.AreEqual(1000m,r.Commission,"Commission must be based on the gross subtotal before discount.");
+            Assert.AreEqual(300m,r.Extra);
+            Assert.AreEqual(200m,r.FreightCharged);
+            Assert.AreEqual(7500m,r.TaxBase);
+            Assert.AreEqual(675m,r.Tax);
+            Assert.AreEqual(8175m,r.Payable,"The deductions lower the buyer's invoice amount before tax.");
+        }
+        [TestMethod] public void LegacySaleUsesThePreSettlementFormulaWhenNoIndependentSnapshotExists()
+        {
+            var input = new FinanceInput
+            {
+                Subtotal = 10000m, Discount = 1000m, Extra = 300m, Freight = 200m,
+                CommissionPercent = 10m, CommissionAmount = 500m, CommissionInputMode = "amount",
+                SaleWithSettlement = true, TaxEnabled = true, TaxPercent = 9m
+            };
+            FinanceResult legacy = InvoiceFinance.CalculateLegacy(input);
+            FinanceResult current = InvoiceFinance.Calculate(input);
+            Assert.AreEqual(9000m, legacy.TaxBase);
+            Assert.AreEqual(810m, legacy.Tax);
+            Assert.AreEqual(10110m, legacy.Payable);
+            Assert.AreEqual(0m, legacy.Commission);
+            Assert.AreEqual(500m, current.Commission);
+            Assert.AreEqual(8720m, current.Payable);
+            Assert.AreNotEqual(current.Payable, legacy.Payable);
+        }
+        [TestMethod] public void LegacyConsignmentKeepsTheHistoricalPercentageCommission()
+        {
+            var legacy = InvoiceFinance.CalculateLegacy(new FinanceInput
+            {
+                Subtotal = 10000m, Discount = 1000m, Extra = 300m, Freight = 200m,
+                ExtraTreatment = "owner", FreightTreatment = "owner", Consignment = true,
+                CommissionPercent = 10m, CommissionAmount = 500m, CommissionInputMode = "amount"
+            });
+            Assert.AreEqual(900m, legacy.Commission);
+            Assert.AreEqual(9000m, legacy.Payable);
+            Assert.AreEqual(7600m, legacy.OwnerSettlement);
+        }
+        [TestMethod] public void SaleWithSettlementSupportsAmountAsTheOtherSideOfCommissionInput()
+        {
+            var r=InvoiceFinance.Calculate(new FinanceInput
+            {
+                Subtotal=10000m,Discount=1000m,Extra=300m,Freight=200m,CommissionAmount=875m,
+                CommissionPercent=8.75m,CommissionInputMode="amount",SaleWithSettlement=true
+            });
+            Assert.AreEqual(875m,r.Commission);
+            Assert.AreEqual(7625m,r.Payable);
+        }
+        [TestMethod] public void SaleWithSettlementRejectsDeductionsGreaterThanGrossSale()
+        {
+            Assert.ThrowsException<ArgumentException>(()=>InvoiceFinance.Calculate(new FinanceInput
+            {
+                Subtotal=100m,Discount=10m,Extra=40m,Freight=30m,CommissionAmount=25m,
+                CommissionInputMode="amount",SaleWithSettlement=true
+            }));
+        }
         [TestMethod] public void ExtraChargeMayBeDisplayOnly()
         {var r=InvoiceFinance.Calculate(new FinanceInput {Subtotal=1000,Extra=100,ExtraTreatment="display"});Assert.AreEqual(1000m,r.Payable);}
         [TestMethod] public void RemovingDecimalsFromCalculationIsExplicit()

@@ -21,6 +21,7 @@ namespace MazandashtInvoiceStudio.Services
         public string Result { get; set; } = "";
         public bool AlreadyImported { get; set; }
         public bool HasConflict { get; set; }
+        public string IdentityReviewWarning { get; set; } = "";
     }
 
     public sealed class BankTransactionImportPlan
@@ -29,6 +30,9 @@ namespace MazandashtInvoiceStudio.Services
         public string SourceSheet { get; set; } = "";
         public int HeaderRowNumber { get; set; }
         public string Currency { get; set; } = "";
+        public int SkippedTemplateRows { get; set; }
+        public int DuplicateExternalIdRows { get; set; }
+        public int DuplicateExternalIdGroups { get; set; }
         public List<BankTransactionImportRecord> Rows { get; } = new List<BankTransactionImportRecord>();
         public DataTable Preview { get; } = CreatePreviewTable();
         public bool HasErrors { get; set; }
@@ -82,6 +86,40 @@ namespace MazandashtInvoiceStudio.Services
         {
             internal string Key;
             internal string[] Aliases;
+        }
+
+        private sealed class SourceColumnMapping
+        {
+            private readonly Dictionary<string,List<string>> sourcesByTarget = new Dictionary<string,List<string>>(StringComparer.Ordinal);
+            private readonly Dictionary<string,List<string>> targetsBySource = new Dictionary<string,List<string>>(StringComparer.Ordinal);
+
+            internal SourceColumnMapping(DataTable source)
+            {
+                foreach(DataColumn column in source.Columns)targetsBySource[column.ColumnName]=new List<string>();
+            }
+
+            internal IEnumerable<string> SourcesForTarget(string target)
+            {
+                if(sourcesByTarget.TryGetValue(target ?? "",out List<string> sources))return sources;
+                return Array.Empty<string>();
+            }
+
+            internal IEnumerable<string> TargetsForSource(string sourceHeader)
+            {
+                if(targetsBySource.TryGetValue(sourceHeader ?? "",out List<string> targets))return targets;
+                return Array.Empty<string>();
+            }
+
+            internal void Add(string sourceHeader,string target)
+            {
+                if(target==ExtraFieldKey)return;
+                if(!sourcesByTarget.TryGetValue(target,out List<string> sources))
+                    sourcesByTarget[target]=sources=new List<string>();
+                if(!sources.Contains(sourceHeader,StringComparer.Ordinal))sources.Add(sourceHeader);
+                if(!targetsBySource.TryGetValue(sourceHeader,out List<string> targets))
+                    targetsBySource[sourceHeader]=targets=new List<string>();
+                if(!targets.Contains(target,StringComparer.Ordinal))targets.Add(target);
+            }
         }
 
         private static readonly ColumnDefinition[] Definitions =
@@ -163,6 +201,23 @@ namespace MazandashtInvoiceStudio.Services
             string sourceSheet, int headerRowNumber, string currency, IDictionary<string, string> mapping = null,
             string numberFormat = NumberFormatLocalized)
         {
+            ValidateBuildInput(source, headerRowNumber, numberFormat);
+            IDictionary<string,string> sourceToTarget=mapping ?? SuggestMapping(source);
+            SourceColumnMapping selectedMapping=FromSourceDestinations(source,sourceToTarget);
+            return BuildPreviewCore(source,sourceFileName,sourceSheet,headerRowNumber,currency,selectedMapping,numberFormat,null);
+        }
+
+        public static BankTransactionImportPlan BuildPreviewWithMultipleSources(DataTable source, string sourceFileName,
+            string sourceSheet, int headerRowNumber, string currency, IDictionary<string, List<string>> destinationToSources,
+            string numberFormat = NumberFormatLocalized, IEnumerable<string> requiredReviewTargets = null)
+        {
+            ValidateBuildInput(source, headerRowNumber, numberFormat);
+            SourceColumnMapping selectedMapping=FromDestinationSources(source,destinationToSources);
+            return BuildPreviewCore(source,sourceFileName,sourceSheet,headerRowNumber,currency,selectedMapping,numberFormat,requiredReviewTargets);
+        }
+
+        private static void ValidateBuildInput(DataTable source,int headerRowNumber,string numberFormat)
+        {
             if (source == null) throw new ArgumentNullException(nameof(source));
             if (source.Columns.Count == 0) throw new FormatException("شیت انتخاب‌شده ستون قابل خواندن ندارد.");
             if (source.Rows.Count > 20000 || source.Columns.Count > 100)
@@ -170,22 +225,73 @@ namespace MazandashtInvoiceStudio.Services
             if (headerRowNumber < 1) throw new ArgumentOutOfRangeException(nameof(headerRowNumber));
             if (numberFormat != NumberFormatLocalized && numberFormat != NumberFormatEuropean)
                 throw new FormatException("قالب عددی مبدأ شناخته‌شده نیست.");
+        }
 
-            var selectedMapping = mapping == null
-                ? SuggestMapping(source)
-                : new Dictionary<string, string>(mapping, StringComparer.Ordinal);
-            foreach (DataColumn column in source.Columns)
-                if (!selectedMapping.ContainsKey(column.ColumnName)) selectedMapping[column.ColumnName] = ExtraFieldKey;
-            if (selectedMapping.Keys.Any(name => !source.Columns.Contains(name)))
-                throw new FormatException("نگاشت به ستونی اشاره می‌کند که در شیت انتخاب‌شده وجود ندارد.");
-            foreach (string target in selectedMapping.Values)
-                if (target != ExtraFieldKey && !Definitions.Any(definition => definition.Key == target))
-                    throw new FormatException("کلید مقصد تراکنش بانکی ناشناخته است: " + target);
-            string[] duplicateTargets = selectedMapping.Values.Where(value => value != ExtraFieldKey)
-                .GroupBy(value => value, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToArray();
-            if (duplicateTargets.Length > 0)
-                throw new FormatException("هر مقصد فقط یک ستون مبدأ می‌پذیرد؛ ستون‌های اضافی را به توضیحات بفرستید: " + string.Join("، ", duplicateTargets));
+        private static SourceColumnMapping FromSourceDestinations(DataTable source,IDictionary<string,string> sourceToTarget)
+        {
+            if(sourceToTarget==null)throw new ArgumentNullException(nameof(sourceToTarget));
+            var sourceHeaders=new HashSet<string>(source.Columns.Cast<DataColumn>().Select(column=>column.ColumnName),StringComparer.Ordinal);
+            foreach(KeyValuePair<string,string> selection in sourceToTarget)
+            {
+                if(!sourceHeaders.Contains(selection.Key))
+                    throw new FormatException("نگاشت به ستونی اشاره می‌کند که در شیت انتخاب‌شده وجود ندارد: "+selection.Key);
+                if(selection.Value!=ExtraFieldKey && !Definitions.Any(definition=>definition.Key==selection.Value))
+                    throw new FormatException("کلید مقصد تراکنش بانکی ناشناخته است: "+selection.Value);
+            }
+            var result=new SourceColumnMapping(source);
+            foreach(DataColumn column in source.Columns)
+            {
+                string target=sourceToTarget.TryGetValue(column.ColumnName,out string selectedTarget)?selectedTarget:ExtraFieldKey;
+                result.Add(column.ColumnName,target);
+            }
+            return result;
+        }
 
+        private static SourceColumnMapping FromDestinationSources(DataTable source,IDictionary<string,List<string>> destinationToSources)
+        {
+            if(destinationToSources==null)throw new ArgumentNullException(nameof(destinationToSources));
+            var sourceHeaders=new HashSet<string>(source.Columns.Cast<DataColumn>().Select(column=>column.ColumnName),StringComparer.Ordinal);
+            var selectedByTarget=new Dictionary<string,HashSet<string>>(StringComparer.Ordinal);
+            foreach(KeyValuePair<string,List<string>> selection in destinationToSources)
+            {
+                if(!Definitions.Any(definition=>definition.Key==selection.Key))
+                    throw new FormatException("کلید مقصد تراکنش بانکی ناشناخته است: "+selection.Key);
+                var selectedHeaders=new HashSet<string>(StringComparer.Ordinal);
+                foreach(string header in selection.Value ?? new List<string>())
+                {
+                    if(string.IsNullOrWhiteSpace(header))continue;
+                    if(!sourceHeaders.Contains(header))
+                        throw new FormatException("ستون مبدأ انتخاب‌شده در فایل وجود ندارد: "+header);
+                    selectedHeaders.Add(header);
+                }
+                selectedByTarget[selection.Key]=selectedHeaders;
+            }
+
+            var result=new SourceColumnMapping(source);
+            foreach(DataColumn column in source.Columns)
+                foreach(ColumnDefinition definition in Definitions)
+                    if(selectedByTarget.TryGetValue(definition.Key,out HashSet<string> headers) && headers.Contains(column.ColumnName))
+                        result.Add(column.ColumnName,definition.Key);
+            return result;
+        }
+
+        private static HashSet<string> ValidateRequiredReviewTargets(IEnumerable<string> requiredReviewTargets)
+        {
+            var required=new HashSet<string>(StringComparer.Ordinal);
+            foreach(string target in requiredReviewTargets ?? Enumerable.Empty<string>())
+            {
+                if(!Definitions.Any(definition=>definition.Key==target))
+                    throw new FormatException("فیلد اجباری بازبینی ناشناخته است: "+target);
+                required.Add(target);
+            }
+            return required;
+        }
+
+        private static BankTransactionImportPlan BuildPreviewCore(DataTable source,string sourceFileName,string sourceSheet,
+            int headerRowNumber,string currency,SourceColumnMapping selectedMapping,string numberFormat,
+            IEnumerable<string> requiredReviewTargets)
+        {
+            HashSet<string> requiredTargets=ValidateRequiredReviewTargets(requiredReviewTargets);
             // Read directly from the source table; copying every cell into MappedData here
             // doubles peak memory for large statements without changing the parsing result.
             int[] sourceRowNumbers = source.ExtendedProperties["SourceRowNumbers"] as int[];
@@ -200,10 +306,18 @@ namespace MazandashtInvoiceStudio.Services
                 HeaderRowNumber = headerRowNumber,
                 Currency = selectedCurrency
             };
+            bool bankStatementLayout = IsBankStatementLayout(source);
+            ColumnDefinition[] multiSourceTargets=Definitions
+                .Where(definition=>selectedMapping.SourcesForTarget(definition.Key).Skip(1).Any()).ToArray();
 
             for (int rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
             {
                 DataRow sourceRow = source.Rows[rowIndex];
+                if (bankStatementLayout && !HasBankStatementTransactionEvidence(sourceRow, selectedMapping))
+                {
+                    plan.SkippedTemplateRows++;
+                    continue;
+                }
                 int sourceRowNumber = sourceRowNumbers != null && rowIndex < sourceRowNumbers.Length
                     ? sourceRowNumbers[rowIndex]
                     : headerRowNumber + rowIndex + 1;
@@ -211,6 +325,9 @@ namespace MazandashtInvoiceStudio.Services
                 var descriptionParts = new List<string>();
                 string rawDescription = MappedValue(sourceRow, selectedMapping, DescriptionKey);
                 if (!string.IsNullOrWhiteSpace(rawDescription)) descriptionParts.Add(rawDescription.Trim());
+                string rawConfirmation = MappedValue(sourceRow, selectedMapping, ConfirmationStateKey);
+                string externalId = MappedValue(sourceRow, selectedMapping, ExternalIdKey);
+                if (string.IsNullOrWhiteSpace(externalId)) externalId = ExtractSmsKey(sourceRow);
 
                 var transaction = new BankTransaction
                 {
@@ -228,8 +345,8 @@ namespace MazandashtInvoiceStudio.Services
                     GroupName = MappedValue(sourceRow, selectedMapping, GroupKey),
                     SubgroupName = MappedValue(sourceRow, selectedMapping, SubgroupKey),
                     Reference = MappedValue(sourceRow, selectedMapping, ReferenceKey),
-                    ExternalTransactionId = MappedValue(sourceRow, selectedMapping, ExternalIdKey),
-                    ConfirmationState = NormalizeConfirmation(MappedValue(sourceRow, selectedMapping, ConfirmationStateKey))
+                    ExternalTransactionId = externalId,
+                    ConfirmationState = NormalizeConfirmation(rawConfirmation)
                 };
 
                 string rawCurrency = MappedValue(sourceRow, selectedMapping, CurrencyKey);
@@ -295,7 +412,8 @@ namespace MazandashtInvoiceStudio.Services
 
                 if (!string.IsNullOrWhiteSpace(rawDirection) && explicitDirection.Length == 0)
                     AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, DirectDirectionKey), rawDirection, "جهت");
-                string rawConfirmation = MappedValue(sourceRow, selectedMapping, ConfirmationStateKey);
+                if (!string.IsNullOrWhiteSpace(rawConfirmation))
+                    descriptionParts.Add("وضعیت تأیید مبدأ: " + rawConfirmation.Trim());
                 if (!string.IsNullOrWhiteSpace(rawConfirmation) && string.IsNullOrWhiteSpace(transaction.ConfirmationState))
                     AddInvalidSourceValue(descriptionParts, warnings, HeaderFor(selectedMapping, ConfirmationStateKey), rawConfirmation, "وضعیت تأیید");
 
@@ -303,9 +421,8 @@ namespace MazandashtInvoiceStudio.Services
                 // matching flags, helper columns and fields beyond the statement's Balance column.
                 foreach (DataColumn column in source.Columns)
                 {
-                    string target = selectedMapping.TryGetValue(column.ColumnName, out string value) ? value : ExtraFieldKey;
                     string sourceValue = Text(sourceRow[column.ColumnName]);
-                    if (sourceValue.Length == 0 || target != ExtraFieldKey) continue;
+                    if (sourceValue.Length == 0 || selectedMapping.TargetsForSource(column.ColumnName).Any()) continue;
                     string rawNumber = CatalogWorkbook.TryGetRawValue(source, rowIndex, column.ColumnName, out string exactValue)
                         ? exactValue : "";
                     descriptionParts.Add(column.ColumnName.Trim() + ": " + sourceValue +
@@ -317,6 +434,17 @@ namespace MazandashtInvoiceStudio.Services
                 // values, rather than silently discarding one of two independently supplied amounts.
                 if (Number(directAmount) > 0m && (deposit > 0m || withdrawal > 0m))
                     descriptionParts.Add(HeaderFor(selectedMapping, DirectAmountKey) + " (مبلغ منبع برای تطبیق): " + directAmount);
+
+                CaptureAlternativeSourceValues(source,rowIndex,selectedMapping,multiSourceTargets,descriptionParts,warnings);
+                string[] missingRequiredReviewFields=requiredTargets
+                    .Where(target=>!HasRequiredReviewValue(source,rowIndex,selectedMapping,target,transaction))
+                    .Select(TargetLabel).ToArray();
+                if(missingRequiredReviewFields.Length>0)
+                {
+                    string requiredWarning="فیلدهای اجباری برای بازبینی خالی یا نامعتبرند: "+string.Join("، ",missingRequiredReviewFields);
+                    warnings.Add(requiredWarning);
+                    descriptionParts.Add(requiredWarning);
+                }
 
                 transaction.Description = JoinDescription(descriptionParts);
                 transaction.ImportWarnings = string.Join("؛ ", warnings.Distinct(StringComparer.Ordinal));
@@ -364,7 +492,54 @@ namespace MazandashtInvoiceStudio.Services
                         transaction.CompletionLabel,
                         record.Result);
             }
+            ReconcileDuplicateExternalIds(plan);
             return plan;
+        }
+
+        internal static void ReconcileDuplicateExternalIds(BankTransactionImportPlan plan)
+        {
+            if (plan == null) throw new ArgumentNullException(nameof(plan));
+            plan.DuplicateExternalIdRows = 0;
+            plan.DuplicateExternalIdGroups = 0;
+            var rowIndexes = new Dictionary<BankTransactionImportRecord, int>();
+            for (int index = 0; index < plan.Rows.Count; index++)
+            {
+                BankTransactionImportRecord record = plan.Rows[index];
+                rowIndexes[record] = index;
+                record.IdentityReviewWarning = "";
+                if (index < plan.Preview.Rows.Count)
+                    plan.Preview.Rows[index]["هشدار واردسازی"] = record.Transaction?.ImportWarnings ?? "";
+            }
+
+            var duplicateIdentities = plan.Rows
+                .Where(record => record.Transaction != null && !string.IsNullOrWhiteSpace(record.Transaction.ExternalTransactionId))
+                .GroupBy(record => Pack(new[] { record.Transaction.Bank, record.Transaction.ExternalTransactionId }), StringComparer.Ordinal)
+                .Where(group => group.Count() > 1);
+
+            foreach (var group in duplicateIdentities)
+            {
+                plan.DuplicateExternalIdGroups++;
+                plan.DuplicateExternalIdRows += group.Count();
+                bool keepLegacyExternalKey = true;
+                foreach (BankTransactionImportRecord record in group)
+                {
+                    // Keep the first row on the pre-existing bank+external-id key for backward
+                    // compatibility; later same-id rows receive stable physical-row identities.
+                    record.SourceKey = keepLegacyExternalKey
+                        ? CreateSourceKey(record.Transaction)
+                        : CreateRowSourceKey(record.Transaction);
+                    record.Transaction.SourceKey = record.SourceKey;
+                    record.IdentityReviewWarning = "شناسهٔ بیرونی در چند ردیف مبدأ تکرار شده است؛ ردیف‌ها جدا نگه داشته شده‌اند و بازبینی لازم است.";
+                    int previewIndex = rowIndexes[record];
+                    if (previewIndex < plan.Preview.Rows.Count)
+                    {
+                        string warnings = string.Join("؛ ", new[] { record.Transaction.ImportWarnings, record.IdentityReviewWarning }
+                            .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.Ordinal));
+                        plan.Preview.Rows[previewIndex]["هشدار واردسازی"] = warnings;
+                    }
+                    keepLegacyExternalKey = false;
+                }
+            }
         }
 
         internal static void RefreshPreview(BankTransactionImportPlan plan, int index)
@@ -419,22 +594,119 @@ namespace MazandashtInvoiceStudio.Services
             return null;
         }
 
-        private static string HeaderFor(IDictionary<string, string> mapping, string target)
+        private static bool IsBankStatementLayout(DataTable source)
         {
-            return mapping.FirstOrDefault(pair => pair.Value == target).Key ?? target;
+            var targets = new HashSet<string>(source.Columns.Cast<DataColumn>()
+                .Select(column => Match(column.ColumnName)?.Key)
+                .Where(key => !string.IsNullOrWhiteSpace(key)), StringComparer.Ordinal);
+            return targets.Contains(ConfirmationStateKey) && targets.Contains(SourceRowKey) &&
+                targets.Contains(BankKey) && targets.Contains(OperationKey) &&
+                targets.Contains(DepositKey) && targets.Contains(WithdrawalKey) && targets.Contains(BalanceKey);
         }
 
-        private static string MappedValue(DataTable source, IDictionary<string, string> mapping, string target, int rowIndex)
+        private static bool HasBankStatementTransactionEvidence(DataRow row, SourceColumnMapping mapping)
         {
-            string sourceHeader = mapping.FirstOrDefault(pair => pair.Value == target).Key;
-            if (sourceHeader == null || !source.Columns.Contains(sourceHeader)) return "";
-            return CatalogWorkbook.MappedText(source, rowIndex, sourceHeader, target);
+            string[] evidenceTargets =
+            {
+                DateKey, TimeKey, OperationKey, AccountCodeKey, AccountNameKey, GroupKey, SubgroupKey,
+                DepositKey, WithdrawalKey, DirectAmountKey, DirectDirectionKey, ReferenceKey, ExternalIdKey, DescriptionKey
+            };
+            foreach (string target in evidenceTargets)
+                if (!string.IsNullOrWhiteSpace(MappedValue(row, mapping, target))) return true;
+
+            // These raw source inputs can identify a genuine but incomplete event. Deliberately do not
+            // count template defaults or formula-only helper/status/code columns as transaction evidence.
+            string[] sourceEvidenceHeaders =
+            {
+                "تاریخ ورودی", "ساعت ورودی", "اطلاعات منبع", "نوع تراکنش منبع", "کارمزد"
+            };
+            var normalizedEvidenceHeaders = new HashSet<string>(sourceEvidenceHeaders
+                .Select(WeighbridgeColumnCatalog.NormalizeHeader), StringComparer.Ordinal);
+            foreach (DataColumn column in row.Table.Columns)
+            {
+                if (normalizedEvidenceHeaders.Contains(WeighbridgeColumnCatalog.NormalizeHeader(column.ColumnName)) &&
+                    !string.IsNullOrWhiteSpace(Text(row[column]))) return true;
+            }
+            return false;
         }
 
-        private static string MappedValue(DataRow row, IDictionary<string, string> mapping, string target)
+        private static string ExtractSmsKey(DataRow row)
         {
-            string source = mapping.FirstOrDefault(pair => pair.Value == target).Key;
-            return source == null || !row.Table.Columns.Contains(source) ? "" : Text(row[source]);
+            DataColumn sourceInfo = row.Table.Columns.Cast<DataColumn>().FirstOrDefault(column =>
+                WeighbridgeColumnCatalog.NormalizeHeader(column.ColumnName) ==
+                WeighbridgeColumnCatalog.NormalizeHeader("اطلاعات منبع"));
+            if (sourceInfo == null) return "";
+            Match match = Regex.Match(Text(row[sourceInfo]),
+                @"(?i)SMSKEY\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9._-]*)");
+            return match.Success ? match.Groups[1].Value.Trim() : "";
+        }
+
+        private static string HeaderFor(SourceColumnMapping mapping, string target)
+        {
+            string[] headers=mapping.SourcesForTarget(target).ToArray();
+            return headers.Length==0?target:string.Join(" / ",headers);
+        }
+
+        private static string MappedValue(DataTable source, SourceColumnMapping mapping, string target, int rowIndex)
+        {
+            foreach(string sourceHeader in mapping.SourcesForTarget(target))
+            {
+                if(!source.Columns.Contains(sourceHeader))continue;
+                string value=CatalogWorkbook.MappedText(source,rowIndex,sourceHeader,target);
+                if(!string.IsNullOrWhiteSpace(value))return value;
+            }
+            return "";
+        }
+
+        private static string MappedValue(DataRow row, SourceColumnMapping mapping, string target)
+        {
+            foreach(string sourceHeader in mapping.SourcesForTarget(target))
+            {
+                if(!row.Table.Columns.Contains(sourceHeader))continue;
+                string value=Text(row[sourceHeader]);
+                if(!string.IsNullOrWhiteSpace(value))return value;
+            }
+            return "";
+        }
+
+        private static void CaptureAlternativeSourceValues(DataTable source,int rowIndex,SourceColumnMapping mapping,
+            IEnumerable<ColumnDefinition> multiSourceTargets,IList<string> description,IList<string> warnings)
+        {
+            foreach(ColumnDefinition definition in multiSourceTargets)
+            {
+                var values=mapping.SourcesForTarget(definition.Key)
+                    .Select(header=>new { Header=header, Value=CatalogWorkbook.MappedText(source,rowIndex,header,definition.Key) })
+                    .Where(item=>!string.IsNullOrWhiteSpace(item.Value)).ToList();
+                if(values.Count<2 || values.All(item=>string.Equals(item.Value,values[0].Value,StringComparison.Ordinal)))continue;
+                string label=TargetLabel(definition.Key);
+                warnings.Add("چند ستون مبدأ برای «"+label+"» مقدارهای متفاوت دارند؛ ستون «"+values[0].Header+
+                    "» ملاک است و سایر مقدارهای متفاوت در شرح نگهداری شده‌اند.");
+                foreach(var alternative in values.Skip(1).Where(item=>!string.Equals(item.Value,values[0].Value,StringComparison.Ordinal)))
+                    description.Add("مقدار جایگزین · "+label+" · "+alternative.Header+": "+alternative.Value);
+            }
+        }
+
+        private static bool HasRequiredReviewValue(DataTable source,int rowIndex,SourceColumnMapping mapping,
+            string target,BankTransaction transaction)
+        {
+            string raw=MappedValue(source,mapping,target,rowIndex);
+            if(target==CurrencyKey && (transaction.Currency=="تومان" || transaction.Currency=="ریال"))return true;
+            if(target==ExternalIdKey && !string.IsNullOrWhiteSpace(transaction.ExternalTransactionId))return true;
+            if(string.IsNullOrWhiteSpace(raw))return false;
+            switch(target)
+            {
+                case DateKey: return transaction.TransactionDate.HasValue;
+                case TimeKey: return !string.IsNullOrWhiteSpace(transaction.TransactionTime);
+                case ConfirmationStateKey: return transaction.ConfirmationState=="pending" || transaction.ConfirmationState=="confirmed";
+                case CurrencyKey: return transaction.Currency=="تومان" || transaction.Currency=="ریال";
+                case DepositKey: return !string.IsNullOrWhiteSpace(transaction.DepositExact);
+                case WithdrawalKey: return !string.IsNullOrWhiteSpace(transaction.WithdrawalExact);
+                case BalanceKey: return !string.IsNullOrWhiteSpace(transaction.SourceBalanceExact);
+                case DirectAmountKey: return !string.IsNullOrWhiteSpace(transaction.AmountExact);
+                case DirectDirectionKey: return NormalizeDirection(raw).Length>0;
+                case ExternalIdKey: return !string.IsNullOrWhiteSpace(transaction.ExternalTransactionId);
+                default: return true;
+            }
         }
 
         private static void ApplyMovement(BankTransaction transaction, string movementDirection, decimal amount,
@@ -454,9 +726,10 @@ namespace MazandashtInvoiceStudio.Services
         }
 
         private static bool IsNumericSourceCell(DataTable source, int rowIndex,
-            IDictionary<string, string> mapping, string target)
+            SourceColumnMapping mapping, string target)
         {
-            string sourceColumn = mapping.FirstOrDefault(pair => pair.Value == target).Key;
+            string sourceColumn=mapping.SourcesForTarget(target).FirstOrDefault(header=>
+                !string.IsNullOrWhiteSpace(Text(source.Rows[rowIndex][header])));
             return sourceColumn != null && CatalogWorkbook.TryGetRawValue(source, rowIndex, sourceColumn, out _);
         }
 
@@ -650,7 +923,8 @@ namespace MazandashtInvoiceStudio.Services
         {
             string value = NormalizeValue(raw);
             if (new[] { "confirmed", "تاییدشده", "تایید", "وصولشده", "تاییدشد" }.Contains(value)) return "confirmed";
-            if (new[] { "pending", "درانتظار", "درانتظارتایید", "معلق" }.Contains(value)) return "pending";
+            if (new[] { "pending", "درانتظار", "درانتظارتایید", "معلق", "تاییدنشده", "جدیدبانکی", "نیازمندبررسی", "مغایرتبانکی" }.Contains(value) ||
+                value.StartsWith("تاییدنشد", StringComparison.Ordinal)) return "pending";
             return "";
         }
 
@@ -679,11 +953,15 @@ namespace MazandashtInvoiceStudio.Services
 
         private static string CreateSourceKey(BankTransaction transaction)
         {
-            string identity = !string.IsNullOrWhiteSpace(transaction.ExternalTransactionId)
-                ? Pack(new[] { "external", transaction.Bank, transaction.ExternalTransactionId })
-                : Pack(new[] { "row", transaction.SourceFileName, transaction.SourceSheet,
-                    transaction.SourceRowNumber.ToString(CultureInfo.InvariantCulture) });
-            return Hash(identity);
+            if (!string.IsNullOrWhiteSpace(transaction.ExternalTransactionId))
+                return Hash(Pack(new[] { "external", transaction.Bank, transaction.ExternalTransactionId }));
+            return CreateRowSourceKey(transaction);
+        }
+
+        private static string CreateRowSourceKey(BankTransaction transaction)
+        {
+            return Hash(Pack(new[] { "row", transaction.SourceFileName, transaction.SourceSheet,
+                transaction.SourceRowNumber.ToString(CultureInfo.InvariantCulture) }));
         }
 
         private static void SetAmount(BankTransaction transaction, string direction, decimal amount, string exact)
