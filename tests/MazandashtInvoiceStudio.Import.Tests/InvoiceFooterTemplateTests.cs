@@ -14,6 +14,7 @@ namespace MazandashtInvoiceStudio.Import.Tests
             {
                 ["InvoiceNumber"] = "۱۰۲۴",
                 ["CustomerName"] = "مشتری آزمایشی",
+                ["نام مشتری"] = "مشتری آزمایشی",
                 ["Total"] = "۱۲۵٬۰۰۰",
                 ["Currency"] = "تومان"
             };
