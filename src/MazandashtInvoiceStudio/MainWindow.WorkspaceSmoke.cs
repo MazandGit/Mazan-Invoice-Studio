@@ -314,7 +314,7 @@ namespace MazandashtInvoiceStudio
                 .Select(button=>System.Windows.Automation.AutomationProperties.GetName(button)).ToArray();
             var invoicePageLabel=invoiceToolbar?.Children.OfType<TextBlock>().FirstOrDefault(label=>
                 System.Windows.Automation.AutomationProperties.GetName(label)=="شماره و تعداد صفحه‌های پیش‌نمایش فاکتور");
-            int actualInvoicePageCount=invoicePreviewViewer?.Document==null?0:GetDocumentPageCount(invoicePreviewViewer.Document);
+            int actualInvoicePageCount=invoicePreviewViewer?.Document is FlowDocument previewDocument?GetDocumentPageCount(previewDocument):0;
             if(InlinePanel.Visibility!=Visibility.Visible || Application.Current.Windows.Cast<Window>().Count(window=>window.IsVisible)!=1 ||
                 previewButtons==null || !previewButtons.Any(text=>text.StartsWith("چاپ کل فاکتور",StringComparison.Ordinal)) ||
                 !previewButtons.Contains("ذخیرهٔ تصویر PNG") || !previewButtons.Contains("ذخیرهٔ PDF") ||
